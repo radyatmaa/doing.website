@@ -4,3 +4,6 @@ Thumbs.db
 .claude/
 form/data/*
 !form/data/.htaccess
+_build/leis_in/
+*.bak
+__pycache__/

@@ -17,9 +17,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-2601" selected>DA-2601 · Rumah Lorem</option>
-        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
-        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
     </div>
     <span class="topbar__spacer"></span>
@@ -46,36 +44,38 @@
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">D5 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <p class="muted small">D5 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Pengadaan &amp; logistik</h1>
-        <p>Alur material dari permintaan lapangan sampai invoice, dengan pencocokan 3 arah.</p>
+        <p>Alur material proyek DA-LEIS-2608 dari permintaan lapangan sampai invoice, dengan pencocokan 3 arah.</p>
       </header>
-      <section class="panel"><h2>Permintaan → PO → penerimaan → invoice</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Permintaan</th><th scope="col">PO</th><th scope="col">Penerimaan</th><th scope="col">Invoice</th><th scope="col">Material</th><th scope="col" class="num">Nilai</th><th scope="col">Pencocokan</th></tr></thead><tbody>
-<tr><td>MR-2601-031</td><td>PO-2601-022</td><td>GRN-2601-040</td><td>INV-LJ-1102</td><td>Semen PCC 200 sak</td><td class="num">Rp 13.600.000</td><td><span class="badge badge--ok">Cocok 3 arah</span></td></tr>
-<tr><td>MR-2603-012</td><td>PO-2603-014</td><td>—</td><td>—</td><td>Besi ulir D13 4,2 ton</td><td class="num">Rp 61.740.000</td><td><span class="badge badge--warn">Menunggu kirim</span></td></tr>
-<tr><td>MR-2603-010</td><td>PO-2603-011</td><td>GRN-2603-019</td><td>INV-SB-0921</td><td>Semen PCC 300 sak</td><td class="num">Rp 20.400.000</td><td><span class="badge badge--bad">Selisih 12 sak</span></td></tr>
-<tr><td>MR-2601-033</td><td>—</td><td>—</td><td>—</td><td>Bata merah 6.000 bh</td><td class="num">Rp 5.700.000</td><td><span class="badge badge--neutral">Menunggu PO</span></td></tr>
-<tr><td>MR-2601-029</td><td>PO-2601-020</td><td>GRN-2601-037</td><td>INV-IB-0417</td><td>Wiremesh M8 40 lbr</td><td class="num">Rp 18.200.000</td><td><span class="badge badge--ok">Cocok 3 arah</span></td></tr>
+      <section class="panel"><h2>Permintaan → PO → penerimaan → invoice <span class="muted small">(DA-LEIS-2608)</span></h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Permintaan</th><th scope="col">PO</th><th scope="col">Penerimaan</th><th scope="col">Invoice</th><th scope="col">Material</th><th scope="col" class="num">Nilai</th><th scope="col">Pencocokan</th></tr></thead><tbody>
+<tr><td>MR-LEIS-001</td><td>PO-LEIS-001</td><td>GRN-LEIS-001</td><td>INV-A-0101</td><td>Kayu bowplank &amp; multipleks bedeng</td><td class="num">Rp 9.800.000</td><td><span class="badge badge--ok">Cocok 3 arah</span></td></tr>
+<tr><td>MR-LEIS-002</td><td>PO-LEIS-002</td><td>GRN-LEIS-002</td><td>—</td><td>Semen PCC 100 sak</td><td class="num">Rp 6.800.000</td><td><span class="badge badge--warn">Menunggu invoice</span></td></tr>
+<tr><td>MR-LEIS-003</td><td>PO-LEIS-003</td><td>—</td><td>—</td><td>Pasir &amp; batu pecah 2 rit</td><td class="num">Rp 3.500.000</td><td><span class="badge badge--warn">Menunggu kirim</span></td></tr>
+<tr><td>MR-LEIS-004</td><td>—</td><td>—</td><td>—</td><td>Besi ulir D13 (struktur, 1,2 ton)</td><td class="num">Rp 17.640.000</td><td><span class="badge badge--neutral">Menunggu PO</span></td></tr>
 </tbody></table></div></section>
+      <section class="panel"><h2>Hutang usaha</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Vendor</th><th scope="col">Invoice</th><th scope="col" class="num">Nilai</th><th scope="col">Jatuh tempo</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>Toko bangunan A (contoh)</td><td>INV-A-0101</td><td class="num">Rp 9.800.000</td><td>17 Des 2026</td><td><span class="badge badge--warn">Belum dibayar</span></td></tr>
+<tr><td>Toko bangunan A (contoh)</td><td>(menunggu)</td><td class="num">Rp 6.800.000</td><td>—</td><td><span class="badge badge--neutral">Belum ditagih</span></td></tr>
+<tr><td>Supplier material B (contoh)</td><td>(menunggu)</td><td class="num">Rp 3.500.000</td><td>—</td><td><span class="badge badge--neutral">Belum ditagih</span></td></tr>
+</tbody><tfoot><tr><td>Total hutang usaha</td><td></td><td class="num">Rp 20.100.000</td><td></td><td></td></tr></tfoot></table></div></section>
       <div class="grid grid-2">
-        <section class="panel"><h2>Stok per lokasi</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Lokasi</th><th scope="col">Material</th><th scope="col">Stok</th><th scope="col">Min.</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>DA-2601 gudang</td><td>Semen PCC</td><td>46 sak</td><td>30 sak</td><td><span class="badge badge--ok">Aman</span></td></tr>
-<tr><td>DA-2601 gudang</td><td>Besi D10</td><td>180 kg</td><td>250 kg</td><td><span class="badge badge--warn">Di bawah minimum</span></td></tr>
-<tr><td>DA-2603 gudang</td><td>Semen PCC</td><td>12 sak</td><td>40 sak</td><td><span class="badge badge--bad">Kritis</span></td></tr>
-<tr><td>Gudang pusat</td><td>Cat dasar</td><td>18 pail</td><td>10 pail</td><td><span class="badge badge--ok">Aman</span></td></tr>
+        <section class="panel"><h2>Stok gudang proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Lokasi</th><th scope="col">Material</th><th scope="col">Stok</th><th scope="col">Min.</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>Gudang LEIS</td><td>Semen PCC</td><td>100 sak</td><td>40 sak</td><td><span class="badge badge--ok">Aman</span></td></tr>
+<tr><td>Gudang LEIS</td><td>Kayu bowplank</td><td>60 btg</td><td>20 btg</td><td><span class="badge badge--ok">Aman</span></td></tr>
+<tr><td>Gudang LEIS</td><td>Pasir</td><td>0 rit</td><td>1 rit</td><td><span class="badge badge--warn">Menunggu kirim</span></td></tr>
 </tbody></table></div></section>
         <section class="panel"><h2>Alat</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Alat</th><th scope="col">Lokasi</th><th scope="col">Kepemilikan</th><th scope="col">Kembali</th><th scope="col">Kondisi</th></tr></thead><tbody>
-<tr><td>Concrete mixer 0,35 m³</td><td>DA-2601</td><td>Sewa</td><td>15 Des 2026</td><td><span class="badge badge--ok">Baik</span></td></tr>
-<tr><td>Scaffolding 40 set</td><td>DA-2603</td><td>Milik</td><td>—</td><td><span class="badge badge--ok">Baik</span></td></tr>
-<tr><td>Vibrator beton</td><td>DA-2601</td><td>Milik</td><td>—</td><td><span class="badge badge--warn">Perlu servis</span></td></tr>
+<tr><td>Bar bender &amp; bar cutter</td><td>LEIS</td><td>Milik</td><td>—</td><td><span class="badge badge--ok">Baik</span></td></tr>
+<tr><td>Scaffolding 20 set</td><td>LEIS</td><td>Sewa</td><td>06 Mar 2027</td><td><span class="badge badge--ok">Baik</span></td></tr>
 </tbody></table></div></section>
       </div>
       <section class="panel"><h2>Rapor vendor</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Vendor</th><th scope="col">Ketepatan waktu</th><th scope="col">Kesesuaian mutu</th><th scope="col">Harga</th><th scope="col">Skor</th></tr></thead><tbody>
-<tr><td>TB Lorem Jaya</td><td>95%</td><td>98%</td><td>Sesuai</td><td><span class="badge badge--ok">4,5 · Baik</span></td></tr>
-<tr><td>CV Ipsum Baja</td><td>82%</td><td>96%</td><td>Sesuai</td><td><span class="badge badge--ok">4,1 · Baik</span></td></tr>
-<tr><td>TB Sit Bangunan</td><td>64%</td><td>88%</td><td>Di atas acuan 6%</td><td><span class="badge badge--bad">2,8 · Buruk</span></td></tr>
+<tr><td>Toko bangunan A (contoh)</td><td>95%</td><td>98%</td><td>Sesuai</td><td><span class="badge badge--ok">4,5 · Baik</span></td></tr>
+<tr><td>Supplier material B (contoh)</td><td>82%</td><td>96%</td><td>Sesuai</td><td><span class="badge badge--ok">4,1 · Baik</span></td></tr>
 </tbody></table></div></section>
-      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="muted small">Kebutuhan material per item pekerjaan mengikuti BoQ di <a href="../perencanaan/">Perencanaan</a>; pemakaian lapangan dicatat di <a href="../konstruksi/">Konstruksi</a>.</p>
+      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
     </main>
   </div>
 </body>

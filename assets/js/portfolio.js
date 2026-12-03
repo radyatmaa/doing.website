@@ -1,0 +1,256 @@
+/* doing architecture — perender cerita proyek (portofolio) di situs publik.
+   Sumber data: window.DA_PORTFOLIO (assets/data/portfolio.js) + localStorage "da_portfolio"
+   (dibuat dari portal; localStorage menang untuk id yang sama). Hanya entri "tayang" ditampilkan;
+   ?preview=1 juga menampilkan draf yang ada di browser ini.
+   Semua isi dirender lewat DOM + textContent (tanpa innerHTML dari data). */
+(function () {
+  "use strict";
+  var KEY = "da_portfolio";
+  var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
+
+  var TXT = {
+    id: { more: "Semua cerita", back: "← Semua cerita proyek", home: "Beranda", projects: "Proyek", stories: "Cerita proyek",
+      empty: "Belum ada cerita proyek yang tayang.", nf: "Cerita tidak ditemukan", nfText: "Cerita ini belum tayang atau sudah ditarik.",
+      read: "mnt baca", by: "doing architecture", loc: "Lokasi", year: "Tahun", area: "Luas", type: "Tipe", scope: "Lingkup",
+      cta: "Punya rencana serupa?", ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek",
+      prev: "Pratinjau draf — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul cerita proyek", fb: "Terjemahan belum tersedia; ditampilkan dalam Bahasa Indonesia.",
+      title: " — doing architecture", locale: "id-ID", contact: "kontak/", home_: "", projects_: "proyek/" },
+    en: { more: "All stories", back: "← All project stories", home: "Home", projects: "Projects", stories: "Project stories",
+      empty: "No project stories have been published yet.", nf: "Story not found", nfText: "This story is not published or has been withdrawn.",
+      read: "min read", by: "doing architecture", loc: "Location", year: "Year", area: "Area", type: "Type", scope: "Scope",
+      cta: "Planning something similar?", ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project",
+      prev: "Draft preview — only visible in this browser, not published.", noCover: "Project story cover image", fb: "No translation yet; shown in Indonesian.",
+      title: " — doing architecture", locale: "en-GB", contact: "en/contact/", home_: "en/", projects_: "en/projects/" }
+  };
+  var TYPES = { id: { rumah: "Rumah", komersial: "Komersial", renovasi: "Renovasi", interior: "Interior" },
+                en: { rumah: "House", komersial: "Commercial", renovasi: "Renovation", interior: "Interior" } };
+  var SCOPES = { id: { db: "Design & Build", desain: "Desain", build: "Build" },
+                 en: { db: "Design & Build", desain: "Design", build: "Build" } };
+  var T = TXT[LANG];
+
+  /* ---------- data ---------- */
+  function readLocal() {
+    try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function valid(e) { return e && typeof e === "object" && typeof e.id === "string" && e.t && typeof e.t === "object" && e.t.id && typeof e.t.id === "object"; }
+  function entries(includeDrafts) {
+    var map = {}, order = [];
+    (Array.isArray(window.DA_PORTFOLIO) ? window.DA_PORTFOLIO : []).concat(readLocal()).forEach(function (e) {
+      if (!valid(e)) return;
+      if (!(e.id in map)) order.push(e.id);
+      map[e.id] = e;                       // yang belakangan (localStorage) menang
+    });
+    return order.map(function (id) { return map[id]; })
+      .filter(function (e) { return includeDrafts || e.status === "tayang"; })
+      .sort(function (a, b) { return String(b.publishedAt || b.updated || "").localeCompare(String(a.publishedAt || a.updated || "")); });
+  }
+  function find(key, includeDrafts) {
+    return entries(includeDrafts).filter(function (e) { return e.slug === key || e.id === key; })[0] || null;
+  }
+  function view(e) {                       // isi sesuai bahasa halaman; EN kosong -> pakai ID
+    var c = e.t[LANG];
+    if (c && typeof c.title === "string" && c.title.trim()) return { c: c, fb: false };
+    return { c: e.t.id, fb: LANG !== "id" };
+  }
+
+  /* ---------- util DOM & keamanan ---------- */
+  function h(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function safeLink(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(str(u)) ? u : ""; }
+  function safeImg(u) {
+    u = str(u);
+    return /^https?:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) || /^\/(?!\/)[^\s"'<>]*$/.test(u);
+  }
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    try { return d.toLocaleDateString(T.locale, { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return d.getFullYear() + ""; }
+  }
+  function img(root, e, c, w, hgt, lazy) {
+    var src = safeImg(e.cover) ? e.cover : root + "assets/img/placeholder/" + (w === 1600 ? "16x9" : "4x3") + ".svg";
+    var im = document.createElement("img");
+    im.src = src; im.width = w; im.height = hgt;
+    im.alt = safeImg(e.cover) ? str(c.title) : T.noCover;
+    if (lazy) { im.loading = "lazy"; im.decoding = "async"; }
+    return im;
+  }
+  function metaLine(e) {
+    return [str(e.location), str(e.year), TYPES[LANG][e.type] || ""].filter(Boolean).join(" · ");
+  }
+
+  /* ---------- kartu ---------- */
+  function card(e, root, hrefBase) {
+    var v = view(e);
+    var a = h("article", "card");
+    if (v.fb) a.setAttribute("lang", "id");
+    a.appendChild(img(root, e, v.c, 800, 600, true));
+    var t = h("h3");
+    var l = h("a", "card__link", str(v.c.title));
+    l.href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    t.appendChild(l); a.appendChild(t);
+    a.appendChild(h("p", "card__meta", metaLine(e)));
+    var sc = SCOPES[LANG][e.scope];
+    if (sc) a.appendChild(h("span", e.scope === "db" ? "tag tag--db" : "tag", sc));
+    return a;
+  }
+  function fillCards(box, list, root, hrefBase) {
+    while (box.firstChild) box.removeChild(box.firstChild);
+    list.forEach(function (e) { box.appendChild(card(e, root, hrefBase)); });
+  }
+
+  /* ---------- isi artikel ---------- */
+  function runsToNode(parent, runs) {
+    (Array.isArray(runs) ? runs : []).forEach(function (r) {
+      if (!r || typeof r.x !== "string") return;
+      r.x.split("\n").forEach(function (part, i) {
+        if (i) parent.appendChild(document.createElement("br"));
+        if (!part) return;
+        var node = document.createTextNode(part);
+        if (r.i) { var em = h("em"); em.appendChild(node); node = em; }
+        if (r.b) { var st = h("strong"); st.appendChild(node); node = st; }
+        var href = safeLink(r.a);
+        if (href) { var an = h("a"); an.href = href; an.rel = "noopener noreferrer"; an.target = "_blank"; an.appendChild(node); node = an; }
+        parent.appendChild(node);
+      });
+    });
+  }
+  function blockText(b) {
+    if (b.k === "p") return (Array.isArray(b.runs) ? b.runs : []).map(function (r) { return str(r && r.x); }).join("");
+    if (b.k === "ul") return (Array.isArray(b.items) ? b.items : []).join(" ");
+    return str(b.text) + " " + str(b.cap);
+  }
+  function renderBlocks(box, blocks) {
+    var words = 0;
+    (Array.isArray(blocks) ? blocks : []).forEach(function (b) {
+      if (!b || typeof b !== "object") return;
+      var n = null;
+      if (b.k === "p") { n = h("p"); runsToNode(n, b.runs); if (!n.textContent.trim()) n = null; }
+      else if (b.k === "h") { if (str(b.text).trim()) n = h("h2", "", b.text); }
+      else if (b.k === "q") { if (str(b.text).trim()) n = h("blockquote", "pullquote", b.text); }
+      else if (b.k === "ul") {
+        var items = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return typeof x === "string" && x.trim(); });
+        if (items.length) { n = h("ul"); items.forEach(function (x) { n.appendChild(h("li", "", x)); }); }
+      } else if (b.k === "img") {
+        if (safeImg(b.src)) {
+          n = h("figure", "story__figure");
+          var im = document.createElement("img");
+          im.src = b.src; im.alt = str(b.alt) || str(b.cap); im.loading = "lazy"; im.decoding = "async";
+          n.appendChild(im);
+          if (str(b.cap).trim()) n.appendChild(h("figcaption", "", b.cap));
+        }
+      }
+      if (n) { box.appendChild(n); words += blockText(b).split(/\s+/).filter(Boolean).length; }
+    });
+    return words;
+  }
+
+  /* ---------- halaman ---------- */
+  function setMeta(sel, attr, val) { var m = document.querySelector(sel); if (m) m.setAttribute(attr, val); }
+  function initList(main) {
+    var root = main.getAttribute("data-root") || "";
+    var box = main.querySelector("[data-pf-cards]");
+    var empty = main.querySelector("[data-pf-empty]");
+    var list = entries(false);
+    fillCards(box, list, root, "");
+    if (empty) empty.hidden = list.length > 0;
+  }
+  function initArticle(main, key, preview) {
+    var root = main.getAttribute("data-root") || "";
+    var e = find(key, preview);
+    var holder = main.querySelector("[data-pf-article]");
+    var list = main.querySelector("[data-pf-listhead]"), body = main.querySelector("[data-pf-listbody]");
+    if (list) list.hidden = true;
+    if (body) body.hidden = true;
+    holder.hidden = false;
+    while (holder.firstChild) holder.removeChild(holder.firstChild);
+    var listHref = location.pathname;
+    var crumb = function (current) {
+      var nav = h("nav", "breadcrumb"); nav.setAttribute("aria-label", LANG === "en" ? "Breadcrumb" : "Remah roti");
+      var ol = h("ol");
+      [[T.home, root + T.home_], [T.projects, root + T.projects_], [T.stories, listHref]].forEach(function (p) {
+        var li = h("li"), a = h("a", "", p[0]); a.href = p[1]; li.appendChild(a); ol.appendChild(li);
+      });
+      var li = h("li", "", current); li.setAttribute("aria-current", "page"); ol.appendChild(li);
+      nav.appendChild(ol); return nav;
+    };
+    var wrap = h("div", "container");
+    holder.appendChild(wrap);
+
+    if (!e) {
+      document.title = T.nf + T.title;
+      setMeta('meta[name="robots"]', "content", "noindex, follow");
+      var nf = h("section", "story story--nf");
+      nf.appendChild(crumb(T.nf));
+      nf.appendChild(h("h1", "story__title", T.nf));
+      nf.appendChild(h("p", "lead", T.nfText));
+      var back = h("a", "link-arrow", T.back); back.href = listHref; nf.appendChild(back);
+      wrap.appendChild(nf);
+      return;
+    }
+    var v = view(e), c = v.c;
+    var art = h("article", "story");
+    if (v.fb) art.setAttribute("lang", "id");
+    if (preview && e.status !== "tayang") art.appendChild(h("p", "story__preview", T.prev));
+    art.appendChild(crumb(str(c.title)));
+    art.appendChild(h("p", "eyebrow", [TYPES[LANG][e.type] || "", str(e.location)].filter(Boolean).join(" · ")));
+    art.appendChild(h("h1", "story__title", str(c.title)));
+    if (str(c.sub).trim()) art.appendChild(h("p", "story__sub", c.sub));
+    var meta = h("p", "story__meta");
+    var date = fmtDate(e.publishedAt || e.updated);
+    var bodyBox = h("div", "story__body");
+    var words = renderBlocks(bodyBox, c.blocks);
+    meta.textContent = [T.by, date, Math.max(1, Math.round(words / 200)) + " " + T.read].filter(Boolean).join(" · ");
+    art.appendChild(meta);
+    if (safeImg(e.cover)) {
+      var fig = h("figure", "story__cover");
+      var im = document.createElement("img");
+      im.src = e.cover; im.alt = str(c.title); im.decoding = "async";
+      fig.appendChild(im); art.appendChild(fig);
+    }
+    art.appendChild(bodyBox);
+    var facts = h("dl", "story__facts");
+    [[T.loc, str(e.location)], [T.year, str(e.year)], [T.area, str(e.area) ? str(e.area) + " m²" : ""],
+     [T.type, TYPES[LANG][e.type] || ""], [T.scope, SCOPES[LANG][e.scope] || ""]].forEach(function (p) {
+      if (!p[1]) return;
+      var d = h("div"); d.appendChild(h("dt", "", p[0])); d.appendChild(h("dd", "", p[1])); facts.appendChild(d);
+    });
+    if (facts.firstChild) art.appendChild(facts);
+    var cta = h("aside", "story__cta");
+    cta.appendChild(h("h2", "", T.cta)); cta.appendChild(h("p", "", T.ctaText));
+    var ca = h("a", "btn btn--primary", T.ctaBtn); ca.href = root + T.contact; cta.appendChild(ca);
+    art.appendChild(cta);
+    var bk = h("a", "link-arrow", T.back); bk.href = listHref; art.appendChild(h("p", "story__back")).appendChild(bk);
+    wrap.appendChild(art);
+
+    // judul dokumen, meta, pengalih bahasa membawa ?id=
+    document.title = str(c.title) + T.title;
+    var desc = str(c.summary).trim() || str(c.sub).trim();
+    if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
+    setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
+    if (preview) setMeta('meta[name="robots"]', "content", "noindex, nofollow");
+    document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
+  }
+
+  function init() {
+    var main = document.querySelector("[data-portfolio]");
+    if (main) {
+      var q = new URLSearchParams(location.search);
+      var key = q.get("id");
+      if (key) initArticle(main, key, q.get("preview") === "1"); else initList(main);
+    }
+    document.querySelectorAll("[data-pf-latest]").forEach(function (sec) {
+      var root = sec.getAttribute("data-root") || "";
+      var list = entries(false).slice(0, parseInt(sec.getAttribute("data-limit"), 10) || 3);
+      if (!list.length) return;
+      fillCards(sec.querySelector("[data-pf-cards]"), list, root, sec.getAttribute("data-pf-href") || "");
+      sec.hidden = false;
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

@@ -11,9 +11,7 @@
   var TIERS = ["CEO", "Head", "Team Leader", "Staff"];          // urutan = kasta (0 tertinggi)
   var DIVISIONS = ["Desain", "Konstruksi", "Finance", "HR", "Administrasi"];
   var PROJECTS = [
-    { code: "DA-2601", name: "Rumah Lorem" },
-    { code: "DA-2602", name: "Flat Ipsum" },
-    { code: "DA-2603", name: "Komersial Dolor" }
+    { code: "DA-LEIS-2608", name: "Renovasi LEIS" }
   ];
   var DECKS = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"];
   // Deck milik tiap divisi (aturan mock sederhana)
@@ -26,12 +24,12 @@
   };
   // Akun bawaan prototipe. admin157 = CEO.
   var SEED_USERS = [
-    { username: "admin157", password: "admin157", name: "Admin 157", tier: "CEO", division: "", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "sistem", createdAt: "2026-12-01" },
-    { username: "head.konstruksi", password: "demo1234", name: "Lorem Kontraktor", tier: "Head", division: "Konstruksi", projects: ["DA-2601", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
-    { username: "head.desain", password: "demo1234", name: "Ipsum Desainer", tier: "Head", division: "Desain", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
-    { username: "sm.dolor", password: "demo1234", name: "Dolor Site Manager", tier: "Team Leader", division: "Konstruksi", projects: ["DA-2603"], active: true, createdBy: "head.konstruksi", createdAt: "2026-12-02" },
-    { username: "staf.finance", password: "demo1234", name: "Amet Keuangan", tier: "Staff", division: "Finance", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-02" },
-    { username: "tl.lapangan2", password: "demo1234", name: "Elit Pelaksana", tier: "Team Leader", division: "Konstruksi", projects: ["DA-2601"], active: false, status: "pending", createdBy: "head.konstruksi", createdAt: "2026-12-03" }
+    { username: "admin157", password: "admin157", name: "Admin 157", tier: "CEO", division: "", projects: ["DA-LEIS-2608"], active: true, createdBy: "sistem", createdAt: "2026-12-01" },
+    { username: "head.konstruksi", password: "demo1234", name: "Head Kontraktor (contoh)", tier: "Head", division: "Konstruksi", projects: ["DA-LEIS-2608"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
+    { username: "head.desain", password: "demo1234", name: "Head Desain (contoh)", tier: "Head", division: "Desain", projects: ["DA-LEIS-2608"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
+    { username: "sm.leis", password: "demo1234", name: "Site Manager LEIS (contoh)", tier: "Team Leader", division: "Konstruksi", projects: ["DA-LEIS-2608"], active: true, createdBy: "head.konstruksi", createdAt: "2026-12-02" },
+    { username: "staf.finance", password: "demo1234", name: "Staf Keuangan (contoh)", tier: "Staff", division: "Finance", projects: ["DA-LEIS-2608"], active: true, createdBy: "admin157", createdAt: "2026-12-02" },
+    { username: "tl.lapangan2", password: "demo1234", name: "Pelaksana Lapangan (contoh)", tier: "Team Leader", division: "Konstruksi", projects: ["DA-LEIS-2608"], active: false, status: "pending", createdBy: "head.konstruksi", createdAt: "2026-12-03" }
   ];
   var DEFAULT_SESSION = { username: "admin157", name: "Admin 157", tier: "CEO", division: "", demo: true };
 
@@ -50,8 +48,14 @@
   }
   function remove(key) { try { window.localStorage.removeItem(key); } catch (e) { storageOk = false; } }
 
+  function normProjects(list) {
+    var out = [];
+    (list || []).forEach(function (c) { var n = /^DA-LEIS-2608$/.test(c) ? c : "DA-LEIS-2608"; if (out.indexOf(n) < 0) out.push(n); });
+    return out.length ? out : ["DA-LEIS-2608"];
+  }
   function getUsers() {
     var users = load(K.users, null);
+    if (users && users.length) users.forEach(function (u) { u.projects = normProjects(u.projects); });
     if (!users || !users.length) { users = SEED_USERS.slice(); save(K.users, users); }
     // admin157 selalu ada
     if (!users.some(function (u) { return u.username === "admin157"; })) { users.unshift(SEED_USERS[0]); save(K.users, users); }
@@ -178,7 +182,9 @@
     // Proyek aktif
     var sel = $("#project-select");
     if (sel) {
-      sel.value = load(K.project, "DA-2601");
+      var curP = load(K.project, "DA-LEIS-2608");
+      if (!PROJECTS.some(function (x) { return x.code === curP; })) { curP = PROJECTS[0].code; save(K.project, curP); }
+      sel.value = curP;
       sel.addEventListener("change", function () { save(K.project, sel.value); setActiveProject(sel.value); });
       setActiveProject(sel.value);
     }

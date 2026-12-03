@@ -17,6 +17,11 @@ form/brief.php        Penerima form brief (PHP, jalan di Hostinger)
 form/data/            Salinan brief (brief.csv) — terkunci dari publik
 404.html              Halaman tidak ditemukan
 portal/               Portal internal (mock, noindex)
+_build/               Skrip Python pembangun halaman (tidak perlu diunggah)
+portal/data/leis.js   Data proyek DA-LEIS-2608 hasil ekstrak BoQ Excel
+portal/assets/report.js  Template laporan seragam (kop + logo + tanda tangan) & Unduh PDF
+assets/data/portfolio.js Cerita portofolio yang tayang di situs publik (ekspor dari portal)
+docs/                 Konsep format laporan & keterhubungannya
 assets/css/site.css   Satu-satunya CSS situs publik (warna & font di bagian :root)
 assets/js/site.js     Menu mobile, filter proyek, tahun footer
 assets/img/           Gambar placeholder + gambar Open Graph
@@ -92,9 +97,21 @@ di semua file `.html`, `sitemap.xml`, `robots.txt`, dan `llms.txt`.
 
 ## Portal internal (prototipe)
 
+**Satu proyek:** portal kini fokus ke **DA-LEIS-2608 · Renovasi LEIS** (Sukabumi). RAB, AHSP, jadwal, Kurva S,
+kebutuhan tukang/material, daftar gambar, dan temuan CEK KESESUAIAN diambil dari `261130_BoQ - LEIS.xlsx`
+(total Rp575.963.422,87 → dibulatkan Rp575.960.000). Termin, data personel, dan realisasi masih contoh.
+Spesifikasi format laporan dan alur datanya: [`docs/konsep-format-laporan.md`](docs/konsep-format-laporan.md).
+
+**Unduh PDF:** setiap laporan punya tombol *Unduh PDF* → dialog cetak browser → pilih *Simpan sebagai PDF*.
+Format seragam: kop logo doing/architecture, blok PROYEK/LOKASI, tabel bergaris gaya Excel, tanda tangan.
+
+**Portofolio (D10 → situs publik):** Head dan CEO menulis cerita proyek bergaya Medium di D10. Di prototipe,
+situs publik di browser yang sama langsung menampilkannya. Untuk tayang sungguhan: *Ekspor untuk situs* →
+unggah `portfolio.js` ke `assets/data/` di Hostinger.
+
 - Alamat: `/portal/`
 - Akun CEO prototipe: **admin157 / admin157**
-- Akun contoh lain (kata sandi `demo1234`): `head.konstruksi`, `head.desain`, `sm.dolor` (Team Leader), `staf.finance`,
+- Akun contoh lain (kata sandi `demo1234`): `head.konstruksi`, `head.desain`, `sm.leis` (Team Leader), `staf.finance`,
   dan `tl.lapangan2` (contoh pengajuan Head yang menunggu persetujuan CEO).
 - CEO bisa membuat akun baru di **D11 Akses & akun**.
 

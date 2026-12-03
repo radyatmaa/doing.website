@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D4 Lapangan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Lapangan.">
+  <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/portal.css">
+  <script src="../../assets/portal.js" defer></script>
+  <script src="../../data/leis.js" defer></script>
+  <script src="../../assets/report.js" defer></script>
+  <script src="../../assets/laporan.js" defer></script>
+</head>
+<body data-deck="D4" data-base="../../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../../konstruksi/" data-deck="D4" aria-current="page"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <h1>Lapangan — isi laporan harian</h1>
+        <p>Form untuk ponsel. Hasil isian bisa ditampilkan sebagai Laporan Harian berformat dan diunduh PDF.</p>
+      </header>
+      <nav class="subnav" aria-label="Sub-halaman Lapangan — isi laporan harian"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/" aria-current="page">Lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/">Material</a></li><li><a href="../../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+      <div class="field-app lap-app">
+        <div class="sync" role="status"><span id="lh-sync">Draf di perangkat</span><button class="btn btn--sm" type="button" data-sync-toggle>Simulasi offline</button></div>
+        <a class="btn-giant" href="#form-harian">Isi laporan hari ini<small>Kamis, 3 Desember 2026 · hari ke-4 · LH-LEIS-004</small></a>
+        <h2>Pintasan</h2>
+        <div class="tiles"><a class="tile" href="../harian/"><strong>Laporan harian</strong><span>LH-LEIS-004 · Diajukan</span></a><a class="tile" href="../absensi/"><strong>Absensi tukang</strong><span>17 / 18 hadir</span></a><a class="tile" href="../material/"><strong>Permintaan material</strong><span>MR-001 Disetujui</span></a><a class="tile" href="../ncr/"><strong>Masalah &amp; RFI</strong><span>1 NCR terbuka</span></a><a class="tile" href="../inspeksi/"><strong>Checklist mutu</strong><span>LPI-001 Struktur praktis</span></a><a class="tile" href="../opname/"><strong>Opname</strong><span>W1–W2</span></a></div>
+
+        <section class="panel" id="form-harian" aria-labelledby="h-form">
+          <h2 id="h-form">Laporan harian</h2>
+          <p class="muted small" id="lh-info" role="status"></p>
+          <form class="form lap-form" id="lh-form" style="grid-template-columns:1fr" novalidate>
+            <div class="field"><label for="tgl">Tanggal</label><input id="tgl" name="tgl" type="date" min="2026-11-30" max="2027-03-07" value="2026-12-03"></div>
+            <fieldset class="field"><legend>Cuaca</legend>
+              <div class="lap-g3">
+                <label>Pagi<select name="cp" id="cp"><option selected>Cerah</option><option>Berawan</option><option>Hujan</option></select></label><label>Siang<select name="cs" id="cs"><option>Cerah</option><option selected>Berawan</option><option>Hujan</option></select></label><label>Sore<select name="cso" id="cso"><option>Cerah</option><option>Berawan</option><option selected>Hujan</option></select></label>
+              </div>
+            </fieldset>
+            <div class="lap-g3">
+              <div class="field"><label for="jm">Jam mulai</label><input id="jm" name="jm" type="time" value="08:00"></div>
+              <div class="field"><label for="js">Jam selesai</label><input id="js" name="js" type="time" value="16:00"></div>
+              <div class="field"><label for="je">Jam efektif</label><input id="je" name="je" type="text" inputmode="decimal" value="7"></div>
+            </div>
+            <fieldset class="field"><legend>Tenaga kerja hadir (orang)</legend><div id="lh-tenaga"></div></fieldset>
+            <fieldset class="field"><legend>Pekerjaan per kode WBS</legend>
+              <div id="lh-rows"></div>
+              <div class="lap-add"><label for="lh-add-sel">Tambah pekerjaan</label><select id="lh-add-sel"></select><button class="btn" type="button" id="lh-add">+ Tambah</button></div>
+            </fieldset>
+            <fieldset class="field"><legend>Material masuk</legend>
+              <div class="lap-g2"><label>No. MR / PO<input name="matmr" type="text" placeholder="MR-LEIS-001"></label><label>Material<input name="matnama" type="text" placeholder="Semen Portland"></label></div>
+              <div class="lap-g2"><label>Jumlah diterima<input name="matjml" type="text" inputmode="decimal"></label><label>Kondisi<select name="matkond"><option>Baik</option><option>Rusak</option><option>Kurang</option></select></label></div>
+            </fieldset>
+            <fieldset class="field"><legend>Alat dipakai</legend>
+              <label class="check"><input type="checkbox" name="alat" value="Concrete mixer" checked> Concrete mixer</label>
+              <label class="check"><input type="checkbox" name="alat" value="Scaffolding" checked> Scaffolding</label>
+              <label class="check"><input type="checkbox" name="alat" value="Vibrator beton"> Vibrator beton</label>
+              <label class="check"><input type="checkbox" name="alat" value="Pompa air"> Pompa air</label>
+            </fieldset>
+            <div class="field"><label for="kendala">Kendala / RFI</label><textarea id="kendala" name="kendala" placeholder="mis. hujan sore, bahan terlambat"></textarea></div>
+            <div class="field"><label for="tindakan">Tindakan / usulan</label><textarea id="tindakan" name="tindakan"></textarea></div>
+            <fieldset class="field" id="k3"><legend>K3</legend>
+              <div class="lap-g2"><label>Toolbox meeting<select name="toolbox"><option>Ya</option><option>Tidak</option></select></label><label>Insiden / nyaris celaka (jumlah)<input name="insiden" type="text" inputmode="numeric" value="0"></label></div>
+              <div class="lap-g2"><label>Ber-APD lengkap (org)<input name="apdh" type="text" inputmode="numeric"></label><label>Dari total (org)<input name="apdt" type="text" inputmode="numeric"></label></div>
+              <label>Uraian insiden<input name="insidenu" type="text"></label>
+            </fieldset>
+            <div class="field"><label for="foto">Foto progres</label><input id="foto" type="file" accept="image/*" capture="environment" multiple><span class="hint">Prototipe: berkas tidak disimpan; catat nomor foto pada tiap pekerjaan.</span></div>
+            <div class="lap-live" id="lh-live" role="status" aria-live="polite"></div>
+            <p class="form-msg" id="lh-msg" role="status" hidden></p>
+            <button class="btn btn--primary btn--block lap-big" type="submit">Simpan draf</button>
+            <button class="btn btn--block lap-big" type="button" id="lh-show">Simpan &amp; tampilkan sebagai laporan</button>
+            <button class="btn btn--sm" type="button" id="lh-clear">Hapus draf tanggal ini</button>
+          </form>
+          <p class="report__note">Progres bobot = volume terpasang ÷ volume RAB × bobot item. Draf hanya tersimpan di browser ini (localStorage <code>da_lh</code>), belum diajukan. Kumulatif s.d. kemarin memakai contoh LH-001…003.</p>
+        </section>
+      </div>
+      <div id="lh-pratinjau" class="lap-pratinjau" hidden></div>
+
+      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

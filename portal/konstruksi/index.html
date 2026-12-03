@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D4 Konstruksi — lapangan — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Konstruksi — lapangan.">
+  <title>D4 Pusat laporan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Pusat laporan.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/portal.css">
   <script src="../assets/portal.js" defer></script>
+  <script src="../data/leis.js" defer></script>
+  <script src="../assets/report.js" defer></script>
+  <script src="../assets/laporan.js" defer></script>
 </head>
 <body data-deck="D4" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -17,9 +20,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-2601" selected>DA-2601 · Rumah Lorem</option>
-        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
-        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
     </div>
     <span class="topbar__spacer"></span>
@@ -46,71 +47,26 @@
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">D4 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
-        <h1>Konstruksi — lapangan</h1>
-        <p>Untuk site manager di lapangan. Dirancang untuk ponsel.</p>
+        <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <h1>Konstruksi — pusat laporan</h1>
+        <p>Format laporan lapangan seragam untuk proyek DA-LEIS-2608 (Renovasi LEIS), siap cetak dan Unduh PDF.</p>
       </header>
-      <div class="field-app">
-        <div class="sync" role="status"><span>● Tersinkron · 08.42</span><button class="btn btn--sm" type="button" data-sync-toggle>Simulasi offline</button></div>
-        <a class="btn-giant" href="#form-harian">Isi laporan hari ini<small>Kamis, 3 Desember 2026 · belum diisi</small></a>
+      <nav class="subnav" aria-label="Sub-halaman Konstruksi — pusat laporan"><ul><li><a href="../konstruksi/" aria-current="page">Ringkasan</a></li><li><a href="../konstruksi/lapangan/">Lapangan</a></li><li><a href="../konstruksi/harian/">Harian</a></li><li><a href="../konstruksi/absensi/">Absensi</a></li><li><a href="../konstruksi/mingguan/">Mingguan</a></li><li><a href="../konstruksi/bulanan/">Bulanan</a></li><li><a href="../konstruksi/opname/">Opname</a></li><li><a href="../konstruksi/material/">Material</a></li><li><a href="../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../konstruksi/ncr/">NCR</a></li><li><a href="../konstruksi/perubahan/">Perubahan</a></li><li><a href="../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+      <p class="lap-today"><strong>Hari ini:</strong> Kamis, 3 Desember 2026 · hari ke-<span data-lap-stat="hari">4 dari 98</span> · minggu 1. Progres kumulatif contoh <span data-lap-stat="cum"></span> dari rencana proporsional <span data-lap-stat="plan"></span> (deviasi <span data-lap-stat="dev"></span>) <span class="badge badge--neutral">Contoh</span></p>
+      <p><a class="btn btn--primary btn--lg" href="lapangan/">Isi laporan hari ini</a></p>
+      <section class="panel" aria-labelledby="h-jenis"><h2 id="h-jenis">Jenis laporan</h2>
+        <div class="table-wrap"><table class="table"><caption>Semua laporan konstruksi proyek DA-LEIS-2608 (status terakhir contoh)</caption>
+          <thead><tr><th scope="col">Kode</th><th scope="col">Laporan</th><th scope="col">Dokumen terakhir</th><th scope="col">Frekuensi</th><th scope="col">Alur (membuat → memeriksa → menyetujui)</th><th scope="col">Status</th></tr></thead>
+          <tbody><tr><td class="ctr"><strong>LH</strong></td><td><a href="harian/">Laporan Harian</a></td><td class="ctr">LH-LEIS-004</td><td>Harian</td><td>Pelaksana → Site Mgr → HK</td><td class="ctr"><span class="badge badge--info">Diajukan</span></td></tr><tr><td class="ctr"><strong>ABS</strong></td><td><a href="absensi/">Absensi &amp; Upah Mingguan</a></td><td class="ctr">ABS-LEIS-01</td><td>Mingguan</td><td>Pelaksana → Site Mgr → HK (HF diketahui)</td><td class="ctr"><span class="badge badge--neutral">Draf</span></td></tr><tr><td class="ctr"><strong>LM</strong></td><td><a href="mingguan/">Laporan Mingguan</a></td><td class="ctr">LM-LEIS-01</td><td>Mingguan</td><td>Site Mgr → HK → CEO</td><td class="ctr"><span class="badge badge--neutral">Draf</span></td></tr><tr><td class="ctr"><strong>LB</strong></td><td><a href="bulanan/">Laporan Bulanan</a></td><td class="ctr">LB-LEIS-01</td><td>Per 4 minggu</td><td>Site Mgr → HK + HF → CEO</td><td class="ctr"><span class="badge badge--neutral">Belum ada</span></td></tr><tr><td class="ctr"><strong>OPN</strong></td><td><a href="opname/">Opname &amp; BAKP</a></td><td class="ctr">OPN-LEIS-01</td><td>2 mingguan / termin</td><td>Site Mgr → HK → CEO (+ klien)</td><td class="ctr"><span class="badge badge--neutral">Belum dibuat</span></td></tr><tr><td class="ctr"><strong>MR</strong></td><td><a href="material/">Permintaan Material</a></td><td class="ctr">MR-LEIS-001</td><td>Saat dibutuhkan</td><td>Pelaksana/Site Mgr → Site Mgr → HK</td><td class="ctr"><span class="badge badge--ok">Disetujui</span></td></tr><tr><td class="ctr"><strong>LPI</strong></td><td><a href="inspeksi/">Pengawasan / Inspeksi</a></td><td class="ctr">LPI-LEIS-001</td><td>Sesuai RPB</td><td>Site Mgr → HK</td><td class="ctr"><span class="badge badge--warn">Diperiksa</span></td></tr><tr><td class="ctr"><strong>NCR</strong></td><td><a href="ncr/">Ketidaksesuaian</a></td><td class="ctr">NCR-LEIS-001</td><td>Saat ada temuan</td><td>Siapa pun → HK (tutup)</td><td class="ctr"><span class="badge badge--bad">Terbuka</span></td></tr><tr><td class="ctr"><strong>CCO</strong></td><td><a href="perubahan/">Perubahan Pekerjaan</a></td><td class="ctr">CCO-LEIS-01</td><td>Saat dibutuhkan</td><td>Site Mgr/HD → HK + HF → CEO + klien</td><td class="ctr"><span class="badge badge--neutral">Belum ada</span></td></tr><tr><td class="ctr"><strong>BA</strong></td><td><a href="berita-acara/">Berita Acara</a></td><td class="ctr">BA-LEIS-MK-01</td><td>Per peristiwa</td><td>Site Mgr → HK → CEO + klien</td><td class="ctr"><span class="badge badge--ok">Disetujui</span></td></tr></tbody></table></div>
+        <p class="report__note">Status dokumen: Draf → Diajukan → Diperiksa → Disetujui. Penyetuju selalu satu tingkat atau lebih di atas pembuat.</p>
+      </section>
+      <section class="panel" aria-labelledby="h-alur"><h2 id="h-alur">Keterhubungan laporan</h2>
+        <ol class="lap-chain" aria-label="Alur data utama"><li>RAB (kode WBS)</li><li>Jadwal / Kurva S</li><li>LH harian</li><li>LM mingguan</li><li>LB bulanan</li></ol>
+        <ol class="lap-chain" aria-label="Alur penagihan"><li>LM</li><li>OPN + BAKP</li><li>Termin (Finance)</li></ol>
+        <p class="report__note">Kunci penghubung: kode WBS. LH menjumlah volume terpasang per item → LM menghitung bobot realisasi dan deviasi terhadap Kurva S → OPN memeriksa volume bersama → BAKP menjadi dasar penagihan termin. MR → Pengadaan (PO) → material masuk di LH; ABS → upah (HR/Finance); LPI → NCR → CCO → revisi RAB.</p>
+      </section>
 
-        <h2>Harian</h2>
-        <div class="tiles"><a class="tile" href="#form-harian"><strong>Laporan harian</strong><span>Belum diisi</span></a><a class="tile" href="#form-harian"><strong>Absensi tukang</strong><span>14 / 16 hadir</span></a><a class="tile" href="#form-harian"><strong>Material masuk</strong><span>2 penerimaan</span></a><a class="tile" href="#form-harian"><strong>Foto progres</strong><span>6 foto hari ini</span></a></div>
-        <h2>Mingguan</h2>
-        <div class="tiles"><a class="tile" href="#form-harian"><strong>Progres vs Kurva S</strong><span>58% / 62%</span></a><a class="tile" href="#form-harian"><strong>Opname</strong><span>Jumat</span></a><a class="tile" href="#form-harian"><strong>Rencana minggu depan</strong><span>Draf</span></a><a class="tile" href="#form-harian"><strong>Notulen rapat</strong><span>1 baru</span></a></div>
-        <h2>Saat dibutuhkan</h2>
-        <div class="tiles"><a class="tile" href="#form-harian"><strong>Permintaan material</strong><span>1 menunggu</span></a><a class="tile" href="#form-harian"><strong>Masalah &amp; RFI</strong><span>2 terbuka</span></a><a class="tile" href="#form-harian"><strong>Checklist mutu</strong><span>Cor balok lt. 2</span></a><a class="tile" href="#form-harian"><strong>K3 &amp; insiden</strong><span>0 insiden</span></a></div>
-
-        <section class="panel" id="form-harian" aria-labelledby="h-form">
-          <h2 id="h-form">Laporan harian</h2>
-          <form class="form" style="grid-template-columns:1fr" data-demo="Laporan tersimpan di perangkat. Akan disinkron saat online (prototipe).">
-            <div class="field"><label for="tgl">Tanggal</label><input id="tgl" type="date" value="2026-12-03"></div>
-            <fieldset class="field"><legend>Cuaca</legend>
-              <div class="radio-row">
-                <label><input type="radio" name="cuaca" value="cerah" checked><span>☀ Cerah</span></label>
-                <label><input type="radio" name="cuaca" value="berawan"><span>☁ Berawan</span></label>
-                <label><input type="radio" name="cuaca" value="hujan"><span>☂ Hujan</span></label>
-              </div>
-            </fieldset>
-            <div class="grid grid-2">
-              <div class="field"><label for="jam-mulai">Jam mulai</label><input id="jam-mulai" type="time" value="08:00"></div>
-              <div class="field"><label for="jam-selesai">Jam selesai</label><input id="jam-selesai" type="time" value="16:00"></div>
-            </div>
-            <div class="field"><label for="jam-efektif">Jam efektif</label><input id="jam-efektif" type="number" value="7" inputmode="decimal"><span class="hint">Dikurangi jeda hujan / istirahat.</span></div>
-            <div class="field"><label for="tk">Tenaga kerja hadir</label><input id="tk" type="number" value="14" inputmode="numeric"></div>
-            <fieldset class="field"><legend>Alat dipakai</legend>
-              <label class="check"><input type="checkbox" checked> Concrete mixer</label>
-              <label class="check"><input type="checkbox" checked> Scaffolding</label>
-              <label class="check"><input type="checkbox"> Vibrator beton</label>
-              <label class="check"><input type="checkbox"> Pompa air</label>
-            </fieldset>
-            <fieldset class="field"><legend>Pekerjaan per kode WBS</legend>
-              <div class="wbs-row">
-              <div class="field"><label for="wbs0">Kode WBS</label><input id="wbs0" value="C.03.02" inputmode="text"></div>
-              <div class="field"><label for="uraian0">Pekerjaan</label><input id="uraian0" value="Pembesian kolom lt. 2"></div>
-              <div class="field"><label for="vol0">Volume</label><input id="vol0" value="420" inputmode="decimal"></div>
-              <div class="field wbs-unit"><label for="sat0">Sat.</label><input id="sat0" value="kg"></div>
-            </div><div class="wbs-row">
-              <div class="field"><label for="wbs1">Kode WBS</label><input id="wbs1" value="C.03.05" inputmode="text"></div>
-              <div class="field"><label for="uraian1">Pekerjaan</label><input id="uraian1" value="Bekisting balok lt. 2"></div>
-              <div class="field"><label for="vol1">Volume</label><input id="vol1" value="36" inputmode="decimal"></div>
-              <div class="field wbs-unit"><label for="sat1">Sat.</label><input id="sat1" value="m²"></div>
-            </div><div class="wbs-row">
-              <div class="field"><label for="wbs2">Kode WBS</label><input id="wbs2" value="C.04.03" inputmode="text"></div>
-              <div class="field"><label for="uraian2">Pekerjaan</label><input id="uraian2" value="Dinding bata lt. 1"></div>
-              <div class="field"><label for="vol2">Volume</label><input id="vol2" value="28" inputmode="decimal"></div>
-              <div class="field wbs-unit"><label for="sat2">Sat.</label><input id="sat2" value="m²"></div>
-            </div>
-              <button class="btn btn--sm" type="button" style="margin-top:8px">+ Tambah baris</button>
-            </fieldset>
-            <div class="field"><label for="foto">Foto progres</label><input id="foto" type="file" accept="image/*" capture="environment" multiple><span class="hint">Foto otomatis diberi tanggal &amp; lokasi (nanti).</span></div>
-            <div class="field"><label for="catatan">Catatan / kendala</label><textarea id="catatan">Lorem ipsum dolor sit amet.</textarea></div>
-            <p class="form-msg" role="status" hidden></p>
-            <button class="btn btn--primary btn--block" type="submit" style="min-height:56px">Simpan laporan</button>
-          </form>
-        </section>
-      </div>
-      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
     </main>
   </div>
 </body>

@@ -9,6 +9,9 @@
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/portal.css">
   <script src="../assets/portal.js" defer></script>
+  <script src="../data/leis.js" defer></script>
+  <script src="../assets/report.js" defer></script>
+  <script src="../assets/perencanaan.js" defer></script>
 </head>
 <body data-deck="D3" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -17,9 +20,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-2601" selected>DA-2601 · Rumah Lorem</option>
-        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
-        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
     </div>
     <span class="topbar__spacer"></span>
@@ -46,45 +47,18 @@
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">D3 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Perencanaan proyek</h1>
-        <p>Lima kelompok berkas per proyek, lengkap dengan versi, status, dan riwayat.</p>
+        <p>Ringkasan dokumen perencanaan DA-LEIS-2608: status, pemilik, dan alur persetujuan.</p>
       </header>
-      <section class="panel" aria-labelledby="h-sc">
-        <div class="panel__head"><h2 id="h-sc">Kurva S — DA-2601 Rumah Lorem</h2><span><span class="badge badge--warn">Deviasi −4% · Terlambat</span></span></div>
-        <svg class="chart" viewBox="0 0 640 260" role="img" aria-labelledby="sc-title sc-desc">
-  <title id="sc-title">Kurva S rencana vs realisasi</title>
-  <desc id="sc-desc">Minggu ke-9: rencana 65 persen, realisasi 58 persen, deviasi -7 persen.</desc>
-  <line x1="40" x2="628" y1="228.0" y2="228.0" stroke="#e2dfd9"/><text x="34" y="232.0" font-size="10" text-anchor="end" fill="#5c5c5c">0%</text><line x1="40" x2="628" y1="175.0" y2="175.0" stroke="#e2dfd9"/><text x="34" y="179.0" font-size="10" text-anchor="end" fill="#5c5c5c">25%</text><line x1="40" x2="628" y1="122.0" y2="122.0" stroke="#e2dfd9"/><text x="34" y="126.0" font-size="10" text-anchor="end" fill="#5c5c5c">50%</text><line x1="40" x2="628" y1="69.0" y2="69.0" stroke="#e2dfd9"/><text x="34" y="73.0" font-size="10" text-anchor="end" fill="#5c5c5c">75%</text><line x1="40" x2="628" y1="16.0" y2="16.0" stroke="#e2dfd9"/><text x="34" y="20.0" font-size="10" text-anchor="end" fill="#5c5c5c">100%</text><text x="40.0" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M0</text><text x="157.6" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M3</text><text x="275.2" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M6</text><text x="392.8" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M9</text><text x="510.4" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M12</text><text x="628.0" y="248" font-size="10" text-anchor="middle" fill="#5c5c5c">M15</text>
-  <polyline points="40.0,228.0 79.2,223.8 118.4,217.4 157.6,208.9 196.8,196.2 236.0,179.2 275.2,158.0 314.4,134.7 353.6,111.4 392.8,90.2 432.0,71.1 471.2,54.2 510.4,39.3 549.6,28.7 588.8,20.2 628.0,16.0" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-dasharray="6 4"/>
-  <polyline points="40.0,228.0 79.2,225.9 118.4,219.5 157.6,211.0 196.8,200.4 236.0,185.6 275.2,166.5 314.4,145.3 353.6,119.9 392.8,105.0" fill="none" stroke="#1a1a1a" stroke-width="3"/>
-  <line x1="392.8" x2="392.8" y1="8" y2="228" stroke="#1a1a1a" stroke-dasharray="2 3"/>
-  <text x="396.8" y="18" font-size="11" fill="#1a1a1a">Hari ini</text>
-</svg>
-<p class="chart-legend"><span>Rencana</span><span class="actual">Realisasi</span></p>
-      </section>
-      <p class="muted small" style="margin:16px 0 0">Legenda status berkas: <span class="badge badge--neutral">WIP</span> <span class="badge badge--warn">Review</span> <span class="badge badge--ok">Published</span> <span class="badge badge--bad">Digantikan</span></p>
-<section class="panel" aria-labelledby="g0"><div class="panel__head"><h2 id="g0">1. Kontrak</h2><button class="btn btn--sm" type="button">Unggah versi</button></div><ul class="files"><li><div class="file-row"><span><strong>Kontrak induk DA-2601</strong></span><span class="file-ver muted">v2</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">14 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>14 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Adendum 01 — perubahan atap</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">02 Okt 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>02 Okt 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Adendum 02 — kanopi carport</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--warn">Review</span></span><span class="file-date muted small">29 Nov 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>29 Nov 2026 · Review oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li></ul></section><section class="panel" aria-labelledby="g1"><div class="panel__head"><h2 id="g1">2. Teknis (RKS, RKK, RMPK, gambar)</h2><button class="btn btn--sm" type="button">Unggah versi</button></div><ul class="files"><li><div class="file-row"><span><strong>RKS arsitektur &amp; struktur</strong></span><span class="file-ver muted">v3</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">10 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>10 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>RKK (K3 konstruksi)</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">12 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>12 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>RMPK (mutu)</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--neutral">WIP</span></span><span class="file-date muted small">01 Des 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>01 Des 2026 · WIP oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Gambar kerja arsitektur</strong></span><span class="file-ver muted">v4</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">20 Sep 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>20 Sep 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Gambar kerja arsitektur</strong></span><span class="file-ver muted">v3</span><span><span class="badge badge--bad">Digantikan</span></span><span class="file-date muted small">02 Sep 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>02 Sep 2026 · Digantikan oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li></ul></section><section class="panel" aria-labelledby="g2"><div class="panel__head"><h2 id="g2">3. Biaya (RAB, RAP, AHSP)</h2><button class="btn btn--sm" type="button">Unggah versi</button></div><ul class="files"><li><div class="file-row"><span><strong>RAB kontrak</strong></span><span class="file-ver muted">v2</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">14 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>14 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>RAB revisi (adendum 01)</strong></span><span class="file-ver muted">v3</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">02 Okt 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>02 Okt 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>RAP internal</strong></span><span class="file-ver muted">v2</span><span><span class="badge badge--warn">Review</span></span><span class="file-date muted small">25 Nov 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>25 Nov 2026 · Review oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Analisa AHSP proyek</strong></span><span class="file-ver muted">AHSP-2027.1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">14 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>14 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li></ul></section><section class="panel" aria-labelledby="g3"><div class="panel__head"><h2 id="g3">4. Jadwal (Kurva S, mingguan, harian)</h2><button class="btn btn--sm" type="button">Unggah versi</button></div><ul class="files"><li><div class="file-row"><span><strong>Kurva S baseline</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">15 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>15 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Jadwal mingguan M15–M18</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">28 Nov 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>28 Nov 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Jadwal harian minggu ini</strong></span><span class="file-ver muted">v2</span><span><span class="badge badge--neutral">WIP</span></span><span class="file-date muted small">02 Des 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>02 Des 2026 · WIP oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li></ul></section><section class="panel" aria-labelledby="g4"><div class="panel__head"><h2 id="g4">5. Laporan (awal, menengah, akhir, pengawasan berkala)</h2><button class="btn btn--sm" type="button">Unggah versi</button></div><ul class="files"><li><div class="file-row"><span><strong>Laporan awal</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--ok">Published</span></span><span class="file-date muted small">30 Agu 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>30 Agu 2026 · Published oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Laporan menengah</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--neutral">WIP</span></span><span class="file-date muted small">02 Des 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>02 Des 2026 · WIP oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Laporan pengawasan bulan November</strong></span><span class="file-ver muted">v1</span><span><span class="badge badge--warn">Review</span></span><span class="file-date muted small">01 Des 2026</span></div>
-              <details><summary>Riwayat</summary><ul><li>01 Des 2026 · Review oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li><li><div class="file-row"><span><strong>Laporan akhir</strong></span><span class="file-ver muted">—</span><span><span class="badge badge--neutral">WIP</span></span><span class="file-date muted small">—</span></div>
-              <details><summary>Riwayat</summary><ul><li>— · WIP oleh Head Desain</li><li>Diunggah oleh Team Leader Desain</li></ul></details></li></ul></section>
-      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Perencanaan proyek"><ul><li><a href="../perencanaan/" aria-current="page">Ringkasan</a></li><li><a href="../perencanaan/kontrak/">Kontrak</a></li><li><a href="../perencanaan/rab/">RAB</a></li><li><a href="../perencanaan/rap/">RAP</a></li><li><a href="../perencanaan/ahsp/">AHSP</a></li><li><a href="../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../perencanaan/dokumen/">Dokumen</a></li></ul></nav>
+      <section class="panel"><h2>Ringkasan proyek</h2>
+        <div data-render="idx-ringkas"></div></section>
+      <section class="panel"><h2>Status dokumen</h2>
+        <div data-render="idx-status"></div></section>
+      <section class="panel"><h2>Alur persetujuan</h2>
+        <div data-render="idx-alur"></div></section>
+      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
     </main>
   </div>
 </body>

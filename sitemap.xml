@@ -288,4 +288,20 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/why-we-photograph-the-site/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/"/>
   </url>
+  <url>
+    <loc>https://doingarchitecture.id/proyek/kabar/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/kabar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/stories/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/kabar/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/projects/stories/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/kabar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/stories/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/kabar/"/>
+  </url>
 </urlset>

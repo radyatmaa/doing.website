@@ -17,9 +17,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-2601" selected>DA-2601 · Rumah Lorem</option>
-        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
-        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
     </div>
     <span class="topbar__spacer"></span>
@@ -46,37 +44,42 @@
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">D10 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <p class="muted small">D10 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Jurnal &amp; situs</h1>
         <p>Kelola artikel jurnal, halaman proyek, dan pesan dari form situs.</p>
       </header>
+      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Jurnal &amp; situs</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li></ul></nav>
+      <section class="panel" aria-labelledby="h-pf">
+        <div class="panel__head"><h2 id="h-pf">Portofolio proyek</h2><a class="btn btn--primary" href="portofolio/">Buka editor portofolio</a></div>
+        <p class="muted">Tulis cerita proyek ala Medium (judul, gambar sampul, paragraf, heading, kutipan, gambar, daftar), lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.</p>
+      </section>
       <section class="panel" aria-labelledby="h-ed">
         <h2 id="h-ed">Editor jurnal</h2>
         <ol class="stepper" aria-label="Alur terbit"><li class="done">Draf</li><li aria-current="step">Review</li><li>Terbit</li></ol>
         <form class="form" data-demo="Draf tersimpan (prototipe).">
-          <div class="field field--full"><label for="j-judul">Judul</label><input id="j-judul" value="Lorem ipsum: lima hal sebelum membangun rumah"></div>
-          <div class="field field--full"><label for="j-isi">Isi</label><textarea id="j-isi" style="min-height:200px">Lorem ipsum dolor sit amet, consectetur adipiscing elit…</textarea></div>
+          <div class="field field--full"><label for="j-judul">Judul</label><input id="j-judul" value="Lima hal sebelum membangun rumah"></div>
+          <div class="field field--full"><label for="j-isi">Isi</label><textarea id="j-isi" style="min-height:200px">Sebelum membangun, pastikan lima hal ini sudah jelas: anggaran, legalitas lahan, kebutuhan ruang, jadwal, dan siapa yang bertanggung jawab…</textarea></div>
           <div class="field"><label for="j-img">Gambar utama</label><input id="j-img" type="file" accept="image/*"></div>
           <div class="field"><label for="j-kat">Kategori</label><select id="j-kat"><option>Panduan</option><option>Catatan lapangan</option><option>Riset</option></select></div>
           <div class="field"><label for="j-mt">Meta title</label><input id="j-mt" value="Lima hal sebelum membangun rumah — doing architecture"><span class="hint">52 / 60 karakter</span></div>
-          <div class="field"><label for="j-md">Meta description</label><input id="j-md" value="Lorem ipsum dolor sit amet, panduan singkat sebelum membangun."><span class="hint">63 / 155 karakter</span></div>
+          <div class="field"><label for="j-md">Meta description</label><input id="j-md" value="Panduan singkat lima hal yang perlu jelas sebelum membangun rumah."><span class="hint">63 / 155 karakter</span></div>
           <p class="form-msg" role="status" hidden></p>
           <div class="btn-row field--full"><button class="btn" type="submit">Simpan draf</button><button class="btn" type="button">Kirim ke review</button><button class="btn btn--primary" type="button">Terbitkan</button></div>
         </form>
       </section>
       <div class="grid grid-2">
         <section class="panel"><h2>Draf halaman proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Halaman proyek</th><th scope="col">Bahasa</th><th scope="col">Penulis</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Rumah Lorem</td><td>ID + EN</td><td>Head Desain</td><td><span class="badge badge--ok">Terbit</span></td></tr>
+<tr><td>Renovasi rumah di Sukabumi</td><td>ID + EN</td><td>Head Desain</td><td><span class="badge badge--ok">Terbit</span></td></tr>
 <tr><td>Komersial Dolor</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--warn">Review</span></td></tr>
 <tr><td>Rumah Sit Amet</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--neutral">Draf</span></td></tr>
 </tbody></table></div></section>
         <section class="panel"><h2>Inbox form kontak</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Masuk</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Luas</th><th scope="col">Budget</th><th scope="col">Tindak lanjut</th></tr></thead><tbody>
-<tr><td>02 Des 2026 14.10</td><td>Ibu Consectetur</td><td>Rumah baru</td><td>180 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--warn">Belum dihubungi</span></td></tr>
-<tr><td>30 Nov 2026 09.22</td><td>Bapak Elit</td><td>Renovasi</td><td>90 m²</td><td>Rp 500 juta – 1 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
-<tr><td>27 Nov 2026 19.45</td><td>Ibu Magna</td><td>Rumah baru</td><td>250 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
+<tr><td>02 Des 2026 14.10</td><td>Lead A (contoh)</td><td>Rumah baru</td><td>180 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--warn">Belum dihubungi</span></td></tr>
+<tr><td>30 Nov 2026 09.22</td><td>Lead B (contoh)</td><td>Renovasi</td><td>90 m²</td><td>Rp 500 juta – 1 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
+<tr><td>27 Nov 2026 19.45</td><td>Lead D (contoh)</td><td>Rumah baru</td><td>250 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
 </tbody></table></div></section>
       </div>
-      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
     </main>
   </div>
 </body>

@@ -326,3 +326,35 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
   .ba { grid-template-columns: 1fr 1fr; gap: var(--s1); }
   .ba .ba-label { top: var(--s1); left: var(--s1); font-size: 11px; }
 }
+
+/* =========================================================
+   Portofolio dari portal — cerita proyek (dirender assets/js/portfolio.js)
+   ========================================================= */
+.story { max-width: 700px; margin: 0 auto; padding: var(--s8) 0 var(--s10); }
+.story .breadcrumb { margin-bottom: var(--s4); }
+.story__title { font-size: clamp(36px, 6vw, 56px); line-height: 1.1; letter-spacing: -0.02em; margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.story__sub { font-size: clamp(20px, 2.6vw, 24px); line-height: 1.4; color: var(--ink-muted); margin-bottom: var(--s3); }
+.story__meta { font-size: 15px; color: var(--ink-muted); margin-bottom: var(--s5); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
+.story__preview { background: var(--ink); color: #fff; padding: var(--s1) var(--s2); font-size: 14px; border-radius: var(--radius); margin-bottom: var(--s3); }
+.story__cover { margin: 0 calc(-1 * var(--s8)) var(--s5); }
+.story__cover img { width: 100%; max-height: 560px; object-fit: cover; }
+.story__body { font-family: Georgia, "Times New Roman", serif; font-size: clamp(18px, 2.2vw, 21px); line-height: 1.75; }
+.story__body p { margin: 0 0 1.2em; overflow-wrap: anywhere; }
+.story__body h2 { font-family: var(--font-display); font-size: clamp(26px, 3.4vw, 32px); line-height: 1.2; margin: 1.8em 0 .6em; }
+.story__body blockquote.pullquote { margin: 1.8em 0; font-size: clamp(22px, 3vw, 28px); line-height: 1.4; font-style: italic; }
+.story__body ul { margin: 0 0 1.4em; padding-left: 1.3em; }
+.story__body li { margin-bottom: .4em; }
+.story__figure { margin: 2em calc(-1 * var(--s6)); }
+.story__figure img { width: 100%; }
+.story__figure figcaption { font-family: var(--font-body); text-align: center; padding: 0 var(--s6); }
+.story__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s2) var(--s3); margin: var(--s6) 0 var(--s5); padding: var(--s3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.story__facts dt { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-muted); }
+.story__facts dd { margin: 4px 0 0; font-weight: 600; }
+.story__cta { padding: var(--s4); background: var(--surface); border-radius: var(--radius); margin-bottom: var(--s4); }
+.story__cta h2 { font-size: 26px; }
+.story__cta p { color: var(--ink-muted); }
+@media (max-width: 860px) {
+  .story { padding: var(--s5) 0 var(--s8); }
+  .story__cover, .story__figure { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
+  .story__figure figcaption { padding: 0 var(--gutter); }
+}
