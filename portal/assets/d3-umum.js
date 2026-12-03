@@ -145,17 +145,86 @@
       { label: "Termin V — Retensi", pct: 5, syarat: "Akhir masa pemeliharaan dan BAST-2", progress: 0 }
     ];
   }
+  /* Kerangka pasal pokok format surat perjanjian (baku Indonesia).
+     Isi per pasal: satu baris = satu ayat; baris "a. …" = huruf di bawah ayat sebelumnya.
+     Penanda {…} diganti otomatis dengan isian kontrak saat dicetak (lihat PASAL_VARS). */
   function pasalStd() {
+    var P = function (pokok, isi) { return { pokok: pokok, isi: isi.join("\n") }; };
     return [
-      { pasal: "Pasal 1", pokok: "Lingkup pekerjaan", isi: "Penyedia melaksanakan pekerjaan sesuai gambar kerja, RAB, RKS, dan jadwal yang disetujui pemberi tugas." },
-      { pasal: "Pasal 2", pokok: "Nilai kontrak", isi: "Nilai kontrak bersifat tetap (lump sum) kecuali ada perubahan pekerjaan yang disetujui tertulis (CCO/adendum)." },
-      { pasal: "Pasal 3", pokok: "Pembayaran", isi: "Pembayaran dilakukan bertahap menurut tabel termin; tiap termin ditagih setelah syarat progres/dokumen dasar terpenuhi." },
-      { pasal: "Pasal 4", pokok: "Jangka waktu", isi: "Pekerjaan dimulai pada tanggal mulai dan selesai dalam durasi yang tercantum; perpanjangan hanya lewat adendum." },
-      { pasal: "Pasal 5", pokok: "Denda keterlambatan", isi: "Keterlambatan yang disebabkan penyedia dikenai denda per hari sesuai persentase pada kontrak, dengan batas maksimum." },
-      { pasal: "Pasal 6", pokok: "Perubahan pekerjaan", isi: "Penambahan/pengurangan pekerjaan dicatat dalam CCO dan berlaku setelah disetujui kedua pihak." },
-      { pasal: "Pasal 7", pokok: "Serah terima & pemeliharaan", isi: "Serah terima pertama (BAST-1) setelah pekerjaan selesai; masa pemeliharaan berlaku sesuai hari yang tercantum, retensi dibayar setelah BAST-2." },
-      { pasal: "Pasal 8", pokok: "Penyelesaian perselisihan", isi: "Perselisihan diselesaikan secara musyawarah; bila tidak tercapai, melalui jalur hukum yang disepakati." }
-    ];
+      P("Lingkup Pekerjaan", [
+        "PIHAK PERTAMA memberikan tugas kepada PIHAK KEDUA, dan PIHAK KEDUA menerima tugas tersebut, untuk melaksanakan pekerjaan {proyek} yang berlokasi di {lokasi}.",
+        "Lingkup pekerjaan meliputi {lingkup} sesuai dengan gambar kerja, Rencana Anggaran Biaya (RAB), Rencana Kerja dan Syarat-syarat (RKS), serta jadwal pelaksanaan yang merupakan bagian tidak terpisahkan dari Perjanjian ini."]),
+      P("Dokumen Kontrak", [
+        "Dokumen-dokumen berikut merupakan satu kesatuan dan bagian yang tidak terpisahkan dari Perjanjian ini:",
+        "a. Surat Perjanjian ini beserta adendumnya;", "b. Rencana Kerja dan Syarat-syarat (RKS);", "c. gambar kerja;", "d. Rencana Anggaran Biaya (RAB); dan", "e. jadwal pelaksanaan (Kurva S).",
+        "Apabila terdapat pertentangan di antara dokumen-dokumen tersebut, yang berlaku adalah dokumen dengan urutan lebih tinggi sebagaimana dimaksud pada ayat (1)."]),
+      P("Nilai Kontrak", [
+        "Nilai kontrak adalah sebesar {nilai} ({terbilang}), sudah termasuk biaya umum dan keuntungan PIHAK KEDUA.",
+        "Nilai kontrak bersifat harga tetap (lump sum) dan tidak dapat diubah, kecuali terdapat perubahan pekerjaan yang disetujui secara tertulis oleh PARA PIHAK sebagaimana diatur dalam Pasal 7."]),
+      P("Cara Pembayaran", [
+        "Pembayaran dilakukan secara bertahap sesuai tabel termin pembayaran yang tercantum dalam Perjanjian ini.",
+        "Setiap termin ditagihkan oleh PIHAK KEDUA setelah syarat progres dan dokumen pendukung terpenuhi, dan dibayar oleh PIHAK PERTAMA paling lambat 14 (empat belas) hari kalender sejak tagihan diterima secara lengkap.",
+        "Retensi sebesar {retensi} dari nilai kontrak ditahan oleh PIHAK PERTAMA dan dibayarkan setelah masa pemeliharaan berakhir."]),
+      P("Jangka Waktu Pelaksanaan", [
+        "Jangka waktu pelaksanaan pekerjaan adalah {durasi}, terhitung sejak tanggal {mulai} sampai dengan tanggal {selesai}.",
+        "Perpanjangan jangka waktu hanya dapat diberikan atas persetujuan tertulis PIHAK PERTAMA dan dituangkan dalam adendum."]),
+      P("Denda Keterlambatan", [
+        "Apabila PIHAK KEDUA terlambat menyelesaikan pekerjaan karena kelalaiannya, PIHAK KEDUA dikenakan denda sebesar {denda} dari nilai kontrak untuk setiap hari keterlambatan.",
+        "Jumlah denda keterlambatan paling banyak {dendaMaks} dari nilai kontrak."]),
+      P("Perubahan Pekerjaan", [
+        "Penambahan dan/atau pengurangan pekerjaan dicatat dalam Perintah Perubahan Pekerjaan (Contract Change Order/CCO) dan berlaku setelah disetujui secara tertulis oleh PARA PIHAK.",
+        "Perubahan yang memengaruhi nilai kontrak dan/atau jangka waktu pelaksanaan dituangkan dalam adendum Perjanjian ini."]),
+      P("Serah Terima dan Masa Pemeliharaan", [
+        "Setelah pekerjaan selesai 100% (seratus persen), PARA PIHAK menandatangani Berita Acara Serah Terima Pertama (BAST-1).",
+        "Masa pemeliharaan berlaku selama {pemeliharaan} sejak BAST-1; selama masa tersebut PIHAK KEDUA wajib memperbaiki cacat pekerjaan atas biayanya sendiri.",
+        "Setelah masa pemeliharaan berakhir dan seluruh perbaikan selesai, PARA PIHAK menandatangani Berita Acara Serah Terima Kedua (BAST-2)."]),
+      P("Keadaan Kahar", [
+        "Keadaan kahar adalah keadaan di luar kehendak PARA PIHAK yang tidak dapat diperkirakan sebelumnya, antara lain bencana alam, kebakaran, perang, huru-hara, dan kebijakan pemerintah yang secara langsung memengaruhi pelaksanaan pekerjaan.",
+        "Pihak yang mengalami keadaan kahar wajib memberitahukannya secara tertulis kepada pihak lainnya paling lambat 7 (tujuh) hari kalender sejak keadaan kahar terjadi."]),
+      P("Penyelesaian Perselisihan", [
+        "Perselisihan yang timbul dari Perjanjian ini diselesaikan secara musyawarah untuk mencapai mufakat.",
+        "Apabila musyawarah tidak mencapai mufakat dalam waktu 30 (tiga puluh) hari kalender, PARA PIHAK sepakat menyelesaikannya melalui Kepaniteraan Pengadilan Negeri {domisili}."]),
+      P("Penutup", [
+        "Perjanjian ini dibuat dalam rangkap 2 (dua), masing-masing bermeterai cukup dan mempunyai kekuatan hukum yang sama, serta berlaku sejak ditandatangani oleh PARA PIHAK."])
+    ].map(function (r, i) { r.pasal = "Pasal " + (i + 1); return r; });
+  }
+  var PASAL_VARS = "{proyek} {lokasi} {lingkup} {nilai} {terbilang} {retensi} {durasi} {mulai} {selesai} {denda} {dendaMaks} {pemeliharaan} {pihak1} {pihak2} {domisili}";
+  function pasalVars(x, p) {
+    var DIG = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan"];
+    var kata = function (v) {   // 0,1 → "nol koma satu"; 14 → "empat belas"
+      var str = String(+v), parts = str.split(".");
+      var w = F.terbilang(+parts[0]).replace(/ rupiah$/i, "").trim().toLowerCase();
+      if (parts[1]) w += " koma " + parts[1].split("").map(function (d) { return DIG[+d]; }).join(" ");
+      return w;
+    };
+    var e = endDate(x), pct = function (v) { return v != null && v !== "" ? String(+v).replace(".", ",") + "% (" + kata(v) + " persen)" : "…"; };
+    return { proyek: p.name || "…", lokasi: p.location || "…", lingkup: (p.work || p.scope || "…").toLowerCase(), nilai: x.nilai ? F.rp(x.nilai) : "…",
+      terbilang: x.nilai ? F.terbilang(x.nilai).toLowerCase() : "…", retensi: pct(x.retensiPct), denda: pct(x.dendaPct), dendaMaks: pct(x.dendaMaksPct),
+      durasi: x.durasiMinggu ? x.durasiMinggu + " (" + kata(x.durasiMinggu) + ") minggu" : "…",
+      mulai: x.mulai ? F.date(x.mulai) : "…", selesai: e ? F.date(e) : "…",
+      pemeliharaan: x.pemeliharaanHari ? x.pemeliharaanHari + " (" + kata(x.pemeliharaanHari) + ") hari kalender" : "…",
+      pihak1: x.pihak1 || "PIHAK PERTAMA", pihak2: x.pihak2 || "PIHAK KEDUA", domisili: x.domisili || "…" };
+  }
+  /* isi pasal → HTML format perjanjian: ayat (1), (2) … dengan huruf a., b. bertakuk gantung */
+  function pasalHtml(rows, x, p) {
+    var V = pasalVars(x, p);
+    var fill = function (t) { return esc(String(t || "").replace(/\{(\w+)\}/g, function (m, k) { return V[k] != null ? V[k] : m; })).replace(/\b(PIHAK PERTAMA|PIHAK KEDUA|PARA PIHAK)\b/g, "<strong>$1</strong>"); };
+    var h = '<div class="legal">';
+    rows.forEach(function (r, i) {
+      var ayat = [];
+      String(r.isi || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {
+        var hm = l.match(/^([a-z])[.)]\s+(.*)$/);
+        if (hm && ayat.length) { ayat[ayat.length - 1].huruf.push(hm[2]); return; }
+        ayat.push({ t: l.replace(/^\(?\d+\)?[.)]?\s+/, ""), huruf: [] });
+      });
+      var no = /^pasal\s+\d+/i.test(r.pasal || "") ? r.pasal.replace(/^pasal/i, "Pasal") : "Pasal " + (i + 1);
+      h += '<section class="legal__pasal"><h4 class="legal__no">' + esc(no) + '</h4><h5 class="legal__judul">' + esc(r.pokok || "") + "</h5>";
+      var huruf = function (list) { return list.length ? '<ol class="legal__huruf">' + list.map(function (t, k) { return '<li><span class="legal__n">' + String.fromCharCode(97 + k) + '.</span><span>' + fill(t) + "</span></li>"; }).join("") + "</ol>" : ""; };
+      if (ayat.length === 1) h += '<div class="legal__tunggal"><p>' + fill(ayat[0].t) + "</p>" + huruf(ayat[0].huruf) + "</div>";
+      else h += '<ol class="legal__ayat">' + ayat.map(function (a, k) { return '<li><span class="legal__n">(' + (k + 1) + ')</span><div><p>' + fill(a.t) + "</p>" + huruf(a.huruf) + "</div></li>"; }).join("") + "</ol>";
+      h += "</section>";
+    });
+    return h + "</div>";
   }
   function endDate(d) { return d.mulai && d.durasiMinggu ? addDays(d.mulai, d.durasiMinggu * 7 - 1) : ""; }
 
@@ -176,6 +245,7 @@
       { key: "tanggal", label: "Tanggal kontrak", type: "date", default: function () { return S.today(); } },
       { key: "pihak1", label: "Pihak pertama (pemberi tugas)", type: "text", required: true, default: function (c) { return c.project.client || ""; } },
       { key: "pihak2", label: "Pihak kedua (penyedia)", type: "text", required: true, default: function () { return "doing architecture"; } },
+      { key: "domisili", label: "Domisili hukum (Pengadilan Negeri)", type: "text", default: function () { return "Jakarta Selatan"; }, help: "Dipakai di pasal penyelesaian perselisihan." },
       { key: "asumsi", label: "Isian masih asumsi (belum dikonfirmasi Finance)", type: "checkbox", help: "Bila dicentang, laporan memuat catatan bahwa angka/termin masih asumsi." },
       { type: "section", label: "Nilai & waktu" },
       { key: "nilai", label: "Nilai kontrak", type: "money", required: true, default: function (c) { var t = roundThousand(C.rabTotal()); return t || c.project.value || ""; }, help: "Bawaan: total RAB dibulatkan ke ribuan. Boleh diubah sesuai kesepakatan." },
@@ -204,12 +274,13 @@
           } }
         ] },
       { type: "section", label: "Pasal pokok" },
-      { key: "pasal", label: "Pasal", type: "table", addLabel: "Tambah pasal", seedLabel: "Isi kerangka pasal standar", seed: pasalStd,
+      { key: "pasal", label: "Pasal", type: "table", addLabel: "Tambah pasal", seedLabel: "Isi kerangka pasal baku", seed: pasalStd,
+        help: "Format surat perjanjian: satu baris = satu ayat (dinomori otomatis (1), (2), …); baris diawali \"a.\", \"b.\" = rincian huruf di bawah ayat sebelumnya. Penanda diisi otomatis saat dicetak: " + PASAL_VARS + ". Lihat hasilnya di Pratinjau.",
         newRow: function (d, c, rows) { return { pasal: "Pasal " + (rows.length + 1), pokok: "", isi: "" }; },
         columns: [
-          { key: "pasal", label: "Pasal", type: "text", width: "12%" },
-          { key: "pokok", label: "Pokok", type: "text", width: "22%" },
-          { key: "isi", label: "Isi ringkas", type: "textarea" }
+          { key: "pasal", label: "Pasal", type: "text", width: "11%" },
+          { key: "pokok", label: "Judul pasal", type: "text", width: "22%" },
+          { key: "isi", label: "Isi (satu baris = satu ayat)", type: "textarea" }
         ] },
       { type: "section", label: "Berkas" },
       { key: "file", label: "File kontrak bertanda tangan", type: "files", accept: ".pdf,image/*", help: "Unggah pindaian kontrak yang sudah ditandatangani (PDF/gambar)." }
@@ -249,9 +320,10 @@
       h += '</tbody><tfoot><tr><td colspan="3">JUMLAH</td><td class="num">' + F.num(C.sum(t, "pct"), 2) + '%</td><td class="num">' + F.num(C.sum(t, "nilai"), 0) + "</td><td></td><td></td></tr></tfoot></table></div>";
       var ps = x.pasal || [];
       if (ps.length) {
-        h += '<h3>C. Pasal pokok</h3><div class="rtable-wrap"><table class="rtable"><thead><tr><th>No</th><th>Pasal</th><th>Pokok</th><th>Isi ringkas</th></tr><tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th><th>[4]</th></tr></thead><tbody>';
-        ps.forEach(function (r, i) { h += '<tr><td class="ctr">' + (i + 1) + '</td><td class="ctr">' + esc(r.pasal) + "</td><td>" + esc(r.pokok) + "</td><td>" + esc(r.isi) + "</td></tr>"; });
-        h += "</tbody></table></div>";
+        h += "<h3>C. Pasal-pasal pokok perjanjian</h3>" +
+          '<p class="legal__pembuka">Yang bertanda tangan di bawah ini, <strong>' + esc(x.pihak1 || "…") + '</strong>, selanjutnya disebut <strong>PIHAK PERTAMA</strong>, dan <strong>' + esc(x.pihak2 || "…") +
+          '</strong>, selanjutnya disebut <strong>PIHAK KEDUA</strong>, secara bersama-sama disebut <strong>PARA PIHAK</strong>, sepakat mengikatkan diri dalam Perjanjian ini dengan ketentuan sebagai berikut:</p>' +
+          pasalHtml(ps, x, p);
       }
       if ((x.file || []).length) h += '<p class="report__note"><strong>Berkas kontrak bertanda tangan:</strong> ' + x.file.map(function (m) { return esc(m.name); }).join(", ") + "</p>";
       return h;
@@ -261,7 +333,7 @@
       return [{ author: "head.konstruksi", status: "draf", data: {
         nomor: "001/DA-LEIS/XI/2026", tanggal: "2026-11-27", pihak1: c.project.client || "Klien LEIS", pihak2: "doing architecture", asumsi: true,
         nilai: c.project.value || 575960000, mulai: c.project.start, durasiMinggu: c.project.weeks || 14, pemeliharaanHari: 90, retensiPct: 5, dendaPct: 0.1, dendaMaksPct: 5,
-        termin: terminStd(), pasal: pasalStd(), file: [] } }];
+        domisili: "Jakarta Selatan", termin: terminStd(), pasal: pasalStd(), file: [] } }];
     }
   });
 
@@ -586,7 +658,7 @@
   /* ---------- Ringkasan ---------- */
   var FORMAT = [
     ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"],
-    ["DHSP", "Daftar Harga Satuan Pokok", "perencanaan/dhsp/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
+    ["DHSP", "Daftar Harga Satuan Pekerjaan", "perencanaan/dhsp/"], ["HARGA", "Bahan, Jasa & Sewa (harga dasar)", "perencanaan/harga/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
     ["RPB", "Rencana Pengawasan Berkala", "perencanaan/pengawasan/"], ["LPB", "Laporan Pengawasan Berkala", "perencanaan/pengawasan/"]
   ];
   function ensureSeeds(types) {   // contoh awal hanya dibuat saat halaman berformat dibuka; di ringkasan kita picu agar status langsung terisi

@@ -39,6 +39,9 @@
       fld("code", "Kode proyek", '<input id="pj-code" name="code" value="' + esc(p.code || "") + '"' + (isNew ? "" : " disabled") + ' placeholder="otomatis: DA-KODE-TTNN">', false, "Format DA-{kode}-{tahun 2 digit}{urutan}. Kosongkan untuk otomatis.") +
       fld("client", "Klien / pemberi tugas", '<input id="pj-client" name="client" value="' + esc(p.client || "") + '">') +
       fld("location", "Lokasi", '<input id="pj-location" name="location" value="' + esc(p.location || "") + '" placeholder="Kota, Provinsi">') +
+      fld("lat", "Latitude", '<input id="pj-lat" name="lat" type="number" step="any" min="-90" max="90" value="' + esc(p.lat == null ? "" : p.lat) + '" placeholder="mis. -6.9277">', false, "Untuk jam dan cuaca di bilah atas.") +
+      fld("lon", "Longitude", '<input id="pj-lon" name="lon" type="number" step="any" min="-180" max="180" value="' + esc(p.lon == null ? "" : p.lon) + '" placeholder="mis. 106.93">') +
+      '<div class="fx-field fx-full"><button class="btn btn--sm" type="button" id="pj-geo">Cari dari nama lokasi</button> <span class="muted small" id="pj-geo-msg" role="status"></span><ul class="pj-geo-list" id="pj-geo-list" style="list-style:none;margin:6px 0 0;padding:0"></ul></div>' +
       fld("type", "Tipe", '<select id="pj-type" name="type">' + opt(S.TYPES, p.type) + "</select>") +
       fld("scope", "Lingkup layanan", '<select id="pj-scope" name="scope">' + opt(S.SCOPES, p.scope) + "</select>") +
       fld("work", "Lingkup pekerjaan", '<input id="pj-work" name="work" value="' + esc(p.work || "") + '" placeholder="mis. Struktur, Arsitektur, MEP, Interior">') +
@@ -53,9 +56,35 @@
     var sh = $("#pj-short"), cd = $("#pj-code"), st = $("#pj-start");
     function sug() { if (isNew && !cd.dataset.touched) cd.placeholder = S.projects.suggestCode(sh.value || "KODE", st.value); }
     if (isNew) { sh.addEventListener("input", sug); st.addEventListener("input", sug); cd.addEventListener("input", function () { cd.dataset.touched = "1"; }); sug(); }
+    $("#pj-geo").addEventListener("click", function () {
+      var gm = $("#pj-geo-msg"), gl = $("#pj-geo-list"), nm = $("#pj-location").value.trim();
+      gl.innerHTML = "";
+      if (!nm) { gm.textContent = "Isi kolom Lokasi dulu."; return; }
+      gm.textContent = "Mencari…";
+      var q = nm.split(",")[0].trim();
+      fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q) + "&count=5&language=id&countryCode=ID")
+        .then(function (r) { if (!r.ok) throw new Error("x"); return r.json(); })
+        .then(function (j) {
+          var rs = j.results || [];
+          if (!rs.length) { gm.textContent = "Lokasi tidak ditemukan. Isi koordinat manual."; return; }
+          gm.textContent = "Pilih salah satu hasil:";
+          rs.forEach(function (r) {
+            var li = document.createElement("li"), b = document.createElement("button");
+            b.type = "button"; b.className = "btn btn--sm"; b.style.margin = "0 0 4px";
+            b.textContent = [r.name, r.admin2, r.admin1].filter(Boolean).join(", ") + " (" + (+r.latitude).toFixed(4) + ", " + (+r.longitude).toFixed(4) + ")";
+            b.addEventListener("click", function () {
+              $("#pj-lat").value = r.latitude; $("#pj-lon").value = r.longitude;
+              gl.innerHTML = ""; gm.textContent = "Koordinat terisi: " + r.name + ".";
+            });
+            li.appendChild(b); gl.appendChild(li);
+          });
+        })
+        .catch(function () { gm.textContent = "Pencarian gagal (offline?). Isi koordinat manual."; });
+    });
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var d = {}; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && !el.disabled) d[el.name] = el.type === "number" ? (el.value === "" ? "" : +el.value) : el.value.trim(); });
+      ["lat", "lon"].forEach(function (k) { if (d[k] === "" || d[k] == null || !isFinite(d[k])) delete d[k]; });
       var msg = $("#pj-msg");
       try {
         if (!d.name || (isNew && !d.short) || !d.start || !d.weeks) throw new Error("Lengkapi nama, kode singkat, tanggal mulai, dan durasi.");

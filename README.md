@@ -19,6 +19,9 @@ form/data/            Salinan brief (brief.csv) — terkunci dari publik
 portal/               Portal internal (mock, noindex)
 _build/               Skrip Python pembangun halaman (tidak perlu diunggah)
 portal/data/leis.js   Data proyek DA-LEIS-2608 hasil ekstrak BoQ Excel
+portal/data/lib.js    Pustaka global: harga Bahan/Jasa/Sewa + AHSP PUPR (dari BoQ Excel)
+portal/assets/ui.js      Dialog bergaya, notifikasi (lonceng), urungkan/ulangi (Cmd/Ctrl+Z), tanda tangan & E-Sign
+portal/assets/topbar.js  Jam, tanggal, dan cuaca lokasi proyek di bilah atas (Open-Meteo)
 portal/assets/store.js   Inti data portal: proyek, dokumen + alur persetujuan, file/foto (IndexedDB), kompres foto, logo
 portal/assets/forms.js   Mesin formulir: satu skema → daftar, editor sederhana (draf otomatis), pratinjau A4, PDF
 portal/assets/report.js  Template laporan seragam (kop + logo + tanda tangan) & Unduh PDF
@@ -107,6 +110,12 @@ di semua file `.html`, `sitemap.xml`, `robots.txt`, dan `llms.txt`.
   `assets/css/site.css` **dan** `portal/assets/portal.css`. Badge status di portal tetap hijau/kuning/merah + teks.
 
 ## Portal internal (prototipe)
+
+**Fitur bilah atas:** urungkan/ulangi (Cmd/Ctrl+Z, Cmd+Shift+Z / Ctrl+Y), lonceng notifikasi (permintaan tanda tangan
+dikirim ke atasan yang berwenang), profil & tanda tangan (klik nama), jam berjalan + jam analog + cuaca lokasi proyek.
+Cuaca dan pencarian koordinat memakai Open-Meteo (tanpa kunci API) — satu-satunya permintaan ke luar, hanya di portal.
+**AHSP:** tiga set — PUPR (dipakai RAB), RAP V1 doing (dipakai RAP), dan Analisa sendiri (khusus proyek), semuanya
+memakai satu tabel harga **Bahan, Jasa & Sewa**.
 
 **Satu proyek:** portal kini fokus ke **DA-LEIS-2608 · Renovasi LEIS** (Sukabumi). RAB, AHSP, jadwal, Kurva S,
 kebutuhan tukang/material, daftar gambar, dan temuan CEK KESESUAIAN diambil dari `261130_BoQ - LEIS.xlsx`

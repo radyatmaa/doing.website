@@ -71,7 +71,7 @@
   /* ---------------- proyek ---------------- */
   var SEED_PROJECTS = [{
     code: "DA-LEIS-2608", short: "LEIS", name: "Renovasi LEIS", client: "Klien LEIS",
-    location: "Sukabumi, Jawa Barat", type: "Renovasi", scope: "Design & Build",
+    location: "Sukabumi, Jawa Barat", lat: -6.9277, lon: 106.93, type: "Renovasi", scope: "Design & Build",
     work: "Struktur, Arsitektur, MEP, Interior", area: 398.15, start: "2026-11-30", weeks: 14,
     value: 575960000, stage: "Konstruksi", status: "aktif", dataFile: "data/leis.js",
     createdBy: "sistem", createdAt: "2026-11-29"
@@ -83,6 +83,8 @@
   function projList() {
     var l = load("da_projects", null);
     if (!l || !l.length) { l = clone(SEED_PROJECTS); save("da_projects", l); }
+    // lengkapi koordinat proyek contoh di browser lama (untuk cuaca di bilah atas)
+    l.forEach(function (p) { var sd = SEED_PROJECTS.filter(function (x) { return x.code === p.code; })[0]; if (sd && p.lat == null && sd.lat != null) { p.lat = sd.lat; p.lon = sd.lon; } });
     return l;
   }
   function projGet(code) { return projList().filter(function (p) { return p.code === code; })[0] || null; }
@@ -143,7 +145,11 @@
   }
   function ready() {
     var p = projGet(currentCode());
-    if (!p || !p.dataFile) return Promise.resolve();
+    if (!loaded.lib) loaded.lib = window.DA_LIB ? Promise.resolve(true) : loadScript(base() + "data/lib.js");
+    if (!p || !p.dataFile) return loaded.lib;
+    return loaded.lib.then(function () { return readyProj(p); });
+  }
+  function readyProj(p) {
     if (window.DA_DATA && window.DA_DATA.project && window.DA_DATA.project.code === p.code) return Promise.resolve();
     if (!loaded[p.dataFile]) loaded[p.dataFile] = loadScript(base() + p.dataFile);
     return loaded[p.dataFile];
@@ -162,7 +168,49 @@
     return out;
   }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  /* ---------------- pustaka global: harga dasar (Bahan/Jasa/Sewa) + AHSP PUPR / DOING ----------------
+     Basis = data/lib.js (window.DA_LIB); suntingan web → localStorage "da_lib:<nama>".
+     AHSP "PROYEK" (analisa sendiri) = data proyek "ahspProyek" (per proyek).
+     Kompatibel: data("dhsp") = harga dasar {basis, upah(=jasa), bahan, sewa}; data("ahsp") = AHSP PUPR. */
+  var AHSP_SETS = { PUPR: "AHSP PUPR", DOING: "AHSP RAP V1 (doing architecture)", PROYEK: "AHSP analisa sendiri (proyek)" };
+  function libBase(name) {
+    var L = window.DA_LIB || {};
+    if (name === "harga") return clone(L.harga) || { basis: "", bahan: [], jasa: [], sewa: [] };
+    if (name === "ahsp:PUPR") return clone((L.ahspPupr || {}).items) || {};
+    if (name === "ahsp:DOING") {   // V1 = salinan PUPR tanpa overhead/keuntungan (biaya pelaksanaan) sampai disunting
+      var a = lib("ahsp:PUPR");
+      Object.keys(a).forEach(function (k) { var x = a[k]; x.ohPct = 0; x.ohAmount = 0; x.total = x.subtotal; });
+      return a;
+    }
+    return null;
+  }
+  function lib(name) { var o = load("da_lib:" + name, undefined); return o !== undefined ? o : libBase(name); }
+  function setLib(name, val) {
+    var prev = load("da_lib:" + name, undefined);
+    var ok = save("da_lib:" + name, val);
+    if (ok) {
+      audit("Ubah pustaka " + name, "");
+      if (window.DAUndo) DAUndo.push({ label: "Ubah " + libLabel(name), undo: function () { if (prev === undefined) del("da_lib:" + name); else save("da_lib:" + name, prev); emit("lib", { name: name, undo: true }); emit("data", { key: libKey(name), undo: true }); },
+        redo: function () { save("da_lib:" + name, val); emit("lib", { name: name }); emit("data", { key: libKey(name) }); } });
+      emit("lib", { name: name }); emit("data", { key: libKey(name) });
+    }
+    return ok;
+  }
+  function libKey(name) { return name === "harga" ? "dhsp" : name === "ahsp:PUPR" ? "ahsp" : name; }
+  function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa" : AHSP_SETS[name.split(":")[1]] || name; }
+  function resetLib(name) { del("da_lib:" + name); audit("Kembalikan pustaka " + name, ""); emit("lib", { name: name }); emit("data", { key: libKey(name) }); }
+  function libEdited(name) { return load("da_lib:" + name, undefined) !== undefined; }
+  function harga() { var h = lib("harga"); h.upah = h.jasa; return h; }   // upah = alias jasa (kompatibel)
+  function ahspOf(set, code) {
+    set = set || "PUPR";
+    if (set === "PROYEK") return data("ahspProyek", code) || {};
+    return lib("ahsp:" + set) || {};
+  }
+  function setAhsp(set, val, code) { return set === "PROYEK" ? setData("ahspProyek", val, code) : setLib("ahsp:" + set, val); }
+
   function data(key, code) {
+    if (key === "dhsp") return harga();
+    if (key === "ahsp") return lib("ahsp:PUPR");
     code = code || currentCode();
     var ov = load("da_pd:" + code + ":" + key, undefined);
     if (ov !== undefined) return ov;
@@ -172,13 +220,24 @@
     return clone(EMPTY[key] !== undefined ? EMPTY[key] : null);
   }
   function setData(key, val, code) {
+    if (key === "dhsp") { var h = Object.assign({}, val); h.jasa = val.jasa || val.upah || []; delete h.upah; return setLib("harga", h); }
+    if (key === "ahsp") return setLib("ahsp:PUPR", val);
     code = code || currentCode();
-    var ok = save("da_pd:" + code + ":" + key, val);
-    if (ok) { audit("Ubah data " + key, code); emit("data", { key: key, code: code }); }
+    var k = "da_pd:" + code + ":" + key, prev = load(k, undefined);
+    var ok = save(k, val);
+    if (ok) {
+      audit("Ubah data " + key, code); emit("data", { key: key, code: code });
+      if (window.DAUndo) DAUndo.push({ label: "Ubah " + key.toUpperCase(),
+        undo: function () { if (prev === undefined) del(k); else save(k, prev); emit("data", { key: key, code: code, undo: true }); },
+        redo: function () { save(k, val); emit("data", { key: key, code: code }); } });
+    }
     return ok;
   }
-  function resetData(key, code) { code = code || currentCode(); del("da_pd:" + code + ":" + key); audit("Kembalikan data " + key + " ke Excel", code); emit("data", { key: key, code: code }); }
-  function isEdited(key, code) { return load("da_pd:" + (code || currentCode()) + ":" + key, undefined) !== undefined; }
+  function resetData(key, code) {
+    if (key === "dhsp") return resetLib("harga");
+    if (key === "ahsp") return resetLib("ahsp:PUPR");
+    code = code || currentCode(); del("da_pd:" + code + ":" + key); audit("Kembalikan data " + key + " ke Excel", code); emit("data", { key: key, code: code }); }
+  function isEdited(key, code) { if (key === "dhsp") return libEdited("harga"); if (key === "ahsp") return libEdited("ahsp:PUPR"); return load("da_pd:" + (code || currentCode()) + ":" + key, undefined) !== undefined; }
   function hasBase(code) { var p = projGet(code || currentCode()); return !!(p && p.dataFile); }
 
   /* ---------------- dokumen / laporan ----------------
@@ -249,12 +308,24 @@
     if (ok) { if (isNew) audit("Buat " + d.type, d.no); emit("docs", d); }
     return ok;
   }
-  function docRemove(id) {
+  function docRemove(id, ropts) {
     var d = docGet(id); if (!d) return false;
     var scope = d.project === "_global" ? "global" : "project", code = scope === "project" ? d.project : null;
+    var fids = collectFiles(d);
     writeDocs(scope, allDocs(scope, code).filter(function (x) { return x.id !== id; }), code);
-    collectFiles(d).forEach(function (fid) { DAFiles.remove(fid); });
     audit("Hapus " + d.type, d.no); emit("docs", { id: id, removed: true });
+    // file disimpan dulu di memori supaya penghapusan bisa diurungkan (Cmd/Ctrl+Z)
+    Promise.all(fids.map(function (fid) { return DAFiles.get(fid).catch(function () { return null; }); })).then(function (recs) {
+      fids.forEach(function (fid) { DAFiles.remove(fid); });
+      if (window.DAUndo && !(ropts && ropts.noUndo)) DAUndo.push({ label: "hapus " + d.no,
+        undo: function () {
+          Promise.all(recs.filter(Boolean).map(function (r) { return tx("readwrite", function (st) { return st.put(r); }); })).then(function () {
+            writeDocs(scope, allDocs(scope, code).concat([d]), code); audit("Pulihkan " + d.type, d.no); emit("docs", d); emit("data", { undo: true, doc: d });
+            try { window.dispatchEvent(new HashChangeEvent("hashchange")); } catch (e) {}
+          });
+        },
+        redo: function () { docRemove(id, { noUndo: true }); } });
+    });
     return true;
   }
   function collectFiles(d) {
@@ -292,7 +363,63 @@
     kembalikan: { from: ["diajukan", "diperiksa"], to: "dikembalikan", label: "Dikembalikan", perm: "ret" },
     revisi: { from: ["disetujui"], to: "draf", label: "Revisi dibuka", perm: "revise" }
   };
-  function transition(id, action, note) {
+  /* ---------------- notifikasi ---------------- */
+  function notifAll() { return load("da_notif", []) || []; }
+  function notifAdd(list) {   // list: [{to, type, text, href, docId, docType, project}]
+    if (!list.length) return;
+    var s = session(), all = notifAll(), t = nowIso();
+    list.forEach(function (n) {
+      if (!n.to || n.to === s.username) return;
+      all.unshift(Object.assign({ id: uid("n"), from: s.username, fromName: s.name, time: t, read: false }, n));
+    });
+    if (all.length > 300) all.length = 300;
+    save("da_notif", all); emit("notif", list);
+  }
+  var notif = {
+    mine: function () { var u = session().username; return notifAll().filter(function (n) { return n.to === u; }); },
+    unread: function () { return notif.mine().filter(function (n) { return !n.read; }).length; },
+    read: function (id) { var all = notifAll(); all.forEach(function (n) { if (n.id === id) n.read = true; }); save("da_notif", all); emit("notif"); },
+    readAll: function () { var u = session().username, all = notifAll(); all.forEach(function (n) { if (n.to === u) n.read = true; }); save("da_notif", all); emit("notif"); },
+    add: function (n) { notifAdd([].concat(n)); }
+  };
+  /* siapa yang berhak memeriksa/menyetujui dokumen d (untuk notifikasi) */
+  function reviewers(d, stage) {
+    var sc = (window.DAForms && DAForms.schema(d.type)) || {};
+    var ap = Object.assign({ check: "Team Leader", approve: "Head" }, sc.approve || {});
+    var minTier = stage === "check" ? ap.check : ap.approve;
+    var authorTier = ((load("da_users", []) || []).filter(function (u) { return u.username === d.author; })[0] || {}).tier || "Staff";
+    var deck = document.body && document.body.getAttribute("data-deck");   // kode deck halaman ini, mis. "D4"
+    return (load("da_users", []) || []).filter(function (u) {
+      if ((u.status || (u.active ? "active" : "inactive")) !== "active" || u.username === d.author) return false;
+      if (rank(u.tier) > rank(minTier)) return false;
+      if (u.tier !== "CEO" && rank(u.tier) >= rank(authorTier)) return false;
+      if (u.tier !== "CEO" && d.project !== "_global" && u.projects && u.projects.length && u.projects.indexOf(d.project) < 0) return false;
+      if (u.tier !== "CEO" && deck && window.DAPortal && DAPortal.allowedDecks) { try { if (DAPortal.allowedDecks(u).indexOf(deck) < 0) return false; } catch (e) {} }
+      return true;
+    }).map(function (u) { return u.username; });
+  }
+  function docHref(d) {
+    var m = location.pathname.match(/\/portal\/(.+)$/);
+    var page = m ? m[1].replace(/index\.html$/, "") : "";
+    return page + "#" + d.type + ":" + d.id;
+  }
+  function transitionNotify(d, action) {
+    var label = (d.title ? d.title + " · " : "") + d.no, s = session(), base = { docId: d.id, docType: d.type, project: d.project, href: docHref(d), type: action };
+    var out = [];
+    if (action === "ajukan") {
+      var chk = reviewers(d, "check"), apv = reviewers(d, "approve");
+      var to = chk.length ? chk : apv;
+      to.forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " meminta tanda tangan: " + label }, base)); });
+    } else if (action === "periksa") {
+      reviewers(d, "approve").forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " sudah memeriksa, menunggu persetujuan Anda: " + label }, base)); });
+      out.push(Object.assign({ to: d.author, text: label + " sudah diperiksa oleh " + s.name }, base));
+    } else if (action === "setujui") out.push(Object.assign({ to: d.author, text: label + " disetujui & ditandatangani " + s.name }, base));
+    else if (action === "kembalikan") out.push(Object.assign({ to: d.author, text: label + " dikembalikan oleh " + s.name }, base));
+    notifAdd(out);
+  }
+
+  function transition(id, action, note, opts) {
+    opts = opts || {};
     var d = docGet(id), A = ACTIONS[action];
     if (!d || !A) throw new Error("Aksi tidak dikenal.");
     if (!perms(d)[A.perm]) throw new Error("Anda tidak berwenang untuk aksi ini pada status " + d.status + ".");
@@ -301,8 +428,22 @@
     if (action === "setujui") { d.approvedBy = session().username; d.approvedAt = nowIso(); }
     if (action === "periksa") { d.checkedBy = session().username; d.checkedAt = nowIso(); }
     if (action === "ajukan") { d.submittedAt = nowIso(); }
-    d.history.push({ t: nowIso(), by: session().username, action: A.label, note: note || "" });
+    var at = nowIso();
+    if (action === "revisi") d.signs = [];
+    if (opts.sign && window.DASign) {   // E-Sign: tanda tangan + tanggal & jam (detik)
+      var su = session(), slot = action === "ajukan" ? 0 : action === "periksa" ? 1 : 2;
+      d.signs = (d.signs || []).filter(function (x) { return x.slot !== slot; });
+      d.signs.push({ slot: slot, user: su.username, name: su.name, tier: su.tier, at: at, ver: DASign.current(su.username) });
+    }
+    if (action === "ajukan") d.signs = (d.signs || []).filter(function (x) { return x.slot === 0 && opts.sign; });
+    d.history.push({ t: at, by: session().username, action: A.label + (opts.sign ? " (E-Sign)" : ""), note: note || "" });
     docSave(d); audit(A.label + " " + d.type, d.no + (note ? " — " + note : ""));
+    try {
+      transitionNotify(d, action);
+      var me = session().username, all = notifAll(), ch = false;   // notifikasi saya untuk dokumen ini → dibaca
+      all.forEach(function (n) { if (n.to === me && n.docId === d.id && !n.read) { n.read = true; ch = true; } });
+      if (ch) { save("da_notif", all); emit("notif"); }
+    } catch (e) { console.error(e); }
     emit("transition", { doc: d, action: action });
     return d;
   }
@@ -617,8 +758,10 @@
   };
 
   window.DAStore = {
+    notif: notif,
     // umum
     GLOBAL_TYPES: GLOBAL_TYPES, scopeOf: scopeOf,
+    AHSP_SETS: AHSP_SETS, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
     load: load, save: save, uid: uid, today: todayIso, now: nowIso, base: base, on: on, emit: emit, clone: clone, fmt: fmt,
     session: session, rank: rank, atLeast: atLeast, users: users, TIERS: TIERS, audit: audit,
     // proyek
@@ -628,7 +771,7 @@
     ready: ready, data: data, setData: setData, resetData: resetData, isEdited: isEdited, hasBase: hasBase,
     // dokumen
     STATUS: STATUS, ACTIONS: ACTIONS,
-    docs: { list: docList, get: docGet, create: docCreate, save: docSave, remove: docRemove, transition: transition, perms: perms, pending: pending, nextNo: nextNo },
+    docs: { list: docList, get: docGet, create: docCreate, save: docSave, remove: docRemove, transition: transition, perms: perms, reviewers: reviewers, pending: pending, nextNo: nextNo },
     pages: PAGES, registerPage: function (type, path) { PAGES[type] = path; },
     href: function (type, id) { var p = PAGES[type]; return p ? base() + p + (id ? "#" + type + ":" + id : "#" + type) : null; }
   };

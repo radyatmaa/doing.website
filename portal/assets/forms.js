@@ -228,10 +228,13 @@
     var orient = typeof sc.orientation === "function" ? sc.orientation(doc, c) : (sc.orientation || "portrait");
     var meta = (sc.meta ? sc.meta(doc, c) : sc.fields.filter(function (f) { return f.meta; }).map(function (f) { return [f.printLabel || f.label.toUpperCase(), show(f, getP(doc.data, f.key), c)]; }));
     var sign = typeof sc.sign === "function" ? sc.sign(doc, c) : sc.sign;
-    var signAttr = sign === "none" ? "none" : (sign || [["Dibuat oleh", "Pembuat"], ["Diperiksa oleh", "Pemeriksa"], ["Disetujui oleh", "Penyetuju"]]).map(function (s, i) {
+    var signAttr = sign === "none" ? "none" : (sign || [["Dibuat oleh", "Pembuat"], ["Diperiksa oleh", "Pemeriksa"], ["Disetujui oleh", "Penyetuju"]]).map(function (s, i, arr) {
       var who = i === 0 ? doc.authorName || doc.author : i === 1 ? doc.checkedBy : doc.approvedBy;
       var when = i === 0 ? doc.submittedAt : i === 1 ? doc.checkedAt : doc.approvedAt;
       var nm = who ? (((S.load("da_users", []) || []).filter(function (u) { return u.username === who; })[0] || {}).name || who) : "";
+      var bySlot = function (k) { return (doc.signs || []).filter(function (x) { return x.slot === k; })[0]; };
+      var sg = arr.length === 2 && i === 1 ? bySlot(2) || bySlot(1) : bySlot(i);
+      if (sg) { nm = sg.name; return [s[0], s[1], nm, "", sg.user + ":" + (sg.ver || ""), sg.at].map(function (x) { return String(x || "").replace(/[|;]/g, " "); }).join("|"); }
       return [s[0], s[1], nm, when && doc.status !== "draf" ? "✓ " + F.dateShort(when.slice(0, 10)) : ""].join("|");
     }).join(";");
     var h = '<article class="report' + (orient === "landscape" ? " report--landscape" : "") + '" id="rp-' + esc(doc.id) + '" data-report-title="' + esc(title) +
@@ -420,9 +423,9 @@
     h += '<form class="fx-form" novalidate onsubmit="return false">' + formHtml(sc, d, c, ro) + "</form>";
     h += '<div class="fx-actions">';
     if (!ro) h += '<button type="button" class="btn" data-act="save">Simpan draf</button>';
-    if (P.submit) h += '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan</button>';
-    if (P.check) h += '<button type="button" class="btn btn--primary" data-act="periksa">Tandai diperiksa</button>';
-    if (P.approve) h += '<button type="button" class="btn btn--primary" data-act="setujui">Setujui</button>';
+    if (P.submit) h += '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan + E-Sign</button>';
+    if (P.check) h += '<button type="button" class="btn btn--primary" data-act="periksa">Periksa + E-Sign</button>';
+    if (P.approve) h += '<button type="button" class="btn btn--primary" data-act="setujui">Setujui + E-Sign</button>';
     if (P.ret) h += '<button type="button" class="btn" data-act="kembalikan">Kembalikan</button>';
     if (P.revise) h += '<button type="button" class="btn" data-act="revisi">Buat revisi</button>';
     (sc.actions || []).forEach(function (a, i) { if (!a.show || a.show(d, c)) h += '<button type="button" class="btn" data-act="custom" data-i="' + i + '">' + esc(a.label) + "</button>"; });
@@ -464,6 +467,8 @@
     var ty = t.getAttribute("data-type");
     var v = t.type === "checkbox" ? t.checked : t.value;
     if (isNumType(ty) && v !== "") v = +String(v).replace(",", ".");
+    var lab = (this.el.querySelector('label[for="' + t.id + '"]') || {}).textContent || t.getAttribute("aria-label") || "isian";
+    this.snap("ubah " + lab.trim().toLowerCase(), false, p);
     if (p === "__title") this.doc.title = v; else setP(this.doc.data, p, v);
     var c = ctx();
     if (ty === "wbs") {   // isi otomatis kolom lain dari item RAB
@@ -485,6 +490,24 @@
     refreshCalc(this.el, this.sc, this.doc, c);
     this.markDirty();
   };
+  /* riwayat urungkan: simpan keadaan dokumen sebelum perubahan; isian yang sama dalam 1,5 dtk digabung */
+  Mount.prototype.snap = function (label, force, path) {
+    if (!this.doc || !window.DAUndo || DAUndo.busy() || !S.docs.perms(this.doc).edit) return;
+    var now = Date.now(), last = this.lastSnap;
+    if (!force && last && last.path === path && last.docId === this.doc.id && now - last.t < 1500 && DAUndo.peek() === last.entry) { last.t = now; return; }
+    var self = this, id = this.doc.id, before = { data: S.clone(this.doc.data), title: this.doc.title };
+    var apply = function (st) {
+      var d = S.docs.get(id) || (self.doc && self.doc.id === id ? self.doc : null); if (!d) return;
+      d.data = S.clone(st.data); d.title = st.title;
+      S.docs.save(d);
+      if (self.doc && self.doc.id === id) { self.doc = d; self.dirty = false; var fp = document.activeElement && document.activeElement.getAttribute("data-path"); self.edit(d); if (fp) { var n = self.el.querySelector('[data-path="' + fp + '"]'); if (n) n.focus(); } }
+    };
+    var entry = { label: label + " · " + (this.doc.no || ""),
+      undo: function () { entry.after = { data: S.clone((S.docs.get(id) || self.doc).data), title: (S.docs.get(id) || self.doc).title }; if (self.dirty && self.doc && self.doc.id === id) entry.after = { data: S.clone(self.doc.data), title: self.doc.title }; apply(before); },
+      redo: function () { if (entry.after) apply(entry.after); } };
+    DAUndo.push(entry);
+    this.lastSnap = { path: path, t: now, docId: id, entry: entry };
+  };
   Mount.prototype.markDirty = function () {
     var self = this; this.dirty = true;
     var s = this.el.querySelector(".fx-saved"); if (s) s.textContent = "Menyimpan…";
@@ -498,7 +521,7 @@
     var wasNew = this.isNew;
     var ok = S.docs.save(this.doc, wasNew);
     var s = this.el.querySelector(".fx-saved");
-    if (!ok) { if (s) s.textContent = "Gagal menyimpan — penyimpanan browser penuh"; alert("Gagal menyimpan: penyimpanan browser penuh. Hapus foto/dokumen lama atau gunakan browser lain."); return false; }
+    if (!ok) { if (s) s.textContent = "Gagal menyimpan — penyimpanan browser penuh"; DAUI.alert("Gagal menyimpan: penyimpanan browser penuh. Hapus foto/dokumen lama atau gunakan browser lain.", { title: "Penyimpanan penuh" }); return false; }
     this.dirty = false; this.isNew = false;
     if (s) s.textContent = (auto ? "Draf tersimpan otomatis " : "Tersimpan ") + F.time(this.doc.updated);
     if (wasNew) { history.replaceState(null, "", "#" + this.type + ":" + this.doc.id); if (!auto) this.edit(this.doc); }
@@ -544,6 +567,7 @@
       case "new": this.go(this.type + ":new"); break;
       case "save": if (this.save(false)) flash(b, "Tersimpan ✓"); break;
       case "addrow": {
+        this.snap("tambah baris", true);
         var f = fieldAt(this.sc, p), rows = getP(d.data, p) || [], r = {};
         f.columns.forEach(function (col) { var v = dflt(col, c, d); if (v !== undefined) r[col.key] = v; });
         if (f.newRow) r = Object.assign(r, f.newRow(d, c, rows));
@@ -552,19 +576,26 @@
         break;
       }
       case "delrow": {
+        this.snap("hapus baris", true);
         var rs = getP(d.data, p) || []; rs.splice(+b.getAttribute("data-i"), 1); compute(this.sc, d, c); this.save(true); this.edit(d); break;
       }
       case "seed": {
         var fs = fieldAt(this.sc, p), cur = getP(d.data, p) || [];
-        if (cur.length && !confirm("Ganti " + cur.length + " baris yang ada dengan isi otomatis?")) break;
-        var seeded = fs.seed(d, c) || [];
-        if (!seeded.length) { alert("Tidak ada data untuk diisi otomatis (cek RAB/jadwal proyek ini)."); break; }
-        setP(d.data, p, seeded); compute(this.sc, d, c); this.save(true); this.edit(d); break;
+        var doSeed = function () {
+          var seeded = fs.seed(d, c) || [];
+          if (!seeded.length) { DAUI.alert("Tidak ada data untuk diisi otomatis (cek RAB/jadwal proyek ini)."); return; }
+          self.snap("isi otomatis " + (fs.label || ""), true);
+          setP(d.data, p, seeded); compute(self.sc, d, c); self.save(true); self.edit(d);
+        };
+        if (cur.length) DAUI.confirm("Ganti " + cur.length + " baris yang ada dengan isi otomatis?").then(function (ok) { if (ok) doSeed(); }); else doSeed();
+        break;
       }
       case "delfile": {
         var fl = getP(d.data, p) || [], i = +b.getAttribute("data-i"), m = fl[i];
-        if (!confirm("Hapus " + (m.name || "file") + "?")) break;
-        DAFiles.remove(m.fileId); fl.splice(i, 1); this.save(true); this.edit(d); break;
+        DAUI.confirm("Hapus " + (m.name || "file") + "?", { danger: true, okLabel: "Hapus" }).then(function (ok) {
+          if (!ok) return; DAFiles.remove(m.fileId); fl.splice(i, 1); self.save(true); self.edit(d);
+        });
+        break;
       }
       case "dlfile": DAFiles.download(b.getAttribute("data-id"), b.getAttribute("data-name")).catch(function (err) { alert(err.message); }); break;
       case "pdf": {
@@ -576,15 +607,26 @@
       case "ajukan": case "periksa": case "setujui": case "kembalikan": case "revisi": {
         if (act === "ajukan") {
           var miss = this.validate();
-          if (miss.length) { alert("Lengkapi dulu: " + miss.join(", ")); break; }
+          if (miss.length) { DAUI.alert("Lengkapi dulu: " + miss.join(", "), { title: "Belum lengkap" }); break; }
           if (this.isNew || this.dirty) this.save(true);
         }
-        var note = "";
-        if (act === "kembalikan") { note = prompt("Alasan dikembalikan (wajib):", ""); if (!note) break; }
-        else if (act === "setujui" || act === "periksa") { note = prompt("Catatan (opsional):", "") || ""; }
-        else if (act === "revisi" && !confirm("Buka revisi " + (d.rev + 1) + "? Status kembali ke Draf dan perlu persetujuan ulang.")) break;
-        try { S.docs.transition(d.id, act, note); this.edit(S.docs.get(d.id)); if (this.sc.onTransition) this.sc.onTransition(S.docs.get(d.id), act, c); }
-        catch (err) { alert(err.message); }
+        var run = function (r) {
+          if (!r) return;
+          try {
+            S.docs.transition(d.id, act, r.note || "", { sign: !!r.sign });
+            self.edit(S.docs.get(d.id)); if (self.sc.onTransition) self.sc.onTransition(S.docs.get(d.id), act, c);
+            var MSG = { ajukan: "Diajukan & ditandatangani. Atasan yang berwenang mendapat notifikasi.", periksa: "Diperiksa & ditandatangani.", setujui: "Disetujui & ditandatangani.", kembalikan: "Dikembalikan ke pembuat.", revisi: "Revisi dibuka." };
+            DAUI.toast(MSG[act], "ok");
+          } catch (err) { DAUI.alert(err.message, { title: "Tidak bisa diproses" }); }
+        };
+        if (act === "kembalikan") DAUI.prompt("Alasan dikembalikan (wajib):", { title: "Kembalikan " + d.no, multiline: true, required: true, okLabel: "Kembalikan" }).then(function (n) { run(n === null ? null : { note: n }); });
+        else if (act === "revisi") DAUI.confirm("Buka revisi " + (d.rev + 1) + "? Status kembali ke Draf, tanda tangan lama dilepas, dan perlu persetujuan ulang.", { title: "Buat revisi" }).then(function (ok) { run(ok ? {} : null); });
+        else {
+          var T = { ajukan: ["Ajukan & tanda tangani", "Anda mengajukan " + d.no + " untuk diperiksa/disetujui. Tanda tangan Anda dibubuhkan sebagai pembuat.", "Ajukan + tanda tangani"],
+            periksa: ["Periksa & tanda tangani", "Anda menandai " + d.no + " sudah diperiksa dan membubuhkan tanda tangan sebagai pemeriksa.", "Periksa + tanda tangani"],
+            setujui: ["Setujui & tanda tangani", "Anda menyetujui " + d.no + " dan membubuhkan tanda tangan sebagai penyetuju.", "Setujui + tanda tangani"] }[act];
+          DASign.esign({ title: T[0], text: T[1], okLabel: T[2], note: act !== "ajukan" }).then(function (r) { if (r) { r.sign = true; run(r); } });
+        }
         break;
       }
       case "dup": {
@@ -593,8 +635,10 @@
         S.docs.save(n); this.go(this.type + ":" + n.id); break;
       }
       case "del":
-        if (!confirm("Hapus " + d.no + " beserta foto/file-nya dari browser ini? Tidak bisa dibatalkan.")) break;
-        S.docs.remove(d.id); this.dirty = false; this.go(this.type); break;
+        DAUI.confirm("Hapus " + d.no + " beserta foto/file-nya? Bisa diurungkan dengan ⌘/Ctrl+Z selama halaman ini terbuka.", { title: "Hapus dokumen", okLabel: "Hapus", danger: true }).then(function (ok) {
+          if (!ok) return; S.docs.remove(d.id); self.dirty = false; self.go(self.type); DAUI.toast(d.no + " dihapus.", "ok", { action: { label: "Urungkan", run: DAUndo.undo } });
+        });
+        break;
       case "custom": {
         var a = this.sc.actions[+b.getAttribute("data-i")];
         if (this.dirty || this.isNew) this.save(true);

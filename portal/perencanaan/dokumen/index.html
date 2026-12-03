@@ -7,18 +7,21 @@
   <title>D3 Dokumen unggah — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Dokumen unggah.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
-  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612032337">
-  <script src="../../assets/store.js?v=202612032337" defer></script>
-  <script src="../../assets/portal.js?v=202612032337" defer></script>
-  <script src="../../assets/report.js?v=202612032337" defer></script>
-  <script src="../../assets/forms.js?v=202612032337" defer></script>
-  <script src="../../assets/d3-umum.js?v=202612032337" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612040035">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612040035">
+  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612040035">
+  <script src="../../assets/store.js?v=202612040035" defer></script>
+  <script src="../../assets/ui.js?v=202612040035" defer></script>
+  <script src="../../assets/portal.js?v=202612040035" defer></script>
+  <script src="../../assets/report.js?v=202612040035" defer></script>
+  <script src="../../assets/forms.js?v=202612040035" defer></script>
+  <script src="../../assets/topbar.js?v=202612040035" defer></script>
+  <script src="../../assets/d3-umum.js?v=202612040035" defer></script>
 </head>
 <body data-deck="D3" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
-    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span>portal</a>
+    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span><span class="topbar__sub">portal</span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
@@ -54,7 +57,7 @@
         <h1>Dokumen unggah</h1>
         <p>Gambar, RKS, RKK, Justek, RMPK, dan laporan awal/menengah/akhir. Hanya diunggah dan diunduh; versi naik otomatis.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Dokumen unggah"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal & Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen unggah</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Dokumen unggah"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen unggah</a></li></ul></nav>
 <div data-d3="dok"></div>
       <section class="panel"><div data-forms="DOK"></div></section>
       <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>

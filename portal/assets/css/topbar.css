@@ -1,0 +1,44 @@
+/* Bilah atas: jam, tanggal, cuaca */
+.tb-wx { position: relative; flex: none; }
+.tb-btn { display: flex; align-items: center; gap: 8px; font: inherit; color: #fff; background: transparent; border: 1px solid #444; border-radius: var(--radius); padding: 3px 10px; cursor: pointer; text-align: left; white-space: nowrap; max-width: 100%; }
+.tb-btn:hover { border-color: #fff; }
+.tb-clock { flex: none; }
+.tb-txt { display: flex; flex-direction: column; line-height: 1.2; }
+.tb-time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-date { font-size: 11px; color: #bbb; }
+.tb-w { display: flex; align-items: center; gap: 5px; padding-left: 8px; border-left: 1px solid #444; font-size: 13px; }
+.tb-temp { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tb-cond, .tb-na { font-size: 12px; color: #ccc; }
+.tb-ico { flex: none; }
+.tb-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 270px; max-width: calc(100vw - 16px); background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 12px 14px; white-space: normal; }
+.tb-pop[hidden] { display: none; }
+.tb-pop :focus-visible { outline-color: var(--ink); }
+.tb-pop__loc { margin: 0; font-weight: 700; }
+.tb-pop__t { margin: 2px 0 8px; font-size: 12px; color: #555; font-variant-numeric: tabular-nums; }
+.tb-pop__m { margin: 6px 0; font-size: 13px; color: #555; }
+.tb-pop__main { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.tb-pop__main strong { font-size: 22px; }
+.tb-ico--lg { width: 36px; height: 36px; }
+.tb-pop__dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 8px; font-size: 13px; }
+.tb-pop__dl dt { color: #555; } .tb-pop__dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.tb-pop__a { font-size: 13px; color: var(--ink); text-decoration: underline; }
+@media (max-width: 1100px) { .tb-cond, .tb-date { display: none; } }
+@media (max-width: 1000px) { .tb-clock, .topbar__user { display: none; } }
+@media (max-width: 700px) {
+  .tb-date, .tb-cond, .tb-clock, .tb-sec { display: none; }
+  .tb-wx { flex: 0 0 auto; }
+  .topbar .role-chip { display: none; }
+  .topbar__project { flex: 0 1 auto; }
+  .topbar__project select { max-width: 80px; }
+  .topbar__spacer { flex: 0 0 0; }
+  .topbar__brand { font-size: 13px; }
+  .topbar .tb-wx { margin-left: auto; }
+  .tb-btn { padding: 3px 7px; gap: 6px; }
+  .tb-time { font-size: 12px; }
+  .tb-w { padding-left: 6px; font-size: 12px; }
+  .tb-na { font-size: 11px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+  .tb-wx { position: static; }
+  .tb-pop { position: fixed; top: calc(var(--topbar-h) + 4px); right: 8px; }
+}
+@media (max-width: 480px) { .topbar .topbar__add { display: none; } }
+@media print { .tb-wx { display: none !important; } }

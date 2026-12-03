@@ -113,12 +113,19 @@ Jangan membuat tombol tiruan untuk hal yang sama.
 
 Escape semua teks pengguna (`DAStore.fmt.esc`) sebelum masuk innerHTML.
 
+## 4b. UI bersama (ui.js) — wajib dipakai
+
+- Jangan pakai `alert/confirm/prompt` bawaan di kode baru. Pakai `DAUI.alert(msg,{title})`, `DAUI.confirm(msg,{okLabel,danger}) → Promise<bool>`, `DAUI.prompt(msg,{value,required,multiline}) → Promise<string|null>`, `DAUI.toast(msg,"ok"|"bad"|"info")`, `DAUI.modal({...})`. (Kode lama tetap jalan lewat pengganti otomatis, tetapi pola "Batal = aksi lain" tidak didukung.)
+- Urungkan: `DAUndo.push({label, undo(), redo()})`. `setData`/`setLib`/hapus dokumen/isian formulir sudah otomatis masuk riwayat. Editor yang menyimpan state sendiri wajib mendengar `DAStore.on("data")`/`on("lib")` lalu render ulang.
+- Tanda tangan: `DASign.has/img/set/pad/esign`. Alur dokumen memakai E-Sign otomatis (`doc.signs = [{slot, user, name, tier, at, ver}]`), tampil di PDF dengan tanggal & jam.
+- Notifikasi: `DAStore.notif.add({to, text, href, type, project})`; alur ajukan/periksa/setujui/kembalikan sudah otomatis.
+
 ## 5. Kontrak data antar-format (kunci yang dibaca format lain — WAJIB dipakai persis)
 
 | Jenis | Halaman | `doc.data` |
 |---|---|---|
 | KTR Kontrak | perencanaan/kontrak/ | `nilai, tanggal, pihak1, pihak2, mulai, durasiMinggu, pemeliharaanHari, retensiPct, termin:[{label, pct, syarat, progress}]` |
-| RAB/RAP/AHSP/DHSP | perencanaan/… | data proyek `rab`, `ahsp`, `dhsp` (bentuk sama dengan leis.js); dokumen `RAB`/`RAP`/`AHSP`/`DHSP` = snapshot untuk persetujuan & PDF: `{snapshot, total}` |
+| RAB/RAP/AHSP/DHSP | perencanaan/… | data proyek `rab`; pustaka global `DAStore.harga()` (bahan/jasa/sewa) dan `DAStore.ahsp(set)` dengan set `PUPR` (RAB), `DOING` (RAP), `PROYEK` (analisa sendiri, data proyek `ahspProyek`). `data("ahsp")`/`data("dhsp")` masih jalan (= PUPR/harga); dokumen `RAB`/`RAP`/`AHSP`/`DHSP` = snapshot untuk persetujuan & PDF: `{snapshot, total}` |
 | JDW Jadwal | perencanaan/jadwal/ | data proyek `rab[*].subs[*].items[*].plan` (bobot % per minggu); dokumen `JDW` = snapshot `{kurvaS}` |
 | RPB / LPB | perencanaan/pengawasan/ | RPB `{rows:[{tahap, wbs, titik, kriteria, acuan, jenis, minggu, pemeriksa}]}`; LPB laporan pengawasan berkala `{date, periode, rows:[{wbs, butir, hasil, status}], kesimpulan, foto}` |
 | DOK Dokumen | perencanaan/dokumen/ | `{kategori: "Gambar|RKS|RKK|Justek|RMPK|Laporan awal|Laporan menengah|Laporan akhir|Lainnya", kode, versi, file:[meta], catatan}` |
@@ -149,7 +156,7 @@ Jenis baru: tambahkan `page:` di skema dan sebutkan di balasan agar orkestrator 
 
 ```python
 D3_SUBNAV = [("Ringkasan","perencanaan"),("Kontrak","perencanaan/kontrak"),("RAB","perencanaan/rab"),("RAP","perencanaan/rap"),
-             ("DHSP","perencanaan/dhsp"),("AHSP","perencanaan/ahsp"),("Jadwal & Kurva S","perencanaan/jadwal"),
+             ("AHSP","perencanaan/ahsp"),("DHSP","perencanaan/dhsp"),("Bahan, Jasa & Sewa","perencanaan/harga"),("Jadwal & Kurva S","perencanaan/jadwal"),
              ("Pengawasan","perencanaan/pengawasan"),("Dokumen unggah","perencanaan/dokumen")]
 D4_SUBNAV = [("Ringkasan","konstruksi"),("Input lapangan","konstruksi/lapangan"),("Harian","konstruksi/harian"),
              ("Absensi","konstruksi/absensi"),("Mingguan","konstruksi/mingguan"),("Bulanan","konstruksi/bulanan"),

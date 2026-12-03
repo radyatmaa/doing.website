@@ -307,9 +307,17 @@
     },
     actions: [{
       label: "Buat CCO dari NCR ini", show: function (d) { return (+d.data.biaya || 0) > 0 || (+d.data.hari || 0) > 0; },
-      run: function (d) {
+      run: function self_run(d) {
         var ex = S.docs.list({ type: "CCO" }).filter(function (x) { return x.data && x.data.ncr === d.id; })[0];
-        if (ex) { if (confirm("NCR ini sudah punya " + ex.no + ". Buka CCO tersebut? (Batal = buat CCO baru)")) return S.href("CCO", ex.id); }
+        if (ex && !d.__ccoNew) {
+          DAUI.modal({ title: "CCO sudah ada", body: '<p class="ui-modal__msg">NCR ini sudah punya ' + DAUI.esc(ex.no) + ". Buka CCO tersebut atau buat CCO baru?</p>", dismiss: null,
+            buttons: [{ label: "Batal", value: null }, { label: "Buat CCO baru", value: "new" }, { label: "Buka " + ex.no, value: "open", primary: true }] })
+            .then(function (v) {
+              if (v === "open") location.href = S.href("CCO", ex.id);
+              else if (v === "new") { d.__ccoNew = true; try { var u = self_run(d); if (typeof u === "string") location.href = u; } finally { delete d.__ccoNew; } }
+            });
+          return;
+        }
         var b = +d.data.biaya || 0, it = DACalc.findItem(d.data.wbs);
         var url = D.createFrom("CCO", { data: {
           date: today(), ncr: d.id, hari: +d.data.hari || 0,

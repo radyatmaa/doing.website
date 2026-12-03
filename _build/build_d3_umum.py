@@ -8,8 +8,9 @@ import build_portal as bp
 bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 
 D3_SUBNAV = [("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB", "perencanaan/rab"), ("RAP", "perencanaan/rap"),
-             ("DHSP", "perencanaan/dhsp"), ("AHSP", "perencanaan/ahsp"), ("Jadwal & Kurva S", "perencanaan/jadwal"),
+             ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"), ("Jadwal & Kurva S", "perencanaan/jadwal"),
              ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]
+D3_SUBNAV = [(l.replace("&", "&amp;"), f) for l, f in D3_SUBNAV]
 SCRIPTS = ["assets/d3-umum.js"]
 STYLES = ["assets/css/d3-umum.css"]
 

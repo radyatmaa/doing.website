@@ -4,21 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D3 Daftar Harga Satuan Dasar (DHSP) — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Daftar Harga Satuan Dasar (DHSP).">
+  <title>D3 DHSP — Daftar Harga Satuan Pekerjaan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): DHSP — Daftar Harga Satuan Pekerjaan.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
-  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612032337">
-  <script src="../../assets/store.js?v=202612032337" defer></script>
-  <script src="../../assets/portal.js?v=202612032337" defer></script>
-  <script src="../../assets/report.js?v=202612032337" defer></script>
-  <script src="../../assets/forms.js?v=202612032337" defer></script>
-  <script src="../../assets/d3-biaya.js?v=202612032337" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612040035">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612040035">
+  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612040035">
+  <script src="../../assets/store.js?v=202612040035" defer></script>
+  <script src="../../assets/ui.js?v=202612040035" defer></script>
+  <script src="../../assets/portal.js?v=202612040035" defer></script>
+  <script src="../../assets/report.js?v=202612040035" defer></script>
+  <script src="../../assets/forms.js?v=202612040035" defer></script>
+  <script src="../../assets/topbar.js?v=202612040035" defer></script>
+  <script src="../../assets/d3-biaya.js?v=202612040035" defer></script>
 </head>
 <body data-deck="D3" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
-    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span>portal</a>
+    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span><span class="topbar__sub">portal</span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
@@ -51,10 +54,10 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Daftar Harga Satuan Dasar (DHSP)</h1>
-        <p>Harga dasar upah, bahan, dan sewa alat. Perubahan harga langsung dipakai analisa AHSP.</p>
+        <h1>DHSP — Daftar Harga Satuan Pekerjaan</h1>
+        <p>Rekap harga satuan per item pekerjaan: HS RAB (dari AHSP PUPR) dan HS RAP (dari AHSP doing), selisih, dan kode AHSP. Dihitung otomatis; simpan sebagai dokumen untuk persetujuan dan PDF.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Daftar Harga Satuan Dasar (DHSP)"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/dhsp/" aria-current="page">DHSP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman DHSP — Daftar Harga Satuan Pekerjaan"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/" aria-current="page">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
       <div class="dc" data-d3="dhsp">
         <div data-dc="editor"><p class="muted">Memuat data proyek…</p></div>
         <section class="dc-docs" data-dc="docs" aria-label="Dokumen DHSP untuk persetujuan dan PDF">

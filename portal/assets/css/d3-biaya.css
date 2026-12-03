@@ -95,3 +95,51 @@ tr.dc-add td { background: #fafafa; }
 .dc-warn { background: #fbf1e1; border: 1px solid #e3c88f; border-radius: 6px; padding: 10px 12px; margin: 0 0 12px; font-size: 13px; }
 .dc-warn ul { margin: 6px 0 0; padding-left: 18px; }
 .dc-table tr.dc-item.is-hl td { background: #fff3c4; }
+.dc-ahc { white-space: nowrap; }
+.dc-ss { width: auto !important; min-width: 0 !important; padding: 4px 2px; margin-right: 4px; }
+.dc-copy { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #ccc; }
+.dc-rap { min-width: 2000px; }
+
+/* ---- tata letak tabel: tanpa tumpang tindih, kolom punya lebar minimum, gulir mendatar di dalam pembungkus ---- */
+.dc-table td, .dc-table th { box-sizing: border-box; }
+.dc-table td .dc-in { width: 100%; min-width: 150px; box-sizing: border-box; }
+.dc-table td .dc-n { min-width: 128px; text-align: right; font-variant-numeric: tabular-nums; }
+.dc-table td .dc-s { min-width: 68px; }
+.dc-table td .dc-nm { min-width: 150px; }
+.dc-table input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.dc-table input[type="number"]::-webkit-inner-spin-button, .dc-table input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.dc-table td.num, .dc-table td.dc-w, .dc-table td.ctr, .dc-table th.num { white-space: nowrap; }
+.dc-table td.num { min-width: 96px; }
+.dc-table td.dc-ahc { white-space: nowrap; min-width: 250px; }
+.dc-table td.dc-ahc .dc-ss { width: 84px !important; min-width: 84px !important; margin: 0 4px 0 0; padding: 4px 2px; }
+.dc-table td.dc-ahc .dc-s { width: 96px; min-width: 96px; }
+.dc-table td.dc-ops { min-width: 112px; }
+.dc-table td .dc-in.dc-ss + .dc-s, .dc-table td.dc-ahc .dc-x { vertical-align: middle; }
+.dc-rab { min-width: 1480px; }
+.dc-rap { min-width: 2300px; }
+.dc-dh { min-width: 980px; }
+.dc-neg { color: #a40000; }
+/* kolom pertama menempel saat digulir (latar solid agar isi tidak tembus) */
+.dc-rab th:first-child, .dc-rab td:first-child, .dc-rap th:first-child, .dc-rap td:first-child, .dc-dh th:first-child, .dc-dh td:first-child { position: sticky; left: 0; z-index: 2; background: #fff; }
+.dc-rab th:first-child, .dc-rap th:first-child, .dc-dh th:first-child { background: #f4f4f4; z-index: 3; }
+.dc-table tr.dc-ag td:first-child { background: #f4f4f4; }
+.dc-table tr.dc-ag-sec td:first-child { background: #e8e8e8; }
+.dc-table tr.dc-add td:first-child { background: #fafafa; }
+.dc-table tr.is-hl td:first-child, .dc-table tr.dc-item.is-hl td:first-child { background: #fff3c4; }
+.dc-table td:first-child { border-right: 1px solid var(--line, #ddd); }
+/* jarak antarblok */
+.dc-bar, .dc-tools, .dc-tabs, .dc-twrap, .dc-card, .dc-msg, .dc-add, .dc-kpis, .dc-warn, .dc-pager, .dc-rekap { margin-bottom: var(--s2, 16px); }
+.dc-tools, .dc-bar { gap: var(--s1, 8px); }
+.dc-tools .dc-in, .dc-tools .btn { min-height: 36px; }
+.dc-h3 { margin: var(--s2, 16px) 0 var(--s1, 8px); }
+.dc-sec { margin-bottom: var(--s1, 8px); }
+.dc-ops .dc-x + .dc-x { margin-left: 4px; }
+@media (max-width: 700px) {
+  .dc-tools .dc-q { flex: 1 1 100%; }
+  .dc-tools .dc-f, .dc-tools .btn { flex: 1 1 100%; width: 100%; text-align: center; justify-content: center; }
+  .dc-bar .btn { flex: 1 1 auto; }
+  .dc-rab th:first-child, .dc-rab td:first-child, .dc-rap th:first-child, .dc-rap td:first-child, .dc-dh th:first-child, .dc-dh td:first-child { position: static; border-right: 0; }
+  .dc-tabs button { padding: 10px 12px; }
+  .dc-addgrid { grid-template-columns: 1fr 1fr; }
+  .dc-pager { flex-wrap: wrap; }
+}

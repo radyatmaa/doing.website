@@ -68,9 +68,15 @@
         var s = document.createElement("section");
         s.className = "report__sign";
         s.innerHTML = parts.map(function (x) {
-          var a = x.split("|");   // "Label|Jabatan|Nama|cap persetujuan"
-          return '<div><span>' + esc(a[0]) + '</span><span class="report__sign-line">' + (a[3] ? '<em class="report__stamp">' + esc(a[3]) + "</em>" : "") + "</span>" +
-            (a[2] ? '<span class="report__sign-name">' + esc(a[2]) + "</span>" : "") + "<strong>" + esc(a[1] || "") + "</strong></div>";
+          var a = x.split("|");   // "Label|Jabatan|Nama|cap persetujuan|pengguna:versi tanda tangan|waktu ISO"
+          var img = "", when = "";
+          if (a[4] && window.DASign) {
+            var uv = a[4].split(":"), src = DASign.img(uv[0], uv[1]);
+            if (src) img = '<img class="report__sign-img" src="' + esc(src) + '" alt="Tanda tangan ' + esc(a[2] || uv[0]) + '">';
+            if (a[5]) when = '<span class="report__esign">Ditandatangani elektronik<br>' + esc(DASign.stamp(a[5])) + "</span>";
+          }
+          return '<div><span>' + esc(a[0]) + '</span><span class="report__sign-line' + (img ? " has-img" : "") + '">' + img + (a[3] ? '<em class="report__stamp">' + esc(a[3]) + "</em>" : "") + "</span>" +
+            (a[2] ? '<span class="report__sign-name">' + esc(a[2]) + "</span>" : "") + "<strong>" + esc(a[1] || "") + "</strong>" + when + "</div>";
         }).join("");
         el.appendChild(s);
       }

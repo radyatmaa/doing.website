@@ -41,3 +41,16 @@
   .d3-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media print { .d3-chart { border: 0; padding: 0; } }
+
+/* [KONTRAK-LEGAL] pasal pokok format surat perjanjian (huruf sama dengan laporan) */
+.report .legal__pembuka { text-align: justify; margin: 0 0 10px; line-height: 1.6; }
+.report .legal { counter-reset: none; }
+.report .legal__pasal { margin: 0 0 12px; page-break-inside: avoid; break-inside: avoid; }
+.report .legal__no, .report .legal__judul { text-align: center; font-size: 12px; font-weight: 700; margin: 0; text-transform: uppercase; letter-spacing: .02em; }
+.report .legal__judul { margin-bottom: 6px; }
+.report .legal p { margin: 0; text-align: justify; line-height: 1.6; }
+.report .legal__ayat, .report .legal__huruf { list-style: none; margin: 0; padding: 0; }
+.report .legal__ayat > li { display: grid; grid-template-columns: 2.4em 1fr; margin: 0 0 4px; }
+.report .legal__huruf { margin-top: 2px; }
+.report .legal__huruf > li { display: grid; grid-template-columns: 1.8em 1fr; margin: 0 0 2px; text-align: justify; line-height: 1.6; }
+.report .legal__n { white-space: nowrap; }

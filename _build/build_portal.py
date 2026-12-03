@@ -76,7 +76,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     if subnav:
         items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
         sub = f'      <nav class="subnav" aria-label="Sub-halaman {title}"><ul>{items}</ul></nav>\n'
-    core = ["assets/store.js", "assets/portal.js", "assets/report.js", "assets/forms.js"]
+    core = ["assets/store.js", "assets/ui.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
     extra = "".join(f'  <script src="{P}{x}?v={V}" defer></script>\n' for x in scripts if x not in core and x != "data/leis.js")
     css = "".join(f'  <link rel="stylesheet" href="{P}{x}?v={V}">\n' for x in styles)
     html = f'''<!DOCTYPE html>
@@ -89,15 +89,18 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <meta name="description" content="Portal internal doing architecture (prototipe): {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
+  <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">
 {css}  <script src="{P}assets/store.js?v={V}" defer></script>
+  <script src="{P}assets/ui.js?v={V}" defer></script>
   <script src="{P}assets/portal.js?v={V}" defer></script>
   <script src="{P}assets/report.js?v={V}" defer></script>
   <script src="{P}assets/forms.js?v={V}" defer></script>
+  <script src="{P}assets/topbar.js?v={V}" defer></script>
 {extra}</head>
 <body data-deck="{code}" data-base="{P}">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
-    <a class="topbar__brand" href="{P}dashboard/">doing<span>/</span>portal</a>
+    <a class="topbar__brand" href="{P}dashboard/">doing<span>/</span><span class="topbar__sub">portal</span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
@@ -149,6 +152,7 @@ def login():
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/portal.css?v={V}">
   <script src="assets/store.js?v={V}" defer></script>
+  <script src="assets/ui.js?v={V}" defer></script>
   <script src="assets/portal.js?v={V}" defer></script>
 </head>
 <body data-page="login" data-base="./">

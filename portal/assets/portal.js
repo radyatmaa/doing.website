@@ -287,6 +287,16 @@
         ? "Sebagai CEO, Anda boleh membuat akun CEO (menyerahkan/membagi wewenang setara), Head, Team Leader, dan Staff di semua divisi. Akun langsung aktif."
         : "Sebagai Head " + s.division + ", Anda boleh mengajukan akun Team Leader dan Staff di divisi " + s.division + ". Akun baru aktif setelah disetujui CEO.";
 
+      // tanda tangan wajib untuk anggota baru (digambar/diunggah sekarang, bisa diganti pemiliknya nanti)
+      var newSig = null, sigBox = document.createElement("div");
+      sigBox.className = "field field--full";
+      sigBox.innerHTML = '<span class="label-like"><strong>Tanda tangan</strong> (wajib)</span><div class="sig-field"><div class="esign__img" id="u-sig-prev"><span class="muted small">Belum ada</span></div><button type="button" class="btn btn--sm" id="u-sig-btn">Gambar / unggah tanda tangan</button></div><span class="hint">Dipakai untuk E-Sign dokumen. Pemilik akun bisa menggantinya lewat Profil (klik nama di bilah atas).</span>';
+      form.insertBefore(sigBox, msg);
+      var paintSig = function () { $("#u-sig-prev").innerHTML = newSig ? '<img src="' + esc(newSig) + '" alt="Pratinjau tanda tangan anggota baru">' : '<span class="muted small">Belum ada</span>'; $("#u-sig-btn").textContent = newSig ? "Ganti tanda tangan" : "Gambar / unggah tanda tangan"; };
+      $("#u-sig-btn").addEventListener("click", function () {
+        if (!window.DASign) return;
+        DASign.pad({ title: "Tanda tangan " + (form.fullname.value.trim() || "anggota baru") }).then(function (img) { if (img) { newSig = img; paintSig(); } });
+      });
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         var users = getUsers();
@@ -297,13 +307,19 @@
         if (form.password.value.length < 6) { show(msg, "Kata sandi minimal 6 karakter.", false); return; }
         if (tiers.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
         if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
+        if (window.DASign && !newSig) { show(msg, "Tambahkan tanda tangan anggota baru dulu.", false); $("#u-sig-btn").focus(); return; }
         if (tier === "CEO" && !window.confirm("Akun " + uname + " akan mendapat wewenang CEO yang sama dengan Anda (semua deck, semua akun). Lanjutkan?")) return;
         var projects = tier === "CEO" ? PROJ().map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
         var status = isCEO ? "active" : "pending";
         users.push({ username: uname, password: form.password.value, name: form.fullname.value.trim() || uname,
           tier: tier, division: div, projects: projects, active: status === "active", status: status, createdBy: s.username, createdAt: today() });
         setUsers(users);
+        if (window.DASign && newSig) try { DASign.set(uname, newSig); } catch (err) { show(msg, err.message, false); }
+        newSig = null; paintSig();
         var label = tier + (div ? " · " + div : "");
+        if (!isCEO && window.DAStore && DAStore.notif) DAStore.notif.add(users.filter(function (u) { return u.tier === "CEO" && statusOf(u) === "active"; }).map(function (u) {
+          return { to: u.username, type: "akun", text: s.name + " mengajukan akun " + uname + " (" + label + "), menunggu persetujuan Anda", href: "akses/#persetujuan", project: "_global" };
+        }));
         if (isCEO) {
           audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label);
           show(msg, "Akun " + uname + " (" + label + ") berhasil dibuat dan bisa langsung dipakai masuk.", true);
@@ -387,6 +403,9 @@
       u.status = ok ? "active" : "rejected"; u.active = ok; u.approvedBy = s.username;
       audit(s.username, ok ? "Setujui akun" : "Tolak akun", u.username + " (diajukan " + u.createdBy + ")");
       setUsers(users); renderPending(); renderUsers(); renderAudit();
+      if (window.DAStore && DAStore.notif && u.createdBy) DAStore.notif.add({ to: u.createdBy, type: "akun", project: "_global", href: "akses/",
+        text: "Pengajuan akun " + u.username + (ok ? " disetujui " : " ditolak ") + s.name });
+      if (window.DAUI) DAUI.toast("Akun " + u.username + (ok ? " disetujui." : " ditolak."), ok ? "ok" : "info");
     });
 
     function renderAudit() {

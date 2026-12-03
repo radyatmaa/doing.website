@@ -13,6 +13,8 @@ SP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(SP, 'leis_in', 'boq.xlsx')
 SITE = os.path.dirname(SP)  # _build/ → folder situs
 OUT = os.path.join(SITE, 'portal', 'data', 'leis.js')
+# pustaka global (dipakai semua proyek): AHSP PUPR + harga dasar Bahan/Jasa/Sewa
+OUT_LIB = os.path.join(SITE, 'portal', 'data', 'lib.js')
 
 ERRS = {'#REF!', '#DIV/0!', '#VALUE!', '#N/A', '#NAME?', '#NUM!', '#NULL!'}
 NUMRE = re.compile(r'[-+]?(\d+\.?\d*|\.\d+)([Ee][-+]?\d+)?')
@@ -586,9 +588,7 @@ def main():
         'rab': rab,
         'kurvaS': kurva,
         'schedule': schedule,
-        'ahsp': ahsp,
         'upah': upah,
-        'dhsp': dhsp,
         'drawings': drawings,
         'tukang': tukang,
         'material': material,
@@ -599,6 +599,15 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write(js)
+    # AHSP & harga dasar pindah ke pustaka global (DAStore.lib): RAB memakai AHSP PUPR,
+    # RAP memakai AHSP doing (turunan PUPR), analisa sendiri per proyek disunting di web.
+    lib = {
+        'harga': {'basis': dhsp.get('basis', ''), 'bahan': dhsp.get('bahan', []),
+                  'jasa': dhsp.get('upah', []), 'sewa': dhsp.get('sewa', [])},
+        'ahspPupr': {'versi': 'AHSP PUPR (dari BoQ LEIS)', 'basis': basis, 'items': ahsp},
+    }
+    with open(OUT_LIB, 'w', encoding='utf-8') as f:
+        f.write('window.DA_LIB = ' + json.dumps(lib, ensure_ascii=False, separators=(',', ':')) + ';\n')
 
     # ---------------- verifikasi
     print('== VERIFIKASI ==')
