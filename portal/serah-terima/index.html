@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D9 Serah terima &amp; pemeliharaan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Serah terima &amp; pemeliharaan.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D9" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9" aria-current="page"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D9 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Serah terima &amp; pemeliharaan</h1>
+        <p>Punch list, BAST I, tiket cacat, hitung mundur pemeliharaan, FHO, dan retensi.</p>
+      </header>
+      <div class="grid grid-3">
+        <section class="panel kpi"><span class="label">Masa pemeliharaan (proyek contoh)</span><span class="countdown">142</span><span>hari lagi menuju FHO</span>
+          <div class="bars"><div class="bar"><span>Berjalan</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:21%;display:block"></span></span><span class="num">21%</span></div></div></section>
+        <section class="panel kpi"><span class="label">BAST I</span><span class="value">12 Nov 2026</span><span class="badge badge--ok">Ditandatangani</span><span class="muted small">Proyek contoh: renovasi selesai 2026</span></section>
+        <section class="panel kpi"><span class="label">Retensi 5%</span><span class="value">Rp 105.000.000</span><span class="badge badge--neutral">Dicairkan saat FHO</span><span class="muted small">FHO dijadwalkan 24 Apr 2027</span></section>
+      </div>
+      <section class="panel"><h2>Punch list</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No.</th><th scope="col">Lokasi</th><th scope="col">Item</th><th scope="col">PIC</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>P-01</td><td>Kamar utama</td><td>Cat dinding belang</td><td>Mandor finishing</td><td><span class="badge badge--ok">Selesai</span></td></tr>
+<tr><td>P-02</td><td>Dapur</td><td>Nat keramik retak 3 titik</td><td>Mandor finishing</td><td><span class="badge badge--warn">Dikerjakan</span></td></tr>
+<tr><td>P-03</td><td>Carport</td><td>Kemiringan lantai kurang</td><td>Site manager</td><td><span class="badge badge--bad">Belum</span></td></tr>
+<tr><td>P-04</td><td>KM lt. 2</td><td>Kran air bocor</td><td>Subkon MEP</td><td><span class="badge badge--ok">Selesai</span></td></tr>
+</tbody></table></div></section>
+      <section class="panel"><h2>Tiket cacat masa pemeliharaan</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tiket</th><th scope="col">Dilaporkan</th><th scope="col">Keluhan</th><th scope="col">Prioritas</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>T-2512-01</td><td>02 Des 2026</td><td>Rembes di plafon kamar mandi</td><td><span class="badge badge--bad">Tinggi</span></td><td><span class="badge badge--warn">Dijadwalkan</span></td></tr>
+<tr><td>T-2511-04</td><td>18 Nov 2026</td><td>Pintu kamar 2 seret</td><td><span class="badge badge--neutral">Rendah</span></td><td><span class="badge badge--ok">Selesai</span></td></tr>
+</tbody></table></div></section>
+      <section class="panel"><h2>Checklist FHO</h2><ul class="list">
+        <li><span>Semua punch list selesai</span><span class="badge badge--warn">3 dari 4</span></li>
+        <li><span>Gambar terbangun (as-built) diserahkan</span><span class="badge badge--ok">Sudah</span></li>
+        <li><span>Manual &amp; garansi peralatan</span><span class="badge badge--bad">Belum</span></li>
+        <li><span>Berita acara FHO</span><span class="badge badge--neutral">Menunggu</span></li></ul></section>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Untuk Cloudflare Pages (Hostinger memakai .htaccess)
+/portal/*
+  X-Robots-Tag: noindex, nofollow
+/*.md
+  X-Robots-Tag: noindex

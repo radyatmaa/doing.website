@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Masuk — Portal doing architecture</title>
+  <meta name="description" content="Halaman masuk portal internal doing architecture (prototipe).">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/portal.css">
+  <script src="assets/portal.js" defer></script>
+</head>
+<body data-page="login" data-base="./">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <main id="isi" class="login-page">
+    <div style="width:100%;max-width:920px">
+      <header>
+        <a class="login-brand" href="../">doing<span>/</span>architecture · portal</a>
+        <h1>Masuk ke portal internal</h1>
+        <p class="mock-note"><strong>Prototipe.</strong> Login ini hanya simulasi di browser (localStorage), bukan keamanan sungguhan. Jangan memakai kata sandi asli.</p>
+        <p id="current-session" class="muted small" hidden>Sesi terakhir di browser ini: <span></span></p>
+      </header>
+      <div class="login-box">
+        <section class="panel" aria-labelledby="h-login">
+          <h2 id="h-login">Masuk dengan akun</h2>
+          <form id="login-form" class="form" style="grid-template-columns:1fr" novalidate>
+            <div class="field"><label for="username">Nama pengguna</label><input id="username" name="username" autocomplete="username" required></div>
+            <div class="field"><label for="password">Kata sandi</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+            <p id="login-msg" class="form-msg" role="alert" hidden></p>
+            <button class="btn btn--primary btn--block" type="submit">Masuk</button>
+          </form>
+          <p class="muted small" style="margin-top:16px">Akun baru dibuat oleh CEO atau Head divisi lewat deck D11 Akses &amp; akun.</p>
+        </section>
+        <section class="panel" aria-labelledby="h-demo">
+          <h2 id="h-demo">Pemilih peran (mode demo)</h2>
+          <p class="muted small">Untuk menguji tampilan menu per peran tanpa akun. Pilihan disimpan di localStorage.</p>
+          <form id="demo-form" class="form" style="grid-template-columns:1fr 1fr">
+            <div class="field"><label for="tier">Tingkat</label><select id="tier" name="tier"><option>CEO</option><option>Head</option><option>Team Leader</option><option>Staff</option></select></div>
+            <div class="field"><label for="division">Divisi</label><select id="division" name="division"><option>Desain</option><option>Konstruksi</option><option>Finance</option><option>HR</option><option>Administrasi</option></select></div>
+            <button class="btn btn--block field--full" type="submit">Masuk sebagai peran ini</button>
+          </form>
+          <div class="table-wrap" style="margin-top:16px">
+            <table class="table"><caption>Deck yang tampil per peran</caption>
+              <thead><tr><th scope="col">Tingkat</th><th scope="col">Deck</th></tr></thead>
+              <tbody>
+                <tr><td>CEO</td><td>Semua deck (D0–D11)</td></tr>
+                <tr><td>Head</td><td>Dashboard, deck divisi, Jurnal, Akses (akun tim divisi)</td></tr>
+                <tr><td>Team Leader / Staff</td><td>Dashboard, deck divisi, Jurnal</td></tr>
+              </tbody></table>
+          </div>
+        </section>
+      </div>
+      <p class="muted small" style="margin-top:16px"><a href="../">← Kembali ke situs</a></p>
+    </div>
+  </main>
+</body>
+</html>

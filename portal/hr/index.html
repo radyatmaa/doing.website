@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D7 HR &amp; tenaga kerja — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): HR &amp; tenaga kerja.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D7" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7" aria-current="page"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D7 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>HR &amp; tenaga kerja</h1>
+        <p>Pekerja harian/borongan, upah, BPJS Jasa Konstruksi, dan sertifikat kompetensi.</p>
+      </header>
+      <section class="panel"><h2>Data pekerja</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Nama</th><th scope="col">Jabatan</th><th scope="col">Skema</th><th scope="col">Proyek</th><th scope="col">Upah</th><th scope="col">BPJS Jakon</th></tr></thead><tbody>
+<tr><td>Lorem A.</td><td>Kepala tukang</td><td>Harian</td><td>DA-2601</td><td>Rp 215.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
+<tr><td>Ipsum B.</td><td>Tukang batu</td><td>Harian</td><td>DA-2601</td><td>Rp 190.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
+<tr><td>Dolor C.</td><td>Pekerja</td><td>Harian</td><td>DA-2603</td><td>Rp 150.000/OH</td><td><span class="badge badge--bad">Belum</span></td></tr>
+<tr><td>Tim Sit (6 org)</td><td>Finishing</td><td>Borongan</td><td>DA-2601</td><td>Rp 95.000/m²</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
+<tr><td>Amet D.</td><td>Mandor</td><td>Harian</td><td>DA-2603</td><td>Rp 230.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
+</tbody></table></div></section>
+      <section class="panel"><h2>Rekap upah mingguan</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col">Minggu</th><th scope="col">Orang</th><th scope="col">Hari orang</th><th scope="col" class="num">Total upah</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>DA-2601</td><td>M18 (23–28 Nov)</td><td>16</td><td>88</td><td class="num">Rp 16.480.000</td><td><span class="badge badge--ok">Dibayar</span></td></tr>
+<tr><td>DA-2603</td><td>M18 (23–28 Nov)</td><td>11</td><td>61</td><td class="num">Rp 10.120.000</td><td><span class="badge badge--ok">Dibayar</span></td></tr>
+<tr><td>DA-2601</td><td>M19 (30 Nov–5 Des)</td><td>16</td><td>—</td><td class="num">Rp 17.000.000 (est.)</td><td><span class="badge badge--warn">Berjalan</span></td></tr>
+</tbody></table></div></section>
+      <div class="grid grid-2">
+        <section class="panel"><h2>BPJS Jakon per proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col" class="num">Nilai kontrak</th><th scope="col" class="num">Iuran Jakon</th><th scope="col">No. kepesertaan</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>DA-2601</td><td class="num">Rp 2.100.000.000</td><td class="num">Rp 3.780.000</td><td>JK-XXXX-2601</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>DA-2603</td><td class="num">Rp 3.450.000.000</td><td class="num">Rp 5.865.000</td><td>JK-XXXX-2603</td><td><span class="badge badge--warn">Perlu perpanjang</span></td></tr>
+</tbody></table></div></section>
+        <section class="panel"><h2>SKK mendekati kedaluwarsa</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Nama</th><th scope="col">SKK</th><th scope="col">Jenjang</th><th scope="col">Kedaluwarsa</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>Amet D.</td><td>Mandor tukang besi beton</td><td>3</td><td>24 Des 2026</td><td><span class="badge badge--bad">21 hari lagi</span></td></tr>
+<tr><td>Lorem A.</td><td>Tukang pasang bata</td><td>2</td><td>15 Jan 2027</td><td><span class="badge badge--warn">43 hari lagi</span></td></tr>
+<tr><td>Dolor SM</td><td>Pelaksana lapangan pekerjaan gedung</td><td>6</td><td>02 Mar 2028</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+</tbody></table></div></section>
+      </div>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

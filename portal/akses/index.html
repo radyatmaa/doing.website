@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D11 Admin pengguna &amp; akses — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Admin pengguna &amp; akses.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D11" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11" aria-current="page"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D11 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Admin pengguna &amp; akses</h1>
+        <p>Buat akun, atur kasta, dan pantau aktivitas. CEO melihat semuanya; Head hanya akun tim divisinya.</p>
+      </header>
+      <div id="akses-app">
+      <section class="panel" id="user-form-panel" aria-labelledby="h-new">
+        <h2 id="h-new">Tambah akun baru</h2>
+        <p class="muted" id="creator-rule">—</p>
+        <form id="user-form" class="form" novalidate>
+          <div class="field"><label for="u-name">Nama lengkap</label><input id="u-name" name="fullname" required></div>
+          <div class="field"><label for="u-user">Nama pengguna</label><input id="u-user" name="username" autocomplete="off" required><span class="hint">huruf kecil, angka, titik. Contoh: staf.desain2</span></div>
+          <div class="field"><label for="u-pass">Kata sandi awal</label><input id="u-pass" name="password" type="text" autocomplete="off" required><span class="hint">Min. 6 karakter. Prototipe: tersimpan polos di browser.</span></div>
+          <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
+          <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
+          <fieldset class="field"><legend>Akses proyek</legend><label class="check"><input type="checkbox" name="projects" value="DA-2601"> DA-2601 · Rumah Lorem</label><label class="check"><input type="checkbox" name="projects" value="DA-2602"> DA-2602 · Flat Ipsum</label><label class="check"><input type="checkbox" name="projects" value="DA-2603"> DA-2603 · Komersial Dolor</label></fieldset>
+          <p id="user-msg" class="form-msg" role="status" hidden></p>
+          <div class="field--full"><button class="btn btn--primary" type="submit">Buat akun</button></div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="h-users">
+        <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+          <tbody id="user-rows"></tbody></table></div>
+        <p class="muted small" style="margin-top:8px" data-ceo-only>Data akun hanya tersimpan di browser ini. <button class="btn btn--sm" id="reset-demo" type="button">Reset ke akun bawaan</button></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Pembuat akun</th><th scope="col">Boleh membuat</th><th scope="col">Divisi</th><th scope="col">Boleh mengelola</th></tr></thead><tbody>
+<tr><td>CEO</td><td>Head, Team Leader, Staff</td><td>Semua divisi</td><td>Semua akun kecuali CEO</td></tr>
+<tr><td>Head</td><td>Team Leader, Staff</td><td>Divisinya sendiri</td><td>Akun di bawahnya, divisi sendiri</td></tr>
+<tr><td>Team Leader</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>Staff</td><td>—</td><td>—</td><td>—</td></tr>
+</tbody></table></div></section>
+
+      <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">D0</th><th scope="col">D1</th><th scope="col">D2</th><th scope="col">D3</th><th scope="col">D4</th><th scope="col">D5</th><th scope="col">D6</th><th scope="col">D7</th><th scope="col">D8</th><th scope="col">D9</th><th scope="col">D10</th><th scope="col">D11</th></tr></thead><tbody>
+<tr><td>CEO</td><td>Semua</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Head</td><td>Desain</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
+<tr><td>Staff / TL</td><td>Desain</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
+<tr><td>Head</td><td>Konstruksi</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Staff / TL</td><td>Konstruksi</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td></tr>
+<tr><td>Head</td><td>Finance</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
+<tr><td>Staff / TL</td><td>Finance</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
+<tr><td>Head</td><td>HR</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
+<tr><td>Staff / TL</td><td>HR</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
+<tr><td>Head</td><td>Administrasi</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>✓</td><td>✓</td></tr>
+<tr><td>Staff / TL</td><td>Administrasi</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>✓</td><td>·</td></tr>
+</tbody></table></div>
+        <h3 style="margin-top:16px">Akses proyek</h3><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Pengguna</th><th scope="col">DA-2601</th><th scope="col">DA-2602</th><th scope="col">DA-2603</th></tr></thead><tbody>
+<tr><td>admin157 (CEO)</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>head.konstruksi</td><td>✓</td><td>·</td><td>✓</td></tr>
+<tr><td>head.desain</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>sm.dolor</td><td>·</td><td>·</td><td>✓</td></tr>
+<tr><td>staf.finance</td><td>✓</td><td>✓</td><td>✓</td></tr>
+</tbody></table></div></section>
+      <section class="panel" data-ceo-only aria-labelledby="h-deleg"><h2 id="h-deleg">Delegasi</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Dari</th><th scope="col">Kepada</th><th scope="col">Wewenang</th><th scope="col">Periode</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>head.konstruksi</td><td>sm.dolor</td><td>Setujui permintaan material ≤ Rp 25 juta</td><td>01–14 Des 2026</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>admin157</td><td>head.desain</td><td>Terbitkan artikel jurnal</td><td>20–30 Nov 2026</td><td><span class="badge badge--neutral">Berakhir</span></td></tr>
+</tbody></table></div></section>
+      <section class="panel" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
+        <div class="table-wrap"><table class="table"><caption>Aktivitas di browser ini</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody id="audit-live"></tbody></table></div>
+        <div style="margin-top:16px"><div class="table-wrap"><table class="table "><caption>Contoh riwayat (dummy)</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody>
+<tr><td>2026-12-02 16:20</td><td>head.konstruksi</td><td>Buat akun</td><td>sm.dolor sebagai Team Leader · Konstruksi</td></tr>
+<tr><td>2026-12-02 09:02</td><td>admin157</td><td>Ubah matriks</td><td>Finance boleh lihat D5</td></tr>
+<tr><td>2026-12-01 08:00</td><td>sistem</td><td>Buat akun</td><td>admin157 sebagai CEO</td></tr>
+</tbody></table></div></div>
+      </section>
+      </div>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

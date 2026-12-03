@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D8 Administrasi &amp; legal — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Administrasi &amp; legal.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D8" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8" aria-current="page"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D8 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Administrasi &amp; legal</h1>
+        <p>Kontrak, perubahan pekerjaan, jaminan bank, perizinan, dan surat-menyurat.</p>
+      </header>
+<section class="panel"><div class="tabs"><div role="tablist" aria-label="Bagian"><button role="tab" id="d8-t0" aria-controls="d8-p0" aria-selected="true" tabindex="0">Kontrak &amp; parameter</button><button role="tab" id="d8-t1" aria-controls="d8-p1" aria-selected="false" tabindex="-1">Register CCO → adendum</button><button role="tab" id="d8-t2" aria-controls="d8-p2" aria-selected="false" tabindex="-1">Jaminan</button><button role="tab" id="d8-t3" aria-controls="d8-p3" aria-selected="false" tabindex="-1">Perizinan</button><button role="tab" id="d8-t4" aria-controls="d8-p4" aria-selected="false" tabindex="-1">Surat</button></div><div role="tabpanel" id="d8-p0" aria-labelledby="d8-t0"><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col" class="num">Nilai kontrak</th><th scope="col">Uang muka</th><th scope="col">Retensi</th><th scope="col">Termin</th><th scope="col">Masa pemeliharaan</th></tr></thead><tbody>
+<tr><td>DA-2601</td><td class="num">Rp 2.100.000.000</td><td>20%</td><td>5%</td><td>6 termin progres</td><td>180 hari</td></tr>
+<tr><td>DA-2602</td><td class="num">Rp 185.000.000</td><td>30%</td><td>—</td><td>5 termin desain</td><td>—</td></tr>
+<tr><td>DA-2603</td><td class="num">Rp 3.450.000.000</td><td>15%</td><td>5%</td><td>6 termin progres</td><td>180 hari</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d8-p1" aria-labelledby="d8-t1" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No. CCO</th><th scope="col">Proyek</th><th scope="col">Uraian</th><th scope="col" class="num">Nilai</th><th scope="col">Status</th><th scope="col">Adendum</th></tr></thead><tbody>
+<tr><td>CCO-01</td><td>DA-2601</td><td>Perubahan rangka atap ke baja ringan</td><td class="num">Rp 48.000.000</td><td><span class="badge badge--ok">Disetujui</span></td><td>Adendum 01</td></tr>
+<tr><td>CCO-02</td><td>DA-2601</td><td>Tambah kolom praktis teras</td><td class="num">Rp 24.000.000</td><td><span class="badge badge--ok">Disetujui</span></td><td>Adendum 01</td></tr>
+<tr><td>CCO-03</td><td>DA-2601</td><td>Tambah kanopi carport</td><td class="num">Rp 38.500.000</td><td><span class="badge badge--warn">Menunggu klien</span></td><td>—</td></tr>
+<tr><td>CCO-01</td><td>DA-2603</td><td>Ganti spesifikasi lantai</td><td class="num">−Rp 12.000.000</td><td><span class="badge badge--neutral">Draf</span></td><td>—</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d8-p2" aria-labelledby="d8-t2" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Jenis</th><th scope="col">Proyek</th><th scope="col">Penerbit</th><th scope="col" class="num">Nilai</th><th scope="col">Berlaku s.d.</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>Jaminan uang muka</td><td>DA-2603</td><td>Bank Lorem</td><td class="num">Rp 517.500.000</td><td>15 Des 2026</td><td><span class="badge badge--warn">Segera habis</span></td></tr>
+<tr><td>Jaminan pelaksanaan</td><td>DA-2603</td><td>Bank Lorem</td><td class="num">Rp 172.500.000</td><td>30 Jun 2027</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>Jaminan pemeliharaan</td><td>DA-2601</td><td>—</td><td class="num">—</td><td>—</td><td><span class="badge badge--neutral">Belum</span></td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d8-p3" aria-labelledby="d8-t3" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col">Izin</th><th scope="col">Nomor</th><th scope="col">Tahap</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>DA-2601</td><td>PBG</td><td>PBG-31XXXX-2026</td><td>Terbit</td><td><span class="badge badge--ok">Terbit</span></td></tr>
+<tr><td>DA-2601</td><td>SLF</td><td>—</td><td>Persiapan berkas</td><td><span class="badge badge--neutral">Belum</span></td></tr>
+<tr><td>DA-2603</td><td>PBG</td><td>SIMBG-36XXXX</td><td>Verifikasi teknis</td><td><span class="badge badge--warn">Proses</span></td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d8-p4" aria-labelledby="d8-t4" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No. surat</th><th scope="col">Tanggal</th><th scope="col">Perihal</th><th scope="col">Kepada</th><th scope="col">Arah</th></tr></thead><tbody>
+<tr><td>012/DA/XII/2026</td><td>02 Des 2026</td><td>Pengajuan CCO-03</td><td>Ibu Lorem</td><td>Keluar</td></tr>
+<tr><td>011/DA/XI/2026</td><td>28 Nov 2026</td><td>Undangan opname 50%</td><td>Konsultan pengawas</td><td>Keluar</td></tr>
+<tr><td>—</td><td>25 Nov 2026</td><td>Teguran keterlambatan</td><td>PT Dolor Sejahtera</td><td>Masuk</td></tr>
+</tbody></table></div></div></div></section>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

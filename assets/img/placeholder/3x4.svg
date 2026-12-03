@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+<rect width="600" height="800" fill="#d9d7d2"/>
+<path d="M0 0L600 800M600 0L0 800" stroke="#c9c6bf" stroke-width="2"/>
+<text x="50%" y="50%" fill="#7a776f" font-family="Arial, sans-serif" font-size="75" font-weight="700" text-anchor="middle" dominant-baseline="middle">3:4</text>
+</svg>

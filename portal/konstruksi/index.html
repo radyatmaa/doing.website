@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D4 Konstruksi — lapangan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Konstruksi — lapangan.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D4" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4" aria-current="page"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D4 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Konstruksi — lapangan</h1>
+        <p>Untuk site manager di lapangan. Dirancang untuk ponsel.</p>
+      </header>
+      <div class="field-app">
+        <div class="sync" role="status"><span>● Tersinkron · 08.42</span><button class="btn btn--sm" type="button" data-sync-toggle>Simulasi offline</button></div>
+        <a class="btn-giant" href="#form-harian">Isi laporan hari ini<small>Kamis, 3 Desember 2026 · belum diisi</small></a>
+
+        <h2>Harian</h2>
+        <div class="tiles"><a class="tile" href="#form-harian"><strong>Laporan harian</strong><span>Belum diisi</span></a><a class="tile" href="#form-harian"><strong>Absensi tukang</strong><span>14 / 16 hadir</span></a><a class="tile" href="#form-harian"><strong>Material masuk</strong><span>2 penerimaan</span></a><a class="tile" href="#form-harian"><strong>Foto progres</strong><span>6 foto hari ini</span></a></div>
+        <h2>Mingguan</h2>
+        <div class="tiles"><a class="tile" href="#form-harian"><strong>Progres vs Kurva S</strong><span>58% / 62%</span></a><a class="tile" href="#form-harian"><strong>Opname</strong><span>Jumat</span></a><a class="tile" href="#form-harian"><strong>Rencana minggu depan</strong><span>Draf</span></a><a class="tile" href="#form-harian"><strong>Notulen rapat</strong><span>1 baru</span></a></div>
+        <h2>Saat dibutuhkan</h2>
+        <div class="tiles"><a class="tile" href="#form-harian"><strong>Permintaan material</strong><span>1 menunggu</span></a><a class="tile" href="#form-harian"><strong>Masalah &amp; RFI</strong><span>2 terbuka</span></a><a class="tile" href="#form-harian"><strong>Checklist mutu</strong><span>Cor balok lt. 2</span></a><a class="tile" href="#form-harian"><strong>K3 &amp; insiden</strong><span>0 insiden</span></a></div>
+
+        <section class="panel" id="form-harian" aria-labelledby="h-form">
+          <h2 id="h-form">Laporan harian</h2>
+          <form class="form" style="grid-template-columns:1fr" data-demo="Laporan tersimpan di perangkat. Akan disinkron saat online (prototipe).">
+            <div class="field"><label for="tgl">Tanggal</label><input id="tgl" type="date" value="2026-12-03"></div>
+            <fieldset class="field"><legend>Cuaca</legend>
+              <div class="radio-row">
+                <label><input type="radio" name="cuaca" value="cerah" checked><span>☀ Cerah</span></label>
+                <label><input type="radio" name="cuaca" value="berawan"><span>☁ Berawan</span></label>
+                <label><input type="radio" name="cuaca" value="hujan"><span>☂ Hujan</span></label>
+              </div>
+            </fieldset>
+            <div class="grid grid-2">
+              <div class="field"><label for="jam-mulai">Jam mulai</label><input id="jam-mulai" type="time" value="08:00"></div>
+              <div class="field"><label for="jam-selesai">Jam selesai</label><input id="jam-selesai" type="time" value="16:00"></div>
+            </div>
+            <div class="field"><label for="jam-efektif">Jam efektif</label><input id="jam-efektif" type="number" value="7" inputmode="decimal"><span class="hint">Dikurangi jeda hujan / istirahat.</span></div>
+            <div class="field"><label for="tk">Tenaga kerja hadir</label><input id="tk" type="number" value="14" inputmode="numeric"></div>
+            <fieldset class="field"><legend>Alat dipakai</legend>
+              <label class="check"><input type="checkbox" checked> Concrete mixer</label>
+              <label class="check"><input type="checkbox" checked> Scaffolding</label>
+              <label class="check"><input type="checkbox"> Vibrator beton</label>
+              <label class="check"><input type="checkbox"> Pompa air</label>
+            </fieldset>
+            <fieldset class="field"><legend>Pekerjaan per kode WBS</legend>
+              <div class="wbs-row">
+              <div class="field"><label for="wbs0">Kode WBS</label><input id="wbs0" value="C.03.02" inputmode="text"></div>
+              <div class="field"><label for="uraian0">Pekerjaan</label><input id="uraian0" value="Pembesian kolom lt. 2"></div>
+              <div class="field"><label for="vol0">Volume</label><input id="vol0" value="420" inputmode="decimal"></div>
+              <div class="field wbs-unit"><label for="sat0">Sat.</label><input id="sat0" value="kg"></div>
+            </div><div class="wbs-row">
+              <div class="field"><label for="wbs1">Kode WBS</label><input id="wbs1" value="C.03.05" inputmode="text"></div>
+              <div class="field"><label for="uraian1">Pekerjaan</label><input id="uraian1" value="Bekisting balok lt. 2"></div>
+              <div class="field"><label for="vol1">Volume</label><input id="vol1" value="36" inputmode="decimal"></div>
+              <div class="field wbs-unit"><label for="sat1">Sat.</label><input id="sat1" value="m²"></div>
+            </div><div class="wbs-row">
+              <div class="field"><label for="wbs2">Kode WBS</label><input id="wbs2" value="C.04.03" inputmode="text"></div>
+              <div class="field"><label for="uraian2">Pekerjaan</label><input id="uraian2" value="Dinding bata lt. 1"></div>
+              <div class="field"><label for="vol2">Volume</label><input id="vol2" value="28" inputmode="decimal"></div>
+              <div class="field wbs-unit"><label for="sat2">Sat.</label><input id="sat2" value="m²"></div>
+            </div>
+              <button class="btn btn--sm" type="button" style="margin-top:8px">+ Tambah baris</button>
+            </fieldset>
+            <div class="field"><label for="foto">Foto progres</label><input id="foto" type="file" accept="image/*" capture="environment" multiple><span class="hint">Foto otomatis diberi tanggal &amp; lokasi (nanti).</span></div>
+            <div class="field"><label for="catatan">Catatan / kendala</label><textarea id="catatan">Lorem ipsum dolor sit amet.</textarea></div>
+            <p class="form-msg" role="status" hidden></p>
+            <button class="btn btn--primary btn--block" type="submit" style="min-height:56px">Simpan laporan</button>
+          </form>
+        </section>
+      </div>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

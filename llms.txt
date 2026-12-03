@@ -1,0 +1,32 @@
+# doing architecture
+
+> Firma Design & Build kecil di Jakarta (ditulis juga "Do/ing Architecture"). Satu tim menangani desain arsitektur, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jabodetabek. (Isi situs masih dummy/prototipe.)
+
+Pembeda utama: layanan Design & Build satu pintu — satu kontrak dan satu penanggung jawab dari konsep sampai serah terima kunci. Tersedia juga layanan desain saja.
+
+## Halaman utama
+- [Beranda](https://doingarchitecture.id/): ringkasan studio, proyek pilihan, kontak cepat
+- [Proses Design & Build](https://doingarchitecture.id/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
+- [Proyek](https://doingarchitecture.id/proyek/): portofolio rumah, komersial, interior, renovasi
+- [Studio](https://doingarchitecture.id/studio/): tim, pendekatan, nilai
+- [Jurnal](https://doingarchitecture.id/jurnal/): artikel panduan dan catatan lapangan
+- [Kontak](https://doingarchitecture.id/kontak/): WhatsApp, email, alamat, form brief proyek
+
+## Proyek
+- [Rumah Lorem](https://doingarchitecture.id/proyek/rumah-lorem/): Rumah, Design & Build, Jakarta Selatan, 2025
+- [Flat Ipsum](https://doingarchitecture.id/proyek/flat-ipsum/): Interior, Desain, Jakarta Pusat, 2024
+- [Komersial Dolor](https://doingarchitecture.id/proyek/komersial-dolor/): Komersial, Build, Tangerang Selatan, 2025
+
+## Jurnal
+- [Lorem ipsum: lima hal sebelum membangun rumah](https://doingarchitecture.id/jurnal/artikel-lorem/)
+- [Dolor sit amet: catatan dari lapangan](https://doingarchitecture.id/jurnal/artikel-ipsum/)
+
+## English
+- [Home](https://doingarchitecture.id/en/)
+- [Process](https://doingarchitecture.id/en/process/)
+- [Projects](https://doingarchitecture.id/en/projects/)
+
+## Kontak
+- Email: halo@doingarchitecture.id
+- Telepon: +62 21 0000 0000
+- Alamat: Jl. Lorem Ipsum No. 00, Kebayoran Baru, Jakarta Selatan

@@ -1,0 +1,202 @@
+# CLAUDE.md — Prototipe website doing architecture
+
+Brief untuk Claude Code. Baca seluruhnya sebelum menulis kode. Bahasa antarmuka dan isi: **Bahasa Indonesia**. Semua foto dan teks masih **dummy** (gambar placeholder + lorem ipsum).
+
+## 1. Konteks
+
+- **doing architecture** (ditulis juga "Do/ing Architecture") adalah firma **Design & Build** kecil di Jakarta. Firma ini menangani desain sekaligus pembangunannya.
+- Tim inti: Head desain & riset, dan Head kontraktor & bisnis. Teks tentang tim selalu memakai suara **"kami"**, tidak memakai orang ketiga.
+- Pemilik proyek bukan programmer, jadi kode harus mudah dibaca dan mudah diunggah.
+- Yang dibangun ada dua:
+  1. **Situs publik:** portofolio dan halaman pertama untuk calon klien. Sederhana, cepat, dan mudah ditemukan Google maupun AI.
+  2. **Portal internal (mock):** tampilan setelah login untuk manajemen proyek. Untuk saat ini **hanya tampilan**: tanpa server, tanpa database, tanpa login sungguhan.
+- Pembeda utama firma ini adalah layanan **Design & Build satu pintu**. Riset terhadap 20 situs firma arsitektur Indonesia menunjukkan belum ada yang menjelaskannya. Halaman Proses harus menonjolkan hal ini.
+
+## 2. Aturan teknis
+
+1. **HTML + CSS + sedikit JavaScript biasa.** Tidak memakai framework, build tool, npm, maupun CDN. Situs harus bisa langsung diunggah ke Hostinger lewat File Manager (folder `public_html`), atau ke Cloudflare Pages.
+2. Struktur file:
+   - **Satu file CSS** untuk situs publik (`assets/css/site.css`) dan satu untuk portal (`portal/assets/portal.css`). Keduanya berbagi token warna dan tipografi.
+   - **JavaScript seminimal mungkin:** menu mobile, filter proyek, dan pemilih peran di portal. FAQ memakai `<details>`/`<summary>`, bukan JS.
+3. **URL bersih berbahasa Indonesia:** setiap halaman berupa folder berisi `index.html` (mis. `/proyek/`, `/proses/`). Tautan memakai path relatif.
+4. Pratinjau lokal dijalankan dengan `python3 -m http.server` dari root.
+5. **HTML semantik:**
+   - Elemen `header`, `nav`, `main`, `article`, `footer`, dan satu `h1` per halaman.
+   - Skip link di setiap halaman.
+   - `alt` deskriptif pada setiap gambar, walaupun gambarnya dummy, mis. `alt="Foto placeholder: fasad rumah tampak depan"`.
+6. **Gambar dummy:**
+   - Berupa file SVG lokal di `assets/img/placeholder/` dengan rasio 16x9, 4x3, 3x4, 1x1, dan 3x2. Setiap file berwarna abu netral dengan label rasionya.
+   - Jangan memakai layanan gambar eksternal.
+   - Setiap `<img>` wajib punya atribut `width`/`height` dan `loading="lazy"` (kecuali hero).
+7. **Teks dummy:** lorem ipsum untuk paragraf. Label, menu, judul bagian, tombol, dan nama field form ditulis dalam Bahasa Indonesia sungguhan, karena strukturnya yang sedang diuji.
+8. **Dasar SEO** (isi dummy):
+   - `<title>` dan `meta description` berbahasa Indonesia di setiap halaman.
+   - Tag Open Graph dengan gambar 1200×630 placeholder.
+   - JSON-LD `LocalBusiness` di beranda.
+   - File `sitemap.xml`, `robots.txt`, dan `llms.txt` di root.
+9. **Responsif:** situs publik dirancang desktop 1440 px dan mobile 390 px. Deck konstruksi di portal dirancang **mobile-first** karena dipakai di lapangan.
+10. **Portal tidak boleh terindeks:** pasang `<meta name="robots" content="noindex">` di setiap halaman portal, dan `Disallow: /portal/` di `robots.txt`.
+
+## 3. Struktur folder
+
+```
+/
+├─ index.html                 Beranda
+├─ proyek/index.html          Indeks proyek + filter
+├─ proyek/rumah-lorem/        3 proyek dummy (template sama)
+├─ proyek/flat-ipsum/
+├─ proyek/komersial-dolor/
+├─ proses/index.html          Proses Design & Build + layanan + FAQ
+├─ studio/index.html
+├─ jurnal/index.html          Daftar artikel
+├─ jurnal/artikel-lorem/      2 artikel dummy (template sama)
+├─ jurnal/artikel-ipsum/
+├─ kontak/index.html
+├─ 404.html
+├─ sitemap.xml · robots.txt · llms.txt · favicon.svg
+├─ assets/css/site.css
+├─ assets/js/site.js
+├─ assets/img/placeholder/*.svg
+└─ portal/                    Portal internal (mock)
+   ├─ index.html              Halaman masuk + pemilih peran
+   ├─ dashboard/index.html    D0
+   ├─ data/  crm/  perencanaan/  konstruksi/  pengadaan/
+   ├─ finance/  hr/  administrasi/  serah-terima/  jurnal/  akses/
+   └─ assets/portal.css · portal.js
+```
+
+Di versi produksi nanti, portal pindah ke `portal.doingarchitecture.id` dengan server dan login sungguhan. Untuk prototipe, portal cukup ditaruh di subfolder `/portal/`.
+
+## 4. Sistem desain
+
+- **Kesan:** putih atau netral dengan **satu warna aksen**, foto besar, tipografi tegas, dan teks sedikit. Bahan acuan: foto bersih ala studio, kejelasan proses ala IBUKU, kemudahan kontak ala RAW, dan pola kartu proyek ala Coop Himmelb(l)au yang diperkecil.
+- **Token CSS** di `:root`:
+  - `--bg`, `--surface`, `--ink`, `--ink-muted`, `--line`;
+  - `--accent` (sementara terakota `#B5532E`, akan diganti warna brand);
+  - status `--ok`, `--warn`, `--bad` untuk portal.
+- **Font:** system font stack untuk sekarang. Siapkan variabel `--font-display` dan `--font-body` supaya mudah diganti.
+- **Skala:**
+  - spasi berkelipatan 8 px;
+  - lebar konten maksimal 1200 px;
+  - grid 12 kolom di desktop, 4 kolom di mobile.
+- **Komponen bersama:** tombol (utama/sekunder), kartu proyek, blok fakta, tag lingkup, banner kalimat besar, testimoni, form field, badge status, tabel, dan tab.
+- Hindari preloader, GIF berat, dan animasi besar. Transisi halus seperlunya saja.
+
+## 5. Situs publik
+
+**Elemen global** (di semua halaman):
+
+- Header berisi logo teks "doing architecture" dan menu **Proyek · Proses · Studio · Jurnal · Kontak**, plus menu mobile.
+- Tombol **WhatsApp melayang**: tautan `https://wa.me/62XXXXXXXXXX?text=...` dengan pesan terisi otomatis.
+- Footer berisi alamat, email, dan nomor sebagai **teks** (bukan gambar), tautan media sosial, tahun berjalan, serta tautan kecil **"Masuk"** ke `/portal/`.
+
+### Beranda `/`
+1. Hero: satu foto 16:9 layar penuh + satu kalimat posisi (contoh struktur: "Desain dan bangun, satu tim.") + 2 tombol: "Lihat proyek" dan "Diskusikan proyek".
+2. Proyek pilihan: 6 kartu, lalu tombol "Semua proyek".
+3. Ringkasan proses Design & Build: 5 langkah bernomor, lalu tautan ke `/proses/`.
+4. Banner kalimat besar (lorem), sebagai pernyataan studio.
+5. Dua testimoni klien.
+6. CTA penutup: WhatsApp + form singkat.
+
+### Indeks proyek `/proyek/`
+- Filter: **Tipe** (Semua, Rumah, Komersial, Interior, Renovasi) dan **Lingkup** (Semua, Desain, Build, Design & Build). Filter memakai JS sederhana lewat atribut `data-`.
+- Grid kartu: foto 4:3, nama proyek, lokasi, tahun, dan tag lingkup. Isi 9 kartu dummy; tiga di antaranya menaut ke halaman detail.
+
+### Detail proyek `/proyek/<slug>/` (template sama untuk 3 proyek)
+1. Hero foto 16:9 + nama proyek.
+2. **Blok fakta:** tahun · lokasi · luas · tipe · **lingkup (Desain / Build / D&B)** · durasi · tim.
+3. Cerita singkat dalam tiga sub-bagian: Kebutuhan → Tantangan → Solusi.
+4. Galeri foto campuran ukuran: 1 lebar, lalu 2 berdampingan, lalu 3 berdampingan.
+5. **Gambar kerja:** denah dan potongan (placeholder 3x2).
+6. **Proses konstruksi:** 3–4 foto berlabel tahap. Bagian ini adalah bukti kemampuan "Build".
+7. Testimoni klien.
+8. Proyek serupa (2 kartu) + tombol "Diskusikan proyek serupa" ke WhatsApp.
+
+### Proses `/proses/`
+1. Pengantar: keuntungan Design & Build satu pintu (lorem, 1 paragraf).
+2. **Dua layanan berdampingan:**
+   - Opsi A, **Desain saja**: tahapan Preliminary, Mood board, Konsep, DED, EE/RAB, RKS, layanan lain (PBG, pengawasan). Ada **5 titik termin**.
+   - Opsi B, **Design & Build**: desain dengan **2 termin**, lalu konstruksi dengan **6 termin progres** sampai serah terima.
+   - Titik pembayaran ditandai dengan penanda yang berbeda dari tahap kerja biasa.
+3. **Peta tahapan bernomor:** konsultasi → survei & brief → konsep → desain detail + RAB → perizinan → konstruksi → serah terima & pemeliharaan. Setiap langkah menampilkan output yang didapat klien dan perkiraan durasinya.
+4. **Kisaran biaya:** "Desain mulai Rp X/m²" dan "Design & Build mulai Rp Y/m²" (placeholder).
+5. **FAQ** dengan `<details>`: biaya, durasi, area layanan, renovasi, pembayaran bertahap, garansi.
+
+### Studio `/studio/`
+- Arti nama "Do/ing": berpraktik, meneliti, dan membangun (lorem).
+- Pendekatan kerja.
+- 2 kartu tim dengan foto 3x4 dan bio bersuara "kami".
+- Nilai studio (3 butir).
+- Opsional: deretan logo "Pernah diliput di".
+
+### Jurnal `/jurnal/` dan `/jurnal/<slug>/`
+- Daftar artikel: kartu dengan foto 3x2, judul, tanggal, kategori, dan ringkasan.
+- Template artikel: judul, tanggal, penulis, foto utama, isi lorem (dengan h2, kutipan, gambar), dan artikel lain.
+
+### Kontak `/kontak/`
+- Tombol WhatsApp besar; email, alamat, dan jam kerja sebagai teks; kotak peta placeholder.
+- **Form brief proyek** (belum terkirim ke mana pun, `action="#"`). Field: nama, nomor WhatsApp, lokasi proyek, tipe (pilihan), luas (m²), kisaran budget (pilihan), rencana mulai (pilihan), dan pesan.
+
+### 404
+Pesan singkat + tautan ke Beranda dan Proyek.
+
+## 6. Portal internal (mock)
+
+**Aturan mock:**
+
+- Tidak ada keamanan sungguhan.
+- Halaman `/portal/` adalah form masuk dummy + **pemilih peran**: tingkat (CEO / Head / Team Leader / Staff) × divisi (Desain, Konstruksi, Finance, HR, Administrasi). Pilihan disimpan di `localStorage`. Setiap akses ke storage dibungkus `try/catch`, dengan nilai bawaan CEO.
+- Setelah masuk, pengguna **selalu** diarahkan ke Dashboard.
+- Menu samping hanya menampilkan deck yang boleh dibuka peran itu. Untuk mock, aturannya cukup sederhana:
+  - CEO melihat semua deck;
+  - Head melihat deck divisinya + Dashboard;
+  - Staff hanya melihat Dashboard, deck divisinya, dan Jurnal.
+- Semua angka adalah dummy yang masuk akal, dalam Rupiah. Kode proyek dummy: `DA-2601`, `DA-2602`, `DA-2603`. Kode item pekerjaan (WBS) berbentuk `C.03.02`.
+
+**Tata letak portal:** menu samping (di mobile menjadi menu bawah), bilah atas berisi nama proyek aktif, peran, dan tombol keluar, lalu area isi. Status selalu ditampilkan dengan badge warna (hijau/kuning/merah) **plus teks**, tidak hanya warna.
+
+| Kode | Halaman | Isi yang ditampilkan (dummy) |
+|---|---|---|
+| D0 | `dashboard/` Dashboard pusat | Kartu per proyek: fase, progres rencana vs realisasi (bar), deviasi Kurva S, SPI & CPI dengan badge warna, biaya vs anggaran. Panel "Menunggu persetujuan saya", panel peringatan, dan kalender tenggat. |
+| D1 | `data/` Master data & Data pool | Tab: AHSP induk (versi `AHSP-2027.1`, status), Item pekerjaan/WBS, Klien, Vendor/Subkon/Mandor, Tenaga kerja, Material & alat, Parameter regulasi (dengan tanggal berlaku). |
+| D2 | `crm/` CRM & Penawaran | Papan pipeline lead per tahap (Baru → Dikualifikasi → Estimasi → Penawaran → Negosiasi → Menang/Kalah) dan detail lead dari form situs. |
+| D3 | `perencanaan/` Perencanaan | Per proyek, lima kelompok berkas: **Kontrak · Teknis (RKS, RKK, RMPK, gambar) · Biaya (RAB, RAP, AHSP) · Jadwal (Kurva S, mingguan, harian) · Laporan (awal, menengah, akhir, pengawasan berkala)**. Setiap berkas punya versi, badge status (WIP / Review / Published / Digantikan), dan riwayat. Grafik Kurva S berupa SVG statis. |
+| D4 | `konstruksi/` Konstruksi, site manager | **Mobile-first.** Beranda lapangan dengan tombol besar "Isi laporan hari ini" dan penanda "offline/tersinkron". Tiga kelompok: **Harian** (laporan harian, absensi tukang, material masuk, foto progres), **Mingguan** (progres vs Kurva S, opname, rencana minggu depan, notulen), **Saat dibutuhkan** (permintaan material, masalah & RFI, checklist mutu, K3 & insiden). Form laporan harian lengkap (cuaca, jam efektif, alat, pekerjaan per kode WBS + volume, foto). |
+| D5 | `pengadaan/` Pengadaan & Logistik | Tabel permintaan material → PO → penerimaan → invoice dengan status pencocokan, stok lokasi, alat, dan rapor vendor. |
+| D6 | `finance/` Finance & cost control | Tabel cost control per WBS: RAB awal · Adendum · RAB revisi · CCO pending · RAP · Komitmen · Realisasi · Proyeksi akhir · Sisa/over. Kartu EV (SPI, CPI), tabel termin klien, kalender pajak, dan proyeksi kas. |
+| D7 | `hr/` HR & Tenaga kerja | Data pekerja (skema harian/borongan), rekap upah mingguan, BPJS Jakon per proyek, dan SKK yang mendekati kedaluwarsa. |
+| D8 | `administrasi/` Administrasi & Legal | Kontrak & parameter (uang muka, retensi, termin), register CCO → adendum, jaminan, perizinan (PBG, SLF), dan surat. |
+| D9 | `serah-terima/` Serah terima & Pemeliharaan | Punch list, BAST I, tiket cacat, hitung mundur masa pemeliharaan, FHO, dan retensi. |
+| D10 | `jurnal/` Jurnal & Situs | Editor jurnal (judul, isi, gambar, meta SEO) dengan alur Draf → Review → Terbit, draf halaman proyek, dan inbox form kontak. |
+| D11 | `akses/` Admin pengguna & akses | Daftar pengguna, matriks peran (tingkat × divisi × proyek), delegasi, dan log audit. Hanya untuk CEO. |
+
+## 7. Urutan kerja
+
+Kerjakan per tahap. Setelah tiap tahap, berhenti dan tunjukkan hasilnya sebelum lanjut.
+
+1. Fondasi: struktur folder, `site.css` (token + komponen), placeholder SVG, header/footer/WA, dan halaman Beranda.
+2. Proyek: indeks + filter dan 3 halaman detail.
+3. Proses, Studio, Jurnal (indeks + 2 artikel), Kontak, dan 404.
+4. File SEO: meta/OG per halaman, JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`.
+5. Portal: halaman masuk + pemilih peran, kerangka tata letak, dan Dashboard (D0).
+6. Portal: D3 Perencanaan dan D4 Konstruksi (mobile).
+7. Portal: deck lainnya (D1, D2, D5–D11).
+8. Pemeriksaan akhir (daftar di bawah).
+
+## 8. Daftar periksa selesai
+
+- [ ] Semua tautan menu dan antarhalaman berfungsi lewat `python3 -m http.server`.
+- [ ] Tidak ada request ke domain luar (cek tab Network).
+- [ ] Tampilan rapi di lebar 390 px dan 1440 px.
+- [ ] Setiap gambar punya `alt`, `width`, dan `height`; setiap halaman punya satu `h1`, `title`, dan `meta description`.
+- [ ] Filter proyek berfungsi, dan FAQ bisa dibuka/tutup tanpa JS.
+- [ ] Pemilih peran di portal mengubah menu yang tampil, dan setiap halaman portal ber-`noindex`.
+- [ ] Total ukuran situs publik (tanpa portal) di bawah 1 MB.
+
+## 9. Di luar cakupan (jangan dikerjakan sekarang)
+
+- Login sungguhan, server, database, dan penyimpanan data.
+- Pengiriman form, integrasi WhatsApp API, dan hitungan pajak/EV yang sungguhan.
+- Foto dan teks final.
+
+Spesifikasi lengkap logika portal (aliran data antar-deck, status, rumus, aturan) ada di dokumen "Spesifikasi Deck Portal Internal doing architecture". Untuk prototipe ini, cukup tampilkan bentuk dan isinya.

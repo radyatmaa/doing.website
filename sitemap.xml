@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://doingarchitecture.id/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/proyek/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/projects/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/proses/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proses/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/process/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/process/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proses/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/process/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/studio/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/studio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/studio/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/studio/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/studio/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/studio/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/kontak/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/kontak/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/contact/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/contact/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/kontak/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/contact/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/proyek/rumah-lorem/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/rumah-lorem/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/projects/rumah-lorem/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/rumah-lorem/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/proyek/flat-ipsum/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/flat-ipsum/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/projects/flat-ipsum/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/flat-ipsum/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/proyek/komersial-dolor/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/komersial-dolor/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/projects/komersial-dolor/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/komersial-dolor/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/artikel-lorem/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-lorem/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/artikel-lorem/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-lorem/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/artikel-ipsum/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-ipsum/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/artikel-ipsum/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-ipsum/"/>
+  </url>
+</urlset>

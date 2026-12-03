@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D10 Jurnal &amp; situs — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Jurnal &amp; situs.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D10" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10" aria-current="page"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D10 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Jurnal &amp; situs</h1>
+        <p>Kelola artikel jurnal, halaman proyek, dan pesan dari form situs.</p>
+      </header>
+      <section class="panel" aria-labelledby="h-ed">
+        <h2 id="h-ed">Editor jurnal</h2>
+        <ol class="stepper" aria-label="Alur terbit"><li class="done">Draf</li><li aria-current="step">Review</li><li>Terbit</li></ol>
+        <form class="form" data-demo="Draf tersimpan (prototipe).">
+          <div class="field field--full"><label for="j-judul">Judul</label><input id="j-judul" value="Lorem ipsum: lima hal sebelum membangun rumah"></div>
+          <div class="field field--full"><label for="j-isi">Isi</label><textarea id="j-isi" style="min-height:200px">Lorem ipsum dolor sit amet, consectetur adipiscing elit…</textarea></div>
+          <div class="field"><label for="j-img">Gambar utama</label><input id="j-img" type="file" accept="image/*"></div>
+          <div class="field"><label for="j-kat">Kategori</label><select id="j-kat"><option>Panduan</option><option>Catatan lapangan</option><option>Riset</option></select></div>
+          <div class="field"><label for="j-mt">Meta title</label><input id="j-mt" value="Lima hal sebelum membangun rumah — doing architecture"><span class="hint">52 / 60 karakter</span></div>
+          <div class="field"><label for="j-md">Meta description</label><input id="j-md" value="Lorem ipsum dolor sit amet, panduan singkat sebelum membangun."><span class="hint">63 / 155 karakter</span></div>
+          <p class="form-msg" role="status" hidden></p>
+          <div class="btn-row field--full"><button class="btn" type="submit">Simpan draf</button><button class="btn" type="button">Kirim ke review</button><button class="btn btn--primary" type="button">Terbitkan</button></div>
+        </form>
+      </section>
+      <div class="grid grid-2">
+        <section class="panel"><h2>Draf halaman proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Halaman proyek</th><th scope="col">Bahasa</th><th scope="col">Penulis</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>Rumah Lorem</td><td>ID + EN</td><td>Head Desain</td><td><span class="badge badge--ok">Terbit</span></td></tr>
+<tr><td>Komersial Dolor</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--warn">Review</span></td></tr>
+<tr><td>Rumah Sit Amet</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--neutral">Draf</span></td></tr>
+</tbody></table></div></section>
+        <section class="panel"><h2>Inbox form kontak</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Masuk</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Luas</th><th scope="col">Budget</th><th scope="col">Tindak lanjut</th></tr></thead><tbody>
+<tr><td>02 Des 2026 14.10</td><td>Ibu Consectetur</td><td>Rumah baru</td><td>180 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--warn">Belum dihubungi</span></td></tr>
+<tr><td>30 Nov 2026 09.22</td><td>Bapak Elit</td><td>Renovasi</td><td>90 m²</td><td>Rp 500 juta – 1 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
+<tr><td>27 Nov 2026 19.45</td><td>Ibu Magna</td><td>Rumah baru</td><td>250 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
+</tbody></table></div></section>
+      </div>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

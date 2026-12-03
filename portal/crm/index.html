@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D2 CRM &amp; penawaran — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): CRM &amp; penawaran.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D2" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2" aria-current="page"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D2 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>CRM &amp; penawaran</h1>
+        <p>Pipeline lead dari Baru sampai Menang/Kalah. Lead dari form situs ditandai.</p>
+      </header>
+<div class="kanban"><section class="kanban__col" aria-label="Tahap Baru"><h2>Baru <span class="muted">2</span></h2>
+      <div class="lead-card lead-card--web"><strong>Ibu Consectetur</strong>Rumah baru · 180 m² · Depok<br><span class="badge badge--info">Form situs</span></div><div class="lead-card lead-card--web"><strong>Bapak Elit</strong>Renovasi · 90 m² · Bekasi<br><span class="badge badge--info">Form situs</span></div></section><section class="kanban__col" aria-label="Tahap Dikualifikasi"><h2>Dikualifikasi <span class="muted">1</span></h2>
+      <div class="lead-card"><strong>PT Tempor</strong>Kantor kecil · 420 m² · Jaksel</div></section><section class="kanban__col" aria-label="Tahap Estimasi"><h2>Estimasi <span class="muted">1</span></h2>
+      <div class="lead-card lead-card--web"><strong>Ibu Magna</strong>Rumah baru · 250 m² · BSD<br><span class="badge badge--info">Form situs</span></div></section><section class="kanban__col" aria-label="Tahap Penawaran"><h2>Penawaran <span class="muted">2</span></h2>
+      <div class="lead-card"><strong>Bapak Aliqua</strong>Interior · 120 m² · Jakpus</div><div class="lead-card lead-card--web"><strong>Ibu Veniam</strong>Renovasi · 200 m² · Bogor<br><span class="badge badge--info">Form situs</span></div></section><section class="kanban__col" aria-label="Tahap Negosiasi"><h2>Negosiasi <span class="muted">1</span></h2>
+      <div class="lead-card"><strong>CV Nostrud</strong>Ruko 3 lt · 360 m² · Tangsel</div></section><section class="kanban__col" aria-label="Tahap Menang"><h2>Menang <span class="muted">1</span></h2>
+      <div class="lead-card"><strong>PT Dolor Sejahtera</strong>DA-2603 · Rp 3,45 M</div></section><section class="kanban__col" aria-label="Tahap Kalah"><h2>Kalah <span class="muted">1</span></h2>
+      <div class="lead-card lead-card--web"><strong>Bapak Ullamco</strong>Harga · Rumah 150 m²<br><span class="badge badge--info">Form situs</span></div></section></div>
+<section class="panel" aria-labelledby="h-lead">
+        <div class="panel__head"><h2 id="h-lead">Detail lead: Ibu Magna</h2><span class="badge badge--info">Dari form brief situs</span></div>
+        <div class="grid grid-2">
+          <div class="table-wrap"><table class="table "><thead><tr><th scope="col">Field</th><th scope="col">Isi</th></tr></thead><tbody>
+<tr><td>Nama</td><td>Ibu Magna</td></tr>
+<tr><td>Nomor WhatsApp</td><td>08XX-XXXX-1188</td></tr>
+<tr><td>Lokasi proyek</td><td>BSD, Tangerang Selatan</td></tr>
+<tr><td>Tipe</td><td>Rumah baru</td></tr>
+<tr><td>Luas</td><td>250 m²</td></tr>
+<tr><td>Kisaran budget</td><td>Rp 1 – 3 miliar</td></tr>
+<tr><td>Rencana mulai</td><td>3–6 bulan lagi</td></tr>
+<tr><td>Pesan</td><td>Lorem ipsum dolor sit amet, rumah 2 lantai untuk keluarga 5 orang.</td></tr>
+</tbody></table></div>
+          <div>
+            <h3>Estimasi cepat</h3>
+            <div class="table-wrap"><table class="table "><thead><tr><th scope="col">Komponen</th><th scope="col" class="num">Nilai</th></tr></thead><tbody>
+<tr><td>Desain (Rp X/m² × 250)</td><td class="num">Rp 112.000.000</td></tr>
+<tr><td>Konstruksi (Rp Y/m² × 250)</td><td class="num">Rp 1.625.000.000</td></tr>
+<tr><td>Total indikatif</td><td class="num"><strong>Rp 1.737.000.000</strong></td></tr>
+</tbody></table></div>
+            <h3 style="margin-top:16px">Riwayat</h3>
+            <ul class="list small"><li>02 Des 2026 · Survei lahan dijadwalkan</li><li>28 Nov 2026 · Telepon pertama (Head Kontraktor)</li><li>27 Nov 2026 · Masuk dari form situs</li></ul>
+            <div class="btn-row" style="margin-top:16px"><button class="btn btn--primary" type="button">Buat penawaran</button><button class="btn" type="button">Pindah tahap</button></div>
+          </div>
+        </div>
+      </section>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D1 Master data &amp; data pool — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Master data &amp; data pool.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D1" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1" aria-current="page"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D1 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Master data &amp; data pool</h1>
+        <p>Satu sumber data acuan yang dipakai semua deck.</p>
+      </header>
+<section class="panel"><div class="tabs"><div role="tablist" aria-label="Bagian"><button role="tab" id="d1-t0" aria-controls="d1-p0" aria-selected="true" tabindex="0">AHSP induk</button><button role="tab" id="d1-t1" aria-controls="d1-p1" aria-selected="false" tabindex="-1">Item pekerjaan / WBS</button><button role="tab" id="d1-t2" aria-controls="d1-p2" aria-selected="false" tabindex="-1">Klien</button><button role="tab" id="d1-t3" aria-controls="d1-p3" aria-selected="false" tabindex="-1">Vendor / subkon / mandor</button><button role="tab" id="d1-t4" aria-controls="d1-p4" aria-selected="false" tabindex="-1">Tenaga kerja</button><button role="tab" id="d1-t5" aria-controls="d1-p5" aria-selected="false" tabindex="-1">Material &amp; alat</button><button role="tab" id="d1-t6" aria-controls="d1-p6" aria-selected="false" tabindex="-1">Parameter regulasi</button></div><div role="tabpanel" id="d1-p0" aria-labelledby="d1-t0"><p class="meta-row"><strong>Versi aktif: AHSP-2027.1</strong><span class="badge badge--ok">Published</span><span class="muted">Draf AHSP-2027.2 <span class="badge badge--warn">Review</span></span></p><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Uraian</th><th scope="col">Satuan</th><th scope="col" class="num">Harga satuan</th><th scope="col">Versi</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>A.2.2.1.4</td><td>Galian tanah biasa sedalam 1 m</td><td>m³</td><td class="num">Rp 98.400</td><td>AHSP-2027.1</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>A.4.1.1.7</td><td>Beton mutu fc' 25 MPa</td><td>m³</td><td class="num">Rp 1.386.000</td><td>AHSP-2027.1</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>A.4.1.1.17</td><td>Pembesian 10 kg besi polos/ulir</td><td>kg</td><td class="num">Rp 17.250</td><td>AHSP-2027.1</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>A.4.4.1.10</td><td>Pasangan dinding bata merah 1:4</td><td>m²</td><td class="num">Rp 172.900</td><td>AHSP-2027.1</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>A.4.4.2.27</td><td>Plesteran 1:4 tebal 15 mm</td><td>m²</td><td class="num">Rp 76.300</td><td>AHSP-2026.2</td><td><span class="badge badge--neutral">Digantikan</span></td></tr>
+<tr><td>A.4.7.1.10</td><td>Pengecatan tembok baru (1 plamir, 2 lapis)</td><td>m²</td><td class="num">Rp 41.800</td><td>AHSP-2027.1 draf</td><td><span class="badge badge--warn">Review</span></td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p1" aria-labelledby="d1-t1" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode WBS</th><th scope="col">Item pekerjaan</th><th scope="col">Satuan</th><th scope="col">Volume</th><th scope="col">Kode AHSP</th></tr></thead><tbody>
+<tr><td>C.01.01</td><td>Pembersihan lahan &amp; bowplank</td><td>ls</td><td>1</td><td>A.2.2.1.1</td></tr>
+<tr><td>C.02.01</td><td>Galian pondasi footplate</td><td>m³</td><td>48,6</td><td>A.2.2.1.4</td></tr>
+<tr><td>C.03.01</td><td>Beton footplate fc' 25</td><td>m³</td><td>21,4</td><td>A.4.1.1.7</td></tr>
+<tr><td>C.03.02</td><td>Pembesian kolom lantai 1</td><td>kg</td><td>2.840</td><td>A.4.1.1.17</td></tr>
+<tr><td>C.04.03</td><td>Dinding bata lantai 2</td><td>m²</td><td>312</td><td>A.4.4.1.10</td></tr>
+<tr><td>C.07.01</td><td>Instalasi listrik titik lampu</td><td>titik</td><td>64</td><td>—</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p2" aria-labelledby="d1-t2" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Kontak</th><th scope="col">Proyek</th><th scope="col">Sumber</th></tr></thead><tbody>
+<tr><td>KL-021</td><td>Ibu Lorem</td><td>08XX-XXXX-0021</td><td>DA-2601</td><td>Form situs</td></tr>
+<tr><td>KL-024</td><td>Bapak Ipsum</td><td>08XX-XXXX-0024</td><td>DA-2602</td><td>Referensi</td></tr>
+<tr><td>KL-027</td><td>PT Dolor Sejahtera</td><td>08XX-XXXX-0027</td><td>DA-2603</td><td>Instagram</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p3" aria-labelledby="d1-t3" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Jenis</th><th scope="col">Kategori</th><th scope="col">Rapor</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>VD-011</td><td>TB Lorem Jaya</td><td>Vendor</td><td>Material umum</td><td>4,5 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>VD-014</td><td>CV Ipsum Baja</td><td>Vendor</td><td>Besi &amp; baja</td><td>4,1 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>SK-003</td><td>CV Dolor Elektrik</td><td>Subkon</td><td>MEP listrik</td><td>3,6 / 5</td><td><span class="badge badge--warn">Evaluasi</span></td></tr>
+<tr><td>MD-007</td><td>Pak Amet</td><td>Mandor</td><td>Struktur &amp; sipil</td><td>4,7 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
+<tr><td>MD-009</td><td>Pak Sit</td><td>Mandor</td><td>Finishing</td><td>2,9 / 5</td><td><span class="badge badge--bad">Diblokir</span></td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p4" aria-labelledby="d1-t4" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Jabatan</th><th scope="col">Skema</th><th scope="col" class="num">Upah</th><th scope="col">Satuan</th></tr></thead><tbody>
+<tr><td>Pekerja</td><td>Harian</td><td class="num">Rp 150.000</td><td>OH</td></tr>
+<tr><td>Tukang batu</td><td>Harian</td><td class="num">Rp 190.000</td><td>OH</td></tr>
+<tr><td>Kepala tukang</td><td>Harian</td><td class="num">Rp 215.000</td><td>OH</td></tr>
+<tr><td>Mandor</td><td>Harian</td><td class="num">Rp 230.000</td><td>OH</td></tr>
+<tr><td>Tim finishing</td><td>Borongan</td><td class="num">Rp 95.000</td><td>m²</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p5" aria-labelledby="d1-t5" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Material / alat</th><th scope="col">Satuan</th><th scope="col" class="num">Harga acuan</th><th scope="col">Update</th></tr></thead><tbody>
+<tr><td>M-001</td><td>Semen PCC 50 kg</td><td>sak</td><td class="num">Rp 68.000</td><td>01 Des 2026</td></tr>
+<tr><td>M-014</td><td>Besi ulir D13</td><td>kg</td><td class="num">Rp 14.700</td><td>28 Nov 2026</td></tr>
+<tr><td>M-022</td><td>Bata merah</td><td>bh</td><td class="num">Rp 950</td><td>20 Nov 2026</td></tr>
+<tr><td>M-031</td><td>Pasir beton</td><td>m³</td><td class="num">Rp 345.000</td><td>20 Nov 2026</td></tr>
+<tr><td>A-004</td><td>Sewa concrete mixer 0,35 m³</td><td>hari</td><td class="num">Rp 275.000</td><td>15 Nov 2026</td></tr>
+<tr><td>A-009</td><td>Sewa scaffolding (set)</td><td>bulan</td><td class="num">Rp 45.000</td><td>15 Nov 2026</td></tr>
+</tbody></table></div></div><div role="tabpanel" id="d1-p6" aria-labelledby="d1-t6" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Parameter</th><th scope="col">Nilai</th><th scope="col">Dasar</th><th scope="col">Berlaku sejak</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><td>PPN</td><td>12%</td><td>UU HPP</td><td>01 Jan 2025</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>PPh 4(2) jasa konstruksi — pelaksana kualifikasi kecil</td><td>1,75%</td><td>PP 9/2022</td><td>21 Feb 2022</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>PPh 4(2) jasa perencanaan (bersertifikat)</td><td>3,5%</td><td>PP 9/2022</td><td>21 Feb 2022</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
+<tr><td>UMP DKI Jakarta</td><td>Rp 5.396.761</td><td>Kepgub</td><td>01 Jan 2025</td><td><span class="badge badge--neutral">Digantikan</span></td></tr>
+<tr><td>UMP DKI Jakarta</td><td>Rp X (dummy)</td><td>Kepgub</td><td>01 Jan 2027</td><td><span class="badge badge--warn">Menunggu</span></td></tr>
+</tbody></table></div></div></div></section>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>

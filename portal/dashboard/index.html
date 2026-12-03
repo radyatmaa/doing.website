@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D0 Dashboard pusat — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Dashboard pusat.">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/portal.css">
+  <script src="../assets/portal.js" defer></script>
+</head>
+<body data-deck="D0" data-base="../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../dashboard/">doing<span>/</span>portal</a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2602">DA-2602 · Flat Ipsum</option>
+        <option value="DA-2603">DA-2603 · Komersial Dolor</option>
+      </select>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../dashboard/" data-deck="D0" aria-current="page"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D0 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
+        <h1>Dashboard pusat</h1>
+        <p>Ringkasan semua proyek aktif, persetujuan, dan tenggat.</p>
+      </header>
+      <div class="grid grid-3">
+        <article class="panel project-card">
+          <p class="code">DA-2601 · Design &amp; Build</p>
+          <h2>Rumah Lorem</h2>
+          <p class="muted small">Fase: Konstruksi · Struktur lt. 2</p>
+          <div class="bars" aria-label="Progres Rumah Lorem">
+            <div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:62%;display:block"></span></span><span class="num">62%</span></div>
+            <div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:58%;display:block"></span></span><span class="num">58%</span></div>
+          </div>
+          <div class="meta-row"><span>Deviasi Kurva S</span><span class="badge badge--warn">-4% · Terlambat</span></div>
+          <div class="meta-row"><span>SPI</span><span class="badge badge--warn">0.94 · Perhatian</span><span>CPI</span><span class="badge badge--ok">1.02 · Sesuai</span></div>
+          <div class="meta-row"><span>Biaya vs anggaran</span><strong>Rp 1.210.000.000</strong><span class="muted">/ Rp 2.100.000.000 (57%)</span></div>
+        </article>        <article class="panel project-card">
+          <p class="code">DA-2602 · Desain</p>
+          <h2>Flat Ipsum</h2>
+          <p class="muted small">Fase: Desain · DED</p>
+          <div class="bars" aria-label="Progres Flat Ipsum">
+            <div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:40%;display:block"></span></span><span class="num">40%</span></div>
+            <div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:42%;display:block"></span></span><span class="num">42%</span></div>
+          </div>
+          <div class="meta-row"><span>Deviasi Kurva S</span><span class="badge badge--ok">+2% · Sesuai</span></div>
+          <div class="meta-row"><span>SPI</span><span class="badge badge--ok">1.05 · Sesuai</span><span>CPI</span><span class="badge badge--ok">0.98 · Sesuai</span></div>
+          <div class="meta-row"><span>Biaya vs anggaran</span><strong>Rp 96.000.000</strong><span class="muted">/ Rp 185.000.000 (51%)</span></div>
+        </article>        <article class="panel project-card">
+          <p class="code">DA-2603 · Build</p>
+          <h2>Komersial Dolor</h2>
+          <p class="muted small">Fase: Konstruksi · Pondasi &amp; sloof</p>
+          <div class="bars" aria-label="Progres Komersial Dolor">
+            <div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:30%;display:block"></span></span><span class="num">30%</span></div>
+            <div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:22%;display:block"></span></span><span class="num">22%</span></div>
+          </div>
+          <div class="meta-row"><span>Deviasi Kurva S</span><span class="badge badge--bad">-8% · Kritis</span></div>
+          <div class="meta-row"><span>SPI</span><span class="badge badge--bad">0.73 · Kritis</span><span>CPI</span><span class="badge badge--warn">0.91 · Perhatian</span></div>
+          <div class="meta-row"><span>Biaya vs anggaran</span><strong>Rp 860.000.000</strong><span class="muted">/ Rp 3.450.000.000 (24%)</span></div>
+        </article>
+      </div>
+      <div class="grid grid-2">
+        <section class="panel" aria-labelledby="h-appr"><h2 id="h-appr">Menunggu persetujuan saya <span class="badge badge--warn">4 item</span></h2><ul class="list"><li><span><strong>CCO-03 DA-2601: tambah kanopi carport</strong><br><span class="muted small">Administrasi · Rp 38.500.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
+<li><span><strong>PO-2603-014 Besi ulir D13 (4,2 ton)</strong><br><span class="muted small">Pengadaan · Rp 61.740.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
+<li><span><strong>Termin K3 DA-2601 — tagihan ke klien</strong><br><span class="muted small">Finance · Rp 315.000.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
+<li><span><strong>RAB revisi 2 DA-2602</strong><br><span class="muted small">Perencanaan · —</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li></ul></section>
+        <section class="panel" aria-labelledby="h-warn"><h2 id="h-warn">Peringatan</h2><ul class="list"><li><span>DA-2603 terlambat 8% dari Kurva S (SPI 0,73).</span><span class="badge badge--bad">Kritis</span></li>
+<li><span>SKK 2 mandor kedaluwarsa dalam 21 hari.</span><span class="badge badge--warn">Perhatian</span></li>
+<li><span>Invoice INV-SB-0921 belum cocok dengan penerimaan (selisih 12 sak semen).</span><span class="badge badge--warn">Perhatian</span></li>
+<li><span>Laporan harian DA-2601 sudah masuk hari ini.</span><span class="badge badge--ok">Info</span></li></ul></section>
+      </div>
+      <section class="panel" aria-labelledby="h-cal"><h2 id="h-cal">Kalender tenggat</h2>
+        <div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tanggal</th><th scope="col">Tenggat</th><th scope="col">Divisi</th></tr></thead><tbody>
+<tr><td>05 Des 2026</td><td>Rapat progres mingguan DA-2601</td><td>Konstruksi</td></tr>
+<tr><td>08 Des 2026</td><td>Penyerahan DED DA-2602</td><td>Desain</td></tr>
+<tr><td>10 Des 2026</td><td>Setor PPh 21 November</td><td>Finance</td></tr>
+<tr><td>15 Des 2026</td><td>Jatuh tempo jaminan uang muka DA-2603</td><td>Administrasi</td></tr>
+<tr><td>20 Des 2026</td><td>Opname progres 50% DA-2601</td><td>Konstruksi</td></tr>
+<tr><td>31 Des 2026</td><td>Lapor SPT Masa PPN November</td><td>Finance</td></tr>
+</tbody></table></div>
+      </section>
+      <p class="portal-footer">Prototipe tampilan. Semua angka dummy. Tidak ada data yang dikirim ke server.</p>
+    </main>
+  </div>
+</body>
+</html>
