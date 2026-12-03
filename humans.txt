@@ -1,0 +1,8 @@
+/* TEAM */
+Studio: doing architecture (Do/ing Architecture)
+Lokasi: Jakarta Selatan, Indonesia
+Kontak: halo@doingarchitecture.id
+
+/* SITE */
+Bahasa: Indonesia, English
+Teknologi: HTML, CSS, JavaScript

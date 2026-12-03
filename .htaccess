@@ -8,7 +8,7 @@ ErrorDocument 404 /404.html
 Options -Indexes
 
 # Sembunyikan file dokumentasi & git dari publik
-<FilesMatch "\.(md|py|sh|gitignore)$">
+<FilesMatch "\.(md|py|sh|csv|gitignore)$">
   Require all denied
 </FilesMatch>
 RedirectMatch 404 /\.git

@@ -3,133 +3,289 @@
   <url>
     <loc>https://doingarchitecture.id/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/proyek/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/projects/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/layanan/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/services/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/proses/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proses/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/process/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proses/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/process/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proses/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/process/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proses/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/studio/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/studio/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/studio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/studio/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/studio/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/studio/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/studio/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/studio/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/jurnal/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/journal/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/kontak/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/kontak/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/contact/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/kontak/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/contact/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/kontak/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/contact/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/kontak/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/proyek/rumah-lorem/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/rumah-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/projects/rumah-lorem/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/rumah-lorem/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/rumah-lorem/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/proyek/flat-ipsum/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/flat-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/projects/flat-ipsum/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/flat-ipsum/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/flat-ipsum/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/proyek/komersial-dolor/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/komersial-dolor/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
   </url>
   <url>
     <loc>https://doingarchitecture.id/en/projects/komersial-dolor/</loc>
     <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
     <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/komersial-dolor/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/komersial-dolor/"/>
   </url>
   <url>
-    <loc>https://doingarchitecture.id/jurnal/artikel-lorem/</loc>
+    <loc>https://doingarchitecture.id/proyek/renovasi-consectetur/</loc>
     <lastmod>2026-12-03</lastmod>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-lorem/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-lorem/"/>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/renovasi-consectetur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/renovasi-consectetur/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/renovasi-consectetur/"/>
   </url>
   <url>
-    <loc>https://doingarchitecture.id/en/journal/artikel-lorem/</loc>
+    <loc>https://doingarchitecture.id/en/projects/renovasi-consectetur/</loc>
     <lastmod>2026-12-03</lastmod>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-lorem/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-lorem/"/>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/renovasi-consectetur/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/renovasi-consectetur/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/renovasi-consectetur/"/>
   </url>
   <url>
-    <loc>https://doingarchitecture.id/jurnal/artikel-ipsum/</loc>
+    <loc>https://doingarchitecture.id/layanan/jasa-design-and-build/</loc>
     <lastmod>2026-12-03</lastmod>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-ipsum/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-ipsum/"/>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/jasa-design-and-build/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/design-and-build/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/jasa-design-and-build/"/>
   </url>
   <url>
-    <loc>https://doingarchitecture.id/en/journal/artikel-ipsum/</loc>
+    <loc>https://doingarchitecture.id/en/services/design-and-build/</loc>
     <lastmod>2026-12-03</lastmod>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/artikel-ipsum/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/artikel-ipsum/"/>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/jasa-design-and-build/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/design-and-build/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/jasa-design-and-build/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/layanan/jasa-arsitek/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/jasa-arsitek/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/architectural-design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/jasa-arsitek/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/services/architectural-design/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/jasa-arsitek/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/architectural-design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/jasa-arsitek/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/layanan/kontraktor-rumah/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/kontraktor-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/house-construction/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/kontraktor-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/services/house-construction/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/kontraktor-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/house-construction/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/kontraktor-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/layanan/renovasi-rumah/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/renovasi-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/house-renovation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/renovasi-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/services/house-renovation/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/renovasi-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/house-renovation/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/renovasi-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/layanan/desain-interior/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/desain-interior/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/interior-design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/desain-interior/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/services/interior-design/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/layanan/desain-interior/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/services/interior-design/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/layanan/desain-interior/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/five-things-before-building-a-house/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/five-things-before-building-a-house/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/five-things-before-building-a-house/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/why-we-photograph-the-site/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/why-we-photograph-the-site/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/why-we-photograph-the-site/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/"/>
   </url>
 </urlset>

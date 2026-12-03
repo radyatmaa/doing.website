@@ -17,7 +17,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-2601">DA-2601 · Rumah Lorem</option>
+        <option value="DA-2601" selected>DA-2601 · Rumah Lorem</option>
         <option value="DA-2602">DA-2602 · Flat Ipsum</option>
         <option value="DA-2603">DA-2603 · Komersial Dolor</option>
       </select>
@@ -48,7 +48,7 @@
       <header>
         <p class="muted small">D11 · <span data-active-project>DA-2601 · Rumah Lorem</span></p>
         <h1>Admin pengguna &amp; akses</h1>
-        <p>Buat akun, atur kasta, dan pantau aktivitas. CEO melihat semuanya; Head hanya akun tim divisinya.</p>
+        <p>Buat akun, atur kasta, setujui pengajuan, dan pantau aktivitas. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.</p>
       </header>
       <div id="akses-app">
       <section class="panel" id="user-form-panel" aria-labelledby="h-new">
@@ -66,6 +66,12 @@
         </form>
       </section>
 
+      <section class="panel" id="persetujuan" aria-labelledby="h-pending">
+        <div class="panel__head"><h2 id="h-pending">Pengajuan akun menunggu persetujuan CEO</h2><span class="muted" id="pending-count"></span></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
+          <tbody id="pending-rows"></tbody></table></div>
+      </section>
+
       <section class="panel" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
         <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
@@ -73,11 +79,11 @@
         <p class="muted small" style="margin-top:8px" data-ceo-only>Data akun hanya tersimpan di browser ini. <button class="btn btn--sm" id="reset-demo" type="button">Reset ke akun bawaan</button></p>
       </section>
 
-      <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Pembuat akun</th><th scope="col">Boleh membuat</th><th scope="col">Divisi</th><th scope="col">Boleh mengelola</th></tr></thead><tbody>
-<tr><td>CEO</td><td>Head, Team Leader, Staff</td><td>Semua divisi</td><td>Semua akun kecuali CEO</td></tr>
-<tr><td>Head</td><td>Team Leader, Staff</td><td>Divisinya sendiri</td><td>Akun di bawahnya, divisi sendiri</td></tr>
-<tr><td>Team Leader</td><td>—</td><td>—</td><td>—</td></tr>
-<tr><td>Staff</td><td>—</td><td>—</td><td>—</td></tr>
+      <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Pembuat akun</th><th scope="col">Boleh membuat</th><th scope="col">Divisi</th><th scope="col">Status akun baru</th><th scope="col">Boleh mengelola</th></tr></thead><tbody>
+<tr><td>CEO</td><td>CEO (serah/bagi wewenang setara), Head, Team Leader, Staff</td><td>Semua divisi</td><td>Langsung aktif</td><td>Semua akun selain dirinya; minimal 1 CEO aktif</td></tr>
+<tr><td>Head</td><td>Team Leader, Staff</td><td>Divisinya sendiri</td><td>Menunggu persetujuan CEO</td><td>Akun di bawahnya, divisi sendiri</td></tr>
+<tr><td>Team Leader</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>Staff</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
 </tbody></table></div></section>
 
       <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">D0</th><th scope="col">D1</th><th scope="col">D2</th><th scope="col">D3</th><th scope="col">D4</th><th scope="col">D5</th><th scope="col">D6</th><th scope="col">D7</th><th scope="col">D8</th><th scope="col">D9</th><th scope="col">D10</th><th scope="col">D11</th></tr></thead><tbody>
@@ -103,6 +109,7 @@
       <section class="panel" data-ceo-only aria-labelledby="h-deleg"><h2 id="h-deleg">Delegasi</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Dari</th><th scope="col">Kepada</th><th scope="col">Wewenang</th><th scope="col">Periode</th><th scope="col">Status</th></tr></thead><tbody>
 <tr><td>head.konstruksi</td><td>sm.dolor</td><td>Setujui permintaan material ≤ Rp 25 juta</td><td>01–14 Des 2026</td><td><span class="badge badge--ok">Aktif</span></td></tr>
 <tr><td>admin157</td><td>head.desain</td><td>Terbitkan artikel jurnal</td><td>20–30 Nov 2026</td><td><span class="badge badge--neutral">Berakhir</span></td></tr>
+<tr><td>admin157</td><td>(akun CEO baru)</td><td>Wewenang CEO penuh — dibuat lewat "Tambah akun" dengan tingkat CEO</td><td>Tanpa batas</td><td><span class="badge badge--info">Cara serah wewenang</span></td></tr>
 </tbody></table></div></section>
       <section class="panel" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
         <div class="table-wrap"><table class="table"><caption>Aktivitas di browser ini</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody id="audit-live"></tbody></table></div>

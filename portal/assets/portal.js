@@ -30,7 +30,8 @@
     { username: "head.konstruksi", password: "demo1234", name: "Lorem Kontraktor", tier: "Head", division: "Konstruksi", projects: ["DA-2601", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
     { username: "head.desain", password: "demo1234", name: "Ipsum Desainer", tier: "Head", division: "Desain", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-01" },
     { username: "sm.dolor", password: "demo1234", name: "Dolor Site Manager", tier: "Team Leader", division: "Konstruksi", projects: ["DA-2603"], active: true, createdBy: "head.konstruksi", createdAt: "2026-12-02" },
-    { username: "staf.finance", password: "demo1234", name: "Amet Keuangan", tier: "Staff", division: "Finance", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-02" }
+    { username: "staf.finance", password: "demo1234", name: "Amet Keuangan", tier: "Staff", division: "Finance", projects: ["DA-2601", "DA-2602", "DA-2603"], active: true, createdBy: "admin157", createdAt: "2026-12-02" },
+    { username: "tl.lapangan2", password: "demo1234", name: "Elit Pelaksana", tier: "Team Leader", division: "Konstruksi", projects: ["DA-2601"], active: false, status: "pending", createdBy: "head.konstruksi", createdAt: "2026-12-03" }
   ];
   var DEFAULT_SESSION = { username: "admin157", name: "Admin 157", tier: "CEO", division: "", demo: true };
 
@@ -84,21 +85,23 @@
   }
 
   /* Kasta penambahan akun:
-     CEO  → boleh membuat Head, Team Leader, Staff (semua divisi)
-     Head → boleh membuat Team Leader, Staff (divisinya sendiri)
+     CEO  → boleh membuat CEO (serah/bagi wewenang setara), Head, Team Leader, Staff (semua divisi). Langsung aktif.
+     Head → boleh membuat Team Leader, Staff (divisinya sendiri). WAJIB disetujui CEO dulu.
      Team Leader & Staff → tidak boleh membuat akun */
   function creatableTiers(s) {
     if (!s) return [];
-    if (s.tier === "CEO") return ["Head", "Team Leader", "Staff"];
+    if (s.tier === "CEO") return ["CEO", "Head", "Team Leader", "Staff"];
     if (s.tier === "Head") return ["Team Leader", "Staff"];
     return [];
   }
   function canManage(s, target) {
     if (!s || !target || target.username === s.username) return false;
-    if (s.tier === "CEO") return target.tier !== "CEO";
+    if (s.tier === "CEO") return true;
     if (s.tier === "Head") return target.division === s.division && rank(target.tier) > rank(s.tier);
     return false;
   }
+  function statusOf(u) { return u.status || (u.active ? "active" : "inactive"); }
+  function activeCEOs(users) { return users.filter(function (u) { return u.tier === "CEO" && statusOf(u) === "active"; }).length; }
   function roleLabel(s) { return s.tier + (s.division ? " · " + s.division : ""); }
 
   /* ---------- 4. Util ---------- */
@@ -119,7 +122,10 @@
       var p = form.password.value;
       var user = getUsers().filter(function (x) { return x.username.toLowerCase() === u; })[0];
       if (!user || user.password !== p) { show(msg, "Nama pengguna atau kata sandi salah.", false); return; }
-      if (!user.active) { show(msg, "Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.", false); return; }
+      var st = statusOf(user);
+      if (st === "pending") { show(msg, "Akun ini masih menunggu persetujuan CEO.", false); return; }
+      if (st === "rejected") { show(msg, "Pembuatan akun ini ditolak CEO.", false); return; }
+      if (st !== "active") { show(msg, "Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.", false); return; }
       setSession({ username: user.username, name: user.name, tier: user.tier, division: user.division || "" });
       audit(user.username, "Masuk", "Login berhasil");
       window.location.href = "dashboard/";            // selalu ke Dashboard
@@ -175,6 +181,20 @@
       sel.value = load(K.project, "DA-2601");
       sel.addEventListener("change", function () { save(K.project, sel.value); setActiveProject(sel.value); });
       setActiveProject(sel.value);
+    }
+
+    // Dashboard: akun menunggu persetujuan CEO
+    var apprList = $("#approval-list");
+    if (apprList && s.tier === "CEO") {
+      var pend = getUsers().filter(function (u) { return statusOf(u) === "pending"; });
+      pend.forEach(function (u) {
+        var li = document.createElement("li");
+        li.innerHTML = "<span><strong>Akun baru: " + esc(u.username) + " (" + esc(u.tier) + " · " + esc(u.division) + ")</strong><br><span class=\"muted small\">Akses · diajukan " + esc(u.createdBy) + "</span></span>" +
+          '<span class="btn-row"><a class="btn btn--sm" href="' + base() + 'akses/#persetujuan">Tinjau</a></span>';
+        apprList.insertBefore(li, apprList.firstChild);
+      });
+      var cnt = $("#approval-count");
+      if (cnt) cnt.textContent = (apprList.children.length) + " item";
     }
 
     var out = $("#logout");
@@ -240,31 +260,42 @@
     if (!tiers.length) { $("#user-form-panel").hidden = true; }
     else {
       form.tier.innerHTML = tiers.map(function (t) { return "<option>" + t + "</option>"; }).join("");
+      var syncDiv = function () { form.division.disabled = form.tier.value === "CEO"; };
+      form.tier.addEventListener("change", syncDiv);
       form.division.innerHTML = DIVISIONS.filter(function (d) { return isCEO || d === s.division; })
         .map(function (d) { return "<option>" + d + "</option>"; }).join("");
       if (!isCEO) form.division.value = s.division;
+      syncDiv();
       $("#creator-rule").textContent = isCEO
-        ? "Sebagai CEO, Anda boleh membuat akun Head, Team Leader, dan Staff di semua divisi."
-        : "Sebagai Head " + s.division + ", Anda boleh membuat akun Team Leader dan Staff di divisi " + s.division + ".";
+        ? "Sebagai CEO, Anda boleh membuat akun CEO (menyerahkan/membagi wewenang setara), Head, Team Leader, dan Staff di semua divisi. Akun langsung aktif."
+        : "Sebagai Head " + s.division + ", Anda boleh mengajukan akun Team Leader dan Staff di divisi " + s.division + ". Akun baru aktif setelah disetujui CEO.";
 
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         var users = getUsers();
         var uname = form.username.value.trim().toLowerCase();
-        var tier = form.tier.value, div = form.division.value;
+        var tier = form.tier.value, div = tier === "CEO" ? "" : form.division.value;
         if (!/^[a-z0-9._-]{4,32}$/.test(uname)) { show(msg, "Nama pengguna 4–32 karakter: huruf kecil, angka, titik, minus, garis bawah.", false); return; }
         if (users.some(function (u) { return u.username === uname; })) { show(msg, "Nama pengguna sudah dipakai.", false); return; }
         if (form.password.value.length < 6) { show(msg, "Kata sandi minimal 6 karakter.", false); return; }
         if (tiers.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
         if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
-        var projects = $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
+        if (tier === "CEO" && !window.confirm("Akun " + uname + " akan mendapat wewenang CEO yang sama dengan Anda (semua deck, semua akun). Lanjutkan?")) return;
+        var projects = tier === "CEO" ? PROJECTS.map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
+        var status = isCEO ? "active" : "pending";
         users.push({ username: uname, password: form.password.value, name: form.fullname.value.trim() || uname,
-          tier: tier, division: div, projects: projects, active: true, createdBy: s.username, createdAt: today() });
+          tier: tier, division: div, projects: projects, active: status === "active", status: status, createdBy: s.username, createdAt: today() });
         setUsers(users);
-        audit(s.username, "Buat akun", uname + " sebagai " + tier + " · " + div);
-        show(msg, "Akun " + uname + " (" + tier + " · " + div + ") berhasil dibuat. Akun ini sekarang bisa dipakai untuk masuk.", true);
-        form.reset(); if (!isCEO) form.division.value = s.division;
-        renderUsers(); renderAudit();
+        var label = tier + (div ? " · " + div : "");
+        if (isCEO) {
+          audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label);
+          show(msg, "Akun " + uname + " (" + label + ") berhasil dibuat dan bisa langsung dipakai masuk.", true);
+        } else {
+          audit(s.username, "Ajukan akun", uname + " sebagai " + label + " — menunggu persetujuan CEO");
+          show(msg, "Pengajuan akun " + uname + " (" + label + ") terkirim. Akun aktif setelah disetujui CEO.", true);
+        }
+        form.reset(); if (!isCEO) form.division.value = s.division; syncDiv();
+        renderUsers(); renderPending(); renderAudit();
       });
     }
 
@@ -272,9 +303,12 @@
       var users = getUsers().filter(function (u) { return isCEO || u.division === s.division || u.username === s.username; });
       $("#user-count").textContent = users.length + " akun";
       $("#user-rows").innerHTML = users.map(function (u) {
-        var status = u.active ? '<span class="badge badge--ok">Aktif</span>' : '<span class="badge badge--bad">Nonaktif</span>';
+        var st = statusOf(u);
+        var status = { active: '<span class="badge badge--ok">Aktif</span>', inactive: '<span class="badge badge--bad">Nonaktif</span>',
+          pending: '<span class="badge badge--warn">Menunggu CEO</span>', rejected: '<span class="badge badge--neutral">Ditolak</span>' }[st];
+        var canToggle = st === "active" || st === "inactive";
         var actions = canManage(s, u)
-          ? '<div class="btn-row"><button class="btn btn--sm" data-act="toggle" data-u="' + esc(u.username) + '">' + (u.active ? "Nonaktifkan" : "Aktifkan") + '</button>' +
+          ? '<div class="btn-row">' + (canToggle ? '<button class="btn btn--sm" data-act="toggle" data-u="' + esc(u.username) + '">' + (st === "active" ? "Nonaktifkan" : "Aktifkan") + '</button>' : "") +
             '<button class="btn btn--sm" data-act="reset" data-u="' + esc(u.username) + '">Reset sandi</button>' +
             (isCEO ? '<button class="btn btn--sm btn--danger" data-act="delete" data-u="' + esc(u.username) + '">Hapus</button>' : "") + "</div>"
           : '<span class="muted small">—</span>';
@@ -291,17 +325,49 @@
       var u = users.filter(function (x) { return x.username === btn.getAttribute("data-u"); })[0];
       if (!u || !canManage(s, u)) return;
       var act = btn.getAttribute("data-act");
-      if (act === "toggle") { u.active = !u.active; audit(s.username, u.active ? "Aktifkan akun" : "Nonaktifkan akun", u.username); }
+      if (act === "toggle") {
+        if (statusOf(u) === "active" && u.tier === "CEO" && activeCEOs(users) <= 1) { window.alert("Harus ada minimal satu CEO aktif."); return; }
+        u.active = statusOf(u) !== "active"; u.status = u.active ? "active" : "inactive";
+        audit(s.username, u.active ? "Aktifkan akun" : "Nonaktifkan akun", u.username);
+      }
       if (act === "reset") {
         var np = window.prompt("Kata sandi baru untuk " + u.username + " (min. 6 karakter):", "");
         if (!np || np.length < 6) return;
         u.password = np; audit(s.username, "Reset kata sandi", u.username);
       }
       if (act === "delete") {
+        if (u.tier === "CEO" && statusOf(u) === "active" && activeCEOs(users) <= 1) { window.alert("Harus ada minimal satu CEO aktif."); return; }
         if (!window.confirm("Hapus akun " + u.username + "? (Hanya di browser ini.)")) return;
         users = users.filter(function (x) { return x !== u; }); audit(s.username, "Hapus akun", u.username);
       }
-      setUsers(users); renderUsers(); renderAudit();
+      setUsers(users); renderUsers(); renderPending(); renderAudit();
+    });
+
+    // Persetujuan CEO untuk akun yang diajukan Head
+    function renderPending() {
+      var box = $("#pending-rows");
+      if (!box) return;
+      var pend = getUsers().filter(function (u) { return statusOf(u) === "pending" && (isCEO || u.createdBy === s.username); });
+      $("#pending-count").textContent = pend.length ? pend.length + " menunggu" : "Tidak ada";
+      box.innerHTML = pend.length ? pend.map(function (u) {
+        var btns = isCEO
+          ? '<div class="btn-row"><button class="btn btn--sm btn--primary" data-approve="1" data-u="' + esc(u.username) + '">Setujui</button><button class="btn btn--sm btn--danger" data-approve="0" data-u="' + esc(u.username) + '">Tolak</button></div>'
+          : '<span class="badge badge--warn">Menunggu CEO</span>';
+        return "<tr><td><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></td><td>" + esc(u.tier) + " · " + esc(u.division) +
+          "</td><td>" + esc(u.createdBy) + "<br><span class=\"muted small\">" + esc(u.createdAt) + "</span></td><td>" + btns + "</td></tr>";
+      }).join("") : '<tr><td colspan="4" class="muted">Tidak ada pengajuan akun.</td></tr>';
+    }
+    var pendBox = $("#pending-rows");
+    if (pendBox) pendBox.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-approve]");
+      if (!b || !isCEO) return;
+      var users = getUsers();
+      var u = users.filter(function (x) { return x.username === b.getAttribute("data-u"); })[0];
+      if (!u) return;
+      var ok = b.getAttribute("data-approve") === "1";
+      u.status = ok ? "active" : "rejected"; u.active = ok; u.approvedBy = s.username;
+      audit(s.username, ok ? "Setujui akun" : "Tolak akun", u.username + " (diajukan " + u.createdBy + ")");
+      setUsers(users); renderPending(); renderUsers(); renderAudit();
     });
 
     function renderAudit() {
@@ -319,7 +385,7 @@
       renderUsers(); renderAudit();
     });
 
-    renderUsers(); renderAudit();
+    renderUsers(); renderPending(); renderAudit();
   }
 
   /* ---------- 10. Mulai ---------- */

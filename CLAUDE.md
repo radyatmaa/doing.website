@@ -200,3 +200,16 @@ Kerjakan per tahap. Setelah tiap tahap, berhenti dan tunjukkan hasilnya sebelum 
 - Foto dan teks final.
 
 Spesifikasi lengkap logika portal (aliran data antar-deck, status, rumus, aturan) ada di dokumen "Spesifikasi Deck Portal Internal doing architecture". Untuk prototipe ini, cukup tampilkan bentuk dan isinya.
+
+## 10. Keputusan pemilik (3 Des 2026) — berlaku di atas brief
+
+1. **Warna hitam-putih saja** untuk teks dan latar (`--accent` = hitam). Badge status portal tetap warna + teks.
+2. Domain sementara `doingarchitecture.id` dipakai.
+3. Form brief dikirim lewat `form/brief.php` (PHP Hostinger): email + salinan CSV terkunci, anti-spam. Tanpa layanan pihak ketiga.
+4. Halaman EN memakai teks Inggris sungguhan. Teks umum ID juga draf sungguhan; cerita proyek & testimoni tetap lorem sampai ada data asli.
+5. Ada halaman **Layanan** untuk SEO: `/layanan/` (Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain interior) + versi `/en/services/`.
+6. Tidak ada kalkulator biaya.
+7. Tidak ada portal klien untuk sementara.
+8. Akun portal: CEO boleh membuat CEO lain (serah/bagi wewenang setara). Akun yang dibuat Head harus disetujui CEO sebelum aktif. Head melihat D11 terbatas untuk mengajukan akun timnya.
+9. Proyek renovasi punya bagian **Sebelum & sesudah** (contoh: `/proyek/renovasi-consectetur/`).
+10. Belum ada Google Business Profile / media sosial; situs disiapkan dengan JSON-LD, robots.txt ramah bot AI, `llms.txt`, dan `llms-full.txt`. Isi `sameAs` saat profil sudah ada.

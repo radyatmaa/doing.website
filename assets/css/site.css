@@ -6,11 +6,11 @@
 /* ---------- 1. Token (dipakai juga oleh portal.css) ---------- */
 :root {
   --bg: #ffffff;
-  --surface: #f5f4f1;
+  --surface: #f4f4f4;
   --ink: #1a1a1a;
   --ink-muted: #5c5c5c;
-  --line: #e2dfd9;
-  --accent: #b5532e;          /* terakota sementara, ganti dengan warna brand */
+  --line: #e2e2e2;
+  --accent: #1a1a1a;          /* hitam-putih: aksen = hitam */
   --accent-ink: #ffffff;
   --ok: #2e7d4f;
   --warn: #a86a12;
@@ -42,7 +42,7 @@ body {
 }
 img { display: block; max-width: 100%; height: auto; }
 a { color: inherit; text-underline-offset: 3px; }
-a:hover { color: var(--accent); }
+a:hover { color: var(--ink); text-decoration-thickness: 2px; }
 h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; margin: 0 0 var(--s2); letter-spacing: -0.01em; }
 h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 700; }
 h2 { font-size: clamp(28px, 3.2vw, 40px); font-weight: 700; }
@@ -101,7 +101,7 @@ p { margin: 0 0 var(--s2); }
 }
 .btn:hover { background: var(--ink); color: #fff; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn--primary:hover { background: #9a4425; border-color: #9a4425; color: #fff; }
+.btn--primary:hover { background: #fff; border-color: var(--ink); color: var(--ink); }
 .btn--secondary { background: transparent; }
 .btn--light { border-color: #fff; color: #fff; }
 .btn--light:hover { background: #fff; color: var(--ink); }
@@ -124,7 +124,7 @@ p { margin: 0 0 var(--s2); }
 .card h3 { margin-bottom: 4px; }
 .card__link { text-decoration: none; }
 .card__link::after { content: ""; position: absolute; inset: 0; }
-.card:hover h3 { color: var(--accent); }
+.card:hover h3 { text-decoration: underline; }
 .card__meta { color: var(--ink-muted); font-size: 15px; margin-bottom: var(--s1); }
 .card--article img { aspect-ratio: 3 / 2; }
 .card[hidden] { display: none; }
@@ -178,7 +178,8 @@ p { margin: 0 0 var(--s2); }
 /* ---------- 10. Banner kalimat besar ---------- */
 .statement { padding: var(--s12) 0; background: var(--ink); color: #fff; }
 .statement p { font-family: var(--font-display); font-size: clamp(28px, 4vw, 52px); line-height: 1.2; font-weight: 600; max-width: 1000px; margin: 0; letter-spacing: -0.01em; }
-.statement p em { font-style: normal; color: #e9a487; }
+.statement p em { font-style: italic; }
+.hero :focus-visible, .statement :focus-visible, .wa-float:focus-visible { outline-color: #fff; }
 
 /* ---------- 11. Testimoni ---------- */
 .testimonial { margin: 0; padding: var(--s4); background: var(--surface); border-left: 4px solid var(--accent); }
@@ -204,7 +205,7 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
 .field .hint { font-size: 13px; color: var(--ink-muted); }
 .field input, .field select, .field textarea {
   font: inherit; font-size: 16px; padding: 12px var(--s2); min-height: 48px;
-  border: 1px solid #b9b5ad; border-radius: var(--radius); background: #fff; color: var(--ink);
+  border: 1px solid #b5b5b5; border-radius: var(--radius); background: #fff; color: var(--ink);
 }
 .field textarea { min-height: 128px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
@@ -235,7 +236,7 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
 .values { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .values li { border-top: 2px solid var(--ink); padding-top: var(--s2); }
 .press { display: flex; gap: var(--s3); flex-wrap: wrap; }
-.press li { list-style: none; border: 1px dashed #b9b5ad; padding: var(--s2) var(--s3); color: var(--ink-muted); font-weight: 600; min-width: 160px; text-align: center; }
+.press li { list-style: none; border: 1px dashed #b5b5b5; padding: var(--s2) var(--s3); color: var(--ink-muted); font-weight: 600; min-width: 160px; text-align: center; }
 .press { padding: 0; margin: 0; }
 .article-meta { color: var(--ink-muted); font-size: 15px; display: flex; gap: var(--s2); flex-wrap: wrap; margin-bottom: var(--s4); }
 .pullquote { margin: var(--s5) 0; padding-left: var(--s3); border-left: 4px solid var(--accent); font-size: 24px; line-height: 1.4; font-family: var(--font-display); }
@@ -251,10 +252,10 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
 .wa-float {
   position: fixed; right: var(--s3); bottom: var(--s3); z-index: 60;
   display: inline-flex; align-items: center; gap: var(--s1);
-  background: #1f7a4d; color: #fff; text-decoration: none; font-weight: 600;
+  background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; border: 2px solid #fff;
   padding: 12px var(--s3) 12px 12px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.2);
 }
-.wa-float:hover { background: #17603c; color: #fff; }
+.wa-float:hover { background: #000; color: #fff; }
 .wa-float svg { width: 32px; height: 32px; flex: none; }
 
 /* ---------- 18. Footer ---------- */
@@ -304,4 +305,24 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
+}
+
+/* ---------- 21. Tambahan: layanan, sebelum–sesudah, honeypot ---------- */
+.service-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s2) var(--s3); }
+.service-list li { border-top: 1px solid var(--line); padding-top: var(--s2); }
+.service-list li::before { content: "—"; margin-right: var(--s1); }
+.service-card { border: 1px solid var(--line); padding: var(--s4); border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--s1); position: relative; }
+.service-card:hover { border-color: var(--ink); }
+.service-card h2, .service-card h3 { font-size: 22px; margin: 0; }
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-bottom: var(--s4); }
+.ba figure { margin: 0; position: relative; }
+.ba .ba-label { position: absolute; top: var(--s2); left: var(--s2); background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; padding: 4px 12px; text-transform: uppercase; letter-spacing: .08em; }
+.ba figure:last-child .ba-label { background: #fff; color: var(--ink); }
+.ba-title { font-size: 19px; margin-bottom: var(--s1); }
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.form-status--error { border-left-color: var(--ink); background: #fff; border: 1px solid var(--ink); }
+@media (max-width: 860px) {
+  .service-list { grid-template-columns: 1fr; }
+  .ba { grid-template-columns: 1fr 1fr; gap: var(--s1); }
+  .ba .ba-label { top: var(--s1); left: var(--s1); font-size: 11px; }
 }

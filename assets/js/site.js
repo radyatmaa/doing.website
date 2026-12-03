@@ -49,12 +49,36 @@
     el.textContent = new Date().getFullYear();
   });
 
-  /* 4. Form prototipe: belum mengirim ke mana pun */
-  document.querySelectorAll("form[data-demo]").forEach(function (form) {
+  /* 4. Form brief: kirim ke form/brief.php (PHP di Hostinger).
+        Tanpa JS, form tetap terkirim biasa lalu diarahkan ke halaman terima kasih. */
+  document.querySelectorAll("form[data-brief]").forEach(function (form) {
+    var ts = form.querySelector('input[name="ts"]');
+    if (ts) ts.value = Date.now();
+    var page = form.querySelector('input[name="halaman"]');
+    if (page) page.value = location.pathname;
+    var status = form.querySelector(".form-status");
+    var btn = form.querySelector('button[type="submit"]');
+    var say = function (text, isError) {
+      status.textContent = text;
+      status.classList.toggle("form-status--error", !!isError);
+      status.hidden = false;
+      status.focus();
+    };
     form.addEventListener("submit", function (e) {
+      if (!window.fetch || !window.FormData) return;   // browser lama: kirim biasa
       e.preventDefault();
-      var status = form.querySelector(".form-status");
-      if (status) { status.hidden = false; status.focus(); }
+      btn.disabled = true;
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } })
+        .then(function (res) {
+          return res.json().catch(function () { return { ok: false, offline: true }; });
+        })
+        .then(function (data) {
+          if (data.ok) { say(data.message || form.dataset.ok); form.reset(); }
+          else if (data.offline) { say(form.dataset.local, true); }
+          else { say(data.message || form.dataset.fail, true); }
+        })
+        .catch(function () { say(form.dataset.fail, true); })
+        .then(function () { btn.disabled = false; });
     });
   });
 })();

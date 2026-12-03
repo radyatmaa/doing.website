@@ -1,5 +1,33 @@
+# doing architecture — robots.txt
+# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.
+
 User-agent: *
 Allow: /
 Disallow: /portal/
+Disallow: /form/
+Disallow: /terima-kasih/
+Disallow: /en/thank-you/
+
+# Mesin pencari & AI yang diizinkan secara eksplisit
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: Google-Extended
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+Allow: /
+Disallow: /portal/
+Disallow: /form/
+Disallow: /terima-kasih/
+Disallow: /en/thank-you/
 
 Sitemap: https://doingarchitecture.id/sitemap.xml

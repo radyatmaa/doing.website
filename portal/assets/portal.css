@@ -4,11 +4,11 @@
    ========================================================= */
 :root {
   --bg: #ffffff;
-  --surface: #f5f4f1;
+  --surface: #f4f4f4;
   --ink: #1a1a1a;
   --ink-muted: #5c5c5c;
-  --line: #e2dfd9;
-  --accent: #b5532e;
+  --line: #e2e2e2;
+  --accent: #1a1a1a;
   --accent-ink: #ffffff;
   --ok: #2e7d4f;
   --warn: #a86a12;
@@ -40,13 +40,14 @@ p { margin: 0 0 var(--s1); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- Kerangka ---------- */
+.topbar :focus-visible { outline-color: #fff; }
 .topbar {
   position: sticky; top: 0; z-index: 40; height: var(--topbar-h);
   display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2);
   background: var(--ink); color: #fff;
 }
 .topbar__brand { font-weight: 700; text-decoration: none; white-space: nowrap; }
-.topbar__brand span { color: #e9a487; }
+.topbar__brand span { color: #fff; opacity: .6; }
 .topbar__project { display: flex; align-items: center; gap: var(--s1); margin-left: var(--s2); }
 .topbar__project label { font-size: 12px; color: #bbb; }
 .topbar__project select { font: inherit; background: #2b2b2b; color: #fff; border: 1px solid #444; border-radius: var(--radius); padding: 4px 8px; max-width: 240px; }
@@ -98,7 +99,7 @@ p { margin: 0 0 var(--s1); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-height: 40px; padding: 8px var(--s2); font: inherit; font-weight: 600; border-radius: var(--radius); border: 1px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; }
 .btn:hover { background: var(--ink); color: #fff; }
 .btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.btn--primary:hover { background: #9a4425; border-color: #9a4425; }
+.btn--primary:hover { background: #fff; border-color: var(--ink); color: var(--ink); }
 .btn--sm { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .btn--danger { border-color: var(--bad); color: var(--bad); }
 .btn--danger:hover { background: var(--bad); color: #fff; }
@@ -139,7 +140,7 @@ p { margin: 0 0 var(--s1); }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field--full { grid-column: 1 / -1; }
 .field label, .field legend { font-weight: 600; font-size: 13px; }
-.field input, .field select, .field textarea { font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid #b9b5ad; border-radius: var(--radius); background: #fff; width: 100%; color: var(--ink); }
+.field input, .field select, .field textarea { font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid #b5b5b5; border-radius: var(--radius); background: #fff; width: 100%; color: var(--ink); }
 .field textarea { min-height: 120px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--accent); border-color: var(--accent); }
 .field .hint { font-size: 12px; color: var(--ink-muted); }
@@ -179,7 +180,7 @@ fieldset.field { border: 1px solid var(--line); border-radius: var(--radius); pa
 .sync { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding: 10px 12px; border-radius: var(--radius); background: #e9f4ee; color: var(--ok); font-weight: 600; font-size: 14px; margin-bottom: var(--s2); }
 .sync--offline { background: #fbf1e1; color: var(--warn); }
 .btn-giant { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 96px; font-size: 20px; font-weight: 700; background: var(--accent); color: #fff; border-radius: 8px; text-decoration: none; margin-bottom: var(--s3); }
-.btn-giant:hover { background: #9a4425; color: #fff; }
+.btn-giant:hover { background: #000; color: #fff; }
 .btn-giant small { font-weight: 400; font-size: 13px; opacity: .9; }
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1); margin-bottom: var(--s3); }
 .tile { display: flex; flex-direction: column; justify-content: space-between; min-height: 88px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-decoration: none; }
@@ -187,10 +188,10 @@ fieldset.field { border: 1px solid var(--line); border-radius: var(--radius); pa
 .tile span { font-size: 12px; color: var(--ink-muted); }
 .wbs-row { display: grid; grid-template-columns: 96px 1fr 80px 56px; gap: var(--s1); align-items: end; }
 .radio-row { display: flex; gap: var(--s1); flex-wrap: wrap; }
-.radio-row label { flex: 1; min-width: 80px; border: 1px solid #b9b5ad; border-radius: var(--radius); padding: 10px; text-align: center; cursor: pointer; font-weight: 400; }
+.radio-row label { flex: 1; min-width: 80px; border: 1px solid #b5b5b5; border-radius: var(--radius); padding: 10px; text-align: center; cursor: pointer; font-weight: 400; }
 .radio-row input { position: absolute; opacity: 0; }
 .radio-row input:checked + span { font-weight: 700; color: var(--accent); }
-.radio-row label:has(input:checked) { border-color: var(--accent); background: #fbefe9; }
+.radio-row label:has(input:checked) { border-color: var(--accent); background: #ececec; }
 .radio-row label:has(input:focus-visible) { outline: 3px solid var(--accent); }
 
 /* Hitung mundur */

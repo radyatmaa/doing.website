@@ -2,3 +2,5 @@
 Thumbs.db
 *.swp
 .claude/
+form/data/*
+!form/data/.htaccess

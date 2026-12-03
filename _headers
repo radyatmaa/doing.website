@@ -3,3 +3,9 @@
   X-Robots-Tag: noindex, nofollow
 /*.md
   X-Robots-Tag: noindex
+/form/*
+  X-Robots-Tag: noindex, nofollow
+/terima-kasih/*
+  X-Robots-Tag: noindex
+/en/thank-you/*
+  X-Robots-Tag: noindex
