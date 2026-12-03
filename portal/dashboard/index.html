@@ -7,8 +7,13 @@
   <title>D0 Dashboard pusat — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Dashboard pusat.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/core-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D0" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,55 +52,32 @@
       <header>
         <p class="muted small">D0 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Dashboard pusat</h1>
-        <p>Ringkasan proyek aktif DA-LEIS-2608 Renovasi LEIS, tugas, persetujuan, dan tenggat.</p>
+        <p>Ringkasan proyek aktif, dokumen yang perlu tindakan Anda, dan seluruh proyek. Semua angka dihitung langsung dari data di browser ini.</p>
       </header>
-      <div class="grid grid-4">
-        <div class="panel kpi"><span class="label">Nilai kontrak</span><span class="value">Rp 575.960.000</span><span class="muted small">dibulatkan dari Rp 575.963.422,87</span></div>
-        <div class="panel kpi"><span class="label">Minggu berjalan</span><span class="value">1 / 14</span><span class="muted small">Kamis 3 Des 2026 · hari ke-4</span></div>
-        <div class="panel kpi"><span class="label">Progres rencana vs realisasi</span><span class="value">2,37% / 3,11%</span><span class="muted small">s.d. hari ke-4 · rencana minggu 1 = 4,15% · realisasi contoh</span></div>
-        <div class="panel kpi"><span class="label">Luas bangunan</span><span class="value">398,15 m²</span><span class="muted small">Rp 1.446.599/m² (indikatif)</span></div>
+      <div id="dash-app" class="core">
+        <div class="grid grid-4" id="dash-kpi" aria-live="polite"></div>
+        <div id="dash-card"><p class="muted">Memuat proyek aktif…</p></div>
+        <section class="panel" aria-labelledby="h-quick">
+          <h2 id="h-quick">Pintasan buat dokumen</h2>
+          <p class="muted small">Membuka formulir baru di proyek aktif.</p>
+          <div class="btn-row" id="dash-quick"></div>
+        </section>
+        <div class="grid grid-2">
+          <section class="panel" aria-labelledby="h-appr">
+            <h2 id="h-appr">Perlu tindakan saya <span class="badge badge--warn" id="approval-count">0 item</span></h2>
+            <ul class="list" id="approval-list"></ul>
+          </section>
+          <section class="panel" aria-labelledby="h-recent">
+            <h2 id="h-recent">Dokumen terbaru</h2>
+            <div id="dash-recent"></div>
+          </section>
+        </div>
+        <section class="panel" aria-labelledby="h-projects">
+          <div class="panel__head"><h2 id="h-projects">Semua proyek</h2><a class="btn btn--sm" href="../proyek/">Kelola proyek</a></div>
+          <div id="dash-projects"></div>
+        </section>
       </div>
-      <div class="grid grid-2">
-        <article class="panel project-card">
-          <p class="code">DA-LEIS-2608 · Design &amp; Build · Renovasi</p>
-          <h2>Renovasi LEIS</h2>
-          <p class="muted small">Sukabumi, Jawa Barat · 398,15 m² · Struktur, Arsitektur, MEP, Interior</p>
-          <div class="meta-row"><span>Tahap saat ini</span><span class="badge badge--info">Konstruksi</span><span class="muted small">Desain selesai (Drawing List: Done)</span></div>
-          <div class="meta-row"><span>Nilai kontrak</span><strong>Rp 575.960.000</strong><span class="muted small">RAB Rp 575.963.422,87</span></div>
-          <div class="meta-row"><span>Jadwal</span><strong>Minggu ke-1 / 14</strong><span class="muted small">30 Nov 2026 – ±6 Mar 2027 · hari ke-4</span></div>
-          <div class="bars" aria-label="Progres Renovasi LEIS">
-            <div class="bar"><span>Rencana s.d. hari ini</span><span class="bar__track"><span class="bar__fill" style="width:2.37%;display:block"></span></span><span class="num">2,37%</span></div>
-            <div class="bar"><span>Realisasi (contoh)</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:3.11%;display:block"></span></span><span class="num">3,11%</span></div>
-          </div>
-          <div class="meta-row"><span>Deviasi Kurva S</span><span class="badge badge--ok">+0,74% · Lebih cepat</span><span>SPI</span><span class="badge badge--ok">1,31 · Contoh</span></div>
-          <p class="btn-row" style="margin-top:12px"><a class="btn btn--sm" href="../perencanaan/">Perencanaan</a><a class="btn btn--sm btn--primary" href="../konstruksi/">Konstruksi</a></p>
-        </article>
-        <section class="panel" aria-labelledby="h-tugas"><h2 id="h-tugas">Tugas minggu ini</h2><ul class="list"><li><span><strong>Mobilisasi mandor &amp; tukang, pasang bowplank</strong><br><span class="muted small">Konstruksi</span></span><span class="badge badge--warn">Berjalan</span></li>
-<li><span><strong>Pasang bedeng kerja &amp; gudang material</strong><br><span class="muted small">Konstruksi</span></span><span class="badge badge--warn">Berjalan</span></li>
-<li><span><strong>Tagih termin DP 30% ke Klien LEIS</strong><br><span class="muted small">Finance</span></span><span class="badge badge--neutral">Belum</span></li>
-<li><span><strong>Lengkapi jadwal minggu 2 (bongkaran &amp; galian)</strong><br><span class="muted small">Perencanaan</span></span><span class="badge badge--neutral">Belum</span></li>
-<li><span><strong>Daftarkan BPJS Jasa Konstruksi tenaga lapangan</strong><br><span class="muted small">HR</span></span><span class="badge badge--warn">Berjalan</span></li></ul></section>
-      </div>
-      <div class="grid grid-2">
-        <section class="panel" aria-labelledby="h-appr"><h2 id="h-appr">Menunggu persetujuan saya <span class="badge badge--warn" id="approval-count">4 item</span></h2><ul class="list" id="approval-list"><li><span><strong>PO-LEIS-001 Material persiapan (bowplank, bedeng)</strong><br><span class="muted small">Pengadaan · Rp 9.800.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
-<li><span><strong>Termin DP 30% — tagihan ke Klien LEIS</strong><br><span class="muted small">Finance · Rp 172.788.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
-<li><span><strong>Jadwal pelaksanaan 14 minggu (rev. 1)</strong><br><span class="muted small">Perencanaan · —</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li>
-<li><span><strong>CCO-01 (contoh): tambahan titik stop kontak</strong><br><span class="muted small">Administrasi · Rp 4.500.000</span></span><span class="btn-row"><button class="btn btn--sm" type="button">Tinjau</button></span></li></ul></section>
-        <section class="panel" aria-labelledby="h-warn"><h2 id="h-warn">Peringatan</h2><ul class="list"><li><span>Realisasi s.d. hari ke-4 di atas rencana (3,11% vs 2,37%, contoh dari Laporan Harian).</span><span class="badge badge--ok">Info</span></li>
-<li><span>SKK mandor perlu dicek sebelum pekerjaan struktur.</span><span class="badge badge--warn">Perhatian</span></li>
-<li><span>Laporan harian hari ke-4 sudah masuk (contoh).</span><span class="badge badge--ok">Info</span></li></ul></section>
-      </div>
-      <section class="panel" aria-labelledby="h-cal"><h2 id="h-cal">Kalender tenggat</h2>
-        <div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tanggal</th><th scope="col">Tenggat</th><th scope="col">Divisi</th></tr></thead><tbody>
-<tr><td>05 Des 2026</td><td>Rapat progres mingguan minggu ke-1</td><td>Konstruksi</td></tr>
-<tr><td>07 Des 2026</td><td>Jatuh tempo termin DP 30%</td><td>Finance</td></tr>
-<tr><td>10 Des 2026</td><td>Setor PPh 21 November</td><td>Finance</td></tr>
-<tr><td>08 Jan 2027</td><td>Opname progres ≥35% (termin 2)</td><td>Konstruksi</td></tr>
-<tr><td>31 Des 2026</td><td>Lapor SPT Masa PPN November</td><td>Finance</td></tr>
-<tr><td>06 Mar 2027</td><td>Target selesai &amp; BAST I</td><td>Konstruksi</td></tr>
-</tbody></table></div>
-      </section>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

@@ -1,0 +1,43 @@
+/* D3 Perencanaan (umum): ringkasan, jadwal & Kurva S, dokumen unggah */
+.d3-svg { width: 100%; height: auto; display: block; max-height: 340px; }
+.d3-chart { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; background: #fff; }
+.d3-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; margin: 6px 0 10px; }
+.d3-lg { display: inline-block; vertical-align: middle; }
+.d3-lg--bar { width: 12px; height: 12px; background: #c9c9c9; }
+.d3-lg--line { width: 22px; border-top: 3px solid #111; }
+.d3-lg--dash { width: 22px; border-top: 2px dashed #111; }
+.d3-lg--today { width: 22px; border-top: 1px dotted #111; }
+.d3-rchart { margin: 4px 0; }
+.d3-rchart .d3-svg { max-height: none; }
+.d3-msg { min-height: 20px; font-size: 13px; margin: 4px 0 8px; color: var(--ink-muted); }
+.d3-msg.is-bad { color: var(--bad); font-weight: 600; }
+.d3-sec { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 8px; background: #fff; }
+.d3-sec > summary { cursor: pointer; padding: 10px 12px; list-style-position: inside; min-height: 40px; }
+.d3-sec > .table-wrap { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.d3-plan input { font: inherit; font-size: 13px; padding: 4px 4px; border: 1px solid #bbb; border-radius: 3px; background: #fff; text-align: right; }
+.d3-plan input.d3-ms, .d3-plan input.d3-dur { width: 52px; }
+.d3-plan input.d3-wk { width: 62px; }
+.d3-plan input:disabled { background: var(--surface); }
+.d3-plan td, .d3-plan th { padding: 6px 6px; }
+.d3-plan td.d3-wc { padding: 3px 2px; }
+.d3-plan .d3-wh { text-align: center; }
+.d3-plan .d3-subrow td, .d3-sectable .d3-subrow td { background: var(--surface); }
+.d3-sectable td.d3-on { background: #ececec; }
+.nowrap { white-space: nowrap; }
+.d3-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.d3-chip { font: inherit; font-size: 13px; padding: 6px 12px; min-height: 36px; border: 1px solid #999; border-radius: 999px; background: #fff; cursor: pointer; }
+.d3-chip:hover { border-color: var(--ink); }
+.d3-chip.is-on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.d3-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.d3-steps li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.d3-steps li.is-done { background: var(--surface); }
+.d3-check { width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.d3-steps li.is-done .d3-check { background: var(--ink); color: #fff; }
+.d3-kpis .kpi .value { font-size: 20px; }
+.fx-html .d3-chart { margin-bottom: 4px; }
+@media (max-width: 640px) {
+  .d3-steps li { grid-template-columns: 28px 1fr; }
+  .d3-steps li .btn { grid-column: 2; justify-self: start; }
+  .d3-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print { .d3-chart { border: 0; padding: 0; } }

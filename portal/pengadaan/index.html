@@ -7,8 +7,13 @@
   <title>D5 Pengadaan &amp; logistik — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Pengadaan &amp; logistik.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/ops-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D5" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,36 +52,11 @@
       <header>
         <p class="muted small">D5 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Pengadaan &amp; logistik</h1>
-        <p>Alur material proyek DA-LEIS-2608 dari permintaan lapangan sampai invoice, dengan pencocokan 3 arah.</p>
+        <p>Dari permintaan material ke Purchase Order, lalu penerimaan barang di lokasi. Status PO mengikuti penerimaan.</p>
       </header>
-      <section class="panel"><h2>Permintaan → PO → penerimaan → invoice <span class="muted small">(DA-LEIS-2608)</span></h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Permintaan</th><th scope="col">PO</th><th scope="col">Penerimaan</th><th scope="col">Invoice</th><th scope="col">Material</th><th scope="col" class="num">Nilai</th><th scope="col">Pencocokan</th></tr></thead><tbody>
-<tr><td>MR-LEIS-001</td><td>PO-LEIS-001</td><td>GRN-LEIS-001</td><td>INV-A-0101</td><td>Kayu bowplank &amp; multipleks bedeng</td><td class="num">Rp 9.800.000</td><td><span class="badge badge--ok">Cocok 3 arah</span></td></tr>
-<tr><td>MR-LEIS-002</td><td>PO-LEIS-002</td><td>GRN-LEIS-002</td><td>—</td><td>Semen PCC 100 sak</td><td class="num">Rp 6.800.000</td><td><span class="badge badge--warn">Menunggu invoice</span></td></tr>
-<tr><td>MR-LEIS-003</td><td>PO-LEIS-003</td><td>—</td><td>—</td><td>Pasir &amp; batu pecah 2 rit</td><td class="num">Rp 3.500.000</td><td><span class="badge badge--warn">Menunggu kirim</span></td></tr>
-<tr><td>MR-LEIS-004</td><td>—</td><td>—</td><td>—</td><td>Besi ulir D13 (struktur, 1,2 ton)</td><td class="num">Rp 17.640.000</td><td><span class="badge badge--neutral">Menunggu PO</span></td></tr>
-</tbody></table></div></section>
-      <section class="panel"><h2>Hutang usaha</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Vendor</th><th scope="col">Invoice</th><th scope="col" class="num">Nilai</th><th scope="col">Jatuh tempo</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Toko bangunan A (contoh)</td><td>INV-A-0101</td><td class="num">Rp 9.800.000</td><td>17 Des 2026</td><td><span class="badge badge--warn">Belum dibayar</span></td></tr>
-<tr><td>Toko bangunan A (contoh)</td><td>(menunggu)</td><td class="num">Rp 6.800.000</td><td>—</td><td><span class="badge badge--neutral">Belum ditagih</span></td></tr>
-<tr><td>Supplier material B (contoh)</td><td>(menunggu)</td><td class="num">Rp 3.500.000</td><td>—</td><td><span class="badge badge--neutral">Belum ditagih</span></td></tr>
-</tbody><tfoot><tr><td>Total hutang usaha</td><td></td><td class="num">Rp 20.100.000</td><td></td><td></td></tr></tfoot></table></div></section>
-      <div class="grid grid-2">
-        <section class="panel"><h2>Stok gudang proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Lokasi</th><th scope="col">Material</th><th scope="col">Stok</th><th scope="col">Min.</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Gudang LEIS</td><td>Semen PCC</td><td>100 sak</td><td>40 sak</td><td><span class="badge badge--ok">Aman</span></td></tr>
-<tr><td>Gudang LEIS</td><td>Kayu bowplank</td><td>60 btg</td><td>20 btg</td><td><span class="badge badge--ok">Aman</span></td></tr>
-<tr><td>Gudang LEIS</td><td>Pasir</td><td>0 rit</td><td>1 rit</td><td><span class="badge badge--warn">Menunggu kirim</span></td></tr>
-</tbody></table></div></section>
-        <section class="panel"><h2>Alat</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Alat</th><th scope="col">Lokasi</th><th scope="col">Kepemilikan</th><th scope="col">Kembali</th><th scope="col">Kondisi</th></tr></thead><tbody>
-<tr><td>Bar bender &amp; bar cutter</td><td>LEIS</td><td>Milik</td><td>—</td><td><span class="badge badge--ok">Baik</span></td></tr>
-<tr><td>Scaffolding 20 set</td><td>LEIS</td><td>Sewa</td><td>06 Mar 2027</td><td><span class="badge badge--ok">Baik</span></td></tr>
-</tbody></table></div></section>
-      </div>
-      <section class="panel"><h2>Rapor vendor</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Vendor</th><th scope="col">Ketepatan waktu</th><th scope="col">Kesesuaian mutu</th><th scope="col">Harga</th><th scope="col">Skor</th></tr></thead><tbody>
-<tr><td>Toko bangunan A (contoh)</td><td>95%</td><td>98%</td><td>Sesuai</td><td><span class="badge badge--ok">4,5 · Baik</span></td></tr>
-<tr><td>Supplier material B (contoh)</td><td>82%</td><td>96%</td><td>Sesuai</td><td><span class="badge badge--ok">4,1 · Baik</span></td></tr>
-</tbody></table></div></section>
-      <p class="muted small">Kebutuhan material per item pekerjaan mengikuti BoQ di <a href="../perencanaan/">Perencanaan</a>; pemakaian lapangan dicatat di <a href="../konstruksi/">Konstruksi</a>.</p>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <section data-ops="po-mr" aria-live="polite"></section>
+      <div data-forms="PO PNR"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

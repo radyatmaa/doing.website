@@ -1,0 +1,23 @@
+/* Deck operasional D5–D9 (milik ops-decks.js) */
+[data-ops] { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s2); margin: 0 0 var(--s3); min-width: 0; }
+[data-ops] h2 { font-size: 17px; margin: 0 0 var(--s1); }
+[data-ops] .ops-h2 { margin-top: var(--s3); }
+[data-ops] h3.ops-h2 { font-size: 15px; }
+[data-ops] .panel { margin: 0; }
+.ops-kpi { margin-bottom: var(--s2); }
+[data-ops] .panel__head { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; justify-content: space-between; margin-bottom: var(--s1); }
+[data-ops] .panel__head h2 { margin: 0; }
+[data-ops] .table-wrap { overflow-x: auto; }
+[data-ops] .table td, [data-ops] .table th { vertical-align: middle; }
+/* surat keluar */
+.srt-date { text-align: right; margin: 0 0 14px; }
+.srt-meta { margin: 0 0 14px; }
+.srt-meta span { display: inline-block; min-width: 80px; }
+.srt-to { margin: 0 0 14px; }
+.srt-p { margin: 0 0 10px; text-align: justify; line-height: 1.55; }
+.report[data-report-sign^="Hormat kami"] .report__sign { grid-template-columns: 220px; justify-content: end; margin-top: 40px; }
+@media (max-width: 860px) {
+  [data-ops] { padding: var(--s1); }
+  .fx-listtable { min-width: 560px; }
+  .fx .table-wrap, .fx-listhead + .table-wrap { overflow-x: auto; }
+}

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generator sekali-pakai untuk portal mock doing architecture."""
-import os, sys
+import os, sys, time
+V = time.strftime("%Y%m%d%H%M")   # versi aset → paksa browser memuat file terbaru setelah build
 OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("DA_SITE", "."), "portal")
 
 DECKS = [  # kode, folder, label menu, judul halaman
@@ -58,11 +59,13 @@ def tabs(name, items):
     panels = "".join(f'<div role="tabpanel" id="{name}-p{i}" aria-labelledby="{name}-t{i}"{"" if i==0 else " hidden"}>{h}</div>' for i, (_, h) in enumerate(items))
     return f'<div class="tabs"><div role="tablist" aria-label="Bagian">{btns}</div>{panels}</div>'
 
-def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None):
+def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=()):
     """Kerangka halaman deck portal.
     code    : kode deck, mis. "D3" (menentukan menu aktif & hak akses)
     folder  : folder di bawah portal/, boleh bertingkat, mis. "perencanaan/rab"
-    scripts : file JS tambahan relatif ke portal/, mis. ["data/leis.js", "assets/report.js"]
+    scripts : file JS tambahan relatif ke portal/, mis. ["assets/d4-progres.js"]. store.js, portal.js, report.js,
+              forms.js SELALU dimuat (jangan dicantumkan). Data Excel proyek dimuat otomatis oleh DAStore.ready().
+    styles  : file CSS tambahan relatif ke portal/, mis. ["assets/css/d4.css"]
     subnav  : daftar (label, folder) untuk tab sub-halaman di dalam deck (opsional)
     """
     P = "../" * (folder.count("/") + 1)          # jalur ke folder portal/
@@ -73,7 +76,9 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     if subnav:
         items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
         sub = f'      <nav class="subnav" aria-label="Sub-halaman {title}"><ul>{items}</ul></nav>\n'
-    extra = "".join(f'  <script src="{P}{x}" defer></script>\n' for x in scripts)
+    core = ["assets/store.js", "assets/portal.js", "assets/report.js", "assets/forms.js"]
+    extra = "".join(f'  <script src="{P}{x}?v={V}" defer></script>\n' for x in scripts if x not in core and x != "data/leis.js")
+    css = "".join(f'  <link rel="stylesheet" href="{P}{x}?v={V}">\n' for x in styles)
     html = f'''<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -83,8 +88,11 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <title>{code} {doc_title or title} — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{P}assets/portal.css">
-  <script src="{P}assets/portal.js" defer></script>
+  <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
+{css}  <script src="{P}assets/store.js?v={V}" defer></script>
+  <script src="{P}assets/portal.js?v={V}" defer></script>
+  <script src="{P}assets/report.js?v={V}" defer></script>
+  <script src="{P}assets/forms.js?v={V}" defer></script>
 {extra}</head>
 <body data-deck="{code}" data-base="{P}">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -95,6 +103,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="{P}proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -114,7 +123,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
         <p>{intro}</p>
       </header>
 {sub}{body}
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>
@@ -138,8 +147,9 @@ def login():
   <title>Masuk — Portal doing architecture</title>
   <meta name="description" content="Halaman masuk portal internal doing architecture (prototipe).">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/portal.css">
-  <script src="assets/portal.js" defer></script>
+  <link rel="stylesheet" href="assets/portal.css?v={V}">
+  <script src="assets/store.js?v={V}" defer></script>
+  <script src="assets/portal.js?v={V}" defer></script>
 </head>
 <body data-page="login" data-base="./">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -713,8 +723,15 @@ def d11():
       </div>'''
     shell("D11", "akses", "Admin pengguna &amp; akses", "Buat akun, atur kasta, setujui pengajuan, dan pantau aktivitas. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.", body)
 
+# ================================================================ Daftar & tambah proyek
+def dproyek():
+    body = '<div id="proyek-app" class="fx"><p class="muted">Memuat daftar proyek…</p></div>'
+    shell("D0", "proyek", "Proyek", "Daftar semua proyek. CEO dan Head bisa menambah proyek baru; data proyek baru (RAB, AHSP, jadwal, laporan) diisi langsung di web.",
+          body, scripts=["assets/proyek.js"], doc_title="Daftar & tambah proyek")
+
 if __name__ == "__main__":
     # D3 (perencanaan), D4 (konstruksi), D10 (jurnal) dibangun oleh generator masing-masing:
-    #   build_d3.py, build_d4.py, build_d10.py — yang meng-import shell() dari file ini.
-    login(); d0(); d1(); d2(); d5(); d6(); d7(); d8(); d9(); d11()
+    #   build_d3_*.py, build_d4_*.py, build_d10.py — yang meng-import shell() dari file ini.
+    # Deck lain kini dibangun builder masing-masing (lihat build_all.py). Fungsi d0…d11 di atas hanya referensi lama.
+    login(); dproyek()
     print("ok")

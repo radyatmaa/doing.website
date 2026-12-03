@@ -7,8 +7,13 @@
   <title>D1 Master data &amp; data pool — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Master data &amp; data pool.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/core-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D1" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,59 +52,22 @@
       <header>
         <p class="muted small">D1 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Master data &amp; data pool</h1>
-        <p>Satu sumber data acuan yang dipakai semua deck.</p>
+        <p>Registri vendor, subkon, dan mandor lintas proyek, plus pintasan ke AHSP, DHSP, dan data tenaga kerja.</p>
       </header>
-<section class="panel"><div class="tabs"><div role="tablist" aria-label="Bagian"><button role="tab" id="d1-t0" aria-controls="d1-p0" aria-selected="true" tabindex="0">AHSP induk</button><button role="tab" id="d1-t1" aria-controls="d1-p1" aria-selected="false" tabindex="-1">Item pekerjaan / WBS</button><button role="tab" id="d1-t2" aria-controls="d1-p2" aria-selected="false" tabindex="-1">Klien</button><button role="tab" id="d1-t3" aria-controls="d1-p3" aria-selected="false" tabindex="-1">Vendor / subkon / mandor</button><button role="tab" id="d1-t4" aria-controls="d1-p4" aria-selected="false" tabindex="-1">Tenaga kerja</button><button role="tab" id="d1-t5" aria-controls="d1-p5" aria-selected="false" tabindex="-1">Material &amp; alat</button><button role="tab" id="d1-t6" aria-controls="d1-p6" aria-selected="false" tabindex="-1">Parameter regulasi</button></div><div role="tabpanel" id="d1-p0" aria-labelledby="d1-t0"><p class="meta-row"><strong>Dasar aktif: SE Bina Konstruksi No. 47/SE/DK/2026</strong><span class="badge badge--ok">Published</span></p><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Uraian</th><th scope="col">Satuan</th><th scope="col" class="num">Harga satuan (HSP)</th><th scope="col">Dasar</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>1.1.3</td><td>Listrik dan air kerja selama pelaksanaan</td><td>Bln</td><td class="num">Rp 880.000</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.1</td><td>Pembongkaran dinding pasangan bata secara manual</td><td>m²</td><td class="num">Rp 9.158</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.2</td><td>Pembongkaran plafond termasuk rangka (tidak dipakai kembali)</td><td>m²</td><td class="num">Rp 14.067</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.3</td><td>Pembongkaran daun pintu termasuk kusen</td><td>Bh</td><td class="num">Rp 49.610</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.4</td><td>Pembongkaran penutup atap metal termasuk rangka atap</td><td>m²</td><td class="num">Rp 17.704</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.5</td><td>Pembongkaran pelat lantai / dak beton dengan jack hammer</td><td>m²</td><td class="num">Rp 7.653</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.6</td><td>Pembongkaran tangga beton existing dengan jack hammer</td><td>Ls</td><td class="num">Rp 95.659</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>1.2.7</td><td>Pembongkaran kusen aluminium dan kaca</td><td>m²</td><td class="num">Rp 10.553</td><td>SE 47/SE/DK/2026</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-</tbody></table></div><p class="muted small">162 kode AHSP dipakai di RAB LEIS (51 masih kosong). Daftar lengkap & analisa: <a href="../perencanaan/ahsp/">D3 → AHSP</a>.</p></div><div role="tabpanel" id="d1-p1" aria-labelledby="d1-t1" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode WBS</th><th scope="col">Seksi BoQ LEIS</th><th scope="col">Isi</th><th scope="col" class="num">Jumlah</th><th scope="col">Rincian</th></tr></thead><tbody>
-<tr><td>1.*</td><td>I. Pekerjaan Persiapan</td><td>17 item</td><td class="num">Rp 40.272.000</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>2.*</td><td>II. Pekerjaan Tanah</td><td>4 item</td><td class="num">Rp 4.901.400</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>3.*</td><td>III. Pekerjaan Struktur</td><td>43 item</td><td class="num">Rp 18.302.625</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>4.*</td><td>IV. Pekerjaan Arsitektur</td><td>120 item</td><td class="num">Rp 280.723.398</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>5.*</td><td>V. Pekerjaan MEP</td><td>38 item</td><td class="num">Rp 78.579.400</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>6.*</td><td>VI. Pekerjaan Landscape</td><td>13 item</td><td class="num">Rp 26.914.600</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>7.*</td><td>VII. Pekerjaan Interior Lantai 1</td><td>21 item</td><td class="num">Rp 84.280.000</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>8.*</td><td>VIII. Pekerjaan Interior Lantai 2</td><td>9 item</td><td class="num">Rp 36.990.000</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-<tr><td>9.*</td><td>IX. Pekerjaan Lain-Lain</td><td>4 item</td><td class="num">Rp 5.000.000</td><td><a href="../perencanaan/rab/">lihat RAB</a></td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d1-p2" aria-labelledby="d1-t2" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Kontak</th><th scope="col">Proyek</th><th scope="col">Sumber</th></tr></thead><tbody>
-<tr><td>KL-001</td><td>Klien LEIS</td><td>08XX-XXXX-0001</td><td>DA-LEIS-2608</td><td>Kontrak Design &amp; Build</td></tr>
-<tr><td>KL-002</td><td>Lead A (contoh)</td><td>08XX-XXXX-0002</td><td>— (lead, belum jadi proyek)</td><td>Form situs</td></tr>
-<tr><td>KL-003</td><td>Lead B (contoh)</td><td>08XX-XXXX-0003</td><td>— (lead, belum jadi proyek)</td><td>Referensi</td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d1-p3" aria-labelledby="d1-t3" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Nama</th><th scope="col">Jenis</th><th scope="col">Kategori</th><th scope="col">Rapor</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>VD-011</td><td>Toko bangunan A (contoh)</td><td>Vendor</td><td>Material umum</td><td>4,5 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
-<tr><td>VD-014</td><td>Supplier besi B (contoh)</td><td>Vendor</td><td>Besi &amp; baja</td><td>4,1 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
-<tr><td>SK-003</td><td>Subkon MEP C (contoh)</td><td>Subkon</td><td>MEP listrik</td><td>3,6 / 5</td><td><span class="badge badge--warn">Evaluasi</span></td></tr>
-<tr><td>MD-007</td><td>Mandor A (contoh)</td><td>Mandor</td><td>Struktur &amp; sipil</td><td>4,7 / 5</td><td><span class="badge badge--ok">Aktif</span></td></tr>
-<tr><td>MD-009</td><td>Mandor B (contoh)</td><td>Mandor</td><td>Finishing</td><td>2,9 / 5</td><td><span class="badge badge--bad">Diblokir</span></td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d1-p4" aria-labelledby="d1-t4" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Jabatan</th><th scope="col">Skema</th><th scope="col" class="num">Upah</th><th scope="col">Satuan</th></tr></thead><tbody>
-<tr><td>Pekerja</td><td>Harian</td><td class="num">Rp 160.000</td><td>OH</td></tr>
-<tr><td>Tukang batu</td><td>Harian</td><td class="num">Rp 180.000</td><td>OH</td></tr>
-<tr><td>Tukang kayu</td><td>Harian</td><td class="num">Rp 180.000</td><td>OH</td></tr>
-<tr><td>Tukang besi</td><td>Harian</td><td class="num">Rp 180.000</td><td>OH</td></tr>
-<tr><td>Kepala tukang</td><td>Harian</td><td class="num">Rp 210.000</td><td>OH</td></tr>
-<tr><td>Mandor</td><td>Harian</td><td class="num">Rp 250.000</td><td>OH</td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d1-p5" aria-labelledby="d1-t5" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Kode</th><th scope="col">Material / alat</th><th scope="col">Satuan</th><th scope="col" class="num">Harga acuan</th><th scope="col">Update</th></tr></thead><tbody>
-<tr><td>M-001</td><td>Semen PCC 50 kg</td><td>sak</td><td class="num">Rp 68.000</td><td>01 Des 2026</td></tr>
-<tr><td>M-014</td><td>Besi ulir D13</td><td>kg</td><td class="num">Rp 14.700</td><td>28 Nov 2026</td></tr>
-<tr><td>M-022</td><td>Bata merah</td><td>bh</td><td class="num">Rp 950</td><td>20 Nov 2026</td></tr>
-<tr><td>M-031</td><td>Pasir beton</td><td>m³</td><td class="num">Rp 345.000</td><td>20 Nov 2026</td></tr>
-<tr><td>A-004</td><td>Sewa concrete mixer 0,35 m³</td><td>hari</td><td class="num">Rp 275.000</td><td>15 Nov 2026</td></tr>
-<tr><td>A-009</td><td>Sewa scaffolding (set)</td><td>bulan</td><td class="num">Rp 45.000</td><td>15 Nov 2026</td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d1-p6" aria-labelledby="d1-t6" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Parameter</th><th scope="col">Nilai</th><th scope="col">Dasar</th><th scope="col">Berlaku sejak</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>PPN</td><td>12%</td><td>UU HPP</td><td>01 Jan 2025</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>PPh 4(2) jasa konstruksi — pelaksana kualifikasi kecil</td><td>1,75%</td><td>PP 9/2022</td><td>21 Feb 2022</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>PPh 4(2) jasa perencanaan (bersertifikat)</td><td>3,5%</td><td>PP 9/2022</td><td>21 Feb 2022</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-<tr><td>UMP DKI Jakarta</td><td>Rp 5.396.761</td><td>Kepgub</td><td>01 Jan 2025</td><td><span class="badge badge--neutral">Digantikan</span></td></tr>
-<tr><td>UMP DKI Jakarta</td><td>Rp X (dummy)</td><td>Kepgub</td><td>01 Jan 2027</td><td><span class="badge badge--warn">Menunggu</span></td></tr>
-</tbody></table></div></div></div></section>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <div class="core" id="data-app">
+        <div class="grid grid-4" id="vnd-kpi" aria-live="polite"></div>
+        <section class="panel" aria-labelledby="h-pool">
+          <h2 id="h-pool">Data pool terkait</h2>
+          <p class="muted small">Harga satuan dan tenaga kerja dikelola di halaman masing-masing; registri vendor ada di bawah.</p>
+          <div class="grid grid-3" id="vnd-links"></div>
+        </section>
+        <section class="panel" aria-labelledby="h-vnd">
+          <h2 id="h-vnd">Vendor, subkon &amp; mandor</h2>
+          <p class="muted small">Registri bersama untuk semua proyek; dipilih saat membuat PO dan pengeluaran.</p>
+          <div data-forms="VND"></div>
+        </section>
+      </div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

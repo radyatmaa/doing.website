@@ -7,8 +7,15 @@
   <title>D10 Jurnal &amp; situs — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Jurnal &amp; situs.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/d10.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/data/portfolio.js?v=202612032337" defer></script>
+  <script src="../../assets/data/jurnal.js?v=202612032337" defer></script>
+  <script src="../assets/portofolio.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D10" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +26,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,40 +54,40 @@
       <header>
         <p class="muted small">D10 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Jurnal &amp; situs</h1>
-        <p>Kelola artikel jurnal, halaman proyek, dan pesan dari form situs.</p>
+        <p>Ringkasan konten, pengaturan halaman Jurnal, dan sinkron ke hosting.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Jurnal &amp; situs</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li></ul></nav>
-      <section class="panel" aria-labelledby="h-pf">
-        <div class="panel__head"><h2 id="h-pf">Portofolio proyek</h2><a class="btn btn--primary" href="portofolio/">Buka editor portofolio</a></div>
-        <p class="muted">Tulis cerita proyek ala Medium (judul, gambar sampul, paragraf, heading, kutipan, gambar, daftar), lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.</p>
+      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Ringkasan &amp; situs</a></li><li><a href="../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li></ul></nav>
+      <div id="pf-root" data-kind="site">
+      <section class="panel" aria-labelledby="h-st">
+        <h2 id="h-st">Ringkasan konten situs</h2>
+        <div class="stats" id="st-stats"></div>
+        <div class="btn-row"><a class="btn btn--primary" href="artikel/">Buka editor jurnal</a><a class="btn" href="portofolio/">Buka editor portofolio</a>
+          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Lihat halaman Jurnal</a><a class="btn" href="../../proyek/kabar/" target="_blank" rel="noopener">Lihat cerita proyek</a></div>
+        <p class="pf-store" id="pf-store" role="status"></p>
       </section>
-      <section class="panel" aria-labelledby="h-ed">
-        <h2 id="h-ed">Editor jurnal</h2>
-        <ol class="stepper" aria-label="Alur terbit"><li class="done">Draf</li><li aria-current="step">Review</li><li>Terbit</li></ol>
-        <form class="form" data-demo="Draf tersimpan (prototipe).">
-          <div class="field field--full"><label for="j-judul">Judul</label><input id="j-judul" value="Lima hal sebelum membangun rumah"></div>
-          <div class="field field--full"><label for="j-isi">Isi</label><textarea id="j-isi" style="min-height:200px">Sebelum membangun, pastikan lima hal ini sudah jelas: anggaran, legalitas lahan, kebutuhan ruang, jadwal, dan siapa yang bertanggung jawab…</textarea></div>
-          <div class="field"><label for="j-img">Gambar utama</label><input id="j-img" type="file" accept="image/*"></div>
-          <div class="field"><label for="j-kat">Kategori</label><select id="j-kat"><option>Panduan</option><option>Catatan lapangan</option><option>Riset</option></select></div>
-          <div class="field"><label for="j-mt">Meta title</label><input id="j-mt" value="Lima hal sebelum membangun rumah — doing architecture"><span class="hint">52 / 60 karakter</span></div>
-          <div class="field"><label for="j-md">Meta description</label><input id="j-md" value="Panduan singkat lima hal yang perlu jelas sebelum membangun rumah."><span class="hint">63 / 155 karakter</span></div>
-          <p class="form-msg" role="status" hidden></p>
-          <div class="btn-row field--full"><button class="btn" type="submit">Simpan draf</button><button class="btn" type="button">Kirim ke review</button><button class="btn btn--primary" type="button">Terbitkan</button></div>
-        </form>
+      <section class="panel" aria-labelledby="h-rv">
+        <h2 id="h-rv">Artikel menunggu terbit</h2>
+        <ul class="st-review" id="st-review"></ul>
       </section>
-      <div class="grid grid-2">
-        <section class="panel"><h2>Draf halaman proyek</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Halaman proyek</th><th scope="col">Bahasa</th><th scope="col">Penulis</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Renovasi rumah di Sukabumi</td><td>ID + EN</td><td>Head Desain</td><td><span class="badge badge--ok">Terbit</span></td></tr>
-<tr><td>Komersial Dolor</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--warn">Review</span></td></tr>
-<tr><td>Rumah Sit Amet</td><td>ID</td><td>Staff Desain</td><td><span class="badge badge--neutral">Draf</span></td></tr>
-</tbody></table></div></section>
-        <section class="panel"><h2>Inbox form kontak</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Masuk</th><th scope="col">Nama</th><th scope="col">Tipe</th><th scope="col">Luas</th><th scope="col">Budget</th><th scope="col">Tindak lanjut</th></tr></thead><tbody>
-<tr><td>02 Des 2026 14.10</td><td>Lead A (contoh)</td><td>Rumah baru</td><td>180 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--warn">Belum dihubungi</span></td></tr>
-<tr><td>30 Nov 2026 09.22</td><td>Lead B (contoh)</td><td>Renovasi</td><td>90 m²</td><td>Rp 500 juta – 1 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
-<tr><td>27 Nov 2026 19.45</td><td>Lead D (contoh)</td><td>Rumah baru</td><td>250 m²</td><td>Rp 1 – 3 miliar</td><td><span class="badge badge--ok">Masuk CRM</span></td></tr>
-</tbody></table></div></section>
+      <section class="panel" aria-labelledby="h-set">
+        <h2 id="h-set">Judul &amp; pengantar halaman Jurnal</h2>
+        <p class="pf-help">Mengganti judul besar dan kalimat pengantar di halaman /jurnal/ dan /en/journal/. Kosongkan untuk memakai teks bawaan. Hanya Head dan CEO yang bisa mengubah.</p>
+        <p class="pf-help" id="st-note" hidden>Anda hanya bisa melihat pengaturan ini.</p>
+        <div class="form">
+          <div class="field"><label for="s-titleId">Judul (Indonesia)</label><input id="s-titleId" data-s="titleId" maxlength="90"><span class="hint"><span data-sc="titleId">0 / 90</span></span></div><div class="field"><label for="s-titleEn">Title (English)</label><input id="s-titleEn" data-s="titleEn" maxlength="90"><span class="hint"><span data-sc="titleEn">0 / 90</span></span></div>
+          <div class="field field--full"><label for="s-leadId">Pengantar (Indonesia)</label><textarea id="s-leadId" data-s="leadId" maxlength="220" rows="3"></textarea><span class="hint"><span data-sc="leadId">0 / 220</span></span></div><div class="field field--full"><label for="s-leadEn">Intro (English)</label><textarea id="s-leadEn" data-s="leadEn" maxlength="220" rows="3"></textarea><span class="hint"><span data-sc="leadEn">0 / 220</span></span></div>
+        </div>
+        <p class="form-msg" id="st-msg" role="status" hidden></p>
+        <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
+      </section>
+      <section class="panel" aria-labelledby="h-sync">
+        <h2 id="h-sync">Sinkron ke hosting</h2>
+        <p class="pf-help">Konten tayang disimpan di browser ini. Unduh berkas data lalu unggah ke <code>assets/data/</code> di hosting (menimpa file lama) agar semua pengunjung melihatnya. <code>jurnal.js</code> sudah memuat pengaturan judul/pengantar di atas.</p>
+        <p class="muted small" id="st-exp-info"></p>
+        <div class="btn-row"><button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button><button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button></div>
+      </section>
       </div>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

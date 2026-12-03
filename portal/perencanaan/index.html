@@ -7,11 +7,13 @@
   <title>D3 Perencanaan proyek — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Perencanaan proyek.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
-  <script src="../data/leis.js" defer></script>
-  <script src="../assets/report.js" defer></script>
-  <script src="../assets/perencanaan.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/d3-umum.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/d3-umum.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D3" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -49,16 +52,11 @@
       <header>
         <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Perencanaan proyek</h1>
-        <p>Ringkasan dokumen perencanaan DA-LEIS-2608: status, pemilik, dan alur persetujuan.</p>
+        <p>Ringkasan dokumen perencanaan proyek aktif: status tiap format, angka kunci, dan tautan ke setiap halaman.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Perencanaan proyek"><ul><li><a href="../perencanaan/" aria-current="page">Ringkasan</a></li><li><a href="../perencanaan/kontrak/">Kontrak</a></li><li><a href="../perencanaan/rab/">RAB</a></li><li><a href="../perencanaan/rap/">RAP</a></li><li><a href="../perencanaan/ahsp/">AHSP</a></li><li><a href="../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../perencanaan/dokumen/">Dokumen</a></li></ul></nav>
-      <section class="panel"><h2>Ringkasan proyek</h2>
-        <div data-render="idx-ringkas"></div></section>
-      <section class="panel"><h2>Status dokumen</h2>
-        <div data-render="idx-status"></div></section>
-      <section class="panel"><h2>Alur persetujuan</h2>
-        <div data-render="idx-alur"></div></section>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Perencanaan proyek"><ul><li><a href="../perencanaan/" aria-current="page">Ringkasan</a></li><li><a href="../perencanaan/kontrak/">Kontrak</a></li><li><a href="../perencanaan/rab/">RAB</a></li><li><a href="../perencanaan/rap/">RAP</a></li><li><a href="../perencanaan/dhsp/">DHSP</a></li><li><a href="../perencanaan/ahsp/">AHSP</a></li><li><a href="../perencanaan/jadwal/">Jadwal & Kurva S</a></li><li><a href="../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
+<div data-d3="ringkasan"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

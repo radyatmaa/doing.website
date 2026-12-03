@@ -7,11 +7,13 @@
   <title>D4 Permintaan material — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Permintaan material.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/laporan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d4-mutu.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d4-mutu.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D4" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,22 +51,12 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Permintaan material (MR)</h1>
-        <p>Setelah Disetujui, diteruskan ke Pengadaan (D5) menjadi PO. Penerimaan dicatat di LH bagian C.</p>
+        <h1>Permintaan material</h1>
+        <p>Permintaan material ke Pengadaan: isi otomatis dari kebutuhan periode, lalu buat PO setelah disetujui.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Permintaan material (MR)"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/" aria-current="page">Material</a></li><li><a href="../../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
-      <div class="report-actions no-print">
-        <button class="btn btn--primary" type="button" data-print-report="mr-leis-001">Unduh PDF</button>
-        <span class="badge badge--ok">Disetujui</span> <span class="badge badge--neutral">Contoh</span>
-        <span class="muted small">MR-LEIS-001</span>
-      </div>
-      <ol class="stepper no-print" aria-label="Alur persetujuan"><li class="done">Draf<br><small>Site Manager</small></li><li class="done">Diajukan<br><small>Site Manager</small></li><li class="done">Diperiksa<br><small>Site Manager</small></li><li aria-current="step">Disetujui<br><small>Head Konstruksi</small></li></ol>
-      <article class="report report--landscape" id="mr-leis-001" data-report-title="PERMINTAAN MATERIAL" data-report-no="MR-LEIS-001" data-report-date="2026-11-27"
-        data-report-meta="PERIODE MATERIAL|P1 (W1–W2);DIBUTUHKAN TANGGAL|2 Desember 2026;PRIORITAS|Normal" data-report-sign="Dibuat oleh|Site Manager;Diperiksa oleh|Site Manager;Disetujui oleh|Head Konstruksi">
-        <div data-lap="mr"></div>
-      </article>
-
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Permintaan material"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Input lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/" aria-current="page">Material</a></li><li><a href="../../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+<div data-forms="MR"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

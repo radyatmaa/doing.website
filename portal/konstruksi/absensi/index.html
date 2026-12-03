@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D4 Absensi — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Absensi.">
+  <title>D4 Absensi mingguan (ABS) — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Absensi mingguan (ABS).">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/laporan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d4-progres.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d4-progres.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D4" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,22 +51,12 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Absensi &amp; upah mingguan (ABS)</h1>
-        <p>Rekap hadir per orang, dihitung mingguan; upah dibayar lewat HR/Finance.</p>
+        <h1>Absensi mingguan (ABS)</h1>
+        <p>Rekap kehadiran per pekerja dan upah mingguan. Setelah disetujui, upah diteruskan ke HR.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Absensi &amp; upah mingguan (ABS)"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/" aria-current="page">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/">Material</a></li><li><a href="../../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
-      <div class="report-actions no-print">
-        <button class="btn btn--primary" type="button" data-print-report="abs-leis-01">Unduh PDF</button>
-        <span class="badge badge--neutral">Draf</span> <span class="badge badge--neutral">Contoh</span>
-        <span class="muted small">ABS-LEIS-01</span>
-      </div>
-      <ol class="stepper no-print" aria-label="Alur persetujuan"><li aria-current="step">Draf<br><small>Pelaksana</small></li><li>Diajukan<br><small>Pelaksana</small></li><li>Diperiksa<br><small>Site Manager</small></li><li>Disetujui<br><small>Head Konstruksi</small></li></ol>
-      <article class="report report--landscape" id="abs-leis-01" data-report-title="REKAP ABSENSI &amp; UPAH MINGGUAN" data-report-no="ABS-LEIS-01" data-report-date="2026-12-03"
-        data-report-meta="MINGGU KE-|1;PERIODE|30 Nov – 6 Des 2026;MANDOR|(nama contoh)" data-report-sign="Dibuat oleh|Pelaksana Lapangan;Diperiksa oleh|Site Manager;Disetujui oleh|Head Konstruksi;Diketahui oleh|Head Finance">
-        <div data-lap="abs"></div>
-      </article>
-
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Absensi mingguan (ABS)"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Input lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/" aria-current="page">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/">Material</a></li><li><a href="../../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+<div data-forms="ABS"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

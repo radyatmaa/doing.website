@@ -199,7 +199,7 @@ def parse_rab(z, ss, sh):
                 codes_used.add(code)
             it = {
                 'wbs': wbs, 'name': name, 'group': gname,
-                'spec': txt(cv(c, 'I')), 'unit': txt(O), 'vol': r2(vol),
+                'spec': txt(cv(c, 'I')), 'unit': txt(O), 'vol': r2(vol, 6),
                 'hsMaterial': r2(num(cv(c, 'Q'))), 'hsJasa': r2(num(cv(c, 'R'))),
                 'hsRAP': r2(num(cv(c, 'S'))), 'jmlRAP': r2(num(cv(c, 'T'))),
                 'margin': r2(num(cv(c, 'U'))), 'ahsp': code,
@@ -417,6 +417,53 @@ def parse_ahsp(z, ss, sh):
     return out, dup, basis
 
 
+# ---------------------------------------------------------------- DHSP (harga dasar)
+# Sheet UPAH (18), BAHAN (19), SEWA (20): kolom B=kode, D=uraian, H=sat, I=harga.
+# Kolom J dan seterusnya (bila ada) dianggap catatan.
+PRICE_CODE = re.compile(r'[A-Z]\.\d[\d.]*')
+
+
+def parse_price_sheet(z, ss, sh, idx, name):
+    out, zero, nosat = [], 0, 0
+    for r, raw in load_rows(z, ss, sh, idx, name):
+        if r < 13:
+            continue
+        c = cells(raw)
+        code = txt(cv(c, 'B'))
+        if not code or not PRICE_CODE.fullmatch(code):
+            continue  # judul grup, baris kosong, subtotal
+        if c.get('I') is None and c.get('H') is None:
+            continue  # baris header grup (kode tanpa satuan/harga)
+        nm = [str(cv(c, k)).strip() for k in ('C', 'D', 'E', 'F', 'G')
+              if cv(c, k) is not None and num(cv(c, k)) is None]
+        if not nm:
+            anom(f'{name} r{r} {code}: tanpa uraian')
+        price = r2(num(cv(c, 'I')))
+        if price == 0:
+            zero += 1
+        if txt(cv(c, 'H')) is None:
+            nosat += 1
+        notes = [str(v).strip() for k, v in c.items()
+                 if not k.endswith('_f') and X.col2n(k) >= 10 and str(v).strip()]
+        out.append({'code': code, 'name': nm[0] if nm else None, 'unit': txt(cv(c, 'H')),
+                    'price': price, 'note': ' | '.join(notes) or None})
+    return out, zero, nosat
+
+
+def parse_dhsp(z, ss, sh):
+    stats, parts, basis = {}, {}, None
+    for key, idx, name in (('upah', 18, 'UPAH'), ('bahan', 19, 'BAHAN'), ('sewa', 20, 'SEWA')):
+        rows, zero, nosat = parse_price_sheet(z, ss, sh, idx, name)
+        parts[key] = rows
+        stats[key] = (len(rows), zero, nosat)
+        if basis is None:
+            for r, raw in load_rows(z, ss, sh, idx, name):
+                if r == 10 and txt(cells(raw).get('F')):
+                    basis = txt(cells(raw).get('F'))
+                    break
+    return dict(basis=basis, **parts), stats
+
+
 # ---------------------------------------------------------------- lain-lain
 def parse_upah(z, ss, sh):
     out = []
@@ -512,6 +559,7 @@ def main():
         if code in ahsp_all:
             ahsp[code] = ahsp_all[code]
     upah = parse_upah(z, ss, sh)
+    dhsp, dhsp_stats = parse_dhsp(z, ss, sh)
     drawings = parse_drawings(z, ss, sh)
     tukang = parse_tukang(z, ss, sh)
     material = parse_material(z, ss, sh)
@@ -540,6 +588,7 @@ def main():
         'schedule': schedule,
         'ahsp': ahsp,
         'upah': upah,
+        'dhsp': dhsp,
         'drawings': drawings,
         'tukang': tukang,
         'material': material,
@@ -579,6 +628,31 @@ def main():
     print(f'plan rab: {len(diag["plan_check"])} item bobot minggu != bobot total; contoh: {diag["plan_check"][:3]}')
     print(f'vol*hs != jml: {len(diag["pq_check"])} item; contoh: {diag["pq_check"][:3]}')
     print(f'baris tak terklasifikasi di RAB: {len(diag["unknown"])}; contoh: {diag["unknown"][:5]}')
+    # ---- cross-check komponen AHSP vs DHSP
+    # Kode yang sama bisa muncul di lebih dari satu sheet (mis. A.1 bahan vs A.1 sewa),
+    # jadi komponen dicocokkan memakai pasangan (kode, uraian).
+    def nkey(s):
+        return re.sub(r'\W+', ' ', s or '').strip().lower()
+    dh_by_pair = {}
+    code_groups = {}
+    for grp_key in ('upah', 'bahan', 'sewa'):
+        print(f'dhsp.{grp_key}: {len(dhsp[grp_key])} baris; harga 0: {dhsp_stats[grp_key][1]}; tanpa satuan: {dhsp_stats[grp_key][2]}')
+        for it in dhsp[grp_key]:
+            dh_by_pair.setdefault((it['code'], nkey(it['name'])), (grp_key, it['price']))
+            code_groups.setdefault(it['code'], set()).add(grp_key)
+    print(f'kode yang dipakai di >1 sheet: {sum(1 for v in code_groups.values() if len(v) > 1)}')
+    comps = {}
+    for a in ahsp.values():
+        for g in a['groups']:
+            for row in g['rows']:
+                if row['code']:
+                    comps.setdefault((row['code'], nkey(row['name'])), (row['name'], row['price']))
+    found = [k for k in comps if k in dh_by_pair]
+    price_diff = [(k[0], comps[k][1], dh_by_pair[k][1]) for k in found if comps[k][1] != dh_by_pair[k][1]]
+    missing_dh = sorted(k[0] + ' ' + comps[k][0][:30] for k in comps if k not in dh_by_pair)
+    print(f'komponen AHSP unik (kode+uraian): {len(comps)} | ditemukan di dhsp: {len(found)}/{len(comps)} | harga beda: {len(price_diff)}')
+    print(f'  contoh harga beda (kode, AHSP, DHSP): {price_diff[:5]}')
+    print(f'  10 komponen tidak ditemukan: {missing_dh[:10]}')
     print(f'ukuran file: {os.path.getsize(OUT):,} byte -> {OUT}')
     print('== ANOMALI ==')
     for a in ANOM[:20]:

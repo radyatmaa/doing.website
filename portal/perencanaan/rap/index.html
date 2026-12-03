@@ -7,11 +7,13 @@
   <title>D3 Rencana Anggaran Pelaksanaan (RAP) — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Rencana Anggaran Pelaksanaan (RAP).">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/perencanaan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d3-biaya.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D3" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -49,17 +52,17 @@
       <header>
         <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Rencana Anggaran Pelaksanaan (RAP)</h1>
-        <p>Harga jual RAB dibandingkan biaya pelaksanaan (kolom RAPL BoQ), dengan acuan AHSP sebagai pembanding; internal.</p>
+        <p>Biaya pelaksanaan (RAPL) per item dibandingkan dengan RAB; margin dan acuan AHSP. Dokumen internal, bukan untuk klien.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Rencana Anggaran Pelaksanaan (RAP)"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/" aria-current="page">RAP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen</a></li></ul></nav>
-      <div class="report-actions no-print">
-        <button class="btn" type="button" data-print-report="rap-leis">Unduh PDF</button>
-        <span class="badge badge--warn">Diperiksa</span> <span class="badge badge--bad">Rahasia internal</span>
+      <nav class="subnav" aria-label="Sub-halaman Rencana Anggaran Pelaksanaan (RAP)"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/" aria-current="page">RAP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
+      <div class="dc" data-d3="rap">
+        <div data-dc="editor"><p class="muted">Memuat data proyek…</p></div>
+        <section class="dc-docs" data-dc="docs" aria-label="Dokumen RAP untuk persetujuan dan PDF">
+          <div data-forms="RAP"></div>
+        </section>
       </div>
-      <article class="report report--landscape" id="rap-leis" data-report-title="RENCANA ANGGARAN PELAKSANAAN (INTERNAL)" data-report-no="RAP-LEIS" data-report-date="2026-12-03" data-report-sign="Dibuat oleh|Head Konstruksi;Diperiksa oleh|Head Finance;Disetujui oleh|CEO">
-        <div data-render="rap"></div>
-      </article>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

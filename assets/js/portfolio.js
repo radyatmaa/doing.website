@@ -215,7 +215,7 @@
     }
     art.appendChild(bodyBox);
     var facts = h("dl", "story__facts");
-    [[T.loc, str(e.location)], [T.year, str(e.year)], [T.area, str(e.area) ? str(e.area) + " m²" : ""],
+    [[T.loc, str(e.location)], [T.year, str(e.year)], [T.area, str(e.area).replace(/\s*m(2|²)?\s*$/i, "").trim() ? str(e.area).replace(/\s*m(2|²)?\s*$/i, "").trim() + " m²" : ""],
      [T.type, TYPES[LANG][e.type] || ""], [T.scope, SCOPES[LANG][e.scope] || ""]].forEach(function (p) {
       if (!p[1]) return;
       var d = h("div"); d.appendChild(h("dt", "", p[0])); d.appendChild(h("dd", "", p[1])); facts.appendChild(d);

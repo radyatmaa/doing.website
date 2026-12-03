@@ -197,7 +197,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="{rel(depth, t["home"])}">doing<span>/</span>architecture</a>
+      <a class="logo" href="{rel(depth, t["home"])}"><img src="{rel(depth, "assets/img/logo.svg")}" alt="doing/architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
         <ul>
 {nav}
@@ -218,7 +218,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo">doing<span>/</span>architecture</p>
+          <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}" alt="doing/architecture" width="190" height="26" loading="lazy"></p>
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
@@ -1065,7 +1065,7 @@ def notfound():
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="/">doing<span>/</span>architecture</a>
+      <a class="logo" href="/"><img src="/assets/img/logo.svg" alt="doing/architecture" width="190" height="26"></a>
       <nav aria-label="Menu utama"><a href="/proyek/">Proyek</a> · <a href="/kontak/">Kontak</a></nav>
     </div>
   </header>

@@ -1,0 +1,23 @@
+/* Deck inti (D0, D1, D2, D11) — hanya gaya tambahan; token dari portal.css */
+.core .panel + .panel, .core .grid + .panel, .core .panel + .grid, .core .grid + .grid, .core #dash-card + .panel { margin-top: var(--s2); }
+.core-termin { margin-top: 12px; }
+.core-termin summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.tile:hover { border-color: var(--ink); }
+.crm-stage { font: inherit; font-weight: 700; background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.crm-stage[aria-pressed="true"] { background: var(--ink); color: #fff; padding: 2px 8px; border-radius: var(--radius); text-decoration: none; }
+.kanban__col.is-on { border-color: var(--ink); }
+.crm-move { margin-top: 6px; font: inherit; font-size: 12px; padding: 3px 4px; max-width: 100%; border: 1px solid #888; }
+.core-brand { display: grid; grid-template-columns: 200px 1fr; gap: var(--s3); align-items: start; margin-bottom: var(--s2); }
+.core-brand__logo { border: 1px solid var(--line); padding: var(--s2); background: #fff; display: flex; align-items: center; justify-content: center; min-height: 100px; }
+.core-brand__logo img { max-width: 100%; max-height: 80px; height: auto; width: auto; }
+.core-kop .report { min-height: 0 !important; }
+#store-groups .table, #role-matrix .table, #proj-matrix .table { font-size: 13px; }
+#role-matrix td, #role-matrix th:nth-child(n+3) { text-align: center; }
+@media (max-width: 720px) {
+  .core-brand { grid-template-columns: 1fr; }
+  .core .grid-4, .core .grid-3 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) { .core .grid-4, .core .grid-3 { grid-template-columns: 1fr; } }
+.lead-card > span { display: block; }
+#role-matrix, #proj-matrix, #store-groups, #dash-projects, #dash-recent { overflow-x: auto; max-width: 100%; }
+.core .panel { overflow-x: auto; }

@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D3 Jadwal pelaksanaan &amp; Kurva S — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Jadwal pelaksanaan &amp; Kurva S.">
+  <title>D3 Jadwal & Kurva S — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Jadwal & Kurva S.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/perencanaan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d3-umum.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D3" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,19 +51,13 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Jadwal pelaksanaan &amp; Kurva S</h1>
-        <p>Kurva S rencana, bobot per minggu, dan jadwal mingguan bergaya Gantt (14 minggu).</p>
+        <h1>Jadwal & Kurva S</h1>
+        <p>Atur rencana mingguan per item RAB; Kurva S rencana dan realisasi terbentuk otomatis. Bekukan sebagai dokumen untuk persetujuan dan PDF.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Jadwal pelaksanaan &amp; Kurva S"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/" aria-current="page">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen</a></li></ul></nav>
-      <div class="report-actions no-print">
-        <button class="btn" type="button" data-print-report="jdw-leis">Unduh PDF</button>
-        <span class="badge badge--ok">Disetujui</span>
-      </div>
-      <article class="report report--landscape" id="jdw-leis" data-report-title="JADWAL PELAKSANAAN &amp; KURVA S" data-report-no="JDW-LEIS" data-report-date="2026-12-03" data-report-meta="MINGGU BERJALAN|W1, hari ke-4 (3 Des 2026)" data-report-sign="Dibuat oleh|Team Leader;Diperiksa oleh|Head Konstruksi;Disetujui oleh|CEO">
-        <div data-render="kurvas"></div>
-        <div data-render="gantt"></div>
-      </article>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Jadwal & Kurva S"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/" aria-current="page">Jadwal & Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
+<div data-d3="jadwal"></div>
+      <section class="panel"><div data-forms="JDW"></div></section>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

@@ -7,10 +7,14 @@
   <title>D10 Portofolio proyek — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Portofolio proyek.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../../assets/data/portfolio.js" defer></script>
-  <script src="../../assets/portofolio.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../../assets/data/portfolio.js?v=202612032337" defer></script>
+  <script src="../../assets/portofolio.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D10" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -21,6 +25,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -50,7 +55,8 @@
         <h1>Jurnal &amp; situs</h1>
         <p>Tulis dan terbitkan cerita proyek untuk halaman Proyek di situs publik.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../../jurnal/">Jurnal &amp; situs</a></li><li><a href="../../jurnal/portofolio/" aria-current="page">Portofolio</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../../jurnal/">Ringkasan &amp; situs</a></li><li><a href="../../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../../jurnal/portofolio/" aria-current="page">Portofolio</a></li></ul></nav>
+      <div id="pf-root" data-kind="portofolio">
       <div id="pf-denied" class="panel pf-denied" hidden>
         <h2>Akses dibatasi</h2>
         <p>Hanya Head dan CEO yang bisa menyunting portofolio.</p>
@@ -60,12 +66,14 @@
         <div id="pf-list-view">
           <section class="panel" aria-labelledby="h-pf-list">
             <div class="panel__head"><h2 id="h-pf-list">Cerita proyek</h2><button class="btn btn--primary" id="pf-new" type="button">Tulis cerita baru</button></div>
+            <p class="pf-help">Tulis cerita proyek ala Medium lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.</p>
+            <p class="pf-who" id="pf-who"></p>
             <p class="pf-store" id="pf-store" role="status"></p>
             <div class="pf-cards" id="pf-cards"></div>
           </section>
           <section class="panel" aria-labelledby="h-pf-exp">
             <h2 id="h-pf-exp">Ekspor untuk situs</h2>
-            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca cerita tayang dari penyimpanan browser (localStorage). Agar benar-benar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/portfolio.js</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
+            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca cerita tayang dari penyimpanan browser (localStorage). Agar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/portfolio.js</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
             <p class="muted small" id="pf-exp-info"></p>
             <div class="btn-row"><button class="btn" id="pf-export" type="button">Unduh portfolio.js</button></div>
           </section>
@@ -95,6 +103,7 @@
               <textarea class="pf-title" id="pf-title" rows="1" maxlength="160" placeholder="Judul cerita"></textarea>
               <label class="visually-hidden" for="pf-sub">Subjudul</label>
               <textarea class="pf-sub" id="pf-sub" rows="1" maxlength="300" placeholder="Subjudul (opsional)"></textarea>
+              <p class="pf-count" id="pf-tcount" role="status"></p>
               <div class="pf-blocks" id="pf-blocks"></div>
               <div class="pf-add">
                 <button class="pf-plus" id="pf-plus" type="button" aria-expanded="false" aria-controls="pf-menu" aria-label="Tambah blok">+</button>
@@ -110,8 +119,8 @@
           </div>
           <section class="panel pf-meta" aria-labelledby="h-pf-meta">
             <h2 id="h-pf-meta">Keterangan proyek</h2>
-            <div class="form"><div class="field"><label for="pf-f-location">Lokasi</label><input id="pf-f-location" data-f="location" maxlength="80" placeholder="Mis. Sukabumi"></div><div class="field"><label for="pf-f-year">Tahun</label><input id="pf-f-year" data-f="year" inputmode="numeric" maxlength="4" placeholder="2026"></div><div class="field"><label for="pf-f-type">Tipe</label><select id="pf-f-type" data-f="type"><option value="rumah">Rumah tinggal</option><option value="komersial">Komersial</option><option value="renovasi">Renovasi</option><option value="interior">Interior</option></select></div><div class="field"><label for="pf-f-scope">Lingkup</label><select id="pf-f-scope" data-f="scope"><option value="db">Design &amp; Build</option><option value="desain">Desain saja</option><option value="build">Bangun saja</option></select></div><div class="field"><label for="pf-f-area">Luas (m²)</label><input id="pf-f-area" data-f="area" inputmode="decimal" maxlength="8" placeholder="Opsional"></div><div class="field"><label for="pf-f-slug">Slug (alamat cerita)</label><input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="renovasi-rumah-di-sukabumi" autocomplete="off"><span class="hint">Huruf kecil, angka, tanda minus. Alamat: <span id="pf-slug-url">/proyek/kabar/?id=…</span></span></div><div class="field field--full"><label for="pf-f-summary">Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)</label><textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea><span class="hint">Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span></span></div></div>
-            <p class="pf-help" style="margin-top:12px">Gambar diperkecil otomatis (maks. 1600 px lebar, JPEG) dan disimpan di browser; batas penyimpanan browser sekitar 5 MB. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan.</p>
+            <div class="form"><div class="field"><label for="pf-f-location">Lokasi</label><input id="pf-f-location" data-f="location" maxlength="80" placeholder="Mis. Sukabumi"></div><div class="field"><label for="pf-f-year">Tahun</label><input id="pf-f-year" data-f="year" inputmode="numeric" maxlength="4" placeholder="2026"></div><div class="field"><label for="pf-f-type">Tipe</label><select id="pf-f-type" data-f="type"><option value="rumah">Rumah tinggal</option><option value="komersial">Komersial</option><option value="renovasi">Renovasi</option><option value="interior">Interior</option></select></div><div class="field"><label for="pf-f-scope">Lingkup</label><select id="pf-f-scope" data-f="scope"><option value="db">Design &amp; Build</option><option value="desain">Desain saja</option><option value="build">Bangun saja</option></select></div><div class="field"><label for="pf-f-area">Luas (m²)</label><input id="pf-f-area" data-f="area" inputmode="decimal" maxlength="8" placeholder="Opsional"></div><div class="field"><label for="pf-f-slug">Slug (alamat)</label><input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="huruf-kecil-dan-minus" autocomplete="off"><span class="hint">Huruf kecil, angka, tanda minus. Alamat: <span id="pf-slug-url">/proyek/kabar/?id=…</span></span></div><div class="field field--full"><label for="pf-f-summary">Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)</label><textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea><span class="hint">Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span></span></div></div>
+            <p class="pf-help" style="margin-top:12px">Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) dan disimpan di browser. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan.</p>
           </section>
         </div>
       </div>
@@ -121,7 +130,8 @@
         <button type="button" data-cmd="link" aria-label="Tautan">Tautan</button>
         <button type="button" data-cmd="unlink" aria-label="Hapus tautan">✕</button>
       </div>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      </div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

@@ -1,0 +1,96 @@
+/* Daftar & tambah proyek (portal/proyek/). Tambah/ubah: CEO & Head. Hapus: CEO. */
+(function () {
+  "use strict";
+  var S = window.DAStore, F = S.fmt, esc = F.esc;
+  function $(q, r) { return (r || document).querySelector(q); }
+
+  function render() {
+    var root = $("#proyek-app"); if (!root) return;
+    var s = S.session(), canEdit = S.atLeast("Head"), cur = S.current();
+    var list = S.projects.list();
+    var h = '<div class="fx-listhead"><div><h2>Daftar proyek</h2><p class="muted small">Proyek aktif menentukan data dan laporan di semua deck.</p></div>' +
+      (canEdit ? '<div class="fx-tools"><button class="btn btn--primary" type="button" data-pj="new">+ Tambah proyek</button></div>' : "") + "</div>";
+    h += '<div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Nama · klien</th><th>Lokasi</th><th>Tipe · lingkup</th><th>Tahap</th><th>Mulai · durasi</th><th class="num">Nilai kontrak</th><th>Data</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
+    list.forEach(function (p) {
+      h += "<tr" + (p.status === "arsip" ? ' class="muted"' : "") + "><td><strong>" + esc(p.code) + "</strong>" + (p.code === cur ? ' <span class="badge badge--ok">Aktif</span>' : "") + (p.status === "arsip" ? ' <span class="badge badge--neutral">Arsip</span>' : "") + "</td>" +
+        "<td>" + esc(p.name) + '<br><span class="muted small">' + esc(p.client || "—") + "</span></td><td>" + esc(p.location || "—") + "</td>" +
+        "<td>" + esc(p.type || "") + '<br><span class="muted small">' + esc(p.scope || "") + "</span></td><td>" + esc(p.stage || "") + "</td>" +
+        "<td>" + esc(F.date(p.start)) + '<br><span class="muted small">' + esc(p.weeks || "") + ' minggu</span></td><td class="num">' + esc(F.rp(p.value)) + "</td>" +
+        "<td>" + (p.dataFile ? '<span class="badge badge--info">BoQ Excel</span>' : '<span class="badge badge--neutral">Isi di web</span>') + "</td>" +
+        '<td class="fx-rowbtns">' + (p.code !== cur ? '<button class="btn btn--sm" type="button" data-pj="use" data-code="' + esc(p.code) + '">Jadikan aktif</button>' : "") +
+        (canEdit ? '<button class="btn btn--sm" type="button" data-pj="edit" data-code="' + esc(p.code) + '">Sunting</button>' : "") +
+        (s.tier === "CEO" && list.length > 1 ? '<button class="btn btn--sm btn--danger" type="button" data-pj="del" data-code="' + esc(p.code) + '">Hapus</button>' : "") + "</td></tr>";
+    });
+    h += "</tbody></table></div>";
+    if (!canEdit) h += '<p class="muted small">Hanya CEO dan Head yang bisa menambah atau mengubah proyek.</p>';
+    h += '<div id="pj-form-host"></div>';
+    root.innerHTML = h;
+    var m = location.hash.match(/^#(new|edit=(.+))$/);
+    if (m && canEdit) form(m[1] === "new" ? null : S.projects.get(decodeURIComponent(m[2])));
+  }
+
+  function opt(list, v) { return list.map(function (x) { return "<option" + (x === v ? " selected" : "") + ">" + esc(x) + "</option>"; }).join(""); }
+  function form(p) {
+    var host = $("#pj-form-host"), isNew = !p;
+    p = p || { start: S.today(), weeks: 12, stage: "Prospek", type: S.TYPES[0], scope: S.SCOPES[0], status: "aktif" };
+    host.innerHTML = '<form class="fx fx-form" id="pj-form" novalidate><h2>' + (isNew ? "Tambah proyek baru" : "Sunting " + esc(p.code)) + '</h2><div class="fx-grid">' +
+      fld("name", "Nama proyek", '<input id="pj-name" name="name" required value="' + esc(p.name || "") + '" placeholder="mis. Rumah Tinggal Cipete">', true) +
+      fld("short", "Kode singkat (maks 8 huruf)", '<input id="pj-short" name="short" required maxlength="8" value="' + esc(p.short || "") + '" placeholder="mis. CIPETE"' + (isNew ? "" : " disabled") + ">") +
+      fld("code", "Kode proyek", '<input id="pj-code" name="code" value="' + esc(p.code || "") + '"' + (isNew ? "" : " disabled") + ' placeholder="otomatis: DA-KODE-TTNN">', false, "Format DA-{kode}-{tahun 2 digit}{urutan}. Kosongkan untuk otomatis.") +
+      fld("client", "Klien / pemberi tugas", '<input id="pj-client" name="client" value="' + esc(p.client || "") + '">') +
+      fld("location", "Lokasi", '<input id="pj-location" name="location" value="' + esc(p.location || "") + '" placeholder="Kota, Provinsi">') +
+      fld("type", "Tipe", '<select id="pj-type" name="type">' + opt(S.TYPES, p.type) + "</select>") +
+      fld("scope", "Lingkup layanan", '<select id="pj-scope" name="scope">' + opt(S.SCOPES, p.scope) + "</select>") +
+      fld("work", "Lingkup pekerjaan", '<input id="pj-work" name="work" value="' + esc(p.work || "") + '" placeholder="mis. Struktur, Arsitektur, MEP, Interior">') +
+      fld("area", "Luas bangunan (m²)", '<input id="pj-area" name="area" type="number" step="any" min="0" value="' + esc(p.area || "") + '">') +
+      fld("start", "Tanggal mulai", '<input id="pj-start" name="start" type="date" required value="' + esc(p.start || "") + '">') +
+      fld("weeks", "Durasi (minggu)", '<input id="pj-weeks" name="weeks" type="number" min="1" max="260" required value="' + esc(p.weeks || "") + '">') +
+      fld("value", "Nilai kontrak (Rp)", '<input id="pj-value" name="value" type="number" min="0" step="1000" value="' + esc(p.value || "") + '">', false, "Boleh kosong; nanti diisi dari RAB/Kontrak.") +
+      fld("stage", "Tahap", '<select id="pj-stage" name="stage">' + opt(S.STAGES, p.stage) + "</select>") +
+      (isNew ? "" : fld("status", "Status", '<select id="pj-status" name="status">' + opt(["aktif", "arsip"], p.status || "aktif") + "</select>")) +
+      '</div><p class="form-msg" id="pj-msg" hidden></p><div class="fx-actions"><button class="btn btn--primary" type="submit">' + (isNew ? "Simpan & jadikan aktif" : "Simpan perubahan") + '</button><button class="btn" type="button" data-pj="cancel">Batal</button></div></form>';
+    var f = $("#pj-form");
+    var sh = $("#pj-short"), cd = $("#pj-code"), st = $("#pj-start");
+    function sug() { if (isNew && !cd.dataset.touched) cd.placeholder = S.projects.suggestCode(sh.value || "KODE", st.value); }
+    if (isNew) { sh.addEventListener("input", sug); st.addEventListener("input", sug); cd.addEventListener("input", function () { cd.dataset.touched = "1"; }); sug(); }
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var d = {}; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && !el.disabled) d[el.name] = el.type === "number" ? (el.value === "" ? "" : +el.value) : el.value.trim(); });
+      var msg = $("#pj-msg");
+      try {
+        if (!d.name || (isNew && !d.short) || !d.start || !d.weeks) throw new Error("Lengkapi nama, kode singkat, tanggal mulai, dan durasi.");
+        if (isNew) {
+          if (!d.code) delete d.code; else d.code = d.code.toUpperCase();
+          var np = S.projects.create(d);
+          S.setCurrent(np.code);
+          location.href = S.base() + "perencanaan/?baru=1";
+        } else {
+          S.projects.update(p.code, d);
+          msg.hidden = false; msg.className = "form-msg form-msg--ok"; msg.textContent = "Tersimpan.";
+          location.hash = ""; render();
+        }
+      } catch (err) { msg.hidden = false; msg.className = "form-msg form-msg--bad"; msg.textContent = err.message; }
+    });
+    host.scrollIntoView({ block: "start" });
+    $("#pj-name").focus();
+  }
+  function fld(k, label, input, full, help) {
+    return '<div class="fx-field' + (full ? " fx-full" : "") + '"><label for="pj-' + k + '">' + label + "</label>" + input + (help ? '<p class="fx-help">' + help + "</p>" : "") + "</div>";
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pj]"); if (!b) return;
+    var a = b.getAttribute("data-pj"), code = b.getAttribute("data-code");
+    try {
+      if (a === "new") { location.hash = "new"; render(); }
+      else if (a === "edit") { location.hash = "edit=" + encodeURIComponent(code); render(); }
+      else if (a === "cancel") { location.hash = ""; render(); }
+      else if (a === "use") { S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.reload(); }
+      else if (a === "del") {
+        if (!confirm("Hapus proyek " + code + " beserta semua data dan laporannya di browser ini? Tidak bisa dibatalkan.")) return;
+        S.projects.remove(code); location.reload();
+      }
+    } catch (err) { alert(err.message); }
+  });
+  document.addEventListener("DOMContentLoaded", render);
+})();

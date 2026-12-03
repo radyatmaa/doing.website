@@ -10,9 +10,8 @@
   /* ---------- 1. Data dasar ---------- */
   var TIERS = ["CEO", "Head", "Team Leader", "Staff"];          // urutan = kasta (0 tertinggi)
   var DIVISIONS = ["Desain", "Konstruksi", "Finance", "HR", "Administrasi"];
-  var PROJECTS = [
-    { code: "DA-LEIS-2608", name: "Renovasi LEIS" }
-  ];
+  // Daftar proyek kini dikelola DAStore (store.js): tambah proyek oleh CEO/Head di portal/proyek/
+  function PROJ() { return window.DAStore ? DAStore.projects.list() : [{ code: "DA-LEIS-2608", name: "Renovasi LEIS" }]; }
   var DECKS = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"];
   // Deck milik tiap divisi (aturan mock sederhana)
   var DIV_DECKS = {
@@ -50,7 +49,8 @@
 
   function normProjects(list) {
     var out = [];
-    (list || []).forEach(function (c) { var n = /^DA-LEIS-2608$/.test(c) ? c : "DA-LEIS-2608"; if (out.indexOf(n) < 0) out.push(n); });
+    var valid = PROJ().map(function (p) { return p.code; });
+    (list || []).forEach(function (c) { var n = valid.indexOf(c) >= 0 ? c : valid[0]; if (out.indexOf(n) < 0) out.push(n); });
     return out.length ? out : ["DA-LEIS-2608"];
   }
   function getUsers() {
@@ -182,12 +182,19 @@
     // Proyek aktif
     var sel = $("#project-select");
     if (sel) {
-      var curP = load(K.project, "DA-LEIS-2608");
-      if (!PROJECTS.some(function (x) { return x.code === curP; })) { curP = PROJECTS[0].code; save(K.project, curP); }
+      var curP = window.DAStore ? DAStore.current() : load(K.project, "DA-LEIS-2608");
+      var mine = PROJ().filter(function (p) { return p.status !== "arsip" || p.code === curP; })
+        .filter(function (p) { return s.tier === "CEO" || !s.projects || !s.projects.length || s.projects.indexOf(p.code) >= 0 || p.createdBy === s.username || p.code === curP; });
+      sel.innerHTML = mine.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.code + " · " + p.name) + "</option>"; }).join("");
       sel.value = curP;
-      sel.addEventListener("change", function () { save(K.project, sel.value); setActiveProject(sel.value); });
-      setActiveProject(sel.value);
+      sel.addEventListener("change", function () {
+        if (window.DAStore) DAStore.setCurrent(sel.value); else save(K.project, sel.value);
+        audit(s.username, "Ganti proyek aktif", sel.value);
+        window.location.reload();          // muat ulang supaya semua data & laporan mengikuti proyek baru
+      });
+      setActiveProject(curP);
     }
+    $all("[data-add-project]").forEach(function (el) { el.hidden = rank(s.tier) > rank("Head"); });
 
     // Dashboard: akun menunggu persetujuan CEO
     var apprList = $("#approval-list");
@@ -212,7 +219,7 @@
     return s;
   }
   function setActiveProject(code) {
-    var p = PROJECTS.filter(function (x) { return x.code === code; })[0] || PROJECTS[0];
+    var p = PROJ().filter(function (x) { return x.code === code; })[0] || PROJ()[0];
     $all("[data-active-project]").forEach(function (el) { el.textContent = p.code + " · " + p.name; });
   }
 
@@ -263,6 +270,10 @@
     var tiers = creatableTiers(s);
     var form = $("#user-form");
     var msg = $("#user-msg");
+    var pf = form && form.querySelector('input[name="projects"]');
+    if (pf) pf.closest("fieldset").innerHTML = "<legend>Akses proyek</legend>" + PROJ().map(function (p) {
+      return '<label class="check"><input type="checkbox" name="projects" value="' + esc(p.code) + '"> ' + esc(p.code + " · " + p.name) + "</label>";
+    }).join("");
     if (!tiers.length) { $("#user-form-panel").hidden = true; }
     else {
       form.tier.innerHTML = tiers.map(function (t) { return "<option>" + t + "</option>"; }).join("");
@@ -287,7 +298,7 @@
         if (tiers.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
         if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
         if (tier === "CEO" && !window.confirm("Akun " + uname + " akan mendapat wewenang CEO yang sama dengan Anda (semua deck, semua akun). Lanjutkan?")) return;
-        var projects = tier === "CEO" ? PROJECTS.map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
+        var projects = tier === "CEO" ? PROJ().map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
         var status = isCEO ? "active" : "pending";
         users.push({ username: uname, password: form.password.value, name: form.fullname.value.trim() || uname,
           tier: tier, division: div, projects: projects, active: status === "active", status: status, createdBy: s.username, createdAt: today() });
@@ -338,8 +349,10 @@
       }
       if (act === "reset") {
         var np = window.prompt("Kata sandi baru untuk " + u.username + " (min. 6 karakter):", "");
-        if (!np || np.length < 6) return;
+        if (np === null) return;
+        if (np.length < 6) { window.alert("Kata sandi minimal 6 karakter. Tidak ada yang diubah."); return; }
         u.password = np; audit(s.username, "Reset kata sandi", u.username);
+        window.alert("Kata sandi " + u.username + " sudah diganti. Beri tahu pemilik akun.");
       }
       if (act === "delete") {
         if (u.tier === "CEO" && statusOf(u) === "active" && activeCEOs(users) <= 1) { window.alert("Harus ada minimal satu CEO aktif."); return; }
@@ -394,7 +407,13 @@
     renderUsers(); renderPending(); renderAudit();
   }
 
+  // API kecil untuk skrip lain
+  window.DAPortal = { session: getSession, users: getUsers, rank: rank, TIERS: TIERS, DIVISIONS: DIVISIONS, audit: audit, roleLabel: roleLabel, allowedDecks: allowedDecks };
+
   /* ---------- 10. Mulai ---------- */
+  // akun bawaan selalu tersedia di setiap halaman portal (nama pembuat/penyetuju laporan dibaca dari sini)
+  try { getUsers(); } catch (e) { /* storage tidak tersedia: tetap jalan dengan sesi bawaan */ }
+
   document.addEventListener("DOMContentLoaded", function () {
     if (document.body.getAttribute("data-page") === "login") { initLogin(); return; }
     var s = initShell();

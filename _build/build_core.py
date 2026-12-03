@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Deck inti: D0 Dashboard, D1 Master data, D2 CRM, D11 Akses & akun.
+Isi dirender oleh portal/assets/core-decks.js (data live dari DAStore); builder ini hanya kerangka HTML.
+Jalankan dari _build/:  python3 build_core.py .."""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_portal as bp
+
+bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
+SCRIPTS = ["assets/core-decks.js"]
+STYLES = ["assets/css/core.css"]
+
+def page(code, folder, title, intro, body):
+    bp.shell(code, folder, title, intro, body, scripts=SCRIPTS, styles=STYLES)
+
+# ---------------------------------------------------------------- D0
+def d0():
+    body = '''      <div id="dash-app" class="core">
+        <div class="grid grid-4" id="dash-kpi" aria-live="polite"></div>
+        <div id="dash-card"><p class="muted">Memuat proyek aktif…</p></div>
+        <section class="panel" aria-labelledby="h-quick">
+          <h2 id="h-quick">Pintasan buat dokumen</h2>
+          <p class="muted small">Membuka formulir baru di proyek aktif.</p>
+          <div class="btn-row" id="dash-quick"></div>
+        </section>
+        <div class="grid grid-2">
+          <section class="panel" aria-labelledby="h-appr">
+            <h2 id="h-appr">Perlu tindakan saya <span class="badge badge--warn" id="approval-count">0 item</span></h2>
+            <ul class="list" id="approval-list"></ul>
+          </section>
+          <section class="panel" aria-labelledby="h-recent">
+            <h2 id="h-recent">Dokumen terbaru</h2>
+            <div id="dash-recent"></div>
+          </section>
+        </div>
+        <section class="panel" aria-labelledby="h-projects">
+          <div class="panel__head"><h2 id="h-projects">Semua proyek</h2><a class="btn btn--sm" href="../proyek/">Kelola proyek</a></div>
+          <div id="dash-projects"></div>
+        </section>
+      </div>'''
+    page("D0", "dashboard", "Dashboard pusat",
+         "Ringkasan proyek aktif, dokumen yang perlu tindakan Anda, dan seluruh proyek. Semua angka dihitung langsung dari data di browser ini.", body)
+
+# ---------------------------------------------------------------- D1
+def d1():
+    body = '''      <div class="core" id="data-app">
+        <div class="grid grid-4" id="vnd-kpi" aria-live="polite"></div>
+        <section class="panel" aria-labelledby="h-pool">
+          <h2 id="h-pool">Data pool terkait</h2>
+          <p class="muted small">Harga satuan dan tenaga kerja dikelola di halaman masing-masing; registri vendor ada di bawah.</p>
+          <div class="grid grid-3" id="vnd-links"></div>
+        </section>
+        <section class="panel" aria-labelledby="h-vnd">
+          <h2 id="h-vnd">Vendor, subkon &amp; mandor</h2>
+          <p class="muted small">Registri bersama untuk semua proyek; dipilih saat membuat PO dan pengeluaran.</p>
+          <div data-forms="VND"></div>
+        </section>
+      </div>'''
+    page("D1", "data", "Master data &amp; data pool",
+         "Registri vendor, subkon, dan mandor lintas proyek, plus pintasan ke AHSP, DHSP, dan data tenaga kerja.", body)
+
+# ---------------------------------------------------------------- D2
+def d2():
+    body = '''      <div class="core" id="crm-app">
+        <section class="panel" aria-labelledby="h-pipe">
+          <div class="panel__head"><h2 id="h-pipe">Pipeline lead</h2>
+            <span class="muted small" id="crm-filter-info"></span></div>
+          <p class="muted small">Pilih nama tahap untuk menyaring daftar lead di bawah; pindahkan tahap lead lewat pilihan di tiap kartu.</p>
+          <div class="kanban" id="crm-board"></div>
+        </section>
+        <section class="panel" aria-labelledby="h-crm">
+          <h2 id="h-crm">Lead &amp; penawaran</h2>
+          <div data-forms="LEAD PNW"></div>
+        </section>
+      </div>'''
+    page("D2", "crm", "CRM &amp; penawaran",
+         "Catat calon klien, kelola tahap pipeline, buat surat penawaran, dan jadikan lead yang menang sebagai proyek.", body)
+
+# ---------------------------------------------------------------- D11
+def d11():
+    kasta = bp.table(["Pembuat akun", "Boleh membuat", "Divisi", "Status akun baru", "Boleh mengelola"], [
+        ("CEO", "CEO (serah/bagi wewenang setara), Head, Team Leader, Staff", "Semua divisi", "Langsung aktif", "Semua akun selain dirinya; minimal 1 CEO aktif"),
+        ("Head", "Team Leader, Staff", "Divisinya sendiri", "Menunggu persetujuan CEO", "Akun di bawahnya, divisi sendiri"),
+        ("Team Leader", "—", "—", "—", "—"), ("Staff", "—", "—", "—", "—"),
+    ])
+    projects = '<label class="check"><input type="checkbox" name="projects" value="DA-LEIS-2608"> DA-LEIS-2608 · Renovasi LEIS</label>'
+    body = f'''      <div id="akses-app" class="core">
+      <section class="panel" id="user-form-panel" aria-labelledby="h-new">
+        <h2 id="h-new">Tambah akun baru</h2>
+        <p class="muted" id="creator-rule">—</p>
+        <form id="user-form" class="form" novalidate>
+          <div class="field"><label for="u-name">Nama lengkap</label><input id="u-name" name="fullname" required></div>
+          <div class="field"><label for="u-user">Nama pengguna</label><input id="u-user" name="username" autocomplete="off" required><span class="hint">huruf kecil, angka, titik. Contoh: staf.desain2</span></div>
+          <div class="field"><label for="u-pass">Kata sandi awal</label><input id="u-pass" name="password" type="text" autocomplete="off" required><span class="hint">Min. 6 karakter. Prototipe: tersimpan polos di browser.</span></div>
+          <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
+          <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
+          <fieldset class="field"><legend>Akses proyek</legend>{projects}</fieldset>
+          <p id="user-msg" class="form-msg" role="status" hidden></p>
+          <div class="field--full"><button class="btn btn--primary" type="submit">Buat akun</button></div>
+        </form>
+      </section>
+
+      <section class="panel" id="persetujuan" aria-labelledby="h-pending">
+        <div class="panel__head"><h2 id="h-pending">Pengajuan akun menunggu persetujuan CEO</h2><span class="muted" id="pending-count"></span></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
+          <tbody id="pending-rows"></tbody></table></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-users">
+        <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+          <tbody id="user-rows"></tbody></table></div>
+        <p class="muted small" style="margin-top:8px" data-ceo-only>Data akun hanya tersimpan di browser ini. <button class="btn btn--sm" id="reset-demo" type="button">Reset ke akun bawaan</button></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2>{kasta}</section>
+
+      <section class="panel" id="identitas" aria-labelledby="h-brand">
+        <h2 id="h-brand">Identitas &amp; logo</h2>
+        <p class="muted small">Logo dan nama brand dipakai di kop dan kaki semua laporan/PDF portal. Hanya CEO dan Head yang dapat mengubahnya.</p>
+        <div id="brand-denied" class="muted" hidden>Peran Anda tidak dapat mengubah identitas. Pratinjau kop di bawah memperlihatkan tampilan saat ini.</div>
+        <div class="core-brand" id="brand-box">
+          <div class="core-brand__logo"><img id="brand-logo" alt="Logo laporan saat ini" width="160" height="60"></div>
+          <div class="core-brand__form">
+            <div class="field"><label for="brand-name">Nama brand (kaki laporan)</label>
+              <input id="brand-name" type="text" autocomplete="off">
+              <span class="hint">Tampil di kaki setiap laporan.</span></div>
+            <div class="btn-row">
+              <button class="btn btn--primary" type="button" id="brand-save">Simpan nama brand</button>
+              <label class="btn" for="brand-file">Unggah logo baru…</label>
+              <input type="file" id="brand-file" class="sr-only" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg,.png,.jpg,.jpeg,.webp">
+              <button class="btn" type="button" id="brand-reset">Kembalikan logo bawaan</button>
+            </div>
+            <p class="form-msg" id="brand-msg" role="status" hidden></p>
+            <p class="muted small">Format SVG, PNG, JPG, atau WebP. Gambar raster dikompres otomatis (maks 800 px). Pengembalian logo bawaan juga mengembalikan nama brand.</p>
+          </div>
+        </div>
+        <h3>Pratinjau kop laporan</h3>
+        <div class="report-actions no-print"><button class="btn" type="button" data-print-report="kop-contoh">Unduh PDF pratinjau</button></div>
+        <div class="fx-paper core-kop" id="kop-host"></div>
+        <p class="muted small" style="margin-top:12px"><strong>Catatan:</strong> pengaturan di atas hanya mengubah laporan/PDF di portal ini (tersimpan di browser). Logo situs publik tidak ikut berubah: ganti berkas <code>assets/img/logo.svg</code> (atau teks logo di header setiap halaman situs) saat mengunggah situs.</p>
+      </section>
+
+      <section class="panel" id="data-browser" aria-labelledby="h-store">
+        <h2 id="h-store">Data di browser ini</h2>
+        <p class="muted small">Semua isian portal tersimpan di browser ini saja. Buat cadangan sebelum membersihkan data browser atau berpindah perangkat.</p>
+        <div class="grid grid-3" id="store-kpi"></div>
+        <div id="store-groups" style="margin-top:16px"></div>
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--primary" type="button" id="bk-download">Unduh cadangan (JSON)</button>
+          <label class="btn" for="bk-file" data-ceo-only>Pulihkan dari cadangan…</label>
+          <input type="file" id="bk-file" class="sr-only" accept="application/json,.json" data-ceo-only>
+          <button class="btn btn--danger" type="button" id="bk-clear" data-ceo-only>Kosongkan data proyek contoh</button>
+        </div>
+        <p class="form-msg" id="bk-msg" role="status" hidden></p>
+        <p class="muted small">Cadangan berisi semua data berawalan <code>da_</code> (akun, proyek, dokumen, isian, pengaturan logo) kecuali sesi masuk. <strong>Foto dan file unggahan (IndexedDB) tidak ikut</strong> dan harus disalin terpisah. File cadangan memuat kata sandi akun prototipe secara polos: simpan dengan hati-hati. Pulihkan menimpa data saat ini; Kosongkan menghapus dokumen, data isian proyek, dan penanda contoh (akun dan daftar proyek tetap).</p>
+      </section>
+
+      <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2>
+        <div id="role-matrix"></div>
+        <h3 style="margin-top:16px">Akses proyek</h3><div id="proj-matrix"></div></section>
+      <section class="panel" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
+        <div class="table-wrap"><table class="table"><caption>Aktivitas di browser ini</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody id="audit-live"></tbody></table></div>
+      </section>
+      </div>'''
+    page("D11", "akses", "Admin pengguna &amp; akses",
+         "Buat akun, atur kasta, setujui pengajuan, kelola logo laporan, dan cadangkan data. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.", body)
+
+if __name__ == "__main__":
+    d0(); d1(); d2(); d11()
+    print("ok core")

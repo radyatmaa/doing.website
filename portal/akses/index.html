@@ -7,8 +7,13 @@
   <title>D11 Admin pengguna &amp; akses — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Admin pengguna &amp; akses.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/core-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D11" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,9 +52,9 @@
       <header>
         <p class="muted small">D11 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Admin pengguna &amp; akses</h1>
-        <p>Buat akun, atur kasta, setujui pengajuan, dan pantau aktivitas. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.</p>
+        <p>Buat akun, atur kasta, setujui pengajuan, kelola logo laporan, dan cadangkan data. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.</p>
       </header>
-      <div id="akses-app">
+      <div id="akses-app" class="core">
       <section class="panel" id="user-form-panel" aria-labelledby="h-new">
         <h2 id="h-new">Tambah akun baru</h2>
         <p class="muted" id="creator-rule">—</p>
@@ -84,41 +90,55 @@
 <tr><td>Staff</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
 </tbody></table></div></section>
 
-      <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">D0</th><th scope="col">D1</th><th scope="col">D2</th><th scope="col">D3</th><th scope="col">D4</th><th scope="col">D5</th><th scope="col">D6</th><th scope="col">D7</th><th scope="col">D8</th><th scope="col">D9</th><th scope="col">D10</th><th scope="col">D11</th></tr></thead><tbody>
-<tr><td>CEO</td><td>Semua</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-<tr><td>Head</td><td>Desain</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
-<tr><td>Staff / TL</td><td>Desain</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
-<tr><td>Head</td><td>Konstruksi</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td></tr>
-<tr><td>Staff / TL</td><td>Konstruksi</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td></tr>
-<tr><td>Head</td><td>Finance</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
-<tr><td>Staff / TL</td><td>Finance</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
-<tr><td>Head</td><td>HR</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>✓</td></tr>
-<tr><td>Staff / TL</td><td>HR</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>·</td><td>✓</td><td>·</td></tr>
-<tr><td>Head</td><td>Administrasi</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>✓</td><td>✓</td></tr>
-<tr><td>Staff / TL</td><td>Administrasi</td><td>✓</td><td>✓</td><td>✓</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td><td>✓</td><td>·</td><td>✓</td><td>·</td></tr>
-</tbody></table></div>
-        <h3 style="margin-top:16px">Akses proyek</h3><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Pengguna</th><th scope="col">DA-LEIS-2608</th></tr></thead><tbody>
-<tr><td>admin157 (CEO)</td><td>✓</td></tr>
-<tr><td>head.konstruksi</td><td>✓</td></tr>
-<tr><td>head.desain</td><td>✓</td></tr>
-<tr><td>sm.leis</td><td>✓</td></tr>
-<tr><td>staf.finance</td><td>✓</td></tr>
-</tbody></table></div></section>
-      <section class="panel" data-ceo-only aria-labelledby="h-deleg"><h2 id="h-deleg">Delegasi</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Dari</th><th scope="col">Kepada</th><th scope="col">Wewenang</th><th scope="col">Periode</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>head.konstruksi</td><td>sm.leis</td><td>Setujui permintaan material ≤ Rp 25 juta</td><td>01–14 Des 2026</td><td><span class="badge badge--ok">Aktif</span></td></tr>
-<tr><td>admin157</td><td>head.desain</td><td>Terbitkan artikel jurnal</td><td>20–30 Nov 2026</td><td><span class="badge badge--neutral">Berakhir</span></td></tr>
-<tr><td>admin157</td><td>(akun CEO baru)</td><td>Wewenang CEO penuh — dibuat lewat "Tambah akun" dengan tingkat CEO</td><td>Tanpa batas</td><td><span class="badge badge--info">Cara serah wewenang</span></td></tr>
-</tbody></table></div></section>
+      <section class="panel" id="identitas" aria-labelledby="h-brand">
+        <h2 id="h-brand">Identitas &amp; logo</h2>
+        <p class="muted small">Logo dan nama brand dipakai di kop dan kaki semua laporan/PDF portal. Hanya CEO dan Head yang dapat mengubahnya.</p>
+        <div id="brand-denied" class="muted" hidden>Peran Anda tidak dapat mengubah identitas. Pratinjau kop di bawah memperlihatkan tampilan saat ini.</div>
+        <div class="core-brand" id="brand-box">
+          <div class="core-brand__logo"><img id="brand-logo" alt="Logo laporan saat ini" width="160" height="60"></div>
+          <div class="core-brand__form">
+            <div class="field"><label for="brand-name">Nama brand (kaki laporan)</label>
+              <input id="brand-name" type="text" autocomplete="off">
+              <span class="hint">Tampil di kaki setiap laporan.</span></div>
+            <div class="btn-row">
+              <button class="btn btn--primary" type="button" id="brand-save">Simpan nama brand</button>
+              <label class="btn" for="brand-file">Unggah logo baru…</label>
+              <input type="file" id="brand-file" class="sr-only" accept="image/svg+xml,image/png,image/jpeg,image/webp,.svg,.png,.jpg,.jpeg,.webp">
+              <button class="btn" type="button" id="brand-reset">Kembalikan logo bawaan</button>
+            </div>
+            <p class="form-msg" id="brand-msg" role="status" hidden></p>
+            <p class="muted small">Format SVG, PNG, JPG, atau WebP. Gambar raster dikompres otomatis (maks 800 px). Pengembalian logo bawaan juga mengembalikan nama brand.</p>
+          </div>
+        </div>
+        <h3>Pratinjau kop laporan</h3>
+        <div class="report-actions no-print"><button class="btn" type="button" data-print-report="kop-contoh">Unduh PDF pratinjau</button></div>
+        <div class="fx-paper core-kop" id="kop-host"></div>
+        <p class="muted small" style="margin-top:12px"><strong>Catatan:</strong> pengaturan di atas hanya mengubah laporan/PDF di portal ini (tersimpan di browser). Logo situs publik tidak ikut berubah: ganti berkas <code>assets/img/logo.svg</code> (atau teks logo di header setiap halaman situs) saat mengunggah situs.</p>
+      </section>
+
+      <section class="panel" id="data-browser" aria-labelledby="h-store">
+        <h2 id="h-store">Data di browser ini</h2>
+        <p class="muted small">Semua isian portal tersimpan di browser ini saja. Buat cadangan sebelum membersihkan data browser atau berpindah perangkat.</p>
+        <div class="grid grid-3" id="store-kpi"></div>
+        <div id="store-groups" style="margin-top:16px"></div>
+        <div class="btn-row" style="margin-top:16px">
+          <button class="btn btn--primary" type="button" id="bk-download">Unduh cadangan (JSON)</button>
+          <label class="btn" for="bk-file" data-ceo-only>Pulihkan dari cadangan…</label>
+          <input type="file" id="bk-file" class="sr-only" accept="application/json,.json" data-ceo-only>
+          <button class="btn btn--danger" type="button" id="bk-clear" data-ceo-only>Kosongkan data proyek contoh</button>
+        </div>
+        <p class="form-msg" id="bk-msg" role="status" hidden></p>
+        <p class="muted small">Cadangan berisi semua data berawalan <code>da_</code> (akun, proyek, dokumen, isian, pengaturan logo) kecuali sesi masuk. <strong>Foto dan file unggahan (IndexedDB) tidak ikut</strong> dan harus disalin terpisah. File cadangan memuat kata sandi akun prototipe secara polos: simpan dengan hati-hati. Pulihkan menimpa data saat ini; Kosongkan menghapus dokumen, data isian proyek, dan penanda contoh (akun dan daftar proyek tetap).</p>
+      </section>
+
+      <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2>
+        <div id="role-matrix"></div>
+        <h3 style="margin-top:16px">Akses proyek</h3><div id="proj-matrix"></div></section>
       <section class="panel" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
         <div class="table-wrap"><table class="table"><caption>Aktivitas di browser ini</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody id="audit-live"></tbody></table></div>
-        <div style="margin-top:16px"><div class="table-wrap"><table class="table "><caption>Contoh riwayat (dummy)</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody>
-<tr><td>2026-12-02 16:20</td><td>head.konstruksi</td><td>Buat akun</td><td>sm.leis sebagai Team Leader · Konstruksi</td></tr>
-<tr><td>2026-12-02 09:02</td><td>admin157</td><td>Ubah matriks</td><td>Finance boleh lihat D5</td></tr>
-<tr><td>2026-12-01 08:00</td><td>sistem</td><td>Buat akun</td><td>admin157 sebagai CEO</td></tr>
-</tbody></table></div></div>
       </section>
       </div>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

@@ -6,7 +6,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_portal as bp
 
 SITE = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("DA_SITE", ".")
-SUB = [("Jurnal &amp; situs", "jurnal"), ("Portofolio", "jurnal/portofolio")]
 
 def read(p):
     with open(os.path.join(SITE, p), encoding="utf-8") as f: return f.read()
@@ -14,57 +13,69 @@ def write(p, s):
     full = os.path.join(SITE, p); os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w", encoding="utf-8") as f: f.write(s)
 
-# ---------------------------------------------------------------- D10 utama (isi lama dipertahankan)
-cap = {}
-orig_shell = bp.shell
-bp.shell = lambda *a, **k: cap.update(args=a, kw=k)
-bp.d10()
-bp.shell = orig_shell
-code, folder, title, intro, body = cap["args"][:5]
-promo = '''      <section class="panel" aria-labelledby="h-pf">
-        <div class="panel__head"><h2 id="h-pf">Portofolio proyek</h2><a class="btn btn--primary" href="portofolio/">Buka editor portofolio</a></div>
-        <p class="muted">Tulis cerita proyek ala Medium (judul, gambar sampul, paragraf, heading, kutipan, gambar, daftar), lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.</p>
-      </section>
-'''
-bp.shell(code, folder, title, intro, promo + body, subnav=SUB)
+# ---------------------------------------------------------------- Halaman portal D10
+CSS = ["assets/css/d10.css"]
+SUB = [("Ringkasan &amp; situs", "jurnal"), ("Jurnal (artikel)", "jurnal/artikel"), ("Portofolio", "jurnal/portofolio")]
 
-# ---------------------------------------------------------------- Editor portofolio
 def field(fid, label, inner, full=False, hint=""):
     h = f'<span class="hint">{hint}</span>' if hint else ""
     return f'<div class="field{" field--full" if full else ""}"><label for="{fid}">{label}</label>{inner}{h}</div>'
 
-meta = "".join([
+SUMMARY = field("pf-f-summary", 'Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)', '<textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea>', full=True,
+                hint='Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span>')
+
+def slug_field(path):
+    return field("pf-f-slug", "Slug (alamat)", '<input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="huruf-kecil-dan-minus" autocomplete="off">',
+                 hint=f'Huruf kecil, angka, tanda minus. Alamat: <span id="pf-slug-url">/{path}?id=…</span>')
+
+META_PF = "".join([
     field("pf-f-location", "Lokasi", '<input id="pf-f-location" data-f="location" maxlength="80" placeholder="Mis. Sukabumi">'),
     field("pf-f-year", "Tahun", '<input id="pf-f-year" data-f="year" inputmode="numeric" maxlength="4" placeholder="2026">'),
     field("pf-f-type", "Tipe", '<select id="pf-f-type" data-f="type"><option value="rumah">Rumah tinggal</option><option value="komersial">Komersial</option><option value="renovasi">Renovasi</option><option value="interior">Interior</option></select>'),
     field("pf-f-scope", "Lingkup", '<select id="pf-f-scope" data-f="scope"><option value="db">Design &amp; Build</option><option value="desain">Desain saja</option><option value="build">Bangun saja</option></select>'),
     field("pf-f-area", "Luas (m²)", '<input id="pf-f-area" data-f="area" inputmode="decimal" maxlength="8" placeholder="Opsional">'),
-    field("pf-f-slug", "Slug (alamat cerita)", '<input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="renovasi-rumah-di-sukabumi" autocomplete="off">', hint='Huruf kecil, angka, tanda minus. Alamat: <span id="pf-slug-url">/proyek/kabar/?id=…</span>'),
-    field("pf-f-summary", "Ringkasan untuk SEO (<span id=\"pf-sum-lang\">ID</span>)", '<textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea>', full=True, hint='Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span>'),
-])
+    slug_field("proyek/kabar/"), SUMMARY])
+META_JR = "".join([
+    field("pf-f-category", "Kategori", '<select id="pf-f-category" data-f="category"><option value="panduan">Panduan</option><option value="lapangan">Catatan lapangan</option><option value="riset">Riset</option></select>'),
+    slug_field("jurnal/baca/"), SUMMARY])
 
-portfolio_body = f'''      <div id="pf-denied" class="panel pf-denied" hidden>
+DENIED_PF = """      <div id="pf-denied" class="panel pf-denied" hidden>
         <h2>Akses dibatasi</h2>
         <p>Hanya Head dan CEO yang bisa menyunting portofolio.</p>
         <p class="muted small">Peran Anda saat ini: <strong data-role-label>—</strong>. Hubungi Head divisi Desain atau CEO bila perlu mengubah cerita proyek.</p>
       </div>
-      <div id="pf-app" hidden>
+"""
+DENIED_JR = '      <div id="pf-denied" class="panel pf-denied" hidden><h2>Akses dibatasi</h2><p>Akun Anda tidak punya akses ke editor jurnal.</p></div>\n'
+
+def editor_body(kind):
+    jr = kind == "jurnal"
+    noun = "artikel" if jr else "cerita"
+    denied = DENIED_JR if jr else DENIED_PF
+    meta = META_JR if jr else META_PF
+    help_img = "Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) dan disimpan di browser. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan."
+    list_intro = ('Tulis artikel panduan, catatan lapangan, atau riset. Semua peran boleh menulis; <strong>menerbitkan hanya Head dan CEO</strong> — peran lain memakai “Ajukan terbit”.' if jr
+                  else 'Tulis cerita proyek ala Medium lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.')
+    datafile = "jurnal.js" if jr else "portfolio.js"
+    return f'''      <div id="pf-root" data-kind="{kind}">
+{denied}      <div id="pf-app" hidden>
         <div id="pf-list-view">
           <section class="panel" aria-labelledby="h-pf-list">
-            <div class="panel__head"><h2 id="h-pf-list">Cerita proyek</h2><button class="btn btn--primary" id="pf-new" type="button">Tulis cerita baru</button></div>
+            <div class="panel__head"><h2 id="h-pf-list">{"Artikel jurnal" if jr else "Cerita proyek"}</h2><button class="btn btn--primary" id="pf-new" type="button">{"Tulis artikel baru" if jr else "Tulis cerita baru"}</button></div>
+            <p class="pf-help">{list_intro}</p>
+            <p class="pf-who" id="pf-who"></p>
             <p class="pf-store" id="pf-store" role="status"></p>
             <div class="pf-cards" id="pf-cards"></div>
           </section>
           <section class="panel" aria-labelledby="h-pf-exp">
             <h2 id="h-pf-exp">Ekspor untuk situs</h2>
-            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca cerita tayang dari penyimpanan browser (localStorage). Agar benar-benar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/portfolio.js</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
+            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca {noun} tayang dari penyimpanan browser (localStorage). Agar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/{datafile}</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
             <p class="muted small" id="pf-exp-info"></p>
-            <div class="btn-row"><button class="btn" id="pf-export" type="button">Unduh portfolio.js</button></div>
+            <div class="btn-row"><button class="btn" id="pf-export" type="button">Unduh {datafile}</button></div>
           </section>
         </div>
 
         <div id="pf-editor-view" hidden>
-          <div class="pf-bar" role="toolbar" aria-label="Aksi cerita">
+          <div class="pf-bar" role="toolbar" aria-label="Aksi {noun}">
             <button class="btn btn--sm" id="pf-back" type="button">← Daftar</button>
             <span class="badge badge--neutral" id="pf-status">Draf</span>
             <span class="pf-saved" id="pf-saved" role="status" aria-live="polite"></span>
@@ -84,9 +95,10 @@ portfolio_body = f'''      <div id="pf-denied" class="panel pf-denied" hidden>
             <div class="pf-canvas">
               <div class="pf-cover" id="pf-cover"></div>
               <label class="visually-hidden" for="pf-title">Judul</label>
-              <textarea class="pf-title" id="pf-title" rows="1" maxlength="160" placeholder="Judul cerita"></textarea>
+              <textarea class="pf-title" id="pf-title" rows="1" maxlength="160" placeholder="Judul {noun}"></textarea>
               <label class="visually-hidden" for="pf-sub">Subjudul</label>
               <textarea class="pf-sub" id="pf-sub" rows="1" maxlength="300" placeholder="Subjudul (opsional)"></textarea>
+              <p class="pf-count" id="pf-tcount" role="status"></p>
               <div class="pf-blocks" id="pf-blocks"></div>
               <div class="pf-add">
                 <button class="pf-plus" id="pf-plus" type="button" aria-expanded="false" aria-controls="pf-menu" aria-label="Tambah blok">+</button>
@@ -101,9 +113,9 @@ portfolio_body = f'''      <div id="pf-denied" class="panel pf-denied" hidden>
             </div>
           </div>
           <section class="panel pf-meta" aria-labelledby="h-pf-meta">
-            <h2 id="h-pf-meta">Keterangan proyek</h2>
+            <h2 id="h-pf-meta">{"Keterangan artikel" if jr else "Keterangan proyek"}</h2>
             <div class="form">{meta}</div>
-            <p class="pf-help" style="margin-top:12px">Gambar diperkecil otomatis (maks. 1600 px lebar, JPEG) dan disimpan di browser; batas penyimpanan browser sekitar 5 MB. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan.</p>
+            <p class="pf-help" style="margin-top:12px">{help_img}</p>
           </section>
         </div>
       </div>
@@ -112,11 +124,54 @@ portfolio_body = f'''      <div id="pf-denied" class="panel pf-denied" hidden>
         <button type="button" data-cmd="italic" aria-label="Miring"><em>I</em></button>
         <button type="button" data-cmd="link" aria-label="Tautan">Tautan</button>
         <button type="button" data-cmd="unlink" aria-label="Hapus tautan">✕</button>
+      </div>
       </div>'''
 
-bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs",
-         "Tulis dan terbitkan cerita proyek untuk halaman Proyek di situs publik.", portfolio_body,
-         scripts=["../assets/data/portfolio.js", "assets/portofolio.js"], subnav=SUB, doc_title="Portofolio proyek")
+def sfield(key, label, tag, maxlen, rows=""):
+    r = f' rows="{rows}"' if rows else ""
+    if tag == "textarea":
+        inner = f'<textarea id="s-{key}" data-s="{key}" maxlength="{maxlen}"{r}></textarea>'
+    else:
+        inner = f'<input id="s-{key}" data-s="{key}" maxlength="{maxlen}">'
+    return field(f"s-{key}", label, inner, full=(tag == "textarea"), hint=f'<span data-sc="{key}">0 / {maxlen}</span>')
+
+site_body = f'''      <div id="pf-root" data-kind="site">
+      <section class="panel" aria-labelledby="h-st">
+        <h2 id="h-st">Ringkasan konten situs</h2>
+        <div class="stats" id="st-stats"></div>
+        <div class="btn-row"><a class="btn btn--primary" href="artikel/">Buka editor jurnal</a><a class="btn" href="portofolio/">Buka editor portofolio</a>
+          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Lihat halaman Jurnal</a><a class="btn" href="../../proyek/kabar/" target="_blank" rel="noopener">Lihat cerita proyek</a></div>
+        <p class="pf-store" id="pf-store" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="h-rv">
+        <h2 id="h-rv">Artikel menunggu terbit</h2>
+        <ul class="st-review" id="st-review"></ul>
+      </section>
+      <section class="panel" aria-labelledby="h-set">
+        <h2 id="h-set">Judul &amp; pengantar halaman Jurnal</h2>
+        <p class="pf-help">Mengganti judul besar dan kalimat pengantar di halaman /jurnal/ dan /en/journal/. Kosongkan untuk memakai teks bawaan. Hanya Head dan CEO yang bisa mengubah.</p>
+        <p class="pf-help" id="st-note" hidden>Anda hanya bisa melihat pengaturan ini.</p>
+        <div class="form">
+          {sfield("titleId", "Judul (Indonesia)", "input", 90)}{sfield("titleEn", "Title (English)", "input", 90)}
+          {sfield("leadId", "Pengantar (Indonesia)", "textarea", 220, 3)}{sfield("leadEn", "Intro (English)", "textarea", 220, 3)}
+        </div>
+        <p class="form-msg" id="st-msg" role="status" hidden></p>
+        <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
+      </section>
+      <section class="panel" aria-labelledby="h-sync">
+        <h2 id="h-sync">Sinkron ke hosting</h2>
+        <p class="pf-help">Konten tayang disimpan di browser ini. Unduh berkas data lalu unggah ke <code>assets/data/</code> di hosting (menimpa file lama) agar semua pengunjung melihatnya. <code>jurnal.js</code> sudah memuat pengaturan judul/pengantar di atas.</p>
+        <p class="muted small" id="st-exp-info"></p>
+        <div class="btn-row"><button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button><button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button></div>
+      </section>
+      </div>'''
+
+bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, pengaturan halaman Jurnal, dan sinkron ke hosting.", site_body,
+         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB)
+bp.shell("D10", "jurnal/artikel", "Jurnal &amp; situs", "Tulis dan terbitkan artikel jurnal untuk situs publik.", editor_body("jurnal"),
+         scripts=["../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Jurnal (artikel)")
+bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs", "Tulis dan terbitkan cerita proyek untuk halaman Proyek di situs publik.", editor_body("portofolio"),
+         scripts=["../assets/data/portfolio.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Portofolio proyek")
 
 # ---------------------------------------------------------------- Halaman publik (ID & EN)
 def tail_of(src):
@@ -285,3 +340,111 @@ public_page("id"); public_page("en")
 inject("proyek/index.html", "id"); inject("en/projects/index.html", "en")
 sitemap()
 print("d10 ok")
+
+# ---------------------------------------------------------------- Jurnal dinamis: halaman baca + sisipan daftar
+JMARK = re.compile(r"[ \t]*<!-- \[D10-JURNAL\] mulai -->.*?<!-- \[D10-JURNAL\] selesai -->\n?", re.S)
+
+def jurnal_read(lang):
+    if lang == "id":
+        src, up, out = read("jurnal/index.html"), "../../", "jurnal/baca/index.html"
+        canon, idh, enh = "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"
+        T = dict(title="Artikel — doing architecture", desc="Artikel jurnal doing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa")
+        pat, rep = r'(href|src)="\.\./', r'\1="../../'
+    else:
+        src, up, out = read("en/journal/index.html"), "../../../", "en/journal/read/index.html"
+        canon, idh, enh = "https://doingarchitecture.id/en/journal/read/", "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"
+        T = dict(title="Article — doing architecture", desc="Articles from doing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language")
+        pat, rep = r'(href|src)="\.\./\.\./', r'\1="../../../'
+    hdr = re.sub(pat, rep, head_block(src)); ftr = re.sub(pat, rep, tail_of(src))
+    cur = ' aria-current="true"'
+    switch = ('<div class="lang-switch" role="group" aria-label="%s"><a href="%sjurnal/baca/" hreflang="id" lang="id"%s>ID</a>'
+              '<a href="%sen/journal/read/" hreflang="en" lang="en"%s>EN</a></div>') % (T["sw"], up, cur if lang == "id" else "", up, cur if lang == "en" else "")
+    hdr = re.sub(r'<div class="lang-switch".*?</div>', lambda m: switch, hdr, count=1, flags=re.S)
+    page = f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{T['title']}</title>
+  <meta name="description" content="{T['desc']}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="doing architecture">
+  <link rel="canonical" href="{canon}">
+  <link rel="alternate" hreflang="id" href="{idh}">
+  <link rel="alternate" hreflang="en" href="{enh}">
+  <link rel="alternate" hreflang="x-default" href="{idh}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:locale" content="{T['loc']}">
+  <meta property="og:locale:alternate" content="{T['loc2']}">
+  <meta property="og:title" content="{T['title']}">
+  <meta property="og:description" content="{T['desc']}">
+  <meta property="og:url" content="{canon}">
+  <meta property="og:image" content="https://doingarchitecture.id/assets/img/og-default.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{T['title']}">
+  <meta name="twitter:description" content="{T['desc']}">
+  <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{up}assets/css/site.css">
+</head>
+<body>
+  {hdr}<main id="isi" data-jd-read data-root="{up}">
+    <div data-jd-article><div class="container"><p>{T['noscript']}</p></div></div>
+  </main>
+
+  {ftr}  <script src="{up}assets/js/site.js" defer></script>
+  <script src="{up}assets/data/jurnal.js" defer></script>
+  <script src="{up}assets/js/jurnal-dinamis.js" defer></script>
+</body>
+</html>
+"""
+    write(out, page)
+
+def jurnal_inject(path, lang):
+    s = JMARK.sub("", read(path))
+    root = "../" if lang == "id" else "../../"
+    href, h2 = ("baca/", "Artikel terbaru dari tim") if lang == "id" else ("read/", "Latest articles from the team")
+    block = f"""  <!-- [D10-JURNAL] mulai -->
+    <section class="section--tight" aria-labelledby="jd-latest-h" data-jd-latest data-root="{root}" data-jd-href="{href}" data-limit="12" hidden>
+      <div class="container">
+        <h2 id="jd-latest-h" style="margin-bottom:var(--s3)">{h2}</h2>
+        <div class="cards cards--2" data-jd-cards></div>
+      </div>
+    </section>
+  <!-- [D10-JURNAL] selesai -->
+"""
+    scripts = f"""  <!-- [D10-JURNAL] mulai -->
+  <script src="{root}assets/data/jurnal.js" defer></script>
+  <script src="{root}assets/js/jurnal-dinamis.js" defer></script>
+  <!-- [D10-JURNAL] selesai -->
+"""
+    # penanda judul/pengantar agar pengaturan portal bisa menggantinya (idempoten)
+    s = re.sub(r'(<section class="page-hero">.*?<h1)(?![^>]*data-jd-h1)', r'\1 data-jd-h1', s, count=1, flags=re.S)
+    s = re.sub(r'(<section class="page-hero">.*?<p class="lead")(?![^>]*data-jd-lead)', r'\1 data-jd-lead', s, count=1, flags=re.S)
+    i = s.index('<section class="section--tight"', s.index('page-hero'))
+    s = s[:i] + block[2:] + "    " + s[i:]
+    s = s.replace("</body>", scripts + "</body>", 1)
+    write(path, s)
+
+def jurnal_sitemap():
+    s = read("sitemap.xml"); add = ""
+    for loc in ("https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"):
+        if f"<loc>{loc}</loc>" in s: continue
+        add += f"""  <url>
+    <loc>{loc}</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/baca/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/read/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/baca/"/>
+  </url>
+"""
+    if add: write("sitemap.xml", s.replace("</urlset>", add + "</urlset>"))
+
+# berkas data awal (jangan timpa bila sudah diekspor dari portal)
+if not os.path.exists(os.path.join(SITE, "assets/data/jurnal.js")):
+    write("assets/data/jurnal.js", "/* doing architecture — data artikel jurnal dinamis.\n   Diekspor dari portal (D10 › Jurnal). Unggah ke assets/data/ di hosting. Hanya status \"tayang\" yang dibaca situs. */\nwindow.DA_JURNAL = [];\nwindow.DA_JURNAL_SETTINGS = {};\n")
+jurnal_read("id"); jurnal_read("en")
+jurnal_inject("jurnal/index.html", "id"); jurnal_inject("en/journal/index.html", "en")
+jurnal_sitemap()
+print("d10 jurnal ok")

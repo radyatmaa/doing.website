@@ -1,0 +1,680 @@
+/* =========================================================
+   doing architecture — mesin formulir & laporan (DAForms)
+   Satu skema per jenis dokumen → (1) daftar + alur status, (2) formulir web sederhana (simpan draf otomatis),
+   (3) laporan A4 seragam berlogo (pratinjau + Unduh PDF lewat report.js).
+
+   Pakai di halaman:  <div data-forms="LH"></div>   (beberapa jenis: data-forms="RPB LPB" → tab)
+   Definisikan skema di JS halaman (dimuat SETELAH forms.js):  DAForms.define({ type: "LH", ... })
+   Spesifikasi skema lengkap: docs/panduan-pengembangan-portal.md
+   ========================================================= */
+(function () {
+  "use strict";
+  var S = window.DAStore, F = S.fmt, esc = F.esc;
+  var REG = {};
+
+  /* ---------------- registri ---------------- */
+  function define(sc) {
+    if (!sc || !sc.type) throw new Error("Skema butuh type");
+    sc.title = sc.title || sc.type;
+    sc.fields = sc.fields || [];
+    if (sc.page) S.registerPage(sc.type, sc.page);
+    REG[sc.type] = sc;
+    return sc;
+  }
+  function schema(type) { return REG[type] || null; }
+
+  /* ---------------- konteks untuk fungsi skema ---------------- */
+  function ctx() {
+    var c = {
+      project: S.project(), user: S.session(), today: S.today(), hasBase: S.hasBase(),
+      data: S.data, setData: S.setData, calc: window.DACalc, fmt: F, docs: S.docs, store: S
+    };
+    var items = null;
+    Object.defineProperty(c, "items", { get: function () { return items || (items = DACalc.rabItems()); } });
+    Object.defineProperty(c, "weeks", { get: function () { return S.data("weeks"); } });
+    return c;
+  }
+
+  /* ---------------- akses nilai lewat path "a.3.b" ---------------- */
+  function getP(obj, path) { return String(path).split(".").reduce(function (o, k) { return o == null ? undefined : o[k]; }, obj); }
+  function setP(obj, path, val) {
+    var ks = String(path).split("."), o = obj;
+    for (var i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {}; o = o[ks[i]]; }
+    o[ks[ks.length - 1]] = val;
+  }
+
+  /* ---------------- format tampilan nilai ---------------- */
+  function show(f, v, c) {
+    if (v == null || v === "") return "";
+    switch (f.type) {
+      case "money": return F.rp(v);
+      case "number": return F.num(v, f.decimals == null ? (Math.round(v) === +v ? 0 : 2) : f.decimals);
+      case "percent": return F.pct(v, f.decimals == null ? 2 : f.decimals);
+      case "date": return F.date(v);
+      case "checkbox": return v ? "Ya" : "Tidak";
+      case "user": var u = (S.load("da_users", []) || []).filter(function (x) { return x.username === v; })[0]; return u ? u.name : v;
+      case "doc": var d = S.docs.get(v); return d ? d.no + (d.title ? " — " + d.title : "") : v;
+      case "computed":
+        return f.format ? show({ type: f.format, decimals: f.decimals }, v, c) : String(v);
+      default: return String(v);
+    }
+  }
+  function isNumType(t) { return t === "money" || t === "number" || t === "percent"; }
+  function resolveOptions(f, c) {
+    var o = typeof f.options === "function" ? f.options(c) : (f.options || []);
+    return o.map(function (x) { return typeof x === "object" ? x : { value: x, label: x }; });
+  }
+  function dflt(f, c, doc) { return typeof f.default === "function" ? f.default(c, doc) : f.default; }
+
+  /* ---------------- input tunggal (formulir) ---------------- */
+  var wbsCache = null;
+  function wbsOptions(c) {
+    if (wbsCache) return wbsCache;
+    var out = '<option value="">— pilih item RAB —</option>', cur = null;
+    c.items.forEach(function (it) {
+      if (it.sec !== cur) { if (cur) out += "</optgroup>"; out += '<optgroup label="' + esc(it.sec + ". " + it.secName) + '">'; cur = it.sec; }
+      out += '<option value="' + esc(it.wbs) + '">' + esc(it.wbs + " · " + it.name.replace(/^-\s*/, "") + (it.group ? " (" + it.group.slice(0, 28) + ")" : "")) + "</option>";
+    });
+    return (wbsCache = out + (cur ? "</optgroup>" : ""));
+  }
+  function inputHtml(f, v, path, c, ro) {
+    var id = "fx-" + path.replace(/\./g, "-"), req = f.required ? " required" : "", dis = ro || f.readonly ? " disabled" : "";
+    var common = ' id="' + id + '" data-path="' + esc(path) + '" data-type="' + f.type + '"' + req + dis + (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : "");
+    v = v == null ? "" : v;
+    switch (f.type) {
+      case "textarea": return "<textarea" + common + ' rows="' + (f.rows || 3) + '">' + esc(v) + "</textarea>";
+      case "number": case "money": case "percent":
+        return '<input type="number" inputmode="decimal" step="' + (f.step || "any") + '"' + (f.min != null ? ' min="' + f.min + '"' : "") + (f.max != null ? ' max="' + f.max + '"' : "") + common + ' value="' + esc(v) + '">' +
+          (f.type === "money" ? '<span class="fx-unit">Rp</span>' : f.type === "percent" ? '<span class="fx-unit">%</span>' : "");
+      case "date": return '<input type="date"' + common + ' value="' + esc(v) + '">';
+      case "time": return '<input type="time"' + common + ' value="' + esc(v) + '">';
+      case "checkbox": return '<input type="checkbox"' + common + (v ? " checked" : "") + ">";
+      case "select": case "user": case "doc": case "wbs":
+        var opts = "";
+        if (f.type === "wbs") opts = wbsOptions(c).replace('value="' + esc(v) + '"', 'value="' + esc(v) + '" selected');
+        else {
+          var list = f.type === "user" ? S.users().map(function (u) { return { value: u.username, label: u.name + " · " + u.tier }; })
+            : f.type === "doc" ? S.docs.list({ type: f.docType, where: f.where }).map(function (d) { return { value: d.id, label: d.no + (d.title ? " — " + d.title : "") + " (" + (S.STATUS[d.status] || [0, d.status])[1] + ")" }; })
+            : resolveOptions(f, c);
+          opts = '<option value="">' + (f.empty || "— pilih —") + "</option>" + list.map(function (o) {
+            return '<option value="' + esc(o.value) + '"' + (String(o.value) === String(v) ? " selected" : "") + ">" + esc(o.label) + "</option>";
+          }).join("");
+          if (v !== "" && !list.some(function (o) { return String(o.value) === String(v); })) opts += '<option value="' + esc(v) + '" selected>' + esc(v) + "</option>";
+        }
+        return "<select" + common + ">" + opts + "</select>";
+      case "computed": return '<output class="fx-calc" data-calc="' + esc(path) + '">' + esc(show(f, v, c)) + "</output>";
+      default: return '<input type="text"' + common + ' value="' + esc(v) + '"' + (f.list ? ' list="' + id + '-dl"' : "") + ">" +
+        (f.list ? '<datalist id="' + id + '-dl">' + resolveOptions({ options: f.list }, c).map(function (o) { return '<option value="' + esc(o.value) + '">'; }).join("") + "</datalist>" : "");
+    }
+  }
+
+  /* ---------------- formulir lengkap ---------------- */
+  function formHtml(sc, doc, c, ro) {
+    var h = '<div class="fx-grid">';
+    sc.fields.forEach(function (f) {
+      if (f.show && !f.show(doc, c)) return;
+      if (f.editor === false) return;
+      if (f.type === "section") { h += '<h3 class="fx-section">' + esc(f.label) + "</h3>" + (f.help ? '<p class="fx-help fx-full">' + esc(f.help) + "</p>" : ""); return; }
+      var v = getP(doc.data, f.key);
+      var full = f.full || ["textarea", "table", "photos", "files", "html"].indexOf(f.type) >= 0;
+      h += '<div class="fx-field' + (full ? " fx-full" : "") + (f.half === false ? " fx-full" : "") + '" data-field="' + esc(f.key) + '">';
+      if (f.type === "table") h += tableHtml(f, v || [], f.key, c, ro, doc);
+      else if (f.type === "photos" || f.type === "files") h += filesHtml(f, v || [], f.key, ro);
+      else if (f.type === "html") h += '<div class="fx-html" data-html="' + esc(f.key) + '">' + (f.render ? f.render(doc, c, ro) : "") + "</div>";
+      else {
+        h += '<label for="fx-' + f.key.replace(/\./g, "-") + '">' + esc(f.label) + (f.required ? ' <span class="fx-req" aria-hidden="true">*</span>' : "") + "</label>";
+        h += '<div class="fx-input' + (f.type === "money" || f.type === "percent" ? " fx-input--unit" : "") + '">' + inputHtml(f, v, f.key, c, ro) + "</div>";
+      }
+      if (f.help && f.type !== "section") h += '<p class="fx-help">' + esc(f.help) + "</p>";
+      h += "</div>";
+    });
+    return h + "</div>";
+  }
+
+  function tableHtml(f, rows, path, c, ro, doc) {
+    var cols = f.columns.filter(function (col) { return col.editor !== false; });
+    var h = '<div class="fx-tablehead"><span class="fx-label">' + esc(f.label) + (f.required ? ' <span class="fx-req">*</span>' : "") + "</span>";
+    if (!ro && f.seed) h += '<button type="button" class="btn btn--sm" data-act="seed" data-path="' + esc(path) + '">' + esc(f.seedLabel || "Isi otomatis") + "</button>";
+    h += "</div>";
+    h += '<div class="fx-twrap"><table class="fx-table" data-table="' + esc(path) + '"><thead><tr><th class="fx-rowno">No</th>';
+    cols.forEach(function (col) { h += '<th' + (col.width ? ' style="width:' + col.width + '"' : "") + (isNumType(col.type) || col.format && isNumType(col.format) ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; });
+    h += (ro || f.fixedRows ? "" : '<th class="fx-rowact"><span class="sr-only">Aksi</span></th>') + "</tr></thead><tbody>";
+    rows.forEach(function (r, i) {
+      h += "<tr>" + '<td class="fx-rowno">' + (i + 1) + "</td>";
+      cols.forEach(function (col) {
+        var p = path + "." + i + "." + col.key;
+        h += '<td data-label="' + esc(col.label) + '"' + (col.type === "computed" ? ' class="num"' : "") + ">" + inputHtml(col, r[col.key], p, c, ro || (col.readonlyIf && col.readonlyIf(r, doc, c))) + "</td>";
+      });
+      if (!ro && !f.fixedRows) h += '<td class="fx-rowact"><button type="button" class="fx-x" data-act="delrow" data-path="' + esc(path) + '" data-i="' + i + '" aria-label="Hapus baris ' + (i + 1) + '">×</button></td>';
+      h += "</tr>";
+    });
+    if (!rows.length) h += '<tr class="fx-empty"><td colspan="' + (cols.length + 2) + '">Belum ada baris.' + (!ro && f.seed ? " Tekan “" + esc(f.seedLabel || "Isi otomatis") + "” atau tambah baris." : "") + "</td></tr>";
+    h += "</tbody>";
+    if (f.totals && f.totals.length) {
+      h += '<tfoot><tr><td class="fx-rowno"></td>';
+      cols.forEach(function (col, j) {
+        h += f.totals.indexOf(col.key) >= 0 ? '<td class="num" data-total="' + esc(path + "." + col.key) + '"></td>' : "<td>" + (j === 0 ? "Jumlah" : "") + "</td>";
+      });
+      h += (ro || f.fixedRows ? "" : "<td></td>") + "</tr></tfoot>";
+    }
+    h += "</table></div>";
+    if (!ro && !f.fixedRows) h += '<button type="button" class="btn btn--sm fx-addrow" data-act="addrow" data-path="' + esc(path) + '">+ ' + esc(f.addLabel || "Tambah baris") + "</button>";
+    return h;
+  }
+
+  function filesHtml(f, list, path, ro) {
+    var photo = f.type === "photos";
+    var h = '<span class="fx-label">' + esc(f.label) + (f.required ? ' <span class="fx-req">*</span>' : "") + "</span>";
+    h += '<div class="fx-files' + (photo ? " fx-files--photo" : "") + '" data-files="' + esc(path) + '">';
+    list.forEach(function (m, i) {
+      h += '<figure class="fx-file" data-i="' + i + '">';
+      if (photo) h += '<img alt="' + esc(m.caption || m.name) + '" data-file-id="' + esc(m.fileId) + '" loading="lazy">';
+      else h += '<span class="fx-fileicon" aria-hidden="true">' + esc((m.name.split(".").pop() || "").toUpperCase().slice(0, 4)) + "</span>";
+      h += "<figcaption>";
+      if (photo) h += ro ? esc(m.caption || "") : '<input type="text" data-path="' + esc(path + "." + i + ".caption") + '" data-type="text" value="' + esc(m.caption || "") + '" placeholder="Keterangan foto" aria-label="Keterangan foto ' + (i + 1) + '">';
+      else h += '<strong>' + esc(m.name) + "</strong>";
+      h += '<span class="fx-meta">' + esc(F.bytes(m.size || 0)) + (m.origSize && m.origSize > m.size ? " (asli " + esc(F.bytes(m.origSize)) + ")" : "") + (m.w ? " · " + m.w + "×" + m.h : "") + "</span>";
+      h += '<span class="btn-row"><button type="button" class="btn btn--sm" data-act="dlfile" data-id="' + esc(m.fileId) + '" data-name="' + esc(m.name) + '">Unduh</button>' +
+        (ro ? "" : '<button type="button" class="btn btn--sm" data-act="delfile" data-path="' + esc(path) + '" data-i="' + i + '">Hapus</button>') + "</span>";
+      h += "</figcaption></figure>";
+    });
+    if (!list.length) h += '<p class="muted small">Belum ada ' + (photo ? "foto" : "file") + ".</p>";
+    h += "</div>";
+    if (!ro) {
+      var acc = f.accept || (photo ? "image/*" : "");
+      h += '<label class="btn btn--sm fx-upload">' + (photo ? "+ Tambah foto" : "+ Unggah file") +
+        '<input type="file" class="sr-only" data-upload="' + esc(path) + '"' + (acc ? ' accept="' + esc(acc) + '"' : "") + (f.multiple === false ? "" : " multiple") + "></label>";
+      h += '<span class="fx-meta" data-upmsg="' + esc(path) + '">' + (photo ? "Foto dikompres otomatis (maks 1920 px, ±300–450 KB) agar ringan dan tetap jelas." : "Gambar dikompres otomatis; PDF/DWG/dokumen lain disimpan apa adanya (maks 25 MB).") + "</span>";
+    }
+    return h;
+  }
+
+  /* ---------------- hitungan (kolom computed, total) ---------------- */
+  function compute(sc, doc, c) {
+    sc.fields.forEach(function (f) {
+      if (f.type === "table") {
+        var rows = getP(doc.data, f.key) || [];
+        rows.forEach(function (r, i) { f.columns.forEach(function (col) { if (col.calc) r[col.key] = col.calc(r, doc, c, i); }); });
+      } else if (f.calc) setP(doc.data, f.key, f.calc(doc, c));
+    });
+    if (sc.compute) sc.compute(doc, c);
+  }
+  function refreshCalc(root, sc, doc, c) {
+    root.querySelectorAll("[data-calc]").forEach(function (el) {
+      var p = el.getAttribute("data-calc"), f = fieldAt(sc, p);
+      if (f) el.textContent = show(f, getP(doc.data, p), c);
+    });
+    root.querySelectorAll("[data-total]").forEach(function (el) {
+      var p = el.getAttribute("data-total"), k = p.split("."), col = k.pop(), rows = getP(doc.data, k.join(".")) || [];
+      var f = fieldAt(sc, k.join(".") + ".0." + col) || { type: "number" };
+      el.textContent = show(f.type === "computed" ? { type: f.format || "number", decimals: f.decimals } : f, DACalc.sum(rows, col), c);
+    });
+    root.querySelectorAll("[data-path]").forEach(function (el) {   // nilai yang diubah oleh compute/isi otomatis
+      if (el === document.activeElement || el.tagName === "BUTTON") return;
+      var v = getP(doc.data, el.getAttribute("data-path"));
+      if (el.type === "checkbox") el.checked = !!v; else if (el.tagName !== "OUTPUT" && el.type !== "file" && v != null && String(el.value) !== String(v)) el.value = v;
+    });
+  }
+  function fieldAt(sc, path) {   // cari definisi field/kolom dari path data
+    var ks = path.split("."), f = sc.fields.filter(function (x) { return x.key === ks[0]; })[0];
+    if (!f) { f = sc.fields.filter(function (x) { return x.key === path; })[0]; return f || null; }
+    if (f.type === "table" && ks.length >= 3) return f.columns.filter(function (col) { return col.key === ks[2]; })[0] || null;
+    return f;
+  }
+
+  /* ---------------- laporan (format seragam) ---------------- */
+  function reportHtml(sc, doc, c) {
+    var title = typeof sc.reportTitle === "function" ? sc.reportTitle(doc, c) : (sc.reportTitle || sc.title);
+    var orient = typeof sc.orientation === "function" ? sc.orientation(doc, c) : (sc.orientation || "portrait");
+    var meta = (sc.meta ? sc.meta(doc, c) : sc.fields.filter(function (f) { return f.meta; }).map(function (f) { return [f.printLabel || f.label.toUpperCase(), show(f, getP(doc.data, f.key), c)]; }));
+    var sign = typeof sc.sign === "function" ? sc.sign(doc, c) : sc.sign;
+    var signAttr = sign === "none" ? "none" : (sign || [["Dibuat oleh", "Pembuat"], ["Diperiksa oleh", "Pemeriksa"], ["Disetujui oleh", "Penyetuju"]]).map(function (s, i) {
+      var who = i === 0 ? doc.authorName || doc.author : i === 1 ? doc.checkedBy : doc.approvedBy;
+      var when = i === 0 ? doc.submittedAt : i === 1 ? doc.checkedAt : doc.approvedAt;
+      var nm = who ? (((S.load("da_users", []) || []).filter(function (u) { return u.username === who; })[0] || {}).name || who) : "";
+      return [s[0], s[1], nm, when && doc.status !== "draf" ? "✓ " + F.dateShort(when.slice(0, 10)) : ""].join("|");
+    }).join(";");
+    var h = '<article class="report' + (orient === "landscape" ? " report--landscape" : "") + '" id="rp-' + esc(doc.id) + '" data-report-title="' + esc(title) +
+      '" data-report-no="' + esc(doc.no + (doc.rev ? " rev." + doc.rev : "")) + '" data-report-date="' + esc((doc.data.date || doc.created || "").slice(0, 10)) +
+      '" data-report-status="' + esc((S.STATUS[doc.status] || [0, doc.status])[1]) + '" data-report-meta="' + esc(meta.filter(function (m) { return m[1] !== "" && m[1] != null; }).map(function (m) { return String(m[0]).replace(/[|;]/g, " ") + "|" + String(m[1]).replace(/[|;]/g, ","); }).join(";")) +
+      '" data-report-sign="' + esc(signAttr) + '"' + (sc.scope === "global" || sc.noProject ? " data-report-noproject" : "") + ">";
+    h += sc.report ? sc.report(doc, c) : autoBody(sc, doc, c);
+    return h + "</article>";
+  }
+  function autoBody(sc, doc, c) {
+    var h = "", kv = [];
+    function flush() { if (kv.length) { h += '<table class="report__kv">' + kv.join("") + "</table>"; kv = []; } }
+    sc.fields.forEach(function (f) {
+      if (f.meta || f.print === false || (f.show && !f.show(doc, c))) return;
+      var v = getP(doc.data, f.key);
+      if (f.type === "section") { flush(); h += "<h3>" + esc(f.printLabel || f.label) + "</h3>"; return; }
+      if (f.type === "table") { flush(); h += tableReport(f, v || [], c, doc); return; }
+      if (f.type === "photos") { flush(); h += photosReport(f, v || []); return; }
+      if (f.type === "files") { flush(); if ((v || []).length) h += '<p class="report__note"><strong>' + esc(f.printLabel || f.label) + ":</strong> " + v.map(function (m) { return esc(m.name); }).join(", ") + "</p>"; return; }
+      if (f.type === "html") { flush(); h += f.print ? f.print(doc, c) : (f.render ? f.render(doc, c, true) : ""); return; }
+      if (f.type === "textarea") { flush(); if (v) h += '<div class="report__text"><strong>' + esc(f.printLabel || f.label) + "</strong><p>" + esc(v).replace(/\n/g, "<br>") + "</p></div>"; return; }
+      if (v === "" || v == null) return;
+      kv.push("<tr><th>" + esc(f.printLabel || f.label) + "</th><td>:</td><td>" + esc(show(f, v, c)) + "</td></tr>");
+    });
+    flush();
+    return h;
+  }
+  function tableReport(f, rows, c, doc) {
+    var cols = f.columns.filter(function (col) { return col.print !== false; });
+    var h = (f.printLabel !== "" ? "<h3>" + esc(f.printLabel || f.label) + "</h3>" : "") + '<div class="rtable-wrap"><table class="rtable"><thead><tr><th class="ctr" style="width:28px">No</th>';
+    cols.forEach(function (col) { h += "<th" + (col.width ? ' style="width:' + col.width + '"' : "") + ">" + esc(col.printLabel || col.label) + "</th>"; });
+    h += '</tr><tr class="colno"><th>[1]</th>' + cols.map(function (_, i) { return "<th>[" + (i + 2) + "]</th>"; }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (r, i) {
+      h += '<tr><td class="ctr">' + (i + 1) + "</td>" + cols.map(function (col) {
+        var t = col.type === "computed" ? col.format : col.type;
+        var cls = isNumType(t) ? "num" : col.align === "center" || t === "date" || t === "wbs" || t === "checkbox" ? "ctr" : "";
+        return "<td" + (cls ? ' class="' + cls + '"' : "") + ">" + esc(show(col.type === "computed" ? { type: "computed", format: col.format, decimals: col.decimals } : col, r[col.key], c)) + "</td>";
+      }).join("") + "</tr>";
+    });
+    if (!rows.length) h += '<tr><td colspan="' + (cols.length + 1) + '" class="ctr">—</td></tr>';
+    h += "</tbody>";
+    if (f.totals && f.totals.length) {
+      h += "<tfoot><tr><td></td>" + cols.map(function (col, j) {
+        if (f.totals.indexOf(col.key) < 0) return "<td>" + (j === 0 ? "JUMLAH" : "") + "</td>";
+        var t = col.type === "computed" ? { type: col.format || "number", decimals: col.decimals } : col;
+        return '<td class="num">' + esc(show(t, DACalc.sum(rows, col.key), c)) + "</td>";
+      }).join("") + "</tr></tfoot>";
+    }
+    return h + "</table></div>";
+  }
+  function photosReport(f, list) {
+    if (!list.length) return "";
+    return "<h3>" + esc(f.printLabel || f.label) + '</h3><div class="report__photos">' + list.map(function (m, i) {
+      return '<figure><img alt="' + esc(m.caption || m.name) + '" data-file-id="' + esc(m.fileId) + '"><figcaption>' + (i + 1) + ". " + esc(m.caption || m.name) + "</figcaption></figure>";
+    }).join("") + "</div>";
+  }
+  function loadImages(root) {
+    var ps = [];
+    root.querySelectorAll("img[data-file-id]").forEach(function (img) {
+      if (img.getAttribute("src")) return;
+      ps.push(DAFiles.url(img.getAttribute("data-file-id")).then(function (u) {
+        if (!u) { img.alt = "(foto tidak ada di browser ini)"; return; }
+        return new Promise(function (res) { img.onload = img.onerror = res; img.src = u; });
+      }).catch(function () {}));
+    });
+    return Promise.all(ps);
+  }
+  /* buat elemen laporan di host tersembunyi lalu cetak / simpan PDF */
+  function printDoc(doc) {
+    var sc = schema(doc.type), c = ctx();
+    if (!sc) { alert("Skema " + doc.type + " belum dimuat di halaman ini."); return; }
+    compute(sc, doc, c);
+    var host = document.getElementById("fx-print-host");
+    if (!host) { host = document.createElement("div"); host.id = "fx-print-host"; host.className = "report-host"; document.querySelector("main") ? document.querySelector("main").appendChild(host) : document.body.appendChild(host); }
+    host.innerHTML = reportHtml(sc, doc, c);
+    var el = host.firstElementChild;
+    DAReport.decorate(host);
+    loadImages(host).then(function () { DAReport.print(el); });
+  }
+
+  /* ---------------- daftar + editor (mount) ---------------- */
+  function statusBadge(st) { var s = S.STATUS[st] || ["neutral", st]; return '<span class="badge badge--' + s[0] + '">' + esc(s[1]) + "</span>"; }
+  function summaryOf(sc, d, c) {
+    if (sc.summary) return sc.summary(d, c);
+    if (d.title) return d.title;
+    var f = sc.fields.filter(function (x) { return (x.type === "text" || x.type === "textarea") && getP(d.data, x.key); })[0];
+    return f ? String(getP(d.data, f.key)).slice(0, 80) : "";
+  }
+
+  function Mount(el, type, opts) {
+    this.el = el; this.type = type; this.sc = schema(type); this.opts = opts || {};
+    this.doc = null; this.dirty = false; this.timer = null;
+    if (!this.sc) { el.innerHTML = '<p class="badge badge--bad">Skema ' + esc(type) + " belum didefinisikan.</p>"; return; }
+    var self = this;
+    window.addEventListener("hashchange", function () { self.route(); });
+    el.addEventListener("click", function (e) { self.onClick(e); });
+    el.addEventListener("input", function (e) { self.onInput(e); });
+    el.addEventListener("change", function (e) { self.onInput(e, true); });
+    window.addEventListener("beforeunload", function () { if (self.dirty) self.save(true); });
+    seedOnce(this.sc);
+    this.route();
+  }
+  /* dokumen turunan yang dibuat dari deck lain (createFrom) belum melewati default/init skemanya:
+     lengkapi hanya kunci yang masih kosong, tanpa menimpa data yang dikirim */
+  function hydrate(sc, d) {
+    var c = ctx();
+    sc.fields.forEach(function (f) { if (getP(d.data, f.key) === undefined) { var v = dflt(f, c, d); if (v !== undefined) setP(d.data, f.key, v); } });
+    if (!d.data.date && sc.fields.some(function (f) { return f.key === "date"; })) d.data.date = S.today();
+    if (sc.init) {
+      var t = { id: d.id, type: d.type, project: d.project, no: d.no, data: {} };
+      try { sc.init(t, c); } catch (e) { /* init yang butuh data lain dilewati */ }
+      Object.keys(t.data).forEach(function (k) { if (d.data[k] === undefined) d.data[k] = t.data[k]; });
+    }
+    compute(sc, d, c);
+    delete d.hydrate;
+    return d;
+  }
+
+  Mount.prototype.route = function () {
+    var h = decodeURIComponent(location.hash.slice(1)), m = h.split(":");
+    if (m[0] === this.type && m[1] === "new") return this.openNew();
+    if (m[0] === this.type && m[1]) {
+      var d = S.docs.get(m[1]);
+      if (d) {
+        if (d.hydrate) { hydrate(this.sc, d); S.docs.save(d); }
+        this.isNew = false; return m[2] === "view" ? this.preview(d) : this.edit(d);
+      }
+    }
+    if (this.dirty) this.save(true);
+    this.list();
+  };
+  Mount.prototype.go = function (hash) { if (location.hash === "#" + hash) this.route(); else location.hash = hash; };
+  Mount.prototype.list = function () {
+    var sc = this.sc, c = ctx(), self = this, s = S.session();
+    this.doc = null;
+    var docs = S.docs.list({ type: this.type });
+    var f = this.filter || "";
+    var shown = docs.filter(function (d) { return !f || d.status === f; });
+    var q = (this.q || "").toLowerCase();
+    if (q) shown = shown.filter(function (d) { return (d.no + " " + d.title + " " + summaryOf(sc, d, c)).toLowerCase().indexOf(q) >= 0; });
+    var canNew = !sc.create || S.atLeast(sc.create);
+    if (sc.single && docs.length) canNew = false;
+    var cols = sc.list || [
+      { label: "Tanggal", get: function (d) { return F.dateShort((d.data.date || d.created).slice(0, 10)); } },
+      { label: "Ringkasan", get: function (d) { return esc(summaryOf(sc, d, c)); } }
+    ];
+    var h = '<div class="fx-listhead"><div><h2>' + esc(sc.listTitle || sc.title) + '</h2>' + (sc.intro ? '<p class="muted small">' + esc(sc.intro) + "</p>" : "") + "</div>";
+    h += '<div class="fx-tools">';
+    if (docs.length > 4) h += '<input type="search" class="fx-search" placeholder="Cari nomor/isi" aria-label="Cari ' + esc(sc.title) + '" value="' + esc(this.q || "") + '">';
+    if (sc.workflow !== false && docs.length) h += '<select class="fx-filter" aria-label="Saring status"><option value="">Semua status</option>' + ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"].map(function (k) { return '<option value="' + k + '"' + (f === k ? " selected" : "") + ">" + S.STATUS[k][1] + "</option>"; }).join("") + "</select>";
+    if (canNew) h += '<button type="button" class="btn btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>";
+    h += "</div></div>";
+    if (!shown.length) h += '<p class="fx-emptylist">' + (docs.length ? "Tidak ada yang cocok." : "Belum ada " + esc(sc.title.toLowerCase()) + " untuk proyek ini." + (canNew ? " Tekan “" + esc(sc.newLabel || "Buat " + sc.title) + "”." : "")) + "</p>";
+    else {
+      h += '<div class="table-wrap"><table class="table fx-listtable"><thead><tr><th>No. dokumen</th>' + cols.map(function (col) { return "<th" + (col.num ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; }).join("") + (sc.workflow !== false ? "<th>Status</th>" : "") + "<th>Pembuat</th><th><span class=\"sr-only\">Aksi</span></th></tr></thead><tbody>";
+      shown.forEach(function (d) {
+        h += '<tr><td><a href="#' + esc(self.type + ":" + d.id) + '"><strong>' + esc(d.no) + "</strong></a>" + (d.rev ? ' <span class="muted small">rev.' + d.rev + "</span>" : "") + "</td>" +
+          cols.map(function (col) { return "<td" + (col.num ? ' class="num"' : "") + ">" + col.get(d, c) + "</td>"; }).join("") +
+          (sc.workflow !== false ? "<td>" + statusBadge(d.status) + "</td>" : "") + '<td class="small">' + esc(d.authorName || d.author) + "</td>" +
+          '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Sunting" : "Buka") + '</a><button type="button" class="btn btn--sm" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
+      });
+      h += "</tbody></table></div>";
+    }
+    this.el.innerHTML = h;
+    if (this.opts.onList) this.opts.onList(this);
+  };
+  Mount.prototype.openNew = function () {
+    var sc = this.sc, c = ctx();
+    if (sc.create && !S.atLeast(sc.create)) { alert("Peran Anda tidak bisa membuat " + sc.title + "."); this.go(this.type); return; }
+    var d = S.docs.create(this.type, { data: {} }, { persist: false });
+    sc.fields.forEach(function (f) { var v = dflt(f, c, d); if (v !== undefined) setP(d.data, f.key, v); });
+    if (sc.fields.some(function (f) { return f.key === "date"; }) && !d.data.date) d.data.date = S.today();
+    if (sc.init) sc.init(d, c);
+    compute(sc, d, c);
+    this.isNew = true;
+    this.edit(d);
+  };
+  Mount.prototype.edit = function (d) {
+    var sc = this.sc, c = ctx(), P = S.docs.perms(d), ro = !P.edit;
+    this.doc = d; this.dirty = false;
+    compute(sc, d, c);
+    var h = '<div class="fx-bar"><a class="btn btn--sm" href="#' + esc(this.type) + '">← Daftar</a><div class="fx-title"><strong>' + esc(d.no) + "</strong>" + (d.rev ? " rev." + d.rev : "") + " " + statusBadge(d.status) +
+      '<span class="fx-saved" aria-live="polite">' + (this.isNew ? "Belum disimpan" : "Tersimpan " + esc(F.time(d.updated))) + "</span></div></div>";
+    if (sc.titleField !== false) h += '<div class="fx-field fx-full fx-doctitle"><label for="fx-title">Judul / perihal</label><input id="fx-title" type="text" data-path="__title" value="' + esc(d.title) + '"' + (ro ? " disabled" : "") + ' placeholder="' + esc(sc.titlePlaceholder || "mis. " + sc.title + " " + F.date(S.today())) + '"></div>';
+    if (ro) h += '<p class="fx-lock">Dokumen berstatus <strong>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</strong> — hanya baca." + (P.revise ? " Tekan “Buat revisi” untuk mengubah." : "") + "</p>";
+    h += '<form class="fx-form" novalidate onsubmit="return false">' + formHtml(sc, d, c, ro) + "</form>";
+    h += '<div class="fx-actions">';
+    if (!ro) h += '<button type="button" class="btn" data-act="save">Simpan draf</button>';
+    if (P.submit) h += '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan</button>';
+    if (P.check) h += '<button type="button" class="btn btn--primary" data-act="periksa">Tandai diperiksa</button>';
+    if (P.approve) h += '<button type="button" class="btn btn--primary" data-act="setujui">Setujui</button>';
+    if (P.ret) h += '<button type="button" class="btn" data-act="kembalikan">Kembalikan</button>';
+    if (P.revise) h += '<button type="button" class="btn" data-act="revisi">Buat revisi</button>';
+    (sc.actions || []).forEach(function (a, i) { if (!a.show || a.show(d, c)) h += '<button type="button" class="btn" data-act="custom" data-i="' + i + '">' + esc(a.label) + "</button>"; });
+    h += '<span class="fx-spacer"></span><a class="btn" href="#' + esc(this.type + ":" + d.id + ":view") + '" data-act="previewlink">Pratinjau</a><button type="button" class="btn" data-act="pdf">Unduh PDF</button>';
+    if (!this.isNew && (!sc.create || S.atLeast(sc.create)) && !sc.single) h += '<button type="button" class="btn" data-act="dup">Duplikat</button>';
+    if (P.remove && !this.isNew) h += '<button type="button" class="btn btn--danger" data-act="del">Hapus</button>';
+    h += "</div>";
+    if (d.history && d.history.length && !this.isNew) {
+      h += '<details class="fx-history"><summary>Riwayat (' + d.history.length + ")</summary><ol>" + d.history.slice().reverse().map(function (x) {
+        return "<li><span>" + esc(F.time(x.t)) + "</span> <strong>" + esc(x.action) + "</strong> · " + esc(x.by) + (x.note ? " — " + esc(x.note) : "") + "</li>";
+      }).join("") + "</ol></details>";
+    }
+    this.el.innerHTML = h;
+    this.showSig = showSig(sc, d, c);
+    refreshCalc(this.el, sc, d, c);
+    loadImages(this.el);
+    if (sc.afterRender) sc.afterRender(this.el, d, c, this);
+    this.el.scrollIntoView({ block: "start" });
+  };
+  Mount.prototype.preview = function (d) {
+    var sc = this.sc, c = ctx();
+    compute(sc, d, c);
+    var h = '<div class="fx-bar"><a class="btn btn--sm" href="#' + esc(this.type + ":" + d.id) + '">← Kembali ke formulir</a><div class="fx-title"><strong>Pratinjau ' + esc(d.no) + "</strong> " + statusBadge(d.status) + '</div><span class="fx-spacer"></span><button type="button" class="btn btn--primary" data-act="pdf">Unduh PDF</button></div>';
+    h += '<p class="muted small no-print">Tampilan ini sama dengan PDF: A4 ' + ((typeof sc.orientation === "function" ? sc.orientation(d, c) : sc.orientation) === "landscape" ? "mendatar" : "tegak") + ', kop logo, tanda tangan. Di dialog cetak pilih “Simpan sebagai PDF”.</p>';
+    h += '<div class="fx-paper">' + reportHtml(sc, d, c) + "</div>";
+    this.doc = d;
+    this.el.innerHTML = h;
+    DAReport.decorate(this.el);
+    loadImages(this.el);
+    this.el.scrollIntoView({ block: "start" });
+  };
+
+  Mount.prototype.onInput = function (e, isChange) {
+    var t = e.target;
+    if (t.matches(".fx-search")) { this.q = t.value; var pos = t.selectionStart; this.list(); var n = this.el.querySelector(".fx-search"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
+    if (t.matches(".fx-filter")) { this.filter = t.value; this.list(); return; }
+    if (t.matches("[data-upload]") && isChange) { this.upload(t); return; }
+    var p = t.getAttribute("data-path"); if (!p || !this.doc) return;
+    var ty = t.getAttribute("data-type");
+    var v = t.type === "checkbox" ? t.checked : t.value;
+    if (isNumType(ty) && v !== "") v = +String(v).replace(",", ".");
+    if (p === "__title") this.doc.title = v; else setP(this.doc.data, p, v);
+    var c = ctx();
+    if (ty === "wbs") {   // isi otomatis kolom lain dari item RAB
+      var ks = p.split("."), f = fieldAt(this.sc, p), it = DACalc.findItem(v);
+      if (f && f.fill && it && ks.length >= 3) {
+        var row = getP(this.doc.data, ks[0] + "." + ks[1]);
+        Object.keys(f.fill).forEach(function (k) { var src = f.fill[k]; row[k] = typeof src === "function" ? src(it, c) : (src === "name" ? it.name.replace(/^-\s*/, "") : it[src]); });
+      }
+    }
+    if (this.sc.onChange) this.sc.onChange(this.doc, p, v, c);
+    compute(this.sc, this.doc, c);
+    var sig = showSig(this.sc, this.doc, c);
+    if (sig !== this.showSig) {   // field ber-show() berubah tampil/sembunyi → render ulang formulir
+      var focusPath = t.getAttribute("data-path");
+      this.save(true); this.edit(this.doc);
+      var again = this.el.querySelector('[data-path="' + focusPath + '"]'); if (again) again.focus();
+      return;
+    }
+    refreshCalc(this.el, this.sc, this.doc, c);
+    this.markDirty();
+  };
+  Mount.prototype.markDirty = function () {
+    var self = this; this.dirty = true;
+    var s = this.el.querySelector(".fx-saved"); if (s) s.textContent = "Menyimpan…";
+    clearTimeout(this.timer);
+    this.timer = setTimeout(function () { self.save(true); }, 900);
+  };
+  Mount.prototype.save = function (auto) {
+    if (!this.doc || !S.docs.perms(this.doc).edit) return false;
+    clearTimeout(this.timer);
+    compute(this.sc, this.doc, ctx());
+    var wasNew = this.isNew;
+    var ok = S.docs.save(this.doc, wasNew);
+    var s = this.el.querySelector(".fx-saved");
+    if (!ok) { if (s) s.textContent = "Gagal menyimpan — penyimpanan browser penuh"; alert("Gagal menyimpan: penyimpanan browser penuh. Hapus foto/dokumen lama atau gunakan browser lain."); return false; }
+    this.dirty = false; this.isNew = false;
+    if (s) s.textContent = (auto ? "Draf tersimpan otomatis " : "Tersimpan ") + F.time(this.doc.updated);
+    if (wasNew) { history.replaceState(null, "", "#" + this.type + ":" + this.doc.id); if (!auto) this.edit(this.doc); }
+    return true;
+  };
+  Mount.prototype.validate = function () {
+    var sc = this.sc, d = this.doc, miss = [];
+    sc.fields.forEach(function (f) {
+      if (!f.required || (f.show && !f.show(d, ctx()))) return;
+      var v = getP(d.data, f.key);
+      if (v == null || v === "" || (Array.isArray(v) && !v.length)) miss.push(f.label);
+    });
+    if (sc.validate) { var extra = sc.validate(d, ctx()); if (extra) miss = miss.concat(extra); }
+    return miss;
+  };
+  Mount.prototype.upload = function (input) {
+    var self = this, path = input.getAttribute("data-upload"), f = fieldAt(this.sc, path) || {}, files = Array.prototype.slice.call(input.files || []);
+    if (!files.length) return;
+    var msg = this.el.querySelector('[data-upmsg="' + path + '"]');
+    if (msg) msg.textContent = "Mengompres & menyimpan " + files.length + " file…";
+    var list = getP(this.doc.data, path) || [];
+    var before = 0, after = 0;
+    files.reduce(function (p, file) {
+      return p.then(function () {
+        return DAFiles.upload(file, { preset: f.preset || "laporan", compress: f.compress }).then(function (m) {
+          before += file.size; after += m.size;
+          list.push({ fileId: m.fileId, name: m.name, size: m.size, origSize: m.origSize, w: m.w, h: m.h, type: m.type, caption: "" });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      setP(self.doc.data, path, list);
+      self.save(true);
+      self.edit(self.doc);
+      var m2 = self.el.querySelector('[data-upmsg="' + path + '"]');
+      if (m2) m2.textContent = files.length + " file tersimpan · " + F.bytes(before) + " → " + F.bytes(after) + (before > after ? " (hemat " + Math.round((1 - after / before) * 100) + "%)" : "");
+    }).catch(function (err) { if (msg) msg.textContent = "Gagal: " + err.message; alert(err.message); });
+  };
+  Mount.prototype.onClick = function (e) {
+    var b = e.target.closest("[data-act]"); if (!b || !this.el.contains(b)) return;
+    var act = b.getAttribute("data-act"), self = this, d = this.doc, c = ctx();
+    var p = b.getAttribute("data-path");
+    switch (act) {
+      case "new": this.go(this.type + ":new"); break;
+      case "save": if (this.save(false)) flash(b, "Tersimpan ✓"); break;
+      case "addrow": {
+        var f = fieldAt(this.sc, p), rows = getP(d.data, p) || [], r = {};
+        f.columns.forEach(function (col) { var v = dflt(col, c, d); if (v !== undefined) r[col.key] = v; });
+        if (f.newRow) r = Object.assign(r, f.newRow(d, c, rows));
+        rows.push(r); setP(d.data, p, rows); compute(this.sc, d, c); this.save(true); this.edit(d);
+        var last = this.el.querySelector('[data-table="' + p + '"] tbody tr:last-child [data-path]'); if (last) last.focus();
+        break;
+      }
+      case "delrow": {
+        var rs = getP(d.data, p) || []; rs.splice(+b.getAttribute("data-i"), 1); compute(this.sc, d, c); this.save(true); this.edit(d); break;
+      }
+      case "seed": {
+        var fs = fieldAt(this.sc, p), cur = getP(d.data, p) || [];
+        if (cur.length && !confirm("Ganti " + cur.length + " baris yang ada dengan isi otomatis?")) break;
+        var seeded = fs.seed(d, c) || [];
+        if (!seeded.length) { alert("Tidak ada data untuk diisi otomatis (cek RAB/jadwal proyek ini)."); break; }
+        setP(d.data, p, seeded); compute(this.sc, d, c); this.save(true); this.edit(d); break;
+      }
+      case "delfile": {
+        var fl = getP(d.data, p) || [], i = +b.getAttribute("data-i"), m = fl[i];
+        if (!confirm("Hapus " + (m.name || "file") + "?")) break;
+        DAFiles.remove(m.fileId); fl.splice(i, 1); this.save(true); this.edit(d); break;
+      }
+      case "dlfile": DAFiles.download(b.getAttribute("data-id"), b.getAttribute("data-name")).catch(function (err) { alert(err.message); }); break;
+      case "pdf": {
+        var doc = b.getAttribute("data-id") ? S.docs.get(b.getAttribute("data-id")) : d;
+        if (d && this.dirty) this.save(true);
+        printDoc(doc); break;
+      }
+      case "previewlink": if (this.dirty || this.isNew) { e.preventDefault(); if (this.save(true)) this.go(this.type + ":" + d.id + ":view"); } break;
+      case "ajukan": case "periksa": case "setujui": case "kembalikan": case "revisi": {
+        if (act === "ajukan") {
+          var miss = this.validate();
+          if (miss.length) { alert("Lengkapi dulu: " + miss.join(", ")); break; }
+          if (this.isNew || this.dirty) this.save(true);
+        }
+        var note = "";
+        if (act === "kembalikan") { note = prompt("Alasan dikembalikan (wajib):", ""); if (!note) break; }
+        else if (act === "setujui" || act === "periksa") { note = prompt("Catatan (opsional):", "") || ""; }
+        else if (act === "revisi" && !confirm("Buka revisi " + (d.rev + 1) + "? Status kembali ke Draf dan perlu persetujuan ulang.")) break;
+        try { S.docs.transition(d.id, act, note); this.edit(S.docs.get(d.id)); if (this.sc.onTransition) this.sc.onTransition(S.docs.get(d.id), act, c); }
+        catch (err) { alert(err.message); }
+        break;
+      }
+      case "dup": {
+        var n = S.docs.create(this.type, { data: S.clone(d.data), title: d.title ? d.title + " (salinan)" : "" }, { note: "Duplikat dari " + d.no });
+        (function strip(v) { if (Array.isArray(v)) v.forEach(strip); else if (v && typeof v === "object") { if (v.fileId) v.dup = true; Object.keys(v).forEach(function (k) { strip(v[k]); }); } })(n.data);
+        S.docs.save(n); this.go(this.type + ":" + n.id); break;
+      }
+      case "del":
+        if (!confirm("Hapus " + d.no + " beserta foto/file-nya dari browser ini? Tidak bisa dibatalkan.")) break;
+        S.docs.remove(d.id); this.dirty = false; this.go(this.type); break;
+      case "custom": {
+        var a = this.sc.actions[+b.getAttribute("data-i")];
+        if (this.dirty || this.isNew) this.save(true);
+        try { var r2 = a.run(d, c, this); if (typeof r2 === "string") location.href = r2; } catch (err2) { alert(err2.message); }
+        break;
+      }
+    }
+  };
+  /* tanda tampil/sembunyi field ber-show() DAN tombol aksi ber-show(): berubah → formulir dirender ulang */
+  function showSig(sc, d, c) {
+    function bit(fn) { try { return fn(d, c) ? 1 : 0; } catch (e) { return 0; } }
+    return sc.fields.filter(function (f) { return f.show; }).map(function (f) { return bit(f.show); }).join("") + "|" +
+      (sc.actions || []).filter(function (a) { return a.show; }).map(function (a) { return bit(a.show); }).join("");
+  }
+  function flash(btn, text) { var t = btn.textContent; btn.textContent = text; setTimeout(function () { btn.textContent = t; }, 1400); }
+
+  function seedOnce(sc) {
+    if (!sc.seed) return;
+    var key = "da_seeded:" + (sc.scope === "global" ? "_global" : S.current()) + ":" + sc.type;
+    if (S.load(key, false)) return;
+    S.save(key, true);
+    var c = ctx();
+    var items = sc.seed(c) || [];
+    items.forEach(function (it) {
+      var d = S.docs.create(sc.type, { data: it.data || {}, title: it.title || "" }, { persist: false, note: "Contoh awal" });
+      if (it.author) { d.author = it.author; d.authorName = (S.load("da_users", []).filter(function (u) { return u.username === it.author; })[0] || {}).name || it.author; }
+      if (it.status) {
+        d.status = it.status;
+        if (["diajukan", "diperiksa", "disetujui"].indexOf(it.status) >= 0) d.submittedAt = (it.data && it.data.date ? it.data.date + "T17:00:00.000Z" : S.now());
+        if (["diperiksa", "disetujui"].indexOf(it.status) >= 0) { d.checkedBy = it.checkedBy || "sm.leis"; d.checkedAt = d.submittedAt; }
+        if (it.status === "disetujui") { d.approvedBy = it.approvedBy || "head.konstruksi"; d.approvedAt = d.submittedAt; }
+        d.history.push({ t: S.now(), by: "sistem", action: (S.STATUS[it.status] || [0, it.status])[1], note: "contoh" });
+      }
+      compute(sc, d, c);
+      S.docs.save(d);
+    });
+  }
+
+  /* tab untuk beberapa jenis dalam satu halaman: <div data-forms="RPB LPB"> */
+  function mountAll(root) {
+    (root || document).querySelectorAll("[data-forms]:not([data-mounted])").forEach(function (el) {
+      el.setAttribute("data-mounted", "1");
+      var types = el.getAttribute("data-forms").split(/\s+/).filter(Boolean);
+      if (types.length === 1) { el.classList.add("fx"); new Mount(el, types[0]); return; }
+      var tabs = '<div class="fx-tabs" role="tablist">' + types.map(function (t, i) {
+        var sc = schema(t) || { title: t };
+        return '<button type="button" role="tab" data-fx-tab="' + t + '" aria-selected="' + (i === 0) + '">' + esc(sc.tabLabel || sc.title) + "</button>";
+      }).join("") + "</div>" + types.map(function (t, i) { return '<div class="fx" data-fx-panel="' + t + '"' + (i ? " hidden" : "") + "></div>"; }).join("");
+      el.innerHTML = tabs;
+      types.forEach(function (t) { new Mount(el.querySelector('[data-fx-panel="' + t + '"]'), t); });
+      function pick(t) {
+        el.querySelectorAll("[data-fx-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-fx-tab") === t); });
+        el.querySelectorAll("[data-fx-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-fx-panel") !== t; });
+      }
+      el.addEventListener("click", function (e) { var b = e.target.closest("[data-fx-tab]"); if (b) { pick(b.getAttribute("data-fx-tab")); if (location.hash.split(":")[0] !== "#" + b.getAttribute("data-fx-tab")) history.replaceState(null, "", "#" + b.getAttribute("data-fx-tab")); } });
+      var h = location.hash.slice(1).split(":")[0]; if (types.indexOf(h) >= 0) pick(h);
+      window.addEventListener("hashchange", function () { var t = location.hash.slice(1).split(":")[0]; if (types.indexOf(t) >= 0) pick(t); });
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    S.ready().then(function () { setTimeout(function () { mountAll(document); }, 0); });
+  });
+
+  window.DAForms = {
+    define: define, schema: schema, ctx: ctx, mountAll: mountAll, Mount: Mount,
+    reportHtml: function (doc) { var sc = schema(doc.type); var c = ctx(); compute(sc, doc, c); return reportHtml(sc, doc, c); },
+    print: printDoc, loadImages: loadImages, show: show, getP: getP, setP: setP, statusBadge: statusBadge,
+    tableReport: tableReport, compute: function (doc) { compute(schema(doc.type), doc, ctx()); return doc; },
+    /* buat dokumen turunan (mis. PO dari MR) lalu kembalikan URL ke formulirnya */
+    createFrom: function (type, init, note) {
+      // dokumen turunan ikut proyek dokumen sumbernya (links[0]), bukan proyek yang kebetulan aktif
+      var src = init && init.links && init.links[0] ? S.docs.get(init.links[0]) : null;
+      var proj = src && src.project !== "_global" ? src.project : undefined;
+      var d = S.docs.create(type, init, { note: note || "", project: proj });
+      var sc = schema(type);
+      // skema tujuan dimuat di halaman ini → lengkapi sekarang; kalau tidak, dilengkapi saat dibuka di halamannya
+      if (sc) hydrate(sc, d); else d.hydrate = 1;
+      S.docs.save(d);
+      return S.href(type, d.id) || ("#" + type + ":" + d.id);
+    }
+  };
+})();

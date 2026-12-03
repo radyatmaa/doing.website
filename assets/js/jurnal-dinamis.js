@@ -1,0 +1,236 @@
+/* doing architecture — perender artikel jurnal dinamis (dibuat dari portal D10 › Jurnal) di situs publik.
+   Sumber: window.DA_JURNAL (assets/data/jurnal.js) + localStorage "da_jurnal" (localStorage menang untuk id yang sama).
+   Hanya status "tayang" tampil; ?preview=1 juga menampilkan draf/review yang ada di browser ini.
+   Pengaturan judul/pengantar halaman daftar: window.DA_JURNAL_SETTINGS + localStorage "da_jurnal_settings".
+   Semua isi dirender lewat DOM + textContent (tanpa innerHTML dari data). */
+(function () {
+  "use strict";
+  var KEY = "da_jurnal", SETKEY = "da_jurnal_settings";
+  var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
+  var TXT = {
+    id: { back: "← Semua artikel", home: "Beranda", journal: "Jurnal", nf: "Artikel tidak ditemukan", nfText: "Artikel ini belum tayang atau sudah ditarik.",
+      read: "mnt baca", by: "Oleh tim doing architecture", prev: "Pratinjau — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul artikel",
+      title: " — doing architecture", locale: "id-ID", journalPath: "jurnal/", homePath: "", contact: "kontak/", cta: "Punya rencana membangun?",
+      ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek", newest: "Artikel terbaru", empty: "Belum ada artikel dinamis yang tayang." },
+    en: { back: "← All articles", home: "Home", journal: "Journal", nf: "Article not found", nfText: "This article is not published or has been withdrawn.",
+      read: "min read", by: "By the doing architecture team", prev: "Preview — only visible in this browser, not published.", noCover: "Article cover image",
+      title: " — doing architecture", locale: "en-GB", journalPath: "en/journal/", homePath: "en/", contact: "en/contact/", cta: "Planning to build?",
+      ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project", newest: "Latest articles", empty: "No dynamic articles have been published yet." }
+  };
+  var CATS = { id: { panduan: "Panduan", lapangan: "Catatan lapangan", riset: "Riset" }, en: { panduan: "Guide", lapangan: "Site notes", riset: "Research" } };
+  var T = TXT[LANG];
+
+  /* ---------- data ---------- */
+  function readLocal() {
+    try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function settings() {
+    var s = null;
+    try { s = JSON.parse(window.localStorage.getItem(SETKEY) || "null"); } catch (e) { s = null; }
+    if (!s || typeof s !== "object") s = window.DA_JURNAL_SETTINGS;
+    return s && typeof s === "object" ? s : {};
+  }
+  function valid(e) { return e && typeof e === "object" && typeof e.id === "string" && e.t && typeof e.t === "object" && e.t.id && typeof e.t.id === "object"; }
+  function entries(drafts) {
+    var map = {}, order = [];
+    (Array.isArray(window.DA_JURNAL) ? window.DA_JURNAL : []).concat(readLocal()).forEach(function (e) {
+      if (!valid(e)) return;
+      if (!(e.id in map)) order.push(e.id);
+      map[e.id] = e;
+    });
+    return order.map(function (id) { return map[id]; })
+      .filter(function (e) { return drafts || e.status === "tayang"; })
+      .sort(function (a, b) { return String(b.publishedAt || b.updated || "").localeCompare(String(a.publishedAt || a.updated || "")); });
+  }
+  function find(key, drafts) { return entries(drafts).filter(function (e) { return e.slug === key || e.id === key; })[0] || null; }
+  function view(e) {
+    var c = e.t[LANG];
+    if (c && typeof c.title === "string" && c.title.trim()) return { c: c, fb: false };
+    return { c: e.t.id, fb: LANG !== "id" };
+  }
+
+  /* ---------- util ---------- */
+  function h(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function safeLink(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(str(u)) ? u : ""; }
+  function safeImg(u) {
+    u = str(u);
+    return /^https?:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) || /^\/(?!\/)[^\s"'<>]*$/.test(u);
+  }
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    try { return d.toLocaleDateString(T.locale, { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return d.getFullYear() + ""; }
+  }
+  function setMeta(sel, attr, val) { var m = document.querySelector(sel); if (m) m.setAttribute(attr, val); }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+
+  /* ---------- kartu ---------- */
+  function card(e, root, hrefBase) {
+    var v = view(e), c = v.c;
+    var a = h("article", "card card--article");
+    if (v.fb) a.setAttribute("lang", "id");
+    var im = document.createElement("img");
+    var has = safeImg(e.cover);
+    im.src = has ? e.cover : root + "assets/img/placeholder/3x2.svg"; im.width = 900; im.height = 600;
+    im.alt = has ? str(c.title) : T.noCover; im.loading = "lazy"; im.decoding = "async";
+    a.appendChild(im);
+    var meta = h("p", "card__meta"), when = e.publishedAt || e.updated, t = document.createElement("time");
+    if (when) { t.setAttribute("datetime", String(when).slice(0, 10)); t.textContent = fmtDate(when); meta.appendChild(t); }
+    var cat = CATS[LANG][e.category];
+    if (cat) meta.appendChild(document.createTextNode((when ? " · " : "") + cat));
+    a.appendChild(meta);
+    var hh = h("h2"); hh.style.fontSize = "24px";
+    var l = h("a", "card__link", str(c.title)); l.href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    hh.appendChild(l); a.appendChild(hh);
+    var sm = str(c.summary).trim() || str(c.sub).trim();
+    if (sm) a.appendChild(h("p", "", sm));
+    return a;
+  }
+
+  /* ---------- isi ---------- */
+  function runsToNode(parent, runs) {
+    (Array.isArray(runs) ? runs : []).forEach(function (r) {
+      if (!r || typeof r.x !== "string") return;
+      r.x.split("\n").forEach(function (part, i) {
+        if (i) parent.appendChild(document.createElement("br"));
+        if (!part) return;
+        var node = document.createTextNode(part);
+        if (r.i) { var em = h("em"); em.appendChild(node); node = em; }
+        if (r.b) { var st = h("strong"); st.appendChild(node); node = st; }
+        var href = safeLink(r.a);
+        if (href) { var an = h("a"); an.href = href; an.rel = "noopener noreferrer"; an.target = "_blank"; an.appendChild(node); node = an; }
+        parent.appendChild(node);
+      });
+    });
+  }
+  function blockText(b) {
+    if (b.k === "p") return (Array.isArray(b.runs) ? b.runs : []).map(function (r) { return str(r && r.x); }).join("");
+    if (b.k === "ul") return (Array.isArray(b.items) ? b.items : []).join(" ");
+    return str(b.text) + " " + str(b.cap);
+  }
+  function renderBlocks(box, blocks) {
+    var words = 0;
+    (Array.isArray(blocks) ? blocks : []).forEach(function (b) {
+      if (!b || typeof b !== "object") return;
+      var n = null;
+      if (b.k === "p") { n = h("p"); runsToNode(n, b.runs); if (!n.textContent.trim()) n = null; }
+      else if (b.k === "h") { if (str(b.text).trim()) n = h("h2", "", b.text); }
+      else if (b.k === "q") { if (str(b.text).trim()) n = h("blockquote", "pullquote", b.text); }
+      else if (b.k === "ul") {
+        var items = (Array.isArray(b.items) ? b.items : []).filter(function (x) { return typeof x === "string" && x.trim(); });
+        if (items.length) { n = h("ul"); items.forEach(function (x) { n.appendChild(h("li", "", x)); }); }
+      } else if (b.k === "img") {
+        if (safeImg(b.src)) {
+          n = h("figure", "story__figure");
+          var im = document.createElement("img");
+          im.src = b.src; im.alt = str(b.alt) || str(b.cap); im.loading = "lazy"; im.decoding = "async";
+          n.appendChild(im);
+          if (str(b.cap).trim()) n.appendChild(h("figcaption", "", b.cap));
+        }
+      }
+      if (n) { box.appendChild(n); words += blockText(b).split(/\s+/).filter(Boolean).length; }
+    });
+    return words;
+  }
+
+  /* ---------- halaman daftar: judul/pengantar dari pengaturan + sisipan artikel ---------- */
+  function applySettings() {
+    var s = settings(), L = LANG === "en" ? "En" : "Id";
+    var t = str(s["title" + L]).trim(), l = str(s["lead" + L]).trim();
+    var ht = document.querySelector("[data-jd-h1]"), hl = document.querySelector("[data-jd-lead]");
+    if (t && ht) ht.textContent = t;
+    if (l && hl) hl.textContent = l;
+  }
+  function initLatest(sec) {
+    var root = sec.getAttribute("data-root") || "";
+    var list = entries(false).slice(0, parseInt(sec.getAttribute("data-limit"), 10) || 12);
+    if (!list.length) return;
+    var box = sec.querySelector("[data-jd-cards]");
+    clear(box);
+    list.forEach(function (e) { box.appendChild(card(e, root, sec.getAttribute("data-jd-href") || "")); });
+    sec.hidden = false;
+  }
+
+  /* ---------- halaman baca ---------- */
+  function initRead(main, key, preview) {
+    var root = main.getAttribute("data-root") || "";
+    var e = find(key, preview);
+    var holder = main.querySelector("[data-jd-article]");
+    clear(holder); holder.hidden = false;
+    var listHref = root + T.journalPath;
+    var crumb = function (current) {
+      var nav = h("nav", "breadcrumb"); nav.setAttribute("aria-label", LANG === "en" ? "Breadcrumb" : "Remah roti");
+      var ol = h("ol");
+      [[T.home, root + T.homePath], [T.journal, listHref]].forEach(function (p) {
+        var li = h("li"), a = h("a", "", p[0]); a.href = p[1]; li.appendChild(a); ol.appendChild(li);
+      });
+      var li = h("li", "", current); li.setAttribute("aria-current", "page"); ol.appendChild(li);
+      nav.appendChild(ol); return nav;
+    };
+    var wrap = h("div", "container");
+    holder.appendChild(wrap);
+    if (!e) {
+      document.title = T.nf + T.title;
+      setMeta('meta[name="robots"]', "content", "noindex, follow");
+      var nf = h("section", "story story--nf");
+      nf.appendChild(crumb(T.nf));
+      nf.appendChild(h("h1", "story__title", T.nf));
+      nf.appendChild(h("p", "lead", T.nfText));
+      var back = h("a", "link-arrow", T.back); back.href = listHref; nf.appendChild(back);
+      wrap.appendChild(nf);
+      return;
+    }
+    var v = view(e), c = v.c;
+    var art = h("article", "story");
+    if (v.fb) art.setAttribute("lang", "id");
+    if (preview && e.status !== "tayang") art.appendChild(h("p", "story__preview", T.prev));
+    art.appendChild(crumb(str(c.title)));
+    art.appendChild(h("p", "eyebrow", CATS[LANG][e.category] || T.journal));
+    art.appendChild(h("h1", "story__title", str(c.title)));
+    if (str(c.sub).trim()) art.appendChild(h("p", "story__sub", c.sub));
+    var meta = h("p", "story__meta"), bodyBox = h("div", "story__body");
+    var words = renderBlocks(bodyBox, c.blocks);
+    meta.textContent = [T.by, fmtDate(e.publishedAt || e.updated), Math.max(1, Math.round(words / 200)) + " " + T.read].filter(Boolean).join(" · ");
+    art.appendChild(meta);
+    if (safeImg(e.cover)) {
+      var fig = h("figure", "story__cover"), im = document.createElement("img");
+      im.src = e.cover; im.alt = str(c.title); im.decoding = "async";
+      fig.appendChild(im); art.appendChild(fig);
+    }
+    art.appendChild(bodyBox);
+    var cta = h("aside", "story__cta");
+    cta.appendChild(h("h2", "", T.cta)); cta.appendChild(h("p", "", T.ctaText));
+    var ca = h("a", "btn btn--primary", T.ctaBtn); ca.href = root + T.contact; cta.appendChild(ca);
+    art.appendChild(cta);
+    var bk = h("a", "link-arrow", T.back); bk.href = listHref; art.appendChild(h("p", "story__back")).appendChild(bk);
+    wrap.appendChild(art);
+
+    document.title = str(c.title) + T.title;
+    var desc = str(c.summary).trim() || str(c.sub).trim();
+    if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
+    setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
+    var canon = document.querySelector('link[rel="canonical"]');
+    if (canon && !preview) { var cu = canon.getAttribute("href").split("?")[0] + "?id=" + encodeURIComponent(e.slug || e.id); canon.setAttribute("href", cu); setMeta('meta[property="og:url"]', "content", cu); }
+    if (preview) setMeta('meta[name="robots"]', "content", "noindex, nofollow");
+    var ld = document.createElement("script"); ld.type = "application/ld+json";
+    ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,
+      datePublished: String(e.publishedAt || e.updated || "").slice(0, 10), inLanguage: LANG,
+      author: { "@type": "Organization", name: "doing architecture" }, publisher: { "@type": "Organization", name: "doing architecture" } });
+    document.head.appendChild(ld);
+    document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
+  }
+
+  function init() {
+    var read = document.querySelector("[data-jd-read]");
+    if (read) {
+      var q = new URLSearchParams(location.search), key = q.get("id");
+      if (key) initRead(read, key, q.get("preview") === "1");
+      else location.replace((read.getAttribute("data-root") || "") + T.journalPath);
+      return;
+    }
+    applySettings();
+    document.querySelectorAll("[data-jd-latest]").forEach(initLatest);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

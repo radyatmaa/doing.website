@@ -7,8 +7,13 @@
   <title>D7 HR &amp; tenaga kerja — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): HR &amp; tenaga kerja.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/ops-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D7" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,30 +52,11 @@
       <header>
         <p class="muted small">D7 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>HR &amp; tenaga kerja</h1>
-        <p>Pekerja harian, upah, BPJS Jasa Konstruksi, dan sertifikat kompetensi proyek DA-LEIS-2608.</p>
+        <p>Registri tenaga/karyawan dan daftar upah mingguan dari absensi.</p>
       </header>
-      <section class="panel"><h2>Data pekerja — DA-LEIS-2608</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Nama</th><th scope="col">Jabatan</th><th scope="col">Skema</th><th scope="col">Proyek</th><th scope="col">Upah</th><th scope="col">BPJS Jakon</th></tr></thead><tbody>
-<tr><td>Mandor A.</td><td>Mandor</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 250.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
-<tr><td>Kepala Tukang A.</td><td>Kepala tukang</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 210.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
-<tr><td>Tukang Batu A.</td><td>Tukang batu</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 180.000/OH</td><td><span class="badge badge--warn">Proses</span></td></tr>
-<tr><td>Tukang Kayu A.</td><td>Tukang kayu</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 180.000/OH</td><td><span class="badge badge--ok">Terdaftar</span></td></tr>
-<tr><td>Tukang Besi A.</td><td>Tukang besi</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 180.000/OH</td><td><span class="badge badge--warn">Proses</span></td></tr>
-<tr><td>Pekerja A–D (4 org)</td><td>Pekerja</td><td>Harian</td><td>DA-LEIS-2608</td><td>Rp 160.000/OH</td><td><span class="badge badge--warn">Proses</span></td></tr>
-</tbody></table></div></section>
-      <section class="panel"><h2>Rekap upah mingguan</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col">Minggu</th><th scope="col">Orang</th><th scope="col">Hari orang</th><th scope="col" class="num">Total upah</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>DA-LEIS-2608</td><td>M1 (30 Nov–5 Des)</td><td>9</td><td>54 (rencana)</td><td class="num">Rp 9.120.000 (est.)</td><td><span class="badge badge--warn">Berjalan</span></td></tr>
-</tbody></table></div><p class="muted small">Absensi harian dicatat di <a href="../konstruksi/">Konstruksi</a>. Data personel dummy.</p></section>
-      <div class="grid grid-2">
-        <section class="panel"><h2>BPJS Jakon</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col" class="num">Nilai kontrak</th><th scope="col" class="num">Iuran Jakon (contoh)</th><th scope="col">No. kepesertaan</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>DA-LEIS-2608</td><td class="num">Rp 575.960.000</td><td class="num">Rp 1.036.728</td><td>JK-XXXX-LEIS</td><td><span class="badge badge--warn">Proses pendaftaran</span></td></tr>
-</tbody></table></div></section>
-        <section class="panel"><h2>SKK mendekati kedaluwarsa</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Nama</th><th scope="col">SKK</th><th scope="col">Jenjang</th><th scope="col">Kedaluwarsa</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Mandor A.</td><td>Mandor tukang besi beton</td><td>3</td><td>24 Des 2026</td><td><span class="badge badge--bad">21 hari lagi</span></td></tr>
-<tr><td>Kepala Tukang A.</td><td>Tukang pasang bata</td><td>2</td><td>15 Jan 2027</td><td><span class="badge badge--warn">43 hari lagi</span></td></tr>
-<tr><td>Pelaksana (contoh)</td><td>Pelaksana lapangan pekerjaan gedung</td><td>6</td><td>02 Mar 2028</td><td><span class="badge badge--ok">Berlaku</span></td></tr>
-</tbody></table></div></section>
-      </div>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <section data-ops="hr-sum" aria-live="polite"></section>
+      <div data-forms="KRY UPH"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

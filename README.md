@@ -19,7 +19,10 @@ form/data/            Salinan brief (brief.csv) — terkunci dari publik
 portal/               Portal internal (mock, noindex)
 _build/               Skrip Python pembangun halaman (tidak perlu diunggah)
 portal/data/leis.js   Data proyek DA-LEIS-2608 hasil ekstrak BoQ Excel
+portal/assets/store.js   Inti data portal: proyek, dokumen + alur persetujuan, file/foto (IndexedDB), kompres foto, logo
+portal/assets/forms.js   Mesin formulir: satu skema → daftar, editor sederhana (draf otomatis), pratinjau A4, PDF
 portal/assets/report.js  Template laporan seragam (kop + logo + tanda tangan) & Unduh PDF
+portal/assets/*-decks.js, d3-*.js, d4-*.js   Format per deck (skema + tombol keterhubungan)
 assets/data/portfolio.js Cerita portofolio yang tayang di situs publik (ekspor dari portal)
 docs/                 Konsep format laporan & keterhubungannya
 assets/css/site.css   Satu-satunya CSS situs publik (warna & font di bagian :root)
@@ -28,6 +31,14 @@ assets/img/           Gambar placeholder + gambar Open Graph
 sitemap.xml  robots.txt  llms.txt  llms-full.txt  humans.txt  site.webmanifest  favicon.svg
 .htaccess             Pengaturan Hostinger (404, cache, sembunyikan file .md)
 _headers              Pengaturan Cloudflare Pages (noindex portal)
+```
+
+## Bangun ulang halaman
+
+Halaman dibuat oleh skrip Python di `_build/`. Setelah mengubah skrip, jalankan dari folder ini:
+
+```bash
+python3 _build/build_all.py
 ```
 
 ## Lihat di komputer sendiri
@@ -102,8 +113,32 @@ kebutuhan tukang/material, daftar gambar, dan temuan CEK KESESUAIAN diambil dari
 (total Rp575.963.422,87 → dibulatkan Rp575.960.000). Termin, data personel, dan realisasi masih contoh.
 Spesifikasi format laporan dan alur datanya: [`docs/konsep-format-laporan.md`](docs/konsep-format-laporan.md).
 
-**Unduh PDF:** setiap laporan punya tombol *Unduh PDF* → dialog cetak browser → pilih *Simpan sebagai PDF*.
-Format seragam: kop logo doing/architecture, blok PROYEK/LOKASI, tabel bergaris gaya Excel, tanda tangan.
+**Tambah proyek:** tombol **+ Proyek** di bilah atas (hanya CEO & Head) → `portal/proyek/`. Proyek baru
+langsung aktif; RAB, AHSP, DHSP, jadwal, dan semua laporannya diisi dari web. Hapus proyek: hanya CEO.
+
+**Semua laporan diisi lewat web** dengan formulir sederhana dan tersimpan sebagai **draf** otomatis.
+Alur: Draf → Diajukan → Diperiksa → Disetujui (atau Dikembalikan dengan alasan; Revisi membuat rev.1, rev.2 …).
+- **Perencanaan (dibuat di web):** Kontrak, RAB, RAP, DHSP, AHSP, Jadwal & Kurva S, Rencana/Laporan pengawasan.
+  Gambar, RKS, RKK, justifikasi teknis, dan dokumen lain: **unggah file** di *Dokumen* (versi R0, R1 …).
+- **Konstruksi (semua dibuat di web):** harian (+ input lapangan di HP), absensi, mingguan, bulanan, opname,
+  permintaan material, inspeksi, NCR, perubahan (CCO), berita acara.
+- **Saling terhubung:** laporan harian → realisasi Kurva S, mingguan, opname → tagihan termin (Finance);
+  permintaan material → PO → penerimaan; absensi → upah mingguan → pembayaran; inspeksi/pengawasan → NCR →
+  CCO → RAB; berita acara serah terima → masa pemeliharaan & retensi (D9).
+
+**Unduh PDF:** setiap laporan punya tombol *PDF* → dialog cetak browser → pilih *Simpan sebagai PDF*.
+Format seragam di kertas **A4**, tegak (bawaan) atau mendatar untuk tabel lebar (RAB lengkap, RAP, Kurva S, opname):
+kop logo, blok PROYEK/LOKASI, nomor & status dokumen, tabel bergaris gaya Excel, tanda tangan + cap persetujuan.
+
+**Ganti logo:** D11 *Akses* → *Identitas & logo* (CEO/Head): unggah logo baru (SVG/PNG/JPG) dan nama brand;
+langsung dipakai di kop semua laporan. Logo situs publik: ganti file `assets/img/logo.svg`
+(ukuran tampil 190×26 — pakai SVG atau PNG lebar dengan nama file yang sama).
+
+**Foto dikompres otomatis** saat diunggah (laporan, dokumen, portofolio, jurnal, logo): diperkecil ke
+maks. 1600–2000 px dan disimpan sebagai WebP/JPEG berkualitas tinggi, jadi tetap jelas tapi ringan (mis. 4 MB → ±300 KB).
+
+**Batas penyimpanan prototipe:** data tersimpan di browser (localStorage ±5 MB untuk data, IndexedDB untuk foto/file).
+Pindah browser/komputer = data tidak ikut; pakai D11 → *Data di browser* → *Unduh cadangan* untuk memindahkan.
 
 **Portofolio (D10 → situs publik):** Head dan CEO menulis cerita proyek bergaya Medium di D10. Di prototipe,
 situs publik di browser yang sama langsung menampilkannya. Untuk tayang sungguhan: *Ekspor untuk situs* →

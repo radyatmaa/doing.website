@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D4 Pusat laporan — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Pusat laporan.">
+  <title>D4 Konstruksi — ringkasan — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Konstruksi — ringkasan.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
-  <script src="../data/leis.js" defer></script>
-  <script src="../assets/report.js" defer></script>
-  <script src="../assets/laporan.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/d4-progres.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/d4-progres.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D4" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,25 +51,12 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Konstruksi — pusat laporan</h1>
-        <p>Format laporan lapangan seragam untuk proyek DA-LEIS-2608 (Renovasi LEIS), siap cetak dan Unduh PDF.</p>
+        <h1>Konstruksi — ringkasan</h1>
+        <p>Progres proyek aktif, laporan harian hari ini, dokumen yang menunggu tindakan Anda, dan alur dari RAB sampai tagihan termin.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Konstruksi — pusat laporan"><ul><li><a href="../konstruksi/" aria-current="page">Ringkasan</a></li><li><a href="../konstruksi/lapangan/">Lapangan</a></li><li><a href="../konstruksi/harian/">Harian</a></li><li><a href="../konstruksi/absensi/">Absensi</a></li><li><a href="../konstruksi/mingguan/">Mingguan</a></li><li><a href="../konstruksi/bulanan/">Bulanan</a></li><li><a href="../konstruksi/opname/">Opname</a></li><li><a href="../konstruksi/material/">Material</a></li><li><a href="../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../konstruksi/ncr/">NCR</a></li><li><a href="../konstruksi/perubahan/">Perubahan</a></li><li><a href="../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
-      <p class="lap-today"><strong>Hari ini:</strong> Kamis, 3 Desember 2026 · hari ke-<span data-lap-stat="hari">4 dari 98</span> · minggu 1. Progres kumulatif contoh <span data-lap-stat="cum"></span> dari rencana proporsional <span data-lap-stat="plan"></span> (deviasi <span data-lap-stat="dev"></span>) <span class="badge badge--neutral">Contoh</span></p>
-      <p><a class="btn btn--primary btn--lg" href="lapangan/">Isi laporan hari ini</a></p>
-      <section class="panel" aria-labelledby="h-jenis"><h2 id="h-jenis">Jenis laporan</h2>
-        <div class="table-wrap"><table class="table"><caption>Semua laporan konstruksi proyek DA-LEIS-2608 (status terakhir contoh)</caption>
-          <thead><tr><th scope="col">Kode</th><th scope="col">Laporan</th><th scope="col">Dokumen terakhir</th><th scope="col">Frekuensi</th><th scope="col">Alur (membuat → memeriksa → menyetujui)</th><th scope="col">Status</th></tr></thead>
-          <tbody><tr><td class="ctr"><strong>LH</strong></td><td><a href="harian/">Laporan Harian</a></td><td class="ctr">LH-LEIS-004</td><td>Harian</td><td>Pelaksana → Site Mgr → HK</td><td class="ctr"><span class="badge badge--info">Diajukan</span></td></tr><tr><td class="ctr"><strong>ABS</strong></td><td><a href="absensi/">Absensi &amp; Upah Mingguan</a></td><td class="ctr">ABS-LEIS-01</td><td>Mingguan</td><td>Pelaksana → Site Mgr → HK (HF diketahui)</td><td class="ctr"><span class="badge badge--neutral">Draf</span></td></tr><tr><td class="ctr"><strong>LM</strong></td><td><a href="mingguan/">Laporan Mingguan</a></td><td class="ctr">LM-LEIS-01</td><td>Mingguan</td><td>Site Mgr → HK → CEO</td><td class="ctr"><span class="badge badge--neutral">Draf</span></td></tr><tr><td class="ctr"><strong>LB</strong></td><td><a href="bulanan/">Laporan Bulanan</a></td><td class="ctr">LB-LEIS-01</td><td>Per 4 minggu</td><td>Site Mgr → HK + HF → CEO</td><td class="ctr"><span class="badge badge--neutral">Belum ada</span></td></tr><tr><td class="ctr"><strong>OPN</strong></td><td><a href="opname/">Opname &amp; BAKP</a></td><td class="ctr">OPN-LEIS-01</td><td>2 mingguan / termin</td><td>Site Mgr → HK → CEO (+ klien)</td><td class="ctr"><span class="badge badge--neutral">Belum dibuat</span></td></tr><tr><td class="ctr"><strong>MR</strong></td><td><a href="material/">Permintaan Material</a></td><td class="ctr">MR-LEIS-001</td><td>Saat dibutuhkan</td><td>Pelaksana/Site Mgr → Site Mgr → HK</td><td class="ctr"><span class="badge badge--ok">Disetujui</span></td></tr><tr><td class="ctr"><strong>LPI</strong></td><td><a href="inspeksi/">Pengawasan / Inspeksi</a></td><td class="ctr">LPI-LEIS-001</td><td>Sesuai RPB</td><td>Site Mgr → HK</td><td class="ctr"><span class="badge badge--warn">Diperiksa</span></td></tr><tr><td class="ctr"><strong>NCR</strong></td><td><a href="ncr/">Ketidaksesuaian</a></td><td class="ctr">NCR-LEIS-001</td><td>Saat ada temuan</td><td>Siapa pun → HK (tutup)</td><td class="ctr"><span class="badge badge--bad">Terbuka</span></td></tr><tr><td class="ctr"><strong>CCO</strong></td><td><a href="perubahan/">Perubahan Pekerjaan</a></td><td class="ctr">CCO-LEIS-01</td><td>Saat dibutuhkan</td><td>Site Mgr/HD → HK + HF → CEO + klien</td><td class="ctr"><span class="badge badge--neutral">Belum ada</span></td></tr><tr><td class="ctr"><strong>BA</strong></td><td><a href="berita-acara/">Berita Acara</a></td><td class="ctr">BA-LEIS-MK-01</td><td>Per peristiwa</td><td>Site Mgr → HK → CEO + klien</td><td class="ctr"><span class="badge badge--ok">Disetujui</span></td></tr></tbody></table></div>
-        <p class="report__note">Status dokumen: Draf → Diajukan → Diperiksa → Disetujui. Penyetuju selalu satu tingkat atau lebih di atas pembuat.</p>
-      </section>
-      <section class="panel" aria-labelledby="h-alur"><h2 id="h-alur">Keterhubungan laporan</h2>
-        <ol class="lap-chain" aria-label="Alur data utama"><li>RAB (kode WBS)</li><li>Jadwal / Kurva S</li><li>LH harian</li><li>LM mingguan</li><li>LB bulanan</li></ol>
-        <ol class="lap-chain" aria-label="Alur penagihan"><li>LM</li><li>OPN + BAKP</li><li>Termin (Finance)</li></ol>
-        <p class="report__note">Kunci penghubung: kode WBS. LH menjumlah volume terpasang per item → LM menghitung bobot realisasi dan deviasi terhadap Kurva S → OPN memeriksa volume bersama → BAKP menjadi dasar penagihan termin. MR → Pengadaan (PO) → material masuk di LH; ABS → upah (HR/Finance); LPI → NCR → CCO → revisi RAB.</p>
-      </section>
-
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Konstruksi — ringkasan"><ul><li><a href="../konstruksi/" aria-current="page">Ringkasan</a></li><li><a href="../konstruksi/lapangan/">Input lapangan</a></li><li><a href="../konstruksi/harian/">Harian</a></li><li><a href="../konstruksi/absensi/">Absensi</a></li><li><a href="../konstruksi/mingguan/">Mingguan</a></li><li><a href="../konstruksi/bulanan/">Bulanan</a></li><li><a href="../konstruksi/opname/">Opname</a></li><li><a href="../konstruksi/material/">Material</a></li><li><a href="../konstruksi/inspeksi/">Inspeksi</a></li><li><a href="../konstruksi/ncr/">NCR</a></li><li><a href="../konstruksi/perubahan/">Perubahan</a></li><li><a href="../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+<div id="d4-home" class="d4-home"><noscript>Halaman ini membutuhkan JavaScript.</noscript></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

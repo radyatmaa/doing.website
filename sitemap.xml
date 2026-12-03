@@ -304,4 +304,20 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/stories/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/kabar/"/>
   </url>
+  <url>
+    <loc>https://doingarchitecture.id/jurnal/baca/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/baca/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/read/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/baca/"/>
+  </url>
+  <url>
+    <loc>https://doingarchitecture.id/en/journal/read/</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/baca/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/read/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/baca/"/>
+  </url>
 </urlset>

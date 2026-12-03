@@ -82,6 +82,7 @@ p { margin: 0 0 var(--s2); }
 .site-header__inner { display: flex; align-items: center; justify-content: space-between; height: var(--header-h); gap: var(--s3); }
 .logo { font-family: var(--font-display); font-weight: 700; font-size: 20px; text-decoration: none; letter-spacing: -0.02em; white-space: nowrap; }
 .logo span { color: var(--accent); }
+.logo img { display: block; height: 24px; width: auto; }   /* logo = assets/img/logo.svg — ganti berkasnya untuk mengganti logo */
 .nav ul { list-style: none; display: flex; gap: var(--s4); margin: 0; padding: 0; }
 .nav a { text-decoration: none; font-size: 16px; padding: var(--s1) 0; border-bottom: 2px solid transparent; }
 .nav a[aria-current="page"] { border-bottom-color: var(--accent); }

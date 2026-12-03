@@ -4,14 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>D3 Dokumen perencanaan (unggah) — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture (prototipe): Dokumen perencanaan (unggah).">
+  <title>D3 Dokumen unggah — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Dokumen unggah.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/perencanaan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d3-umum.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D3" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,21 +51,13 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D3 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Dokumen perencanaan (unggah)</h1>
-        <p>Gambar kerja, RKS, RKK, RMPK, dan laporan awal/menengah/akhir — slot unggah dengan versi dan status.</p>
+        <h1>Dokumen unggah</h1>
+        <p>Gambar, RKS, RKK, Justek, RMPK, dan laporan awal/menengah/akhir. Hanya diunggah dan diunduh; versi naik otomatis.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Dokumen perencanaan (unggah)"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen</a></li></ul></nav>
-      <p class="muted small no-print">Unggah prototipe: pilih berkas, lalu versi/tanggal/pengunggah tercatat di browser ini (localStorage). Isi berkas tidak disimpan. Status: <span class="badge badge--neutral">WIP</span> <span class="badge badge--warn">Review</span> <span class="badge badge--ok">Published</span> <span class="badge badge--neutral">Digantikan</span></p>
-      <div class="report-actions no-print">
-        <button class="btn" type="button" data-print-report="gbr-leis">Unduh PDF</button>
-        <span class="badge badge--warn">Diperiksa</span>
-      </div>
-      <article class="report" id="gbr-leis" data-report-title="DAFTAR GAMBAR KERJA" data-report-no="GBR-LEIS" data-report-date="2026-12-03" data-report-sign="none">
-        <div data-render="gbr"></div>
-      </article>
-      <h2 style="margin-top:32px">Dokumen unggahan lain</h2>
-        <div data-render="slots"></div>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Dokumen unggah"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/jadwal/">Jadwal & Kurva S</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen unggah</a></li></ul></nav>
+<div data-d3="dok"></div>
+      <section class="panel"><div data-forms="DOK"></div></section>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

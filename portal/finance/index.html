@@ -7,8 +7,13 @@
   <title>D6 Finance &amp; cost control — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Finance &amp; cost control.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/ops-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D6" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,51 +52,11 @@
       <header>
         <p class="muted small">D6 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Finance &amp; cost control</h1>
-        <p>Biaya per divisi BoQ, nilai hasil (EV), termin, pajak, dan arus kas proyek DA-LEIS-2608.</p>
+        <p>Tagihan termin, pengeluaran, dan panel biaya live per seksi RAB, termin, dan arus kas.</p>
       </header>
-      <div class="grid grid-4">
-        <div class="panel kpi"><span class="label">Planned value (PV)</span><span class="value">Rp 13.645.067</span><span class="muted small">2,37% × RAB (rencana s.d. hari ke-4)</span></div>
-        <div class="panel kpi"><span class="label">Earned value (EV, contoh)</span><span class="value">Rp 17.909.151</span><span class="muted small">3,11% × RAB (contoh)</span></div>
-        <div class="panel kpi"><span class="label">SPI</span><span class="value">1,31</span><span class="badge badge--ok">Lebih cepat · contoh</span></div>
-        <div class="panel kpi"><span class="label">CPI (contoh)</span><span class="value">1,02</span><span class="badge badge--ok">Sesuai</span></div>
-      </div>
-      <section class="panel"><h2>Cost control per divisi BoQ — DA-LEIS-2608 <span class="muted small">(Rupiah; RAP = RAB, margin 0 di BoQ; komitmen &amp; realisasi = contoh)</span></h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Divisi</th><th scope="col">Item</th><th scope="col" class="num">RAB awal</th><th scope="col" class="num">Adendum</th><th scope="col" class="num">RAB revisi</th><th scope="col" class="num">CCO pending</th><th scope="col" class="num">RAP</th><th scope="col" class="num">Komitmen</th><th scope="col" class="num">Realisasi</th><th scope="col" class="num">Proyeksi akhir</th><th scope="col" class="num">Sisa / over</th></tr></thead><tbody>
-<tr><td>I</td><td>Pekerjaan persiapan</td><td class="num">Rp 40.272.000</td><td class="num">Rp 0</td><td class="num">Rp 40.272.000</td><td class="num">Rp 0</td><td class="num">Rp 40.272.000</td><td class="num">Rp 28.000.000</td><td class="num">Rp 11.800.000</td><td class="num">Rp 40.272.000</td><td class="num">Rp 0</td></tr>
-<tr><td>II</td><td>Pekerjaan tanah</td><td class="num">Rp 4.901.400</td><td class="num">Rp 0</td><td class="num">Rp 4.901.400</td><td class="num">Rp 0</td><td class="num">Rp 4.901.400</td><td class="num">Rp 3.500.000</td><td class="num">Rp 0</td><td class="num">Rp 4.901.400</td><td class="num">Rp 0</td></tr>
-<tr><td>III</td><td>Pekerjaan struktur</td><td class="num">Rp 18.302.625</td><td class="num">Rp 0</td><td class="num">Rp 18.302.625</td><td class="num">Rp 0</td><td class="num">Rp 18.302.625</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 18.302.625</td><td class="num">Rp 0</td></tr>
-<tr><td>IV</td><td>Pekerjaan arsitektur</td><td class="num">Rp 280.723.398</td><td class="num">Rp 0</td><td class="num">Rp 280.723.398</td><td class="num">Rp 0</td><td class="num">Rp 280.723.398</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 280.723.398</td><td class="num">Rp 0</td></tr>
-<tr><td>V</td><td>Pekerjaan MEP</td><td class="num">Rp 78.579.400</td><td class="num">Rp 0</td><td class="num">Rp 78.579.400</td><td class="num">Rp 0</td><td class="num">Rp 78.579.400</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 78.579.400</td><td class="num">Rp 0</td></tr>
-<tr><td>VI</td><td>Pekerjaan landscape</td><td class="num">Rp 26.914.600</td><td class="num">Rp 0</td><td class="num">Rp 26.914.600</td><td class="num">Rp 0</td><td class="num">Rp 26.914.600</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 26.914.600</td><td class="num">Rp 0</td></tr>
-<tr><td>VII</td><td>Interior lantai 1</td><td class="num">Rp 84.280.000</td><td class="num">Rp 0</td><td class="num">Rp 84.280.000</td><td class="num">Rp 0</td><td class="num">Rp 84.280.000</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 84.280.000</td><td class="num">Rp 0</td></tr>
-<tr><td>VIII</td><td>Interior lantai 2</td><td class="num">Rp 36.990.000</td><td class="num">Rp 0</td><td class="num">Rp 36.990.000</td><td class="num">Rp 0</td><td class="num">Rp 36.990.000</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 36.990.000</td><td class="num">Rp 0</td></tr>
-<tr><td>IX</td><td>Lain-lain</td><td class="num">Rp 5.000.000</td><td class="num">Rp 0</td><td class="num">Rp 5.000.000</td><td class="num">Rp 0</td><td class="num">Rp 5.000.000</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">Rp 5.000.000</td><td class="num">Rp 0</td></tr>
-</tbody><tfoot><tr><td></td><td>Total</td><td class="num">Rp 575.963.423</td><td class="num">Rp 0</td><td class="num">Rp 575.963.423</td><td class="num">Rp 0</td><td class="num">Rp 575.963.423</td><td class="num">Rp 31.500.000</td><td class="num">Rp 11.800.000</td><td class="num">Rp 575.963.423</td><td class="num">Rp 0</td></tr></tfoot></table></div></section>
-      <div class="grid grid-2">
-        <section class="panel"><h2>Termin klien (dari nilai bulat Rp 575.960.000)</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Termin</th><th scope="col">Syarat</th><th scope="col" class="num">Nilai</th><th scope="col">Jatuh tempo</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>T1 Uang muka 30%</td><td>Tanda tangan kontrak</td><td class="num">Rp 172.788.000</td><td>07 Des 2026</td><td><span class="badge badge--warn">Ditagih</span></td></tr>
-<tr><td>T2 Progres 20%</td><td>Opname ≥35% (W6)</td><td class="num">Rp 115.192.000</td><td>Jan 2027</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-<tr><td>T3 Progres 20%</td><td>Opname ≥70% (W8)</td><td class="num">Rp 115.192.000</td><td>Jan 2027</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-<tr><td>T4 Pelunasan 25%</td><td>BAST I</td><td class="num">Rp 143.990.000</td><td>Mar 2027</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-<tr><td>T5 Retensi 5%</td><td>FHO (pemeliharaan 90 hari)</td><td class="num">Rp 28.798.000</td><td>Jun 2027</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-</tbody><tfoot><tr><td>Total (30+20+20+25+5 = 100%)</td><td></td><td class="num">Rp 575.960.000</td><td></td><td></td></tr></tfoot></table></div></section>
-        <section class="panel"><h2>Kalender pajak</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tanggal</th><th scope="col">Kewajiban</th><th scope="col" class="num">Perkiraan</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>10 Des 2026</td><td>Setor PPh 21 November</td><td class="num">—</td><td><span class="badge badge--neutral">Terjadwal</span></td></tr>
-<tr><td>15 Des 2026</td><td>Setor PPh 4(2) jasa konstruksi (atas termin DP)</td><td class="num">Rp 3.023.790</td><td><span class="badge badge--neutral">Terjadwal</span></td></tr>
-<tr><td>20 Des 2026</td><td>Lapor SPT Masa PPh 21</td><td class="num">—</td><td><span class="badge badge--neutral">Terjadwal</span></td></tr>
-<tr><td>31 Des 2026</td><td>Setor &amp; lapor PPN November</td><td class="num">—</td><td><span class="badge badge--neutral">Terjadwal</span></td></tr>
-</tbody></table></div></section>
-      </div>
-      <section class="panel"><h2>Proyeksi kas 7 bulan — DA-LEIS-2608 (contoh)</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Bulan</th><th scope="col" class="num">Kas masuk (termin)</th><th scope="col" class="num">Kas keluar (biaya)</th><th scope="col" class="num">Saldo akhir</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Des 2026</td><td class="num">Rp 172.788.000</td><td class="num">Rp 60.000.000</td><td class="num">Rp 112.788.000</td><td><span class="badge badge--ok">Aman</span></td></tr>
-<tr><td>Jan 2027</td><td class="num">Rp 230.384.000</td><td class="num">Rp 150.000.000</td><td class="num">Rp 193.172.000</td><td><span class="badge badge--ok">Aman</span></td></tr>
-<tr><td>Feb 2027</td><td class="num">Rp 0</td><td class="num">Rp 180.000.000</td><td class="num">Rp 13.172.000</td><td><span class="badge badge--warn">Tipis</span></td></tr>
-<tr><td>Mar 2027</td><td class="num">Rp 143.990.000</td><td class="num">Rp 150.000.000</td><td class="num">Rp 7.162.000</td><td><span class="badge badge--warn">Tipis</span></td></tr>
-<tr><td>Apr 2027</td><td class="num">Rp 0</td><td class="num">Rp 35.960.000</td><td class="num">−Rp 28.798.000</td><td><span class="badge badge--bad">Defisit</span></td></tr>
-<tr><td>Mei 2027</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td class="num">−Rp 28.798.000</td><td><span class="badge badge--bad">Defisit</span></td></tr>
-<tr><td>Jun 2027</td><td class="num">Rp 28.798.000</td><td class="num">Rp 0</td><td class="num">Rp 0</td><td><span class="badge badge--neutral">Nol</span></td></tr>
-</tbody></table></div></section>
-      <p class="muted small">Hutang usaha per PO ada di <a href="../pengadaan/">Pengadaan</a>. RAB rinci per item ada di <a href="../perencanaan/">Perencanaan</a>.</p>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <section data-ops="fin-cost" aria-live="polite"></section>
+      <div data-forms="INV BYR CC"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

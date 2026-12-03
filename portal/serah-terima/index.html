@@ -7,8 +7,13 @@
   <title>D9 Serah terima &amp; pemeliharaan — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Serah terima &amp; pemeliharaan.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/ops-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D9" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,27 +52,11 @@
       <header>
         <p class="muted small">D9 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Serah terima &amp; pemeliharaan</h1>
-        <p>Punch list, BAST I, tiket cacat, hitung mundur, FHO, dan retensi proyek DA-LEIS-2608.</p>
+        <p>Punch list, garansi/komplain, hitung mundur masa pemeliharaan, dan retensi.</p>
       </header>
-      <div class="grid grid-3">
-        <section class="panel kpi"><span class="label">Menuju BAST I (target 06 Mar 2027)</span><span class="countdown">93</span><span>hari lagi</span>
-          <div class="bars"><div class="bar"><span>Jadwal berjalan</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:4%;display:block"></span></span><span class="num">4%</span></div></div></section>
-        <section class="panel kpi"><span class="label">Masa pemeliharaan</span><span class="value">Belum mulai</span><span class="badge badge--neutral">Mulai setelah BAST I</span><span class="muted small">FHO ±04 Jun 2027 (90 hari, contoh)</span></section>
-        <section class="panel kpi"><span class="label">Retensi 5%</span><span class="value">Rp 28.798.000</span><span class="badge badge--neutral">Dicairkan saat FHO</span><span class="muted small">dari nilai Rp 575.960.000</span></section>
-      </div>
-      <section class="panel"><h2>Punch list — DA-LEIS-2608</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No.</th><th scope="col">Lokasi</th><th scope="col">Item</th><th scope="col">PIC</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>—</td><td>—</td><td>Belum ada temuan: pekerjaan baru masuk minggu ke-1. Punch list diisi mendekati BAST I.</td><td>—</td><td><span class="badge badge--neutral">Belum dimulai</span></td></tr>
-</tbody></table></div></section>
-      <section class="panel"><h2>Tiket cacat masa pemeliharaan</h2><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Tiket</th><th scope="col">Dilaporkan</th><th scope="col">Keluhan</th><th scope="col">Prioritas</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>—</td><td>—</td><td>Belum ada. Tiket cacat dibuka setelah BAST I (masa pemeliharaan 90 hari, contoh).</td><td>—</td><td><span class="badge badge--neutral">Belum aktif</span></td></tr>
-</tbody></table></div></section>
-      <section class="panel"><h2>Checklist BAST I &amp; FHO</h2><ul class="list">
-        <li><span>Semua pekerjaan BoQ selesai (<a href="../konstruksi/">Konstruksi</a>)</span><span class="badge badge--neutral">Belum</span></li>
-        <li><span>Punch list selesai</span><span class="badge badge--neutral">Belum</span></li>
-        <li><span>Gambar terbangun (as-built) diserahkan</span><span class="badge badge--neutral">Belum</span></li>
-        <li><span>Manual &amp; garansi peralatan</span><span class="badge badge--neutral">Belum</span></li>
-        <li><span>Berita acara BAST I dan FHO</span><span class="badge badge--neutral">Menunggu</span></li></ul></section>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <section data-ops="ser-status" aria-live="polite"></section>
+      <div data-forms="PL GRS"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

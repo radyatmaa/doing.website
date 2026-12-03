@@ -21,11 +21,6 @@
 (function () {
   "use strict";
 
-  function project() {
-    var d = window.DA_DATA && window.DA_DATA.project;
-    return d || { code: "DA-LEIS-2608", name: "Renovasi LEIS", location: "Sukabumi, Jawa Barat",
-                  scope: "Struktur, Arsitektur, MEP, Interior", area: 398.15 };
-  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   var BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   function tgl(iso) {
@@ -33,9 +28,15 @@
     var p = String(iso).split("-");
     return p.length === 3 ? (+p[2]) + " " + BULAN[+p[1] - 1] + " " + p[0] : iso;
   }
-  function logoSrc() {
-    var base = document.body.getAttribute("data-base") || "./";
-    return base + "assets/logo.svg";
+  function logoSrc() {   // logo bisa diganti di D11 → Identitas & logo (DABrand); bawaan assets/logo.svg
+    if (window.DABrand) return window.DABrand.logo();
+    return (document.body.getAttribute("data-base") || "./") + "assets/logo.svg";
+  }
+  function project() {
+    var p = window.DAStore && window.DAStore.project && window.DAStore.project();
+    if (p) return { code: p.code, name: p.name, location: p.location, scope: p.work || p.scope, client: p.client };
+    var d = window.DA_DATA && window.DA_DATA.project;
+    return d || { code: "DA-LEIS-2608", name: "Renovasi LEIS", location: "Sukabumi, Jawa Barat", scope: "Struktur, Arsitektur, MEP, Interior" };
   }
 
   function decorate(root) {
@@ -45,13 +46,16 @@
       var no = el.getAttribute("data-report-no") || "—";
       var date = el.getAttribute("data-report-date") || "";
       var extra = el.getAttribute("data-report-meta") || "";   // "LABEL|nilai;LABEL|nilai"
-      var rows = [["PROYEK", p.name], ["KODE PROYEK", p.code], ["PEKERJAAN", p.scope], ["LOKASI", p.location]];
+      var status = el.getAttribute("data-report-status") || "";
+      // data-report-noproject: dokumen lintas proyek (vendor, lead, penawaran) → tanpa blok PROYEK
+      var rows = el.hasAttribute("data-report-noproject") ? [] : [["PROYEK", p.name], ["KODE PROYEK", p.code], ["PEKERJAAN", p.scope], ["LOKASI", p.location]];
+      if (p.client && rows.length) rows.splice(1, 0, ["PEMBERI TUGAS", p.client]);
       extra.split(";").forEach(function (kv) { if (kv) { var a = kv.split("|"); rows.push([a[0], a[1] || ""]); } });
       var head = document.createElement("header");
       head.className = "report__head";
       head.innerHTML =
-        '<div class="report__brand"><img src="' + logoSrc() + '" alt="doing/architecture" width="216" height="29"></div>' +
-        '<div class="report__docno"><span>No. dokumen</span><strong>' + esc(no) + '</strong>' + (date ? '<span>' + esc(tgl(date)) + '</span>' : "") + '</div>' +
+        '<div class="report__brand"><img src="' + esc(logoSrc()) + '" alt="' + esc(window.DABrand ? window.DABrand.name() : "doing/architecture") + '"></div>' +
+        '<div class="report__docno"><span>No. dokumen</span><strong>' + esc(no) + '</strong>' + (date ? '<span>' + esc(tgl(date)) + '</span>' : "") + (status ? '<span class="report__status">Status: ' + esc(status) + "</span>" : "") + '</div>' +
         '<h2 class="report__title">' + esc(title) + '</h2>' +
         '<table class="report__meta">' + rows.map(function (r) {
           return "<tr><th>" + esc(r[0]) + "</th><td>:</td><td>" + esc(r[1]) + "</td></tr>";
@@ -64,14 +68,17 @@
         var s = document.createElement("section");
         s.className = "report__sign";
         s.innerHTML = parts.map(function (x) {
-          var a = x.split("|");
-          return '<div><span>' + esc(a[0]) + '</span><span class="report__sign-line"></span><strong>' + esc(a[1] || "") + "</strong></div>";
+          var a = x.split("|");   // "Label|Jabatan|Nama|cap persetujuan"
+          return '<div><span>' + esc(a[0]) + '</span><span class="report__sign-line">' + (a[3] ? '<em class="report__stamp">' + esc(a[3]) + "</em>" : "") + "</span>" +
+            (a[2] ? '<span class="report__sign-name">' + esc(a[2]) + "</span>" : "") + "<strong>" + esc(a[1] || "") + "</strong></div>";
         }).join("");
         el.appendChild(s);
       }
       var foot = document.createElement("footer");
       foot.className = "report__foot";
-      foot.innerHTML = "<span>doing/architecture · " + esc(p.code) + " · " + esc(no) + "</span><span>Dicetak dari portal internal</span>";
+      var nowD = new Date(), stamp = nowD.getDate() + " " + BULAN[nowD.getMonth()] + " " + nowD.getFullYear();
+      var noProj = el.hasAttribute("data-report-noproject");
+      foot.innerHTML = "<span>" + esc(window.DABrand ? window.DABrand.name() : "doing/architecture") + (noProj ? "" : " · " + esc(p.code)) + " · " + esc(no) + "</span><span>Dicetak " + esc(stamp) + " dari portal internal</span>";
       el.appendChild(foot);
       el.setAttribute("data-decorated", "1");
     });
@@ -93,6 +100,10 @@
     }
     var oldTitle = document.title;
     document.title = (el.getAttribute("data-report-no") || "laporan") + " — " + project().code;   // nama file PDF bawaan
+    // orientasi kertas mengikuti laporan: tegak (bawaan) atau mendatar (.report--landscape)
+    var pg = document.getElementById("da-page-style");
+    if (!pg) { pg = document.createElement("style"); pg.id = "da-page-style"; document.head.appendChild(pg); }
+    pg.textContent = el.classList.contains("report--landscape") ? "@page{size:A4 landscape;margin:10mm}" : "@page{size:A4 portrait;margin:12mm 12mm 14mm}";
     var done = function () {
       document.body.classList.remove("printing-report");
       el.classList.remove("is-printing");
@@ -102,8 +113,11 @@
       window.removeEventListener("afterprint", done);
     };
     window.addEventListener("afterprint", done);
-    window.print();
-    setTimeout(done, 1000);
+    var imgs = Array.prototype.slice.call(el.querySelectorAll("img")).filter(function (i) { return !i.complete; });
+    Promise.all(imgs.map(function (i) { return new Promise(function (r) { i.onload = i.onerror = r; setTimeout(r, 4000); }); })).then(function () {
+      window.print();
+      setTimeout(done, 1000);
+    });
   }
 
   document.addEventListener("click", function (e) {

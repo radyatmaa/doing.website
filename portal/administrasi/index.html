@@ -7,8 +7,13 @@
   <title>D8 Administrasi &amp; legal — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Administrasi &amp; legal.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css">
-  <script src="../assets/portal.js" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612032337">
+  <script src="../assets/store.js?v=202612032337" defer></script>
+  <script src="../assets/portal.js?v=202612032337" defer></script>
+  <script src="../assets/report.js?v=202612032337" defer></script>
+  <script src="../assets/forms.js?v=202612032337" defer></script>
+  <script src="../assets/ops-decks.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D8" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -19,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -46,25 +52,11 @@
       <header>
         <p class="muted small">D8 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Administrasi &amp; legal</h1>
-        <p>Kontrak, perubahan pekerjaan, jaminan bank, perizinan, dan surat-menyurat proyek DA-LEIS-2608.</p>
+        <p>Surat keluar/masuk bernomor otomatis serta dokumen legal dan perizinan dengan penanda masa berlaku.</p>
       </header>
-<section class="panel"><div class="tabs"><div role="tablist" aria-label="Bagian"><button role="tab" id="d8-t0" aria-controls="d8-p0" aria-selected="true" tabindex="0">Kontrak &amp; parameter</button><button role="tab" id="d8-t1" aria-controls="d8-p1" aria-selected="false" tabindex="-1">Register CCO → adendum</button><button role="tab" id="d8-t2" aria-controls="d8-p2" aria-selected="false" tabindex="-1">Jaminan</button><button role="tab" id="d8-t3" aria-controls="d8-p3" aria-selected="false" tabindex="-1">Perizinan</button><button role="tab" id="d8-t4" aria-controls="d8-p4" aria-selected="false" tabindex="-1">Surat</button></div><div role="tabpanel" id="d8-p0" aria-labelledby="d8-t0"><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col" class="num">Nilai kontrak</th><th scope="col">Uang muka</th><th scope="col">Retensi</th><th scope="col">Termin</th><th scope="col">Masa pemeliharaan</th></tr></thead><tbody>
-<tr><td>DA-LEIS-2608 · Renovasi LEIS</td><td class="num">Rp 575.960.000</td><td>30%</td><td>5%</td><td>5 termin (DP, 2 progres, pelunasan, retensi)</td><td>90 hari (contoh)</td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d8-p1" aria-labelledby="d8-t1" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No. CCO</th><th scope="col">Proyek</th><th scope="col">Uraian</th><th scope="col" class="num">Nilai</th><th scope="col">Status</th><th scope="col">Adendum</th></tr></thead><tbody>
-<tr><td>CCO-01 (contoh)</td><td>DA-LEIS-2608</td><td>Tambahan titik stop kontak ruang kerja</td><td class="num">Rp 4.500.000</td><td><span class="badge badge--neutral">Draf</span></td><td>—</td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d8-p2" aria-labelledby="d8-t2" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Jenis</th><th scope="col">Proyek</th><th scope="col">Penerbit</th><th scope="col" class="num">Nilai</th><th scope="col">Berlaku s.d.</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>Jaminan uang muka</td><td>DA-LEIS-2608</td><td>Bank (contoh)</td><td class="num">Rp 172.788.000</td><td>06 Mar 2027</td><td><span class="badge badge--neutral">Belum terbit</span></td></tr>
-<tr><td>Jaminan pelaksanaan 5%</td><td>DA-LEIS-2608</td><td>Bank (contoh)</td><td class="num">Rp 28.798.000</td><td>06 Mar 2027</td><td><span class="badge badge--neutral">Belum terbit</span></td></tr>
-<tr><td>Jaminan pemeliharaan</td><td>DA-LEIS-2608</td><td>—</td><td class="num">—</td><td>—</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d8-p3" aria-labelledby="d8-t3" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">Proyek</th><th scope="col">Izin</th><th scope="col">Nomor</th><th scope="col">Tahap</th><th scope="col">Status</th></tr></thead><tbody>
-<tr><td>DA-LEIS-2608</td><td>Izin renovasi / PBG</td><td>—</td><td>Dicek dengan Klien LEIS</td><td><span class="badge badge--warn">Proses</span></td></tr>
-<tr><td>DA-LEIS-2608</td><td>SLF</td><td>—</td><td>Setelah BAST I</td><td><span class="badge badge--neutral">Belum</span></td></tr>
-</tbody></table></div></div><div role="tabpanel" id="d8-p4" aria-labelledby="d8-t4" hidden><div class="table-wrap"><table class="table "><thead><tr><th scope="col">No. surat</th><th scope="col">Tanggal</th><th scope="col">Perihal</th><th scope="col">Kepada</th><th scope="col">Arah</th></tr></thead><tbody>
-<tr><td>002/DA/XII/2026</td><td>02 Des 2026</td><td>Pemberitahuan mulai pekerjaan</td><td>Klien LEIS</td><td>Keluar</td></tr>
-<tr><td>001/DA/XI/2026</td><td>29 Nov 2026</td><td>Penyerahan BoQ &amp; jadwal 14 minggu</td><td>Klien LEIS</td><td>Keluar</td></tr>
-<tr><td>—</td><td>28 Nov 2026</td><td>Persetujuan BoQ</td><td>Klien LEIS</td><td>Masuk</td></tr>
-</tbody></table></div></div></div></section>
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <section data-ops="adm-exp" aria-live="polite"></section>
+      <div data-forms="SRT LGL"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>

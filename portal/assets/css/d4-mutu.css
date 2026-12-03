@@ -1,0 +1,6 @@
+/* D4 mutu & logistik (MR, LPI, NCR, CCO, BA) */
+.mt-pltable { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.mt-pltable th, .mt-pltable td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.fx-table td select[data-type="select"] { min-width: 120px; }
+.fx-table td input[type="text"] { min-width: 110px; }
+.report__stamp { font-style: normal; font-size: 11px; position: absolute; left: 0; right: 0; bottom: 4px; }

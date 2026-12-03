@@ -7,11 +7,13 @@
   <title>D4 Inspeksi — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Inspeksi.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css">
-  <script src="../../assets/portal.js" defer></script>
-  <script src="../../data/leis.js" defer></script>
-  <script src="../../assets/report.js" defer></script>
-  <script src="../../assets/laporan.js" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612032337">
+  <link rel="stylesheet" href="../../assets/css/d4-mutu.css?v=202612032337">
+  <script src="../../assets/store.js?v=202612032337" defer></script>
+  <script src="../../assets/portal.js?v=202612032337" defer></script>
+  <script src="../../assets/report.js?v=202612032337" defer></script>
+  <script src="../../assets/forms.js?v=202612032337" defer></script>
+  <script src="../../assets/d4-mutu.js?v=202612032337" defer></script>
 </head>
 <body data-deck="D4" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -22,6 +24,7 @@
       <select id="project-select">
         <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
       </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
     <span class="topbar__spacer"></span>
     <span class="topbar__user" data-user-name>—</span>
@@ -48,22 +51,12 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">D4 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
-        <h1>Pengawasan / inspeksi (LPI)</h1>
-        <p>Butir periksa mengikuti RPB-LEIS. Titik hold yang ditahan memblokir item terkait di LH.</p>
+        <h1>Inspeksi</h1>
+        <p>Laporan pemeriksaan sesuai RPB; butir tidak sesuai dapat langsung dijadikan NCR.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Pengawasan / inspeksi (LPI)"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/">Material</a></li><li><a href="../../konstruksi/inspeksi/" aria-current="page">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
-      <div class="report-actions no-print">
-        <button class="btn btn--primary" type="button" data-print-report="lpi-leis-001">Unduh PDF</button>
-        <span class="badge badge--warn">Diperiksa</span> <span class="badge badge--neutral">Contoh</span>
-        <span class="muted small">LPI-LEIS-001</span>
-      </div>
-      <ol class="stepper no-print" aria-label="Alur persetujuan"><li class="done">Draf<br><small>Site Manager</small></li><li class="done">Diajukan<br><small>Site Manager</small></li><li aria-current="step">Diperiksa<br><small>Head Konstruksi</small></li><li>Disetujui<br><small>Head Konstruksi</small></li></ol>
-      <article class="report" id="lpi-leis-001" data-report-title="LAPORAN PENGAWASAN / INSPEKSI" data-report-no="LPI-LEIS-001" data-report-date="2026-12-02"
-        data-report-meta="TAHAP|Struktur praktis;REF RPB|RPB-LEIS · 3.03.*;REF GAMBAR|S2-01, S3-01;JENIS|Hold point (sebelum cor)" data-report-sign="Dibuat oleh|Site Manager;Diperiksa oleh|Head Konstruksi;Diketahui oleh|CEO">
-        <div data-lap="lpi"></div>
-      </article>
-
-      <p class="portal-footer">Prototipe tampilan. Data proyek dari BoQ LEIS (261130); data lain dummy. Tidak ada data yang dikirim ke server.</p>
+      <nav class="subnav" aria-label="Sub-halaman Inspeksi"><ul><li><a href="../../konstruksi/">Ringkasan</a></li><li><a href="../../konstruksi/lapangan/">Input lapangan</a></li><li><a href="../../konstruksi/harian/">Harian</a></li><li><a href="../../konstruksi/absensi/">Absensi</a></li><li><a href="../../konstruksi/mingguan/">Mingguan</a></li><li><a href="../../konstruksi/bulanan/">Bulanan</a></li><li><a href="../../konstruksi/opname/">Opname</a></li><li><a href="../../konstruksi/material/">Material</a></li><li><a href="../../konstruksi/inspeksi/" aria-current="page">Inspeksi</a></li><li><a href="../../konstruksi/ncr/">NCR</a></li><li><a href="../../konstruksi/perubahan/">Perubahan</a></li><li><a href="../../konstruksi/berita-acara/">Berita acara</a></li></ul></nav>
+<div data-forms="LPI"></div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
     </main>
   </div>
 </body>
