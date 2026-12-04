@@ -7,11 +7,12 @@ ErrorDocument 404 /404.html
 # Jangan tampilkan isi folder
 Options -Indexes
 
-# Sembunyikan file dokumentasi & git dari publik
-<FilesMatch "\.(md|py|sh|csv|gitignore)$">
+# Sembunyikan file dokumentasi, git, cadangan, dan data internal dari publik
+<FilesMatch "\.(md|py|sh|csv|gitignore|bak|tmp)$">
   Require all denied
 </FilesMatch>
 RedirectMatch 404 /\.git
+RedirectMatch 404 ^/portal/api/data/
 
 # Paksa HTTPS + www (alamat resmi: https://www.doing-architecture.com)
 RewriteEngine On
@@ -20,6 +21,23 @@ RewriteCond %{HTTP_HOST} !^www\. [NC]
 RewriteCond %{HTTP_HOST} ^(?:www\.)?(doing-architecture\.com)$ [NC]
 RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
 
+# Header keamanan HTTP
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+  Header always set X-Frame-Options "DENY"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+  # halaman HTML selalu dicek ulang → setelah unggah versi baru, browser langsung memuat file ?v= terbaru
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # data portofolio & jurnal dinamis selalu dicek ulang agar perubahan dari portal langsung tayang
+  <FilesMatch "^(portfolio|jurnal)\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
 # Cache aset statis
 <IfModule mod_expires.c>
   ExpiresActive On
@@ -27,13 +45,8 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
   ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
-  # halaman HTML selalu dicek ulang → setelah unggah versi baru, browser langsung memuat file ?v= terbaru
+  ExpiresByType image/webp "access plus 30 days"
   ExpiresByType text/html "access plus 0 seconds"
-</IfModule>
-<IfModule mod_headers.c>
-  <FilesMatch "\.html$">
-    Header set Cache-Control "no-cache"
-  </FilesMatch>
 </IfModule>
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml text/plain application/xml

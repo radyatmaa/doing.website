@@ -33,7 +33,8 @@
     try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
   }
-  function valid(e) { return e && typeof e === "object" && typeof e.id === "string" && e.t && typeof e.t === "object" && e.t.id && typeof e.t.id === "object"; }
+  function valid(e) { return e && typeof e === "object" && typeof e.id === "string" && (e.status === "dihapus" || (e.t && typeof e.t === "object" && e.t.id && typeof e.t.id === "object")); }
+  function orderNum(e) { var n = parseInt(e.order, 10); return isNaN(n) || n <= 0 ? 9999 : n; }
   function entries(includeDrafts) {
     var map = {}, order = [];
     (Array.isArray(window.DA_PORTFOLIO) ? window.DA_PORTFOLIO : []).concat(readLocal()).forEach(function (e) {
@@ -42,8 +43,14 @@
       map[e.id] = e;                       // yang belakangan (localStorage) menang
     });
     return order.map(function (id) { return map[id]; })
-      .filter(function (e) { return includeDrafts || e.status === "tayang"; })
-      .sort(function (a, b) { return String(b.publishedAt || b.updated || "").localeCompare(String(a.publishedAt || a.updated || "")); });
+      .filter(function (e) { return e.status !== "dihapus" && (includeDrafts || e.status === "tayang"); })
+      .sort(function (a, b) {
+        var fa = a.featured ? 0 : 1, fb = b.featured ? 0 : 1;
+        if (fa !== fb) return fa - fb;
+        var oa = orderNum(a), ob = orderNum(b);
+        if (oa !== ob) return oa - ob;
+        return String(b.publishedAt || b.updated || "").localeCompare(String(a.publishedAt || a.updated || ""));
+      });
   }
   function find(key, includeDrafts) {
     return entries(includeDrafts).filter(function (e) { return e.slug === key || e.id === key; })[0] || null;
@@ -85,12 +92,14 @@
   }
 
   /* ---------- kartu ---------- */
-  function card(e, root, hrefBase) {
+  function card(e, root, hrefBase, headingTag) {
     var v = view(e);
     var a = h("article", "card");
+    if (e.type) a.setAttribute("data-tipe", e.type);
+    if (e.scope) a.setAttribute("data-lingkup", e.scope);
     if (v.fb) a.setAttribute("lang", "id");
     a.appendChild(img(root, e, v.c, 800, 600, true));
-    var t = h("h3");
+    var t = h(headingTag || "h3");
     var l = h("a", "card__link", str(v.c.title));
     l.href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
     t.appendChild(l); a.appendChild(t);
@@ -99,9 +108,9 @@
     if (sc) a.appendChild(h("span", e.scope === "db" ? "tag tag--db" : "tag", sc));
     return a;
   }
-  function fillCards(box, list, root, hrefBase) {
+  function fillCards(box, list, root, hrefBase, headingTag) {
     while (box.firstChild) box.removeChild(box.firstChild);
-    list.forEach(function (e) { box.appendChild(card(e, root, hrefBase)); });
+    list.forEach(function (e) { box.appendChild(card(e, root, hrefBase, headingTag)); });
   }
 
   /* ---------- isi artikel ---------- */
@@ -244,6 +253,23 @@
       var key = q.get("id");
       if (key) initArticle(main, key, q.get("preview") === "1"); else initList(main);
     }
+    // Beranda: tampilkan proyek pilihan (yang ditandai "featured" dulu, lalu terbaru)
+    document.querySelectorAll("[data-pf-home]").forEach(function (box) {
+      var root = box.getAttribute("data-root") || "";
+      var limit = parseInt(box.getAttribute("data-limit"), 10) || 6;
+      var list = entries(false).slice(0, limit);
+      if (!list.length) return;
+      fillCards(box, list, root, box.getAttribute("data-pf-href") || "", "h3");
+    });
+    // Halaman /proyek/ & /en/projects/: sinkron seluruh daftar + filter Tipe & Lingkup
+    document.querySelectorAll("[data-pf-grid]").forEach(function (box) {
+      var root = box.getAttribute("data-root") || "";
+      var list = entries(false);
+      if (!list.length) return;
+      fillCards(box, list, root, box.getAttribute("data-pf-href") || "", "h2");
+      try { document.dispatchEvent(new CustomEvent("da:portfolio-rendered")); } catch (e) {}
+    });
+    // Bagian cerita terbaru (bila masih dipakai di halaman lain)
     document.querySelectorAll("[data-pf-latest]").forEach(function (sec) {
       var root = sec.getAttribute("data-root") || "";
       var list = entries(false).slice(0, parseInt(sec.getAttribute("data-limit"), 10) || 3);

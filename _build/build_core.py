@@ -90,8 +90,8 @@ def d11():
         <p class="muted" id="creator-rule">—</p>
         <form id="user-form" class="form" novalidate>
           <div class="field"><label for="u-name">Nama lengkap</label><input id="u-name" name="fullname" required></div>
-          <div class="field"><label for="u-user">Nama pengguna</label><input id="u-user" name="username" autocomplete="off" required><span class="hint">huruf kecil, angka, titik. Contoh: staf.desain2</span></div>
-          <div class="field"><label for="u-pass">Kata sandi awal</label><input id="u-pass" name="password" type="text" autocomplete="off" required><span class="hint">Min. 6 karakter. Prototipe: tersimpan polos di browser.</span></div>
+          <div class="field"><label for="u-user">Nama pengguna</label><input id="u-user" name="username" autocomplete="off" required><span class="hint">4–32 karakter: huruf, angka, titik, minus, garis bawah.</span></div>
+          <div class="field"><label for="u-pass">Kata sandi awal</label><div class="pw-wrap"><input id="u-pass" name="password" type="password" autocomplete="new-password" required><button class="pw-toggle" type="button" data-pw-toggle="u-pass" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="hint">Min. 8 karakter. Disimpan sebagai hash PBKDF2-SHA256 (bukan teks polos).</span></div>
           <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
           <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
           <fieldset class="field"><legend>Akses proyek</legend>{projects}</fieldset>
@@ -110,7 +110,7 @@ def d11():
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
         <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
-        <p class="muted small" style="margin-top:8px" data-ceo-only>Data akun hanya tersimpan di browser ini. <button class="btn btn--sm" id="reset-demo" type="button">Reset ke akun bawaan</button></p>
+        <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash PBKDF2-SHA256. Gunakan Profil di bilah atas untuk mengganti kata sandi Anda sendiri.</p>
       </section>
 
       <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2>{kasta}</section>

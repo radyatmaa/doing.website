@@ -333,8 +333,15 @@
       '<h3 class="ui-modal__h3">Tanda tangan</h3><div class="esign__img esign__img--lg">' + (DASign.has(u) ? '<img src="' + esc(DASign.img(u)) + '" alt="Tanda tangan saat ini">' : '<span class="muted">Belum ada</span>') + "</div>" +
       (DASign.isPlaceholder(u) ? '<p class="muted small">Ini tanda tangan contoh bawaan. Ganti dengan tanda tangan Anda sebelum menandatangani dokumen sungguhan.</p>' : "");
     modal({ title: "Profil & tanda tangan", body: body, dismiss: false,
-      buttons: [{ label: "Tutup", value: false }, { label: DASign.has(u) && !DASign.isPlaceholder(u) ? "Ganti tanda tangan" : "Buat tanda tangan", value: true, primary: true }] })
-      .then(function (v) { if (!v) return; return DASign.pad({}).then(function (img) { if (img) { DASign.set(u, img); toast("Tanda tangan tersimpan.", "ok"); profile(); } }); });
+      buttons: [
+        { label: "Tutup", value: false },
+        { label: "Ganti kata sandi", value: "pw" },
+        { label: DASign.has(u) && !DASign.isPlaceholder(u) ? "Ganti tanda tangan" : "Buat tanda tangan", value: "sig", primary: true }
+      ] })
+      .then(function (v) {
+        if (v === "pw" && window.DAPortal && DAPortal.openChangePassword) { DAPortal.openChangePassword(); return; }
+        if (v === "sig") return DASign.pad({}).then(function (img) { if (img) { DASign.set(u, img); toast("Tanda tangan tersimpan.", "ok"); profile(); } });
+      });
   }
 
   /* ---------------- notifikasi (lonceng) ---------------- */

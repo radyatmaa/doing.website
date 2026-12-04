@@ -41,6 +41,7 @@
         apply();
       });
     });
+    document.addEventListener("da:portfolio-rendered", apply);
     apply();
   }
 

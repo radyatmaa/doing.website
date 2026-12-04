@@ -7,18 +7,18 @@
   <title>D10 Jurnal &amp; situs — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Jurnal &amp; situs.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612041416">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612041416">
-  <link rel="stylesheet" href="../assets/css/d10.css?v=202612041416">
-  <script src="../assets/store.js?v=202612041416" defer></script>
-  <script src="../assets/ui.js?v=202612041416" defer></script>
-  <script src="../assets/portal.js?v=202612041416" defer></script>
-  <script src="../assets/report.js?v=202612041416" defer></script>
-  <script src="../assets/forms.js?v=202612041416" defer></script>
-  <script src="../assets/topbar.js?v=202612041416" defer></script>
-  <script src="../../assets/data/portfolio.js?v=202612041416" defer></script>
-  <script src="../../assets/data/jurnal.js?v=202612041416" defer></script>
-  <script src="../assets/portofolio.js?v=202612041416" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612040846">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612040846">
+  <link rel="stylesheet" href="../assets/css/d10.css?v=202612040846">
+  <script src="../assets/store.js?v=202612040846" defer></script>
+  <script src="../assets/ui.js?v=202612040846" defer></script>
+  <script src="../assets/portal.js?v=202612040846" defer></script>
+  <script src="../assets/report.js?v=202612040846" defer></script>
+  <script src="../assets/forms.js?v=202612040846" defer></script>
+  <script src="../assets/topbar.js?v=202612040846" defer></script>
+  <script src="../../assets/data/portfolio.js?v=202612040846" defer></script>
+  <script src="../../assets/data/jurnal.js?v=202612040846" defer></script>
+  <script src="../assets/portofolio.js?v=202612040846" defer></script>
 </head>
 <body data-deck="D10" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -84,10 +84,15 @@
         <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
       </section>
       <section class="panel" aria-labelledby="h-sync">
-        <h2 id="h-sync">Sinkron ke hosting</h2>
-        <p class="pf-help">Konten tayang disimpan di browser ini. Unduh berkas data lalu unggah ke <code>assets/data/</code> di hosting (menimpa file lama) agar semua pengunjung melihatnya. <code>jurnal.js</code> sudah memuat pengaturan judul/pengantar di atas.</p>
+        <h2 id="h-sync">Sinkron ke situs publik</h2>
+        <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), klik tombol sinkron untuk langsung memperbarui situs publik. Anda juga bisa mengunduh berkas data sebagai cadangan.</p>
         <p class="muted small" id="st-exp-info"></p>
-        <div class="btn-row"><button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button><button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button></div>
+        <div class="btn-row">
+          <button class="btn btn--primary" id="st-sync-pf" type="button">Sinkron portofolio ke situs</button>
+          <button class="btn btn--primary" id="st-sync-jurnal" type="button">Sinkron jurnal ke situs</button>
+          <button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button>
+          <button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button>
+        </div>
       </section>
       </div>
       <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
