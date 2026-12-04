@@ -220,6 +220,11 @@ fieldset.field { border: 1px solid var(--line); border-radius: var(--radius); pa
 .pw-toggle[aria-pressed="true"] { color: var(--ink); }
 
 .sec-tip { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; background: #fbf1e1; border: 1px solid #e4c78e; color: #5c3d0c; padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: var(--s2); }
+.captcha-row { display: flex; align-items: center; gap: var(--s1); margin-bottom: 6px; }
+.captcha-img { flex: 0 0 auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 180px; min-height: 48px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.captcha-img svg { display: block; }
+.captcha-refresh { min-width: 44px; min-height: 44px; font-size: 18px; }
+.hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ---------- Responsif: menu samping jadi menu bawah ---------- */
 @media (max-width: 1100px) {

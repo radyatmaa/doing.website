@@ -32,8 +32,8 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  # data portofolio & jurnal dinamis selalu dicek ulang agar perubahan dari portal langsung tayang
-  <FilesMatch "^(portfolio|jurnal)\.js$">
+  # data portofolio, jurnal & tim dinamis selalu dicek ulang agar perubahan dari portal langsung tayang
+  <FilesMatch "^(portfolio|jurnal|team)\.js$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>

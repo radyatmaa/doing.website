@@ -15,7 +15,7 @@ def write(p, s):
 
 # ---------------------------------------------------------------- Halaman portal D10
 CSS = ["assets/css/d10.css"]
-SUB = [("Ringkasan &amp; situs", "jurnal"), ("Jurnal (artikel)", "jurnal/artikel"), ("Portofolio", "jurnal/portofolio")]
+SUB = [("Ringkasan &amp; situs", "jurnal"), ("Jurnal (artikel)", "jurnal/artikel"), ("Portofolio", "jurnal/portofolio"), ("Tim Studio", "jurnal/tim")]
 
 def field(fid, label, inner, full=False, hint=""):
     h = f'<span class="hint">{hint}</span>' if hint else ""
@@ -141,8 +141,15 @@ site_body = f'''      <div id="pf-root" data-kind="site">
       <section class="panel" aria-labelledby="h-st">
         <h2 id="h-st">Ringkasan konten situs</h2>
         <div class="stats" id="st-stats"></div>
-        <div class="btn-row"><a class="btn btn--primary" href="artikel/">Buka editor jurnal</a><a class="btn" href="portofolio/">Buka editor portofolio</a>
-          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Lihat halaman Jurnal</a><a class="btn" href="../../proyek/kabar/" target="_blank" rel="noopener">Lihat cerita proyek</a></div>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="portofolio/">Editor portofolio</a>
+          <a class="btn btn--primary" href="artikel/">Editor jurnal</a>
+          <a class="btn btn--primary" href="tim/">Tim Studio (1:1)</a>
+          <a class="btn" href="../../" target="_blank" rel="noopener">Beranda</a>
+          <a class="btn" href="../../proyek/" target="_blank" rel="noopener">Halaman Proyek</a>
+          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Halaman Jurnal</a>
+          <a class="btn" href="../../studio/" target="_blank" rel="noopener">Halaman Studio</a>
+        </div>
         <p class="pf-store" id="pf-store" role="status"></p>
       </section>
       <section class="panel" aria-labelledby="h-rv">
@@ -167,18 +174,95 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <div class="btn-row">
           <button class="btn btn--primary" id="st-sync-pf" type="button">Sinkron portofolio ke situs</button>
           <button class="btn btn--primary" id="st-sync-jurnal" type="button">Sinkron jurnal ke situs</button>
+          <a class="btn" href="tim/">Sinkron Tim Studio →</a>
           <button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button>
           <button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button>
         </div>
       </section>
       </div>'''
 
-bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, pengaturan halaman Jurnal, dan sinkron ke hosting.", site_body,
-         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB)
+tim_body = '''      <div id="tm-root">
+      <div id="tm-denied" class="panel pf-denied" hidden>
+        <h2>Akses dibatasi</h2>
+        <p>Hanya CEO dan Head yang dapat menambah atau menyunting profil Tim Studio.</p>
+        <p class="muted small">Peran Anda saat ini: <strong data-role-label>—</strong>.</p>
+      </div>
+      <div id="tm-app" hidden>
+        <div id="tm-list-view">
+          <section class="panel" aria-labelledby="h-tm-list">
+            <div class="panel__head">
+              <h2 id="h-tm-list">Tim Studio (rasio 1:1 · 12+ slot)</h2>
+              <div class="btn-row">
+                <button class="btn btn--primary" id="tm-new" type="button">+ Tambah anggota tim</button>
+                <a class="btn" href="../../../studio/" target="_blank" rel="noopener">Lihat halaman Studio</a>
+              </div>
+            </div>
+            <p class="pf-help">Setiap profil tampil dengan foto rasio <strong>1:1</strong> di halaman <code>/studio/</code> dan <code>/en/studio/</code>. Saat diklik, muncul pop-up <strong>Quick Resume</strong>. Tersedia 10 slot tambahan siap diisi, dan Anda bisa menambah slot baru kapan saja.</p>
+            <p class="muted small" id="tm-info"></p>
+            <div class="pf-cards" id="tm-cards"></div>
+          </section>
+          <section class="panel" aria-labelledby="h-tm-sync">
+            <h2 id="h-tm-sync">Sinkron Tim Studio ke situs publik</h2>
+            <p class="pf-help">Setiap kali Anda menyimpan profil di hosting (<strong>www.doing-architecture.com</strong>), halaman Studio langsung diperbarui. Gunakan tombol di bawah untuk sinkron manual atau mengunduh cadangan <code>team.js</code>.</p>
+            <p class="muted small" id="tm-sync-info"></p>
+            <div class="btn-row">
+              <button class="btn btn--primary" id="tm-sync" type="button">Sinkron langsung ke situs</button>
+              <button class="btn" id="tm-export" type="button">Unduh team.js</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="tm-editor-view" hidden>
+          <section class="panel" aria-labelledby="h-tm-ed">
+            <div class="panel__head">
+              <h2 id="h-tm-ed">Sunting profil anggota tim</h2>
+              <div class="btn-row">
+                <button class="btn btn--sm" id="tm-back" type="button">← Daftar tim</button>
+                <button class="btn btn--sm btn--primary" id="tm-save" type="button">Simpan &amp; sinkron</button>
+                <button class="btn btn--sm btn--danger" id="tm-delete" type="button">Hapus</button>
+              </div>
+            </div>
+            <p class="form-msg" id="tm-msg" role="status" hidden></p>
+            <div class="form">
+              <div class="field field--full">
+                <span class="label-like"><strong>Foto profil (rasio 1:1)</strong></span>
+                <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                  <div id="tm-photo-prev"></div>
+                  <div>
+                    <div class="btn-row">
+                      <button class="btn btn--sm" id="tm-photo-btn" type="button">Unggah / ganti foto</button>
+                      <button class="btn btn--sm btn--danger" id="tm-photo-rm" type="button">Hapus foto</button>
+                    </div>
+                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres (maks. 900 px WebP/JPEG).</p>
+                  </div>
+                </div>
+              </div>
+              <div class="field"><label for="tm-name">Nama lengkap</label><input id="tm-name" data-tm="name" maxlength="80" required></div>
+              <div class="field"><label for="tm-status">Status tayang</label><select id="tm-status" data-tm="status"><option value="tayang">Tayang di /studio/</option><option value="draf">Draf (disembunyikan)</option></select></div>
+              <div class="field"><label for="tm-role">Jabatan (Indonesia)</label><input id="tm-role" data-tm="role" maxlength="80" placeholder="Mis. Senior Architect"></div>
+              <div class="field"><label for="tm-role-en">Role (English, opsional)</label><input id="tm-role-en" data-tm="roleEn" maxlength="80" placeholder="e.g. Senior Architect"></div>
+              <div class="field"><label for="tm-order">Urutan tampil</label><input id="tm-order" data-tm="order" type="number" min="1" max="99" inputmode="numeric"></div>
+              <div class="field"><label for="tm-edu">Pendidikan</label><input id="tm-edu" data-tm="education" maxlength="120" placeholder="Mis. S1 Arsitektur ITB"></div>
+              <div class="field"><label for="tm-exp">Pengalaman</label><input id="tm-exp" data-tm="experience" maxlength="120" placeholder="Mis. 8 tahun · Rumah tinggal &amp; komersial"></div>
+              <div class="field"><label for="tm-spec">Keahlian utama</label><input id="tm-spec" data-tm="specialties" maxlength="160" placeholder="Mis. Arsitektur Tropis, DED, BIM"></div>
+              <div class="field field--full"><label for="tm-bio">Ringkasan singkat di kartu (Indonesia)</label><textarea id="tm-bio" data-tm="bio" rows="2" maxlength="220" placeholder="1–2 kalimat singkat yang tampil di bawah foto"></textarea></div>
+              <div class="field field--full"><label for="tm-bio-en">Short bio on card (English, opsional)</label><textarea id="tm-bio-en" data-tm="bioEn" rows="2" maxlength="220"></textarea></div>
+              <div class="field field--full"><label for="tm-resume">Quick Resume di pop-up (Indonesia)</label><textarea id="tm-resume" data-tm="resume" rows="5" maxlength="1500" placeholder="Muncul saat foto/kartu anggota tim diklik: latar belakang, peran di studio, proyek penting, pendekatan kerja…"></textarea></div>
+              <div class="field field--full"><label for="tm-resume-en">Quick Resume in popup (English, opsional)</label><textarea id="tm-resume-en" data-tm="resumeEn" rows="4" maxlength="1500"></textarea></div>
+            </div>
+          </section>
+        </div>
+      </div>
+      </div>'''
+
+bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, pengaturan halaman Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
+         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js"], styles=CSS, subnav=SUB)
 bp.shell("D10", "jurnal/artikel", "Jurnal &amp; situs", "Tulis dan terbitkan artikel jurnal untuk situs publik.", editor_body("jurnal"),
          scripts=["../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Jurnal (artikel)")
-bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs", "Tulis dan terbitkan cerita proyek untuk halaman Proyek di situs publik.", editor_body("portofolio"),
+bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs", "Tulis dan terbitkan cerita proyek untuk Beranda dan halaman Proyek di situs publik.", editor_body("portofolio"),
          scripts=["../assets/data/portfolio.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Portofolio proyek")
+bp.shell("D10", "jurnal/tim", "Jurnal &amp; situs", "Kelola profil Tim Studio (rasio 1:1, 12+ slot) dan Quick Resume pop-up.", tim_body,
+         scripts=["../assets/data/team.js", "assets/tim.js"], styles=CSS, subnav=SUB, doc_title="Tim Studio")
 
 # ---------------------------------------------------------------- Halaman publik (ID & EN)
 def tail_of(src):

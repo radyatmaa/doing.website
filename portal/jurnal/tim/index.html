@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D10 Tim Studio — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture (prototipe): Tim Studio.">
+  <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612040932">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612040932">
+  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612040932">
+  <script src="../../assets/store.js?v=202612040932" defer></script>
+  <script src="../../assets/ui.js?v=202612040932" defer></script>
+  <script src="../../assets/portal.js?v=202612040932" defer></script>
+  <script src="../../assets/report.js?v=202612040932" defer></script>
+  <script src="../../assets/forms.js?v=202612040932" defer></script>
+  <script src="../../assets/topbar.js?v=202612040932" defer></script>
+  <script src="../../../assets/data/team.js?v=202612040932" defer></script>
+  <script src="../../assets/tim.js?v=202612040932" defer></script>
+</head>
+<body data-deck="D10" data-base="../../">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../../dashboard/">doing<span>/</span><span class="topbar__sub">portal</span></a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+      </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li><a href="../../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
+        <li><a href="../../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
+        <li><a href="../../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
+        <li><a href="../../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
+        <li><a href="../../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
+        <li><a href="../../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
+        <li><a href="../../finance/" data-deck="D6"><span class="code">D6</span>Finance</a></li>
+        <li><a href="../../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
+        <li><a href="../../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
+        <li><a href="../../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
+        <li><a href="../../jurnal/" data-deck="D10" aria-current="page"><span class="code">D10</span>Jurnal &amp; situs</a></li>
+        <li><a href="../../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small">D10 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <h1>Jurnal &amp; situs</h1>
+        <p>Kelola profil Tim Studio (rasio 1:1, 12+ slot) dan Quick Resume pop-up.</p>
+      </header>
+      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../../jurnal/">Ringkasan &amp; situs</a></li><li><a href="../../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../../jurnal/portofolio/">Portofolio</a></li><li><a href="../../jurnal/tim/" aria-current="page">Tim Studio</a></li></ul></nav>
+      <div id="tm-root">
+      <div id="tm-denied" class="panel pf-denied" hidden>
+        <h2>Akses dibatasi</h2>
+        <p>Hanya CEO dan Head yang dapat menambah atau menyunting profil Tim Studio.</p>
+        <p class="muted small">Peran Anda saat ini: <strong data-role-label>—</strong>.</p>
+      </div>
+      <div id="tm-app" hidden>
+        <div id="tm-list-view">
+          <section class="panel" aria-labelledby="h-tm-list">
+            <div class="panel__head">
+              <h2 id="h-tm-list">Tim Studio (rasio 1:1 · 12+ slot)</h2>
+              <div class="btn-row">
+                <button class="btn btn--primary" id="tm-new" type="button">+ Tambah anggota tim</button>
+                <a class="btn" href="../../../studio/" target="_blank" rel="noopener">Lihat halaman Studio</a>
+              </div>
+            </div>
+            <p class="pf-help">Setiap profil tampil dengan foto rasio <strong>1:1</strong> di halaman <code>/studio/</code> dan <code>/en/studio/</code>. Saat diklik, muncul pop-up <strong>Quick Resume</strong>. Tersedia 10 slot tambahan siap diisi, dan Anda bisa menambah slot baru kapan saja.</p>
+            <p class="muted small" id="tm-info"></p>
+            <div class="pf-cards" id="tm-cards"></div>
+          </section>
+          <section class="panel" aria-labelledby="h-tm-sync">
+            <h2 id="h-tm-sync">Sinkron Tim Studio ke situs publik</h2>
+            <p class="pf-help">Setiap kali Anda menyimpan profil di hosting (<strong>www.doing-architecture.com</strong>), halaman Studio langsung diperbarui. Gunakan tombol di bawah untuk sinkron manual atau mengunduh cadangan <code>team.js</code>.</p>
+            <p class="muted small" id="tm-sync-info"></p>
+            <div class="btn-row">
+              <button class="btn btn--primary" id="tm-sync" type="button">Sinkron langsung ke situs</button>
+              <button class="btn" id="tm-export" type="button">Unduh team.js</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="tm-editor-view" hidden>
+          <section class="panel" aria-labelledby="h-tm-ed">
+            <div class="panel__head">
+              <h2 id="h-tm-ed">Sunting profil anggota tim</h2>
+              <div class="btn-row">
+                <button class="btn btn--sm" id="tm-back" type="button">← Daftar tim</button>
+                <button class="btn btn--sm btn--primary" id="tm-save" type="button">Simpan &amp; sinkron</button>
+                <button class="btn btn--sm btn--danger" id="tm-delete" type="button">Hapus</button>
+              </div>
+            </div>
+            <p class="form-msg" id="tm-msg" role="status" hidden></p>
+            <div class="form">
+              <div class="field field--full">
+                <span class="label-like"><strong>Foto profil (rasio 1:1)</strong></span>
+                <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                  <div id="tm-photo-prev"></div>
+                  <div>
+                    <div class="btn-row">
+                      <button class="btn btn--sm" id="tm-photo-btn" type="button">Unggah / ganti foto</button>
+                      <button class="btn btn--sm btn--danger" id="tm-photo-rm" type="button">Hapus foto</button>
+                    </div>
+                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres (maks. 900 px WebP/JPEG).</p>
+                  </div>
+                </div>
+              </div>
+              <div class="field"><label for="tm-name">Nama lengkap</label><input id="tm-name" data-tm="name" maxlength="80" required></div>
+              <div class="field"><label for="tm-status">Status tayang</label><select id="tm-status" data-tm="status"><option value="tayang">Tayang di /studio/</option><option value="draf">Draf (disembunyikan)</option></select></div>
+              <div class="field"><label for="tm-role">Jabatan (Indonesia)</label><input id="tm-role" data-tm="role" maxlength="80" placeholder="Mis. Senior Architect"></div>
+              <div class="field"><label for="tm-role-en">Role (English, opsional)</label><input id="tm-role-en" data-tm="roleEn" maxlength="80" placeholder="e.g. Senior Architect"></div>
+              <div class="field"><label for="tm-order">Urutan tampil</label><input id="tm-order" data-tm="order" type="number" min="1" max="99" inputmode="numeric"></div>
+              <div class="field"><label for="tm-edu">Pendidikan</label><input id="tm-edu" data-tm="education" maxlength="120" placeholder="Mis. S1 Arsitektur ITB"></div>
+              <div class="field"><label for="tm-exp">Pengalaman</label><input id="tm-exp" data-tm="experience" maxlength="120" placeholder="Mis. 8 tahun · Rumah tinggal &amp; komersial"></div>
+              <div class="field"><label for="tm-spec">Keahlian utama</label><input id="tm-spec" data-tm="specialties" maxlength="160" placeholder="Mis. Arsitektur Tropis, DED, BIM"></div>
+              <div class="field field--full"><label for="tm-bio">Ringkasan singkat di kartu (Indonesia)</label><textarea id="tm-bio" data-tm="bio" rows="2" maxlength="220" placeholder="1–2 kalimat singkat yang tampil di bawah foto"></textarea></div>
+              <div class="field field--full"><label for="tm-bio-en">Short bio on card (English, opsional)</label><textarea id="tm-bio-en" data-tm="bioEn" rows="2" maxlength="220"></textarea></div>
+              <div class="field field--full"><label for="tm-resume">Quick Resume di pop-up (Indonesia)</label><textarea id="tm-resume" data-tm="resume" rows="5" maxlength="1500" placeholder="Muncul saat foto/kartu anggota tim diklik: latar belakang, peran di studio, proyek penting, pendekatan kerja…"></textarea></div>
+              <div class="field field--full"><label for="tm-resume-en">Quick Resume in popup (English, opsional)</label><textarea id="tm-resume-en" data-tm="resumeEn" rows="4" maxlength="1500"></textarea></div>
+            </div>
+          </section>
+        </div>
+      </div>
+      </div>
+      <p class="portal-footer">Prototipe: semua isian, draf, foto, dan file tersimpan di browser ini (localStorage + IndexedDB), tidak dikirim ke server. Data DA-LEIS-2608 dari BoQ 261130; contoh lain dummy.</p>
+    </main>
+  </div>
+</body>
+</html>

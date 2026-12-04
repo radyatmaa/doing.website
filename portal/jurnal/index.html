@@ -7,18 +7,19 @@
   <title>D10 Jurnal &amp; situs — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Jurnal &amp; situs.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612040846">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612040846">
-  <link rel="stylesheet" href="../assets/css/d10.css?v=202612040846">
-  <script src="../assets/store.js?v=202612040846" defer></script>
-  <script src="../assets/ui.js?v=202612040846" defer></script>
-  <script src="../assets/portal.js?v=202612040846" defer></script>
-  <script src="../assets/report.js?v=202612040846" defer></script>
-  <script src="../assets/forms.js?v=202612040846" defer></script>
-  <script src="../assets/topbar.js?v=202612040846" defer></script>
-  <script src="../../assets/data/portfolio.js?v=202612040846" defer></script>
-  <script src="../../assets/data/jurnal.js?v=202612040846" defer></script>
-  <script src="../assets/portofolio.js?v=202612040846" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612040932">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612040932">
+  <link rel="stylesheet" href="../assets/css/d10.css?v=202612040932">
+  <script src="../assets/store.js?v=202612040932" defer></script>
+  <script src="../assets/ui.js?v=202612040932" defer></script>
+  <script src="../assets/portal.js?v=202612040932" defer></script>
+  <script src="../assets/report.js?v=202612040932" defer></script>
+  <script src="../assets/forms.js?v=202612040932" defer></script>
+  <script src="../assets/topbar.js?v=202612040932" defer></script>
+  <script src="../../assets/data/portfolio.js?v=202612040932" defer></script>
+  <script src="../../assets/data/jurnal.js?v=202612040932" defer></script>
+  <script src="../../assets/data/team.js?v=202612040932" defer></script>
+  <script src="../assets/portofolio.js?v=202612040932" defer></script>
 </head>
 <body data-deck="D10" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -57,15 +58,22 @@
       <header>
         <p class="muted small">D10 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Jurnal &amp; situs</h1>
-        <p>Ringkasan konten, pengaturan halaman Jurnal, dan sinkron ke hosting.</p>
+        <p>Ringkasan konten, pengaturan halaman Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Ringkasan &amp; situs</a></li><li><a href="../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Ringkasan &amp; situs</a></li><li><a href="../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li><li><a href="../jurnal/tim/">Tim Studio</a></li></ul></nav>
       <div id="pf-root" data-kind="site">
       <section class="panel" aria-labelledby="h-st">
         <h2 id="h-st">Ringkasan konten situs</h2>
         <div class="stats" id="st-stats"></div>
-        <div class="btn-row"><a class="btn btn--primary" href="artikel/">Buka editor jurnal</a><a class="btn" href="portofolio/">Buka editor portofolio</a>
-          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Lihat halaman Jurnal</a><a class="btn" href="../../proyek/kabar/" target="_blank" rel="noopener">Lihat cerita proyek</a></div>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="portofolio/">Editor portofolio</a>
+          <a class="btn btn--primary" href="artikel/">Editor jurnal</a>
+          <a class="btn btn--primary" href="tim/">Tim Studio (1:1)</a>
+          <a class="btn" href="../../" target="_blank" rel="noopener">Beranda</a>
+          <a class="btn" href="../../proyek/" target="_blank" rel="noopener">Halaman Proyek</a>
+          <a class="btn" href="../../jurnal/" target="_blank" rel="noopener">Halaman Jurnal</a>
+          <a class="btn" href="../../studio/" target="_blank" rel="noopener">Halaman Studio</a>
+        </div>
         <p class="pf-store" id="pf-store" role="status"></p>
       </section>
       <section class="panel" aria-labelledby="h-rv">
@@ -90,6 +98,7 @@
         <div class="btn-row">
           <button class="btn btn--primary" id="st-sync-pf" type="button">Sinkron portofolio ke situs</button>
           <button class="btn btn--primary" id="st-sync-jurnal" type="button">Sinkron jurnal ke situs</button>
+          <a class="btn" href="tim/">Sinkron Tim Studio →</a>
           <button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button>
           <button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button>
         </div>
