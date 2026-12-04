@@ -73,7 +73,7 @@ Setelah SSL aktif, buka `.htaccess` dan hapus tanda `#` di 3 baris "Paksa HTTPS"
 
 Form di Beranda dan Kontak dikirim ke `form/brief.php`. Di Hostinger, skrip ini:
 1. menyaring spam (kolom jebakan tersembunyi, isian terlalu cepat, maks. 5 kiriman/jam per IP),
-2. mengirim email ke `halo@doingarchitecture.id`,
+2. mengirim email ke `halo@doing-architecture.com`,
 3. menyimpan salinan ke `form/data/brief.csv` (bisa diunduh lewat File Manager, tidak bisa dibuka publik).
 
 Sebelum tayang: buat email `noreply@` dan `halo@` di hPanel → Email, lalu sesuaikan dua alamat di bagian atas `form/brief.php`.
@@ -99,7 +99,7 @@ Setelah situs tayang:
 
 ## Ganti domain
 
-Domain sementara ditulis `https://doingarchitecture.id`. Kalau domain berbeda, cari-dan-ganti teks itu
+Domain sementara ditulis `https://www.doing-architecture.com`. Kalau domain berbeda, cari-dan-ganti teks itu
 di semua file `.html`, `sitemap.xml`, `robots.txt`, dan `llms.txt`.
 
 ## Ganti nomor WhatsApp, email, warna
@@ -176,4 +176,4 @@ unggah `portfolio.js` ke `assets/data/` di Hostinger.
 
 > ⚠️ **Bukan keamanan sungguhan.** Akun & kata sandi disimpan di `localStorage` browser dan bisa dibaca
 > siapa pun yang membuka `portal/assets/portal.js`. Akun yang dibuat hanya ada di browser tempat ia dibuat.
-> Jangan memasukkan data asli. Login sungguhan dibuat nanti di server (`portal.doingarchitecture.id`).
+> Jangan memasukkan data asli. Login sungguhan dibuat nanti di server (`portal.doing-architecture.com`).

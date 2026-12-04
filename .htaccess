@@ -13,10 +13,12 @@ Options -Indexes
 </FilesMatch>
 RedirectMatch 404 /\.git
 
-# Paksa HTTPS (aktifkan setelah SSL Hostinger aktif: hapus tanda # di 3 baris bawah)
-# RewriteEngine On
-# RewriteCond %{HTTPS} off
-# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# Paksa HTTPS + www (alamat resmi: https://www.doing-architecture.com)
+RewriteEngine On
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP_HOST} !^www\. [NC]
+RewriteCond %{HTTP_HOST} ^(?:www\.)?(doing-architecture\.com)$ [NC]
+RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
 
 # Cache aset statis
 <IfModule mod_expires.c>

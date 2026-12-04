@@ -7,9 +7,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from copy_text import HOME, PROJECTS_LEAD, PROCESS, STUDIO, CONTACT, ARTICLES, SERVICES
 
 OUT = sys.argv[1]
-SITE = "https://doingarchitecture.id"   # domain sementara
+SITE = "https://www.doing-architecture.com"   # domain sementara
 WA_NUM = "62XXXXXXXXXX"
-EMAIL = "halo@doingarchitecture.id"
+EMAIL = "halo@doing-architecture.com"
 PHONE = "+62 21 0000 0000"
 WA_DISPLAY = "+62 8XX XXXX XXXX"
 TODAY = "2026-12-03"

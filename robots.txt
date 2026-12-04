@@ -30,4 +30,4 @@ Disallow: /form/
 Disallow: /terima-kasih/
 Disallow: /en/thank-you/
 
-Sitemap: https://doingarchitecture.id/sitemap.xml
+Sitemap: https://www.doing-architecture.com/sitemap.xml

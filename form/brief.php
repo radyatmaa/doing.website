@@ -12,8 +12,8 @@
    ========================================================= */
 
 $CONFIG = [
-    'to'        => 'halo@doingarchitecture.id',     // email penerima brief
-    'from'      => 'noreply@doingarchitecture.id',  // harus email di domain sendiri (buat di hPanel → Email)
+    'to'        => 'halo@doing-architecture.com',     // email penerima brief
+    'from'      => 'noreply@doing-architecture.com',  // harus email di domain sendiri (buat di hPanel → Email)
     'save_csv'  => true,                            // simpan salinan ke form/data/brief.csv
     'max_per_hour_per_ip' => 5,
 ];

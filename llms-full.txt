@@ -1,6 +1,6 @@
 # doing architecture — profil lengkap
 
-(Sumber: https://doingarchitecture.id/ · diperbarui 2026-12-03. Catatan: situs masih prototipe; foto dan data proyek masih contoh.)
+(Sumber: https://www.doing-architecture.com/ · diperbarui 2026-12-03. Catatan: situs masih prototipe; foto dan data proyek masih contoh.)
 
 ## Tentang
 
@@ -48,7 +48,7 @@ Cocok untuk: Pemilik lahan yang ingin membangun rumah baru atau ruang usaha tanp
 **Apakah bisa mulai dari desain saja dulu?** Bisa. Anda boleh memulai dengan layanan desain, lalu melanjutkan ke konstruksi bersama kami bila cocok.
 **Bagaimana sistem pembayarannya?** Dua termin untuk desain dan enam termin konstruksi berdasarkan progres terukur di lapangan.
 
-Halaman: https://doingarchitecture.id/layanan/jasa-design-and-build/
+Halaman: https://www.doing-architecture.com/layanan/jasa-design-and-build/
 
 ## Jasa arsitek & desain rumah di Jakarta
 
@@ -68,7 +68,7 @@ Cocok untuk: Anda yang sudah punya kontraktor sendiri, atau ingin memegang desai
 **Berapa kali revisi?** Revisi dilakukan di tiap tahap sebelum tahap berikutnya dimulai. Jumlahnya kami sepakati di kontrak.
 **Apakah termasuk pengurusan PBG?** PBG bisa ditambahkan sebagai layanan lain, termasuk perhitungan struktur yang dibutuhkan.
 
-Halaman: https://doingarchitecture.id/layanan/jasa-arsitek/
+Halaman: https://www.doing-architecture.com/layanan/jasa-arsitek/
 
 ## Kontraktor bangun rumah di Jakarta
 
@@ -88,7 +88,7 @@ Cocok untuk: Anda yang sudah memiliki gambar kerja dari arsitek lain dan membutu
 **Bagaimana saya memantau progres?** Setiap minggu Anda menerima laporan progres dibanding Kurva S, lengkap dengan foto lapangan.
 **Apakah ada garansi?** Ada masa pemeliharaan setelah serah terima pertama; retensi baru dibayarkan setelah masa itu selesai.
 
-Halaman: https://doingarchitecture.id/layanan/kontraktor-rumah/
+Halaman: https://www.doing-architecture.com/layanan/kontraktor-rumah/
 
 ## Jasa renovasi rumah di Jakarta
 
@@ -108,7 +108,7 @@ Cocok untuk: Rumah lama yang perlu tambah ruang, perbaikan atap dan kebocoran, a
 **Apakah aman menambah lantai?** Kami periksa pondasi dan struktur dulu. Bila perlu, struktur diperkuat sebelum lantai baru dibangun.
 **Apakah perlu izin?** Renovasi yang mengubah struktur atau luas bangunan umumnya memerlukan PBG. Kami bantu pengurusannya.
 
-Halaman: https://doingarchitecture.id/layanan/renovasi-rumah/
+Halaman: https://www.doing-architecture.com/layanan/renovasi-rumah/
 
 ## Jasa desain & build interior di Jakarta
 
@@ -128,7 +128,7 @@ Cocok untuk: Apartemen baru, rumah yang ingin diperbarui, kafe, kantor kecil, da
 **Berapa lama pengerjaan interior?** Umumnya 2–4 bulan termasuk desain, tergantung luas dan jumlah furnitur.
 **Bisakah untuk apartemen?** Bisa. Kami juga mengurus izin kerja ke pengelola gedung.
 
-Halaman: https://doingarchitecture.id/layanan/desain-interior/
+Halaman: https://www.doing-architecture.com/layanan/desain-interior/
 
 ## Pertanyaan umum
 
@@ -146,7 +146,7 @@ Halaman: https://doingarchitecture.id/layanan/desain-interior/
 
 ## Kontak
 
-- Email: halo@doingarchitecture.id
+- Email: halo@doing-architecture.com
 - Telepon: +62 21 0000 0000
 - WhatsApp: +62 8XX XXXX XXXX
 - Alamat: Jl. Lorem Ipsum No. 00, Kebayoran Baru, Jakarta Selatan 12000

@@ -2,7 +2,7 @@
    doing architecture — JS portal internal (MOCK)
    PERINGATAN: ini hanya prototipe tampilan. Akun & password
    disimpan di localStorage browser, TIDAK aman. Login sungguhan
-   nanti dibuat di server (portal.doingarchitecture.id).
+   nanti dibuat di server (portal.doing-architecture.com).
    ========================================================= */
 (function () {
   "use strict";

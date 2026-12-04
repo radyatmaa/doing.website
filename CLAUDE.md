@@ -65,7 +65,7 @@ Brief untuk Claude Code. Baca seluruhnya sebelum menulis kode. Bahasa antarmuka 
    └─ assets/portal.css · portal.js
 ```
 
-Di versi produksi nanti, portal pindah ke `portal.doingarchitecture.id` dengan server dan login sungguhan. Untuk prototipe, portal cukup ditaruh di subfolder `/portal/`.
+Di versi produksi nanti, portal pindah ke `portal.doing-architecture.com` dengan server dan login sungguhan. Untuk prototipe, portal cukup ditaruh di subfolder `/portal/`.
 
 ## 4. Sistem desain
 
@@ -204,7 +204,7 @@ Spesifikasi lengkap logika portal (aliran data antar-deck, status, rumus, aturan
 ## 10. Keputusan pemilik (3 Des 2026) — berlaku di atas brief
 
 1. **Warna hitam-putih saja** untuk teks dan latar (`--accent` = hitam). Badge status portal tetap warna + teks.
-2. Domain sementara `doingarchitecture.id` dipakai.
+2. Domain resmi: `https://www.doing-architecture.com` (Hostinger). Non-www & http dialihkan ke sana lewat `.htaccess`.
 3. Form brief dikirim lewat `form/brief.php` (PHP Hostinger): email + salinan CSV terkunci, anti-spam. Tanpa layanan pihak ketiga.
 4. Halaman EN memakai teks Inggris sungguhan. Teks umum ID juga draf sungguhan; cerita proyek & testimoni tetap lorem sampai ada data asli.
 5. Ada halaman **Layanan** untuk SEO: `/layanan/` (Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain interior) + versi `/en/services/`.

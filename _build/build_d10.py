@@ -186,7 +186,7 @@ def head_block(src):
 def public_page(lang):
     if lang == "id":
         base_file, up, d1, here = "proyek/index.html", "../../", "../", "proyek/kabar/"
-        canon, alt = "https://doingarchitecture.id/proyek/kabar/", "https://doingarchitecture.id/en/projects/stories/"
+        canon, alt = "https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/"
         out = "proyek/kabar/index.html"
         T = dict(title="Cerita proyek — doing architecture", desc="Cerita di balik proyek rumah, komersial, interior, dan renovasi doing architecture: proses, keputusan desain, dan hasil akhirnya.",
                  eyebrow="Portofolio", h1="Cerita proyek", lead="Catatan di balik proyek kami: bagaimana ruang dibaca, diputuskan, dan dibangun.",
@@ -196,7 +196,7 @@ def public_page(lang):
         rep = r'\1="../../'
     else:
         base_file, up, d1, here = "en/projects/index.html", "../../../", "../../", "en/projects/stories/"
-        canon, alt = "https://doingarchitecture.id/en/projects/stories/", "https://doingarchitecture.id/proyek/kabar/"
+        canon, alt = "https://www.doing-architecture.com/en/projects/stories/", "https://www.doing-architecture.com/proyek/kabar/"
         out = "en/projects/stories/index.html"
         T = dict(title="Project stories — doing architecture", desc="The stories behind doing architecture's houses, commercial spaces, interiors and renovations: process, design decisions and the finished result.",
                  eyebrow="Portfolio", h1="Project stories", lead="Notes from behind our projects: how a space is read, decided and built.",
@@ -220,12 +220,12 @@ def public_page(lang):
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   "itemListElement": [
-    {{"@type": "ListItem", "position": 1, "name": "{T['home']}", "item": "https://doingarchitecture.id/{'' if lang=='id' else 'en/'}"}},
-    {{"@type": "ListItem", "position": 2, "name": "{T['crumb2']}", "item": "https://doingarchitecture.id/{'proyek/' if lang=='id' else 'en/projects/'}"}},
+    {{"@type": "ListItem", "position": 1, "name": "{T['home']}", "item": "https://www.doing-architecture.com/{'' if lang=='id' else 'en/'}"}},
+    {{"@type": "ListItem", "position": 2, "name": "{T['crumb2']}", "item": "https://www.doing-architecture.com/{'proyek/' if lang=='id' else 'en/projects/'}"}},
     {{"@type": "ListItem", "position": 3, "name": "{T['bc']}", "item": "{canon}"}}
   ]
 }}'''
-    idh, enh = ("https://doingarchitecture.id/proyek/kabar/", "https://doingarchitecture.id/en/projects/stories/")
+    idh, enh = ("https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/")
     page = f'''<!DOCTYPE html>
 <html lang="{html_lang}">
 <head>
@@ -248,7 +248,7 @@ def public_page(lang):
   <meta property="og:title" content="{T['title']}">
   <meta property="og:description" content="{T['desc']}">
   <meta property="og:url" content="{canon}">
-  <meta property="og:image" content="https://doingarchitecture.id/assets/img/og-default.png">
+  <meta property="og:image" content="https://www.doing-architecture.com/assets/img/og-default.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{T['ogalt']}">
@@ -321,15 +321,15 @@ def inject(path, lang):
 def sitemap():
     s = read("sitemap.xml")
     add = ""
-    for loc in ("https://doingarchitecture.id/proyek/kabar/", "https://doingarchitecture.id/en/projects/stories/"):
+    for loc in ("https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/"):
         if f"<loc>{loc}</loc>" in s: continue
         add += f'''  <url>
     <loc>{loc}</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/proyek/kabar/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/projects/stories/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/proyek/kabar/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/proyek/kabar/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/projects/stories/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/proyek/kabar/"/>
   </url>
 '''
     if add:
@@ -347,12 +347,12 @@ JMARK = re.compile(r"[ \t]*<!-- \[D10-JURNAL\] mulai -->.*?<!-- \[D10-JURNAL\] s
 def jurnal_read(lang):
     if lang == "id":
         src, up, out = read("jurnal/index.html"), "../../", "jurnal/baca/index.html"
-        canon, idh, enh = "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"
+        canon, idh, enh = "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
         T = dict(title="Artikel — doing architecture", desc="Artikel jurnal doing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa")
         pat, rep = r'(href|src)="\.\./', r'\1="../../'
     else:
         src, up, out = read("en/journal/index.html"), "../../../", "en/journal/read/index.html"
-        canon, idh, enh = "https://doingarchitecture.id/en/journal/read/", "https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"
+        canon, idh, enh = "https://www.doing-architecture.com/en/journal/read/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
         T = dict(title="Article — doing architecture", desc="Articles from doing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language")
         pat, rep = r'(href|src)="\.\./\.\./', r'\1="../../../'
     hdr = re.sub(pat, rep, head_block(src)); ftr = re.sub(pat, rep, tail_of(src))
@@ -380,7 +380,7 @@ def jurnal_read(lang):
   <meta property="og:title" content="{T['title']}">
   <meta property="og:description" content="{T['desc']}">
   <meta property="og:url" content="{canon}">
-  <meta property="og:image" content="https://doingarchitecture.id/assets/img/og-default.png">
+  <meta property="og:image" content="https://www.doing-architecture.com/assets/img/og-default.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{T['title']}">
   <meta name="twitter:description" content="{T['desc']}">
@@ -428,15 +428,15 @@ def jurnal_inject(path, lang):
 
 def jurnal_sitemap():
     s = read("sitemap.xml"); add = ""
-    for loc in ("https://doingarchitecture.id/jurnal/baca/", "https://doingarchitecture.id/en/journal/read/"):
+    for loc in ("https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"):
         if f"<loc>{loc}</loc>" in s: continue
         add += f"""  <url>
     <loc>{loc}</loc>
     <lastmod>2026-12-03</lastmod>
     <priority>0.4</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="https://doingarchitecture.id/jurnal/baca/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://doingarchitecture.id/en/journal/read/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://doingarchitecture.id/jurnal/baca/"/>
+    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/jurnal/baca/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/journal/read/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/jurnal/baca/"/>
   </url>
 """
     if add: write("sitemap.xml", s.replace("</urlset>", add + "</urlset>"))

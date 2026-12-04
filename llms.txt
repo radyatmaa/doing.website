@@ -9,45 +9,45 @@ Fakta singkat:
 - Layanan: Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain & build interior
 - Pembeda: Design & Build satu pintu — satu kontrak, satu penanggung jawab, dari konsep sampai serah terima kunci
 - Bahasa: Indonesia, English
-- Kontak: halo@doingarchitecture.id · +62 21 0000 0000 · WhatsApp +62 8XX XXXX XXXX
-- Situs: https://doingarchitecture.id/
+- Kontak: halo@doing-architecture.com · +62 21 0000 0000 · WhatsApp +62 8XX XXXX XXXX
+- Situs: https://www.doing-architecture.com/
 
 ## Layanan
-- [Jasa Design & Build rumah di Jakarta](https://doingarchitecture.id/layanan/jasa-design-and-build/): Satu tim untuk desain, RAB, perizinan, dan konstruksi. Anda cukup memegang satu kontrak dan satu penanggung jawab, dari konsultasi pertama sampai serah terima kunci.
-- [Jasa arsitek & desain rumah di Jakarta](https://doingarchitecture.id/layanan/jasa-arsitek/): Desain rumah dan bangunan yang siap dibangun: dari konsep, gambar kerja, sampai RAB dan spesifikasi teknis. Disusun bersama tim lapangan agar tidak meleset saat konstruksi.
-- [Kontraktor bangun rumah di Jakarta](https://doingarchitecture.id/layanan/kontraktor-rumah/): Pembangunan rumah dan ruang usaha oleh tim kami sendiri, dengan RAB terbuka per item pekerjaan, jadwal Kurva S, dan laporan progres mingguan.
-- [Jasa renovasi rumah di Jakarta](https://doingarchitecture.id/layanan/renovasi-rumah/): Renovasi ringan sampai total, termasuk tambah lantai. Kami cek kondisi bangunan dulu, lalu mendesain dan membangunnya dalam satu tim.
-- [Jasa desain & build interior di Jakarta](https://doingarchitecture.id/layanan/desain-interior/): Desain interior rumah, apartemen, dan ruang usaha, lengkap dengan pembuatan furnitur built-in dan pemasangan oleh tim kami.
+- [Jasa Design & Build rumah di Jakarta](https://www.doing-architecture.com/layanan/jasa-design-and-build/): Satu tim untuk desain, RAB, perizinan, dan konstruksi. Anda cukup memegang satu kontrak dan satu penanggung jawab, dari konsultasi pertama sampai serah terima kunci.
+- [Jasa arsitek & desain rumah di Jakarta](https://www.doing-architecture.com/layanan/jasa-arsitek/): Desain rumah dan bangunan yang siap dibangun: dari konsep, gambar kerja, sampai RAB dan spesifikasi teknis. Disusun bersama tim lapangan agar tidak meleset saat konstruksi.
+- [Kontraktor bangun rumah di Jakarta](https://www.doing-architecture.com/layanan/kontraktor-rumah/): Pembangunan rumah dan ruang usaha oleh tim kami sendiri, dengan RAB terbuka per item pekerjaan, jadwal Kurva S, dan laporan progres mingguan.
+- [Jasa renovasi rumah di Jakarta](https://www.doing-architecture.com/layanan/renovasi-rumah/): Renovasi ringan sampai total, termasuk tambah lantai. Kami cek kondisi bangunan dulu, lalu mendesain dan membangunnya dalam satu tim.
+- [Jasa desain & build interior di Jakarta](https://www.doing-architecture.com/layanan/desain-interior/): Desain interior rumah, apartemen, dan ruang usaha, lengkap dengan pembuatan furnitur built-in dan pemasangan oleh tim kami.
 
 ## Halaman utama
-- [Beranda](https://doingarchitecture.id/): ringkasan studio, proyek pilihan, kontak cepat
-- [Proses Design & Build](https://doingarchitecture.id/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
-- [Proyek](https://doingarchitecture.id/proyek/): portofolio rumah, komersial, interior, renovasi
-- [Studio](https://doingarchitecture.id/studio/): profil, tim, pendekatan, nilai
-- [Jurnal](https://doingarchitecture.id/jurnal/): panduan membangun dan catatan lapangan
-- [Kontak](https://doingarchitecture.id/kontak/): WhatsApp, email, alamat, form brief proyek
+- [Beranda](https://www.doing-architecture.com/): ringkasan studio, proyek pilihan, kontak cepat
+- [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
+- [Proyek](https://www.doing-architecture.com/proyek/): portofolio rumah, komersial, interior, renovasi
+- [Studio](https://www.doing-architecture.com/studio/): profil, tim, pendekatan, nilai
+- [Jurnal](https://www.doing-architecture.com/jurnal/): panduan membangun dan catatan lapangan
+- [Kontak](https://www.doing-architecture.com/kontak/): WhatsApp, email, alamat, form brief proyek
 
 ## Proyek
-- [Rumah Lorem](https://doingarchitecture.id/proyek/rumah-lorem/): Rumah, Design & Build, Jakarta Selatan, 2025
-- [Flat Ipsum](https://doingarchitecture.id/proyek/flat-ipsum/): Interior, Desain, Jakarta Pusat, 2024
-- [Komersial Dolor](https://doingarchitecture.id/proyek/komersial-dolor/): Komersial, Build, Tangerang Selatan, 2025
-- [Renovasi Consectetur](https://doingarchitecture.id/proyek/renovasi-consectetur/): Renovasi, Design & Build, Bekasi, 2023
+- [Rumah Lorem](https://www.doing-architecture.com/proyek/rumah-lorem/): Rumah, Design & Build, Jakarta Selatan, 2025
+- [Flat Ipsum](https://www.doing-architecture.com/proyek/flat-ipsum/): Interior, Desain, Jakarta Pusat, 2024
+- [Komersial Dolor](https://www.doing-architecture.com/proyek/komersial-dolor/): Komersial, Build, Tangerang Selatan, 2025
+- [Renovasi Consectetur](https://www.doing-architecture.com/proyek/renovasi-consectetur/): Renovasi, Design & Build, Bekasi, 2023
 
 ## Jurnal
-- [Lima hal yang perlu disiapkan sebelum membangun rumah](https://doingarchitecture.id/jurnal/lima-hal-sebelum-membangun-rumah/): Dokumen lahan, daftar kebutuhan, anggaran, waktu, dan siapa yang bertanggung jawab — lima hal yang menghemat biaya bila disiapkan dari awal.
-- [Catatan lapangan: kenapa kami memotret proyek setiap hari](https://doingarchitecture.id/jurnal/kenapa-kami-memotret-lapangan/): Foto harian menjadi bukti progres untuk klien, catatan pekerjaan yang akan tertutup, dan bahan belajar tim.
+- [Lima hal yang perlu disiapkan sebelum membangun rumah](https://www.doing-architecture.com/jurnal/lima-hal-sebelum-membangun-rumah/): Dokumen lahan, daftar kebutuhan, anggaran, waktu, dan siapa yang bertanggung jawab — lima hal yang menghemat biaya bila disiapkan dari awal.
+- [Catatan lapangan: kenapa kami memotret proyek setiap hari](https://www.doing-architecture.com/jurnal/kenapa-kami-memotret-lapangan/): Foto harian menjadi bukti progres untuk klien, catatan pekerjaan yang akan tertutup, dan bahan belajar tim.
 
 ## English
-- [Home](https://doingarchitecture.id/en/)
-- [Process](https://doingarchitecture.id/en/process/)
-- [Projects](https://doingarchitecture.id/en/projects/)
-- [Studio](https://doingarchitecture.id/en/studio/)
-- [Contact](https://doingarchitecture.id/en/contact/)
-- [Design & Build services in Jakarta](https://doingarchitecture.id/en/services/design-and-build/)
-- [Architectural and house design services in Jakarta](https://doingarchitecture.id/en/services/architectural-design/)
-- [House construction contractor in Jakarta](https://doingarchitecture.id/en/services/house-construction/)
-- [House renovation services in Jakarta](https://doingarchitecture.id/en/services/house-renovation/)
-- [Interior design and build services in Jakarta](https://doingarchitecture.id/en/services/interior-design/)
+- [Home](https://www.doing-architecture.com/en/)
+- [Process](https://www.doing-architecture.com/en/process/)
+- [Projects](https://www.doing-architecture.com/en/projects/)
+- [Studio](https://www.doing-architecture.com/en/studio/)
+- [Contact](https://www.doing-architecture.com/en/contact/)
+- [Design & Build services in Jakarta](https://www.doing-architecture.com/en/services/design-and-build/)
+- [Architectural and house design services in Jakarta](https://www.doing-architecture.com/en/services/architectural-design/)
+- [House construction contractor in Jakarta](https://www.doing-architecture.com/en/services/house-construction/)
+- [House renovation services in Jakarta](https://www.doing-architecture.com/en/services/house-renovation/)
+- [Interior design and build services in Jakarta](https://www.doing-architecture.com/en/services/interior-design/)
 
 ## Optional
-- [Profil lengkap untuk AI](https://doingarchitecture.id/llms-full.txt)
+- [Profil lengkap untuk AI](https://www.doing-architecture.com/llms-full.txt)
