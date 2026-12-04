@@ -359,3 +359,20 @@ figcaption { font-size: 14px; color: var(--ink-muted); margin-top: var(--s1); }
   .story__cover, .story__figure { margin-left: calc(-1 * var(--gutter)); margin-right: calc(-1 * var(--gutter)); }
   .story__figure figcaption { padding: 0 var(--gutter); }
 }
+
+/* ---------- ponsel: target sentuh ≥44px, area aman iPhone, keterbacaan ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+a, button, summary, .chip { -webkit-tap-highlight-color: rgba(0,0,0,.08); touch-action: manipulation; }
+@media (max-width: 860px) {
+  .logo { display: inline-flex; align-items: center; min-height: 44px; }
+  .lang-switch a { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; }
+  .link-arrow { display: inline-flex; align-items: center; min-height: 44px; padding-bottom: 0; border-bottom: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .chip { min-height: 44px; }
+  .faq summary { min-height: 44px; align-items: center; padding: 6px 0; }
+  .ba .ba-label { font-size: 12px; padding: 3px 10px; }
+  .wa-float { right: max(var(--s2), env(safe-area-inset-right)); bottom: max(var(--s2), calc(env(safe-area-inset-bottom) + 8px)); }
+  .site-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }   /* tombol WhatsApp tidak menutupi isi footer */
+  .hp input { font-size: 16px; }
+  .section { padding: var(--s6) 0; }
+  .section--tight { padding: var(--s5) 0; }
+}

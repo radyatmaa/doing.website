@@ -3,6 +3,8 @@
 Hasilnya file HTML statis biasa; generator ini TIDAK ikut diunggah."""
 import json, os, sys, struct, zlib, re
 from urllib.parse import quote
+import time
+V = time.strftime("%Y%m%d%H%M")   # versi aset → browser memuat CSS/JS terbaru setelah unggah
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from copy_text import HOME, PROJECTS_LEAD, PROCESS, STUDIO, CONTACT, ARTICLES, SERVICES
 
@@ -164,7 +166,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
 <html lang="{lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{title}</title>
   <meta name="description" content="{desc}">
   <meta name="robots" content="{robots}">
@@ -190,7 +192,11 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <meta name="twitter:title" content="{title}">
   <meta name="twitter:description" content="{desc}">
   <link rel="icon" href="{rel(depth, "favicon.svg")}" type="image/svg+xml">
-  <link rel="stylesheet" href="{rel(depth, "assets/css/site.css")}">
+  <link rel="apple-touch-icon" href="{rel(depth, "assets/img/apple-touch-icon.png")}">
+  <link rel="manifest" href="{rel(depth, "site.webmanifest")}">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="{rel(depth, "assets/css/site.css")}?v={V}">
 {extra_head}{ld_html}</head>
 <body>
   <a class="skip-link" href="#isi">{t["skip"]}</a>
@@ -259,7 +265,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   </footer>
 
   <a class="wa-float" href="{wa(t["wa_msg"])}" aria-label="{t["wa_float_label"]}">{WA_ICON}<span>{t["wa_float"]}</span></a>
-  <script src="{rel(depth, "assets/js/site.js")}" defer></script>
+  <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
 </body>
 </html>
 '''
@@ -1054,7 +1060,7 @@ def notfound():
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Halaman tidak ditemukan — doing architecture</title>
   <meta name="description" content="Halaman yang Anda cari tidak ditemukan. Kembali ke beranda atau lihat proyek doing architecture.">
   <meta name="robots" content="noindex">
@@ -1225,7 +1231,7 @@ Fakta singkat:
 
     with open(os.path.join(OUT, "site.webmanifest"), "w") as f:
         f.write(json.dumps({"name": "doing architecture", "short_name": "doing", "start_url": "/", "display": "browser",
-                            "background_color": "#ffffff", "theme_color": "#1a1a1a", "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}]}, indent=2))
+                            "background_color": "#ffffff", "theme_color": "#1a1a1a", "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}, {"src": "/assets/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}, indent=2))
 
 # ------------------------------------------------------------------ jalankan
 if __name__ == "__main__":
