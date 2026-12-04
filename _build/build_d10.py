@@ -5,7 +5,8 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_portal as bp
 
-SITE = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("DA_SITE", ".")
+SITE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("DA_SITE") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+bp.OUT = os.path.join(SITE, "portal")
 
 def read(p):
     with open(os.path.join(SITE, p), encoding="utf-8") as f: return f.read()
@@ -276,10 +277,20 @@ bp.shell("D10", "jurnal/tim", "Jurnal &amp; situs", "Kelola profil Tim Studio (r
          scripts=["../assets/data/team.js", "assets/tim.js"], styles=CSS, subnav=SUB, doc_title="Tim Studio")
 
 # ---------------------------------------------------------------- Halaman publik (ID & EN)
+SHELL_URLS = (
+    "https://www.doing-architecture.com/proyek/kabar/",
+    "https://www.doing-architecture.com/en/projects/stories/",
+    "https://www.doing-architecture.com/jurnal/baca/",
+    "https://www.doing-architecture.com/en/journal/read/",
+)
+
 def tail_of(src):
-    """Dari <footer ... sampai </body>, tanpa skrip site.js."""
+    """Dari <footer ... sampai </body>, tanpa tag <script> atau sisipan D10."""
     i = src.index("<footer"); j = src.index("</body>")
-    return src[i:j]
+    tail = src[i:j]
+    tail = re.sub(r'[ \t]*<!-- \[D10-(?:JURNAL|PORTOFOLIO)\] mulai -->.*?<!-- \[D10-(?:JURNAL|PORTOFOLIO)\] selesai -->\n?', '', tail, flags=re.S)
+    tail = re.sub(r'[ \t]*<script\b[^>]*>.*?</script>\s*', '', tail, flags=re.I | re.S)
+    return tail.rstrip() + "\n"
 
 def head_block(src):
     i = src.index('<a class="skip-link"'); j = src.index("<main")
@@ -287,8 +298,8 @@ def head_block(src):
 
 def public_page(lang):
     if lang == "id":
-        base_file, up, d1, here = "proyek/index.html", "../../", "../", "proyek/kabar/"
-        canon, alt = "https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/"
+        base_file, up = "proyek/index.html", "../../"
+        canon = "https://www.doing-architecture.com/proyek/kabar/"
         out = "proyek/kabar/index.html"
         T = dict(title="Cerita proyek — doing architecture", desc="Cerita di balik proyek rumah, komersial, interior, dan renovasi doing architecture: proses, keputusan desain, dan hasil akhirnya.",
                  eyebrow="Portofolio", h1="Cerita proyek", lead="Catatan di balik proyek kami: bagaimana ruang dibaca, diputuskan, dan dibangun.",
@@ -297,8 +308,8 @@ def public_page(lang):
         pat = r'(href|src)="\.\./'
         rep = r'\1="../../'
     else:
-        base_file, up, d1, here = "en/projects/index.html", "../../../", "../../", "en/projects/stories/"
-        canon, alt = "https://www.doing-architecture.com/en/projects/stories/", "https://www.doing-architecture.com/proyek/kabar/"
+        base_file, up = "en/projects/index.html", "../../../"
+        canon = "https://www.doing-architecture.com/en/projects/stories/"
         out = "en/projects/stories/index.html"
         T = dict(title="Project stories — doing architecture", desc="The stories behind doing architecture's houses, commercial spaces, interiors and renovations: process, design decisions and the finished result.",
                  eyebrow="Portfolio", h1="Project stories", lead="Notes from behind our projects: how a space is read, decided and built.",
@@ -316,7 +327,6 @@ def public_page(lang):
     switch = ('<div class="lang-switch" role="group" aria-label="%s"><a href="%s" hreflang="id" lang="id"%s>ID</a>'
               '<a href="%s" hreflang="en" lang="en"%s>EN</a></div>') % (sw_label, sw_id, cur if lang == "id" else "", sw_en, cur if lang == "en" else "")
     hdr = re.sub(r'<div class="lang-switch".*?</div>', lambda m: switch, hdr, count=1, flags=re.S)
-    # menu: Proyek tetap aktif (sudah aria-current di sumber)
     html_lang = lang
     ld = f'''{{
   "@context": "https://schema.org",
@@ -328,14 +338,15 @@ def public_page(lang):
   ]
 }}'''
     idh, enh = ("https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/")
+    og_img = "https://www.doing-architecture.com/assets/img/og-default.png"
     page = f'''<!DOCTYPE html>
 <html lang="{html_lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="robots" content="noindex, follow">
   <meta name="author" content="doing architecture">
   <meta name="geo.region" content="ID-JK">
   <meta name="geo.placename" content="Jakarta Selatan">
@@ -350,15 +361,20 @@ def public_page(lang):
   <meta property="og:title" content="{T['title']}">
   <meta property="og:description" content="{T['desc']}">
   <meta property="og:url" content="{canon}">
-  <meta property="og:image" content="https://www.doing-architecture.com/assets/img/og-default.png">
+  <meta property="og:image" content="{og_img}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{T['ogalt']}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{T['title']}">
   <meta name="twitter:description" content="{T['desc']}">
+  <meta name="twitter:image" content="{og_img}">
   <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{up}assets/css/site.css">
+  <link rel="apple-touch-icon" href="{up}assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="{up}site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="{up}assets/css/site.css?v={bp.V}">
   <script type="application/ld+json">
 {ld}
   </script>
@@ -383,43 +399,37 @@ def public_page(lang):
     <div data-pf-article hidden></div>
   </main>
 
-  {ftr}  <script src="{up}assets/js/site.js" defer></script>
+  {ftr}  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/portfolio.js" defer></script>
-  <script src="{up}assets/js/portfolio.js" defer></script>
+  <script src="{up}assets/js/portfolio.js?v={bp.V}" defer></script>
 </body>
 </html>
 '''
     write(out, page)
 
-# ---------------------------------------------------------------- Sisipan di halaman daftar proyek + sitemap
+# ---------------------------------------------------------------- Sisipan di halaman daftar proyek + bersihkan shell dari sitemap
 MARK = re.compile(r"[ \t]*<!-- \[D10-PORTOFOLIO\] mulai -->.*?<!-- \[D10-PORTOFOLIO\] selesai -->\n?", re.S)
 
 def inject(path, lang):
     s = read(path)
-    s = MARK.sub("", s)
-    write(path, s)
+    cleaned = MARK.sub("", s)
+    if cleaned != s:
+        write(path, cleaned)
 
-def sitemap():
+def clean_sitemap_shells():
+    sp = os.path.join(SITE, "sitemap.xml")
+    if not os.path.exists(sp):
+        return
     s = read("sitemap.xml")
-    add = ""
-    for loc in ("https://www.doing-architecture.com/proyek/kabar/", "https://www.doing-architecture.com/en/projects/stories/"):
-        if f"<loc>{loc}</loc>" in s: continue
-        add += f'''  <url>
-    <loc>{loc}</loc>
-    <lastmod>2026-12-03</lastmod>
-    <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/proyek/kabar/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/projects/stories/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/proyek/kabar/"/>
-  </url>
-'''
-    if add:
-        s = s.replace("</urlset>", add + "</urlset>")
+    orig = s
+    for loc in SHELL_URLS:
+        s = re.sub(r'[ \t]*<url>\s*<loc>' + re.escape(loc) + r'</loc>.*?</url>\n?', '', s, flags=re.S)
+    if s != orig:
         write("sitemap.xml", s)
 
 public_page("id"); public_page("en")
 inject("proyek/index.html", "id"); inject("en/projects/index.html", "en")
-sitemap()
+clean_sitemap_shells()
 print("d10 ok")
 
 # ---------------------------------------------------------------- Jurnal dinamis: halaman baca + sisipan daftar
@@ -429,27 +439,39 @@ def jurnal_read(lang):
     if lang == "id":
         src, up, out = read("jurnal/index.html"), "../../", "jurnal/baca/index.html"
         canon, idh, enh = "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
-        T = dict(title="Artikel — doing architecture", desc="Artikel jurnal doing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa")
+        T = dict(title="Artikel — doing architecture", desc="Artikel jurnal doing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa", home="Beranda", crumb2="Jurnal", bc="Baca artikel")
         pat, rep = r'(href|src)="\.\./', r'\1="../../'
     else:
         src, up, out = read("en/journal/index.html"), "../../../", "en/journal/read/index.html"
         canon, idh, enh = "https://www.doing-architecture.com/en/journal/read/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
-        T = dict(title="Article — doing architecture", desc="Articles from doing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language")
+        T = dict(title="Article — doing architecture", desc="Articles from doing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language", home="Home", crumb2="Journal", bc="Read article")
         pat, rep = r'(href|src)="\.\./\.\./', r'\1="../../../'
     hdr = re.sub(pat, rep, head_block(src)); ftr = re.sub(pat, rep, tail_of(src))
     cur = ' aria-current="true"'
     switch = ('<div class="lang-switch" role="group" aria-label="%s"><a href="%sjurnal/baca/" hreflang="id" lang="id"%s>ID</a>'
               '<a href="%sen/journal/read/" hreflang="en" lang="en"%s>EN</a></div>') % (T["sw"], up, cur if lang == "id" else "", up, cur if lang == "en" else "")
     hdr = re.sub(r'<div class="lang-switch".*?</div>', lambda m: switch, hdr, count=1, flags=re.S)
+    og_img = "https://www.doing-architecture.com/assets/img/og-default.png"
+    ld = f'''{{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {{"@type": "ListItem", "position": 1, "name": "{T['home']}", "item": "https://www.doing-architecture.com/{'' if lang=='id' else 'en/'}"}},
+    {{"@type": "ListItem", "position": 2, "name": "{T['crumb2']}", "item": "https://www.doing-architecture.com/{'jurnal/' if lang=='id' else 'en/journal/'}"}},
+    {{"@type": "ListItem", "position": 3, "name": "{T['bc']}", "item": "{canon}"}}
+  ]
+}}'''
     page = f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
-  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="robots" content="noindex, follow">
   <meta name="author" content="doing architecture">
+  <meta name="geo.region" content="ID-JK">
+  <meta name="geo.placename" content="Jakarta Selatan">
   <link rel="canonical" href="{canon}">
   <link rel="alternate" hreflang="id" href="{idh}">
   <link rel="alternate" hreflang="en" href="{enh}">
@@ -461,21 +483,32 @@ def jurnal_read(lang):
   <meta property="og:title" content="{T['title']}">
   <meta property="og:description" content="{T['desc']}">
   <meta property="og:url" content="{canon}">
-  <meta property="og:image" content="https://www.doing-architecture.com/assets/img/og-default.png">
+  <meta property="og:image" content="{og_img}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{T['title']}">
   <meta name="twitter:description" content="{T['desc']}">
+  <meta name="twitter:image" content="{og_img}">
   <link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="{up}assets/css/site.css">
+  <link rel="apple-touch-icon" href="{up}assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="{up}site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="{up}assets/css/site.css?v={bp.V}">
+  <script type="application/ld+json">
+{ld}
+  </script>
 </head>
 <body>
   {hdr}<main id="isi" data-jd-read data-root="{up}">
     <div data-jd-article><div class="container"><p>{T['noscript']}</p></div></div>
   </main>
 
-  {ftr}  <script src="{up}assets/js/site.js" defer></script>
+  {ftr}  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/jurnal.js" defer></script>
-  <script src="{up}assets/js/jurnal-dinamis.js" defer></script>
+  <script src="{up}assets/js/jurnal-dinamis.js?v={bp.V}" defer></script>
 </body>
 </html>
 """
@@ -496,7 +529,7 @@ def jurnal_inject(path, lang):
 """
     scripts = f"""  <!-- [D10-JURNAL] mulai -->
   <script src="{root}assets/data/jurnal.js" defer></script>
-  <script src="{root}assets/js/jurnal-dinamis.js" defer></script>
+  <script src="{root}assets/js/jurnal-dinamis.js?v={bp.V}" defer></script>
   <!-- [D10-JURNAL] selesai -->
 """
     # penanda judul/pengantar agar pengaturan portal bisa menggantinya (idempoten)
@@ -507,25 +540,10 @@ def jurnal_inject(path, lang):
     s = s.replace("</body>", scripts + "</body>", 1)
     write(path, s)
 
-def jurnal_sitemap():
-    s = read("sitemap.xml"); add = ""
-    for loc in ("https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"):
-        if f"<loc>{loc}</loc>" in s: continue
-        add += f"""  <url>
-    <loc>{loc}</loc>
-    <lastmod>2026-12-03</lastmod>
-    <priority>0.4</priority>
-    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/jurnal/baca/"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/journal/read/"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/jurnal/baca/"/>
-  </url>
-"""
-    if add: write("sitemap.xml", s.replace("</urlset>", add + "</urlset>"))
-
 # berkas data awal (jangan timpa bila sudah diekspor dari portal)
 if not os.path.exists(os.path.join(SITE, "assets/data/jurnal.js")):
     write("assets/data/jurnal.js", "/* doing architecture — data artikel jurnal dinamis.\n   Diekspor dari portal (D10 › Jurnal). Unggah ke assets/data/ di hosting. Hanya status \"tayang\" yang dibaca situs. */\nwindow.DA_JURNAL = [];\nwindow.DA_JURNAL_SETTINGS = {};\n")
 jurnal_read("id"); jurnal_read("en")
 jurnal_inject("jurnal/index.html", "id"); jurnal_inject("en/journal/index.html", "en")
-jurnal_sitemap()
+clean_sitemap_shells()
 print("d10 jurnal ok")

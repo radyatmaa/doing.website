@@ -1,5 +1,5 @@
 # doing architecture — konfigurasi Apache untuk Hostinger
-# (Cloudflare Pages mengabaikan file ini; 404.html otomatis dipakai di sana.)
+# (Cloudflare Pages mengabaikan file ini; _headers dipakai di sana.)
 
 # Halaman 404
 ErrorDocument 404 /404.html
@@ -7,15 +7,19 @@ ErrorDocument 404 /404.html
 # Jangan tampilkan isi folder
 Options -Indexes
 
-# Sembunyikan file dokumentasi, git, cadangan, dan data internal dari publik
-<FilesMatch "\.(md|py|sh|csv|gitignore|bak|tmp)$">
+# Sembunyikan file dokumentasi, git, cadangan, basis data, dan skrip internal dari publik
+<FilesMatch "\.(md|py|sh|csv|gitignore|bak|tmp|sqlite|sqlite3|db|log|sql)$">
   Require all denied
 </FilesMatch>
 RedirectMatch 404 /\.git
+RedirectMatch 404 ^/_templates/
+RedirectMatch 404 ^/_build/
 RedirectMatch 404 ^/portal/api/data/
 
-# Paksa HTTPS + www (alamat resmi: https://www.doing-architecture.com)
+# Paksa HTTPS + www + blokir eksekusi skrip/HTML/SVG di folder upload publik
 RewriteEngine On
+RewriteRule ^assets/uploads/.*\.(php|phtml|phar|php[0-9]|pl|py|cgi|sh|svg|svgz|html?|xhtml|xml|js|mjs|exe)$ - [F,L,NC]
+
 RewriteCond %{HTTPS} off [OR]
 RewriteCond %{HTTP_HOST} !^www\. [NC]
 RewriteCond %{HTTP_HOST} ^(?:www\.)?(doing-architecture\.com)$ [NC]
@@ -28,14 +32,17 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
-  # halaman HTML selalu dicek ulang → setelah unggah versi baru, browser langsung memuat file ?v= terbaru
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+
+  # Halaman HTML selalu dicek ulang agar pembaruan versi (?v=) langsung terbaca
   <FilesMatch "\.html$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  # data portofolio, jurnal & tim dinamis selalu dicek ulang agar perubahan dari portal langsung tayang
-  <FilesMatch "^(portfolio|jurnal|team)\.js$">
+
+  # Data dinamis (assets/data/*.js) selalu dicek ulang, tanpa memengaruhi assets/js/*.js
+  <If "%{REQUEST_URI} =~ m#^/assets/data/.*\.js$#">
     Header set Cache-Control "no-cache, must-revalidate"
-  </FilesMatch>
+  </If>
 </IfModule>
 
 # Cache aset statis
@@ -45,6 +52,7 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
   ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/jpeg "access plus 30 days"
   ExpiresByType image/webp "access plus 30 days"
   ExpiresByType text/html "access plus 0 seconds"
 </IfModule>

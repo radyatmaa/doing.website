@@ -1,0 +1,8 @@
+# Lindungi berkas data mentah (leis.js, lib.js) agar hanya diakses lewat portal/api/data.php?action=seed_asset
+Options -Indexes
+<FilesMatch "\.(js|json|csv|sqlite|sqlite3|db|bak|tmp|log|sql)$">
+  Require all denied
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>

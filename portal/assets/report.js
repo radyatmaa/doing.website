@@ -21,16 +21,42 @@
 (function () {
   "use strict";
 
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
   var BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   function tgl(iso) {
     if (!iso) return "";
-    var p = String(iso).split("-");
-    return p.length === 3 ? (+p[2]) + " " + BULAN[+p[1] - 1] + " " + p[0] : iso;
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/.exec(String(iso).trim());
+    if (!m) return String(iso);
+    var mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return String(iso);
+    return d + " " + BULAN[mo - 1] + " " + m[1];
+  }
+  function defaultLogo() {
+    var b = (window.DAStore && DAStore.base) ? DAStore.base() : ((document.body && document.body.getAttribute("data-base")) || "./");
+    return b + "assets/logo.svg";
+  }
+  function isSafeImgUrl(u) {
+    if (!u || typeof u !== "string") return false;
+    var s = u.trim();
+    if (/^\s*(javascript|vbscript|data:text|data:image\/svg)/i.test(s)) return false;
+    if (/\.svg(\?|#|$)/i.test(s)) return false;
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(s)) return true;
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(s)) return true;
+    if (/^(\.\.?\/|\/(?!\/)|api\/upload\.php\?id=)[^\s"'<>]+$/i.test(s)) return true;
+    return false;
   }
   function logoSrc() {   // logo bisa diganti di D11 → Identitas & logo (DABrand); bawaan assets/logo.svg
-    if (window.DABrand) return window.DABrand.logo();
-    return (document.body.getAttribute("data-base") || "./") + "assets/logo.svg";
+    var def = defaultLogo();
+    if (window.DABrand) {
+      var custom = window.DABrand.logo();
+      if (custom === def) return def;
+      return isSafeImgUrl(custom) ? custom : def;
+    }
+    return def;
   }
   function project() {
     var p = window.DAStore && window.DAStore.project && window.DAStore.project();
@@ -47,7 +73,6 @@
       var date = el.getAttribute("data-report-date") || "";
       var extra = el.getAttribute("data-report-meta") || "";   // "LABEL|nilai;LABEL|nilai"
       var status = el.getAttribute("data-report-status") || "";
-      // data-report-noproject: dokumen lintas proyek (vendor, lead, penawaran) → tanpa blok PROYEK
       var rows = el.hasAttribute("data-report-noproject") ? [] : [["PROYEK", p.name], ["KODE PROYEK", p.code], ["PEKERJAAN", p.scope], ["LOKASI", p.location]];
       if (p.client && rows.length) rows.splice(1, 0, ["PEMBERI TUGAS", p.client]);
       extra.split(";").forEach(function (kv) { if (kv) { var a = kv.split("|"); rows.push([a[0], a[1] || ""]); } });
@@ -72,7 +97,7 @@
           var img = "", when = "";
           if (a[4] && window.DASign) {
             var uv = a[4].split(":"), src = DASign.img(uv[0], uv[1]);
-            if (src) img = '<img class="report__sign-img" src="' + esc(src) + '" alt="Tanda tangan ' + esc(a[2] || uv[0]) + '">';
+            if (src && isSafeImgUrl(src)) img = '<img class="report__sign-img" src="' + esc(src) + '" alt="Tanda tangan ' + esc(a[2] || uv[0]) + '">';
             if (a[5]) when = '<span class="report__esign">Ditandatangani elektronik<br>' + esc(DASign.stamp(a[5])) + "</span>";
           }
           return '<div><span>' + esc(a[0]) + '</span><span class="report__sign-line' + (img ? " has-img" : "") + '">' + img + (a[3] ? '<em class="report__stamp">' + esc(a[3]) + "</em>" : "") + "</span>" +
@@ -97,7 +122,6 @@
     document.querySelectorAll(".report.is-printing").forEach(function (r) { r.classList.remove("is-printing"); });
     el.classList.add("is-printing");
     document.body.classList.add("printing-report");
-    // sembunyikan semua yang bukan jalur menuju laporan ini
     var hidden = [];
     for (var n = el; n && n !== document.body; n = n.parentElement) {
       Array.prototype.forEach.call(n.parentElement ? n.parentElement.children : [], function (sib) {
@@ -105,24 +129,46 @@
       });
     }
     var oldTitle = document.title;
-    document.title = (el.getAttribute("data-report-no") || "laporan") + " — " + project().code;   // nama file PDF bawaan
-    // orientasi kertas mengikuti laporan: tegak (bawaan) atau mendatar (.report--landscape)
+    document.title = (el.getAttribute("data-report-no") || "laporan") + " — " + project().code;
     var pg = document.getElementById("da-page-style");
     if (!pg) { pg = document.createElement("style"); pg.id = "da-page-style"; document.head.appendChild(pg); }
     pg.textContent = el.classList.contains("report--landscape") ? "@page{size:A4 landscape;margin:10mm}" : "@page{size:A4 portrait;margin:12mm 12mm 14mm}";
+
+    var cleaned = false;
+    var mql = window.matchMedia ? window.matchMedia("print") : null;
+    var prevAfterPrint = window.onafterprint;
+    var onMedia = function (ev) { if (!ev.matches) done(); };
+    var onFocus = function () { if (!mql || !mql.matches) done(); };
     var done = function () {
+      if (cleaned) return;
+      cleaned = true;
       document.body.classList.remove("printing-report");
       el.classList.remove("is-printing");
       hidden.forEach(function (h) { h.classList.remove("print-hide"); });
       hidden = [];
       document.title = oldTitle;
       window.removeEventListener("afterprint", done);
+      window.removeEventListener("focus", onFocus);
+      if (window.onafterprint === done) window.onafterprint = prevAfterPrint || null;
+      if (mql) {
+        if (mql.removeEventListener) mql.removeEventListener("change", onMedia);
+        else if (mql.removeListener) mql.removeListener(onMedia);
+      }
     };
+    window.onafterprint = done;
     window.addEventListener("afterprint", done);
+    if (mql) {
+      if (mql.addEventListener) mql.addEventListener("change", onMedia);
+      else if (mql.addListener) mql.addListener(onMedia);
+    }
+
     var imgs = Array.prototype.slice.call(el.querySelectorAll("img")).filter(function (i) { return !i.complete; });
     Promise.all(imgs.map(function (i) { return new Promise(function (r) { i.onload = i.onerror = r; setTimeout(r, 4000); }); })).then(function () {
       window.print();
-      setTimeout(done, 1000);
+      // Fallback aman saat pengguna kembali ke halaman setelah menutup pratinjau cetak di webview tanpa event afterprint
+      setTimeout(function () {
+        if (!cleaned) window.addEventListener("focus", onFocus, { once: true });
+      }, 300);
     });
   }
 

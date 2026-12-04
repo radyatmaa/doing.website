@@ -39,15 +39,33 @@
     return n;
   }
 
+  function safeSrcset(ss) {
+    if (typeof ss !== "string" || !ss.trim()) return "";
+    var out = [], parts = ss.split(",");
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      var m = p.match(/^(\S+)(?:\s+(\d+(?:\.\d+)?[wx]))?$/i);
+      if (!m || !safeImg(m[1])) return "";
+      out.push(m[2] ? m[1] + " " + m[2] : m[1]);
+    }
+    return out.join(", ");
+  }
+
   function buildItem(m, root) {
-    var src = safeImg(m.photo) ? m.photo : (root + "assets/img/placeholder/1x1.svg");
+    var has = safeImg(m.photo);
+    var src = has ? m.photo : (root + "assets/img/placeholder/1x1.svg");
     var role = LANG === "en" && m.roleEn ? m.roleEn : (m.role || "");
     var bio = LANG === "en" && m.bioEn ? m.bioEn : (m.bio || "");
     var resume = LANG === "en" && m.resumeEn ? m.resumeEn : (m.resume || bio || "");
+    var fe = LANG === "en" && m.factsEn && typeof m.factsEn === "object" ? m.factsEn : {};
+    var edu = (LANG === "en" ? (fe.education || m.educationEn) : "") || m.education || "";
+    var exp = (LANG === "en" ? (fe.experience || m.experienceEn) : "") || m.experience || "";
+    var spec = (LANG === "en" ? (fe.specialties || m.specialtiesEn) : "") || m.specialties || "";
     var facts = [];
-    if (m.education) facts.push([T.edu, m.education]);
-    if (m.experience) facts.push([T.exp, m.experience]);
-    if (m.specialties) facts.push([T.spec, m.specialties]);
+    if (edu) facts.push([T.edu, edu]);
+    if (exp) facts.push([T.exp, exp]);
+    if (spec) facts.push([T.spec, spec]);
     return {
       src: src,
       alt: m.name || T.ph,
@@ -71,25 +89,33 @@
     var lbList = list.map(function (m) { return buildItem(m, root); });
 
     list.forEach(function (m, idx) {
-      var art = h("article", "team-card");
-      var btn = h("button", "team-card__btn");
-      btn.type = "button";
+      var card = h("div", "team-card");
       var im = document.createElement("img");
       im.src = lbList[idx].src;
-      im.width = 600; im.height = 600;
+      im.width = parseInt(m.width, 10) > 0 ? parseInt(m.width, 10) : 600;
+      im.height = parseInt(m.height, 10) > 0 ? parseInt(m.height, 10) : 600;
+      var ss = safeImg(m.photo) ? safeSrcset(m.srcset) : "";
+      if (ss) {
+        im.setAttribute("srcset", ss);
+        if (typeof m.sizes === "string" && m.sizes.trim() && !/["'<>]/.test(m.sizes)) im.setAttribute("sizes", m.sizes.trim());
+        else if (/\d+w(?:\s*,|\s*$)/i.test(ss)) im.setAttribute("sizes", "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 280px");
+      }
       im.alt = m.name || T.ph;
       im.loading = "lazy"; im.decoding = "async";
-      btn.appendChild(im);
-      btn.appendChild(h("h3", "", m.name || ""));
-      if (lbList[idx].meta) btn.appendChild(h("p", "role", lbList[idx].meta));
-      var bio = LANG === "en" && m.bioEn ? m.bioEn : (m.bio || "");
-      if (bio) btn.appendChild(h("p", "team-card__bio", bio));
-      btn.appendChild(h("span", "team-card__more", T.more));
+      card.appendChild(im);
+      var heading = h("h3", "team-card__name");
+      var btn = h("button", "team-card__trigger", m.name || "");
+      btn.type = "button";
       btn.addEventListener("click", function () {
         if (window.DALightbox) window.DALightbox.open(lbList, idx);
       });
-      art.appendChild(btn);
-      box.appendChild(art);
+      heading.appendChild(btn);
+      card.appendChild(heading);
+      if (lbList[idx].meta) card.appendChild(h("p", "role", lbList[idx].meta));
+      var bio = LANG === "en" && m.bioEn ? m.bioEn : (m.bio || "");
+      if (bio) card.appendChild(h("p", "team-card__bio", bio));
+      card.appendChild(h("span", "team-card__more", T.more));
+      box.appendChild(card);
     });
   }
 

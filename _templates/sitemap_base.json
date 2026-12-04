@@ -1,0 +1,110 @@
+[
+  {
+    "id": "",
+    "en": "en/",
+    "lastmod": "2026-12-04",
+    "priority": "1.0"
+  },
+  {
+    "id": "proyek/",
+    "en": "en/projects/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "layanan/",
+    "en": "en/services/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "proses/",
+    "en": "en/process/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "studio/",
+    "en": "en/studio/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "jurnal/",
+    "en": "en/journal/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "kontak/",
+    "en": "en/contact/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "proyek/rumah-lorem/",
+    "en": "en/projects/rumah-lorem/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "proyek/flat-ipsum/",
+    "en": "en/projects/flat-ipsum/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "proyek/komersial-dolor/",
+    "en": "en/projects/komersial-dolor/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "proyek/renovasi-consectetur/",
+    "en": "en/projects/renovasi-consectetur/",
+    "lastmod": "2026-12-04",
+    "priority": "0.7"
+  },
+  {
+    "id": "layanan/jasa-design-and-build/",
+    "en": "en/services/design-and-build/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "layanan/jasa-arsitek/",
+    "en": "en/services/architectural-design/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "layanan/kontraktor-rumah/",
+    "en": "en/services/house-construction/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "layanan/renovasi-rumah/",
+    "en": "en/services/house-renovation/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "layanan/desain-interior/",
+    "en": "en/services/interior-design/",
+    "lastmod": "2026-12-04",
+    "priority": "0.9"
+  },
+  {
+    "id": "jurnal/lima-hal-sebelum-membangun-rumah/",
+    "en": "en/journal/five-things-before-building-a-house/",
+    "lastmod": "2026-10-14",
+    "priority": "0.7"
+  },
+  {
+    "id": "jurnal/kenapa-kami-memotret-lapangan/",
+    "en": "en/journal/why-we-photograph-the-site/",
+    "lastmod": "2026-08-02",
+    "priority": "0.7"
+  }
+]

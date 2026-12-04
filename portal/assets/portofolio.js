@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Editor D10 (Portofolio, Jurnal, Situs) — MOCK
+   doing architecture — Editor D10 (Portofolio, Jurnal, Situs)
    Satu mesin, tiga halaman (atribut data-kind pada #pf-root):
      portofolio : cerita proyek  — localStorage "da_portfolio", menulis & menerbitkan: Head/CEO
      jurnal     : artikel jurnal — localStorage "da_jurnal", menulis: semua peran D10; menerbitkan: Head/CEO
@@ -9,7 +9,7 @@
      cover, coverInfo, [location,year,type,scope,area | category],
      t:{id:{title,sub,summary,blocks}, en:{...}}}
    Blok: {k:"p",runs:[{x,b,i,a}]} {k:"h",text} {k:"q",text} {k:"img",src,cap,alt,info} {k:"ul",items:[]}
-   Gambar SELALU lewat DAImage.compressToDataUrl (preset sampul / portofolio).
+   Gambar dikompres lewat DAImage.compress dan diunggah biner ke portal/api/upload.php.
    ========================================================= */
 (function () {
   "use strict";
@@ -89,12 +89,16 @@
 
   /* ---------- data ---------- */
   var cur = null, lang = "id", dirty = false, timer = null, lastFocus = null, fromSeed = false;
+  var remoteVersion = { portofolio: null, jurnal: null };
+  var serverHydrated = { portofolio: false, jurnal: false };
+  var timServerHydrated = false;
+  function csrfTok() { return window.DAPortal && DAPortal.csrf ? DAPortal.csrf() : ""; }
   function seedListOf(kd) { return Array.isArray(window[kd.seed]) ? window[kd.seed] : []; }
   function localListOf(kd) { var a = load(kd.key, []); return Array.isArray(a) ? a : []; }
   function entriesOf(kd) {
     var local = localListOf(kd), ids = {};
-    local.forEach(function (e) { ids[e.id] = 1; });
-    var seeds = seedListOf(kd).filter(function (e) { return e && !ids[e.id]; }).map(function (e) { var c = clone(e); c._seed = true; return c; });
+    local.forEach(function (e) { if (e && e.id) ids[e.id] = 1; });
+    var seeds = serverHydrated[kd.name] ? [] : seedListOf(kd).filter(function (e) { return e && !ids[e.id]; }).map(function (e) { var c = clone(e); c._seed = true; return c; });
     return local.concat(seeds)
       .filter(function (e) { return e && e.status !== "dihapus"; })
       .sort(function (a, b) {
@@ -235,11 +239,59 @@
     audit("Ekspor " + kd.name, list.length + " tayang");
     return list.length;
   }
-  function syncToServer(kd) {
-    if (!window.fetch || !canPublish()) return Promise.resolve({ ok: false, offline: true });
-    var list = exportListOf(kd);
-    var payload = { kind: kd.name, items: list, csrf: window.DAPortal && DAPortal.csrf ? DAPortal.csrf() : "" };
-    if (kd.name === "jurnal") payload.settings = readSettings();
+  function hydrateKind(kd) {
+    if (!window.fetch || !kd) return Promise.resolve({ ok: false, offline: true });
+    return fetch(base() + "api/sync.php?kind=" + encodeURIComponent(kd.name), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      return res.json().then(function (d) {
+        if (!d || !d.ok) return d || { ok: false };
+        if (typeof d.version !== "undefined") remoteVersion[kd.name] = d.version;
+        if (Array.isArray(d.items) && (d.items.length > 0 || Number(d.version || 0) > 0)) {
+          serverHydrated[kd.name] = true;
+          save(kd.key, d.items);
+        }
+        if (kd.name === "jurnal" && d.settings && typeof d.settings === "object" && Object.keys(d.settings).length) {
+          save(SETKEY, d.settings);
+        }
+        return d;
+      });
+    }).catch(function () { return { ok: false, offline: true }; });
+  }
+  function hydrateTimSummary() {
+    if (!window.fetch || !isHead()) return Promise.resolve({ ok: false, offline: true });
+    return fetch(base() + "api/sync.php?kind=tim", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      return res.json().then(function (d) {
+        if (!d || !d.ok) return d || { ok: false };
+        if (Array.isArray(d.items) && (d.items.length > 0 || Number(d.version || 0) > 0)) {
+          timServerHydrated = true;
+          save("da_team", d.items);
+        }
+        return d;
+      });
+    }).catch(function () { return { ok: false, offline: true }; });
+  }
+  function syncAction(kd, action, extra) {
+    if (!kd) return Promise.resolve({ ok: false, offline: true });
+    var needHead = action === "publish" || action === "save_settings" || !!kd.ownerOnly;
+    var allowed = needHead ? isHead() : !!session().username;
+    if (!window.fetch || !allowed) return Promise.resolve({ ok: false, offline: true });
+    var payload = Object.assign({
+      action: action,
+      kind: kd.name,
+      csrf: csrfTok()
+    }, extra || {});
+    if (remoteVersion[kd.name] != null && typeof payload.version === "undefined") payload.version = remoteVersion[kd.name];
     return fetch(base() + "api/sync.php", {
       method: "POST",
       credentials: "same-origin",
@@ -249,41 +301,98 @@
       var ct = res.headers.get("content-type") || "";
       if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
       return res.json().then(function (d) {
-        if (d && d.ok) audit("Sinkron " + kd.name + " ke situs", list.length + " tayang");
+        if (res.status === 409) {
+          hydrateKind(kd).then(function (hr) {
+            if (hr && hr.ok && K && K.name === kd.name && !cur) renderList();
+          });
+          return { ok: false, conflict: true, message: (d && d.message) || "Versi server lebih baru, daftar dimuat ulang." };
+        }
+        if (d && typeof d.version !== "undefined") remoteVersion[kd.name] = d.version;
+        if (d && d.ok && Array.isArray(d.items)) {
+          serverHydrated[kd.name] = true;
+          save(kd.key, d.items);
+        }
+        if (d && d.ok && action === "publish") {
+          audit("Sinkron " + kd.name + " ke situs", exportListOf(kd).length + " tayang");
+        }
         return d || { ok: false };
       });
     }).catch(function () { return { ok: false, offline: true }; });
   }
+  function syncToServer(kd) {
+    var list = exportListOf(kd);
+    var extra = { items: list };
+    if (kd.name === "jurnal") extra.settings = readSettings();
+    return syncAction(kd, "publish", extra);
+  }
 
-  /* ---------- gambar (kompres lewat DAImage — store.js) ---------- */
+  /* ---------- gambar (kompres lewat DAImage + unggah biner ke api/upload.php) ---------- */
   var picker = null;
-  function pickImage(preset, cb) {
+  function pickImage(preset, cb, previewHooks) {
     if (!picker) { picker = document.createElement("input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true; picker.id = "pf-picker"; document.body.appendChild(picker); }
     picker.value = "";
-    picker.onchange = function () { var f = picker.files && picker.files[0]; if (f) readImage(f, preset, cb); };
+    picker.onchange = function () { var f = picker.files && picker.files[0]; if (f) readImage(f, preset, cb, previewHooks); };
     picker.click();
   }
-  function readImage(file, preset, cb) {
+  function readImage(file, preset, cb, previewHooks) {
     if (!/^image\//.test(file.type)) { showMsg("Berkas bukan gambar.", false); return; }
     if (!window.DAImage) { showMsg("Pengompres gambar (store.js) tidak termuat; muat ulang halaman.", false); return; }
-    showMsg("Mengompres gambar…", true);
-    window.DAImage.compressToDataUrl(file, { preset: preset }).then(function (r) {
-      var info = "asli " + sizeText(r.origSize) + " → " + sizeText(r.size) + " (" + r.width + "×" + r.height + " px)";
-      var used = usedChars(), after = used + r.dataUrl.length;
-      if (after > STORE_LIMIT * HARD) {
-        showMsg("Gambar dikompres (" + info + ") tetapi TIDAK ditambahkan: penyimpanan browser hampir penuh (" + mbText(used) + " MB dari ± 5 MB). Ekspor lalu hapus konten/gambar lama dulu.", false);
-        updateStore(); return;
+    showMsg("Mengompres & mengunggah gambar…", true);
+    var previewUrl = "";
+    function clearPreview() {
+      if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = ""; }
+    }
+    window.DAImage.compress(file, { preset: preset }).then(function (r) {
+      if (previewHooks && previewHooks.onPreview && window.URL && URL.createObjectURL) {
+        previewUrl = URL.createObjectURL(r.blob || file);
+        previewHooks.onPreview(previewUrl);
       }
-      var warn = after > STORE_LIMIT * SOFT ? " Peringatan: penyimpanan browser sudah " + mbText(after) + " MB dari ± 5 MB — pertimbangkan ekspor lalu hapus konten lama." : "";
-      showMsg("Gambar dikompres: " + info + "." + warn, !warn);
-      cb(r.dataUrl, info);
-    }).catch(function (err) { showMsg((err && err.message) || "Gambar tidak bisa diproses. Gunakan JPG, PNG, atau WebP.", false); });
+      var uploadKind = K && K.name === "portofolio" ? "portfolio" : (K ? K.name : "portfolio");
+      var fd = new FormData();
+      fd.append("scope", "public");
+      fd.append("kind", uploadKind);
+      fd.append("preset", preset || "portofolio");
+      fd.append("csrf", csrfTok());
+      fd.append("file", r.blob, r.name || "gambar.webp");
+      return fetch(base() + "api/upload.php", {
+        method: "POST",
+        credentials: "same-origin",
+        body: fd
+      }).then(function (res) {
+        var ct = res.headers.get("content-type") || "";
+        if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia (hanya file biner yang didukung, tidak menyimpan base64).");
+        return res.json().then(function (d) {
+          if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah gambar ke server.");
+          clearPreview();
+          var w = d.width || r.width || "";
+          var h = d.height || r.height || "";
+          var info = "asli " + sizeText(d.origSize || r.origSize || file.size) + " → " +
+            sizeText(d.size || r.size || (r.blob && r.blob.size) || file.size) +
+            (w && h ? " (" + w + "×" + h + " px)" : "");
+          showMsg("Gambar diunggah: " + info + ".", true);
+          cb({
+            url: d.url,
+            srcset: d.srcset || "",
+            ogImage: d.ogImage || d.url,
+            width: w,
+            height: h,
+            info: info
+          }, info);
+        });
+      });
+    }).catch(function (err) {
+      clearPreview();
+      if (previewHooks && previewHooks.onRevert) previewHooks.onRevert();
+      showMsg((err && err.message) || "Gambar tidak bisa diunggah. Gunakan JPG, PNG, atau WebP.", false);
+    });
   }
-  function askUrl(cb) {
-    var u = window.prompt("Tempel alamat gambar (https://…):", "");
+  async function askUrl(cb) {
+    var u = window.DAUI && DAUI.prompt
+      ? await DAUI.prompt("Tempel alamat gambar (https://…):", { title: "Tempel URL Gambar", value: "https://", okLabel: "Pakai URL" })
+      : null;
     if (!u) return;
     u = u.trim();
-    if (!safeImgUrl(u)) { showMsg("Alamat gambar harus diawali http:// atau https://.", false); return; }
+    if (!safeImgUrl(u)) { showMsg("Alamat gambar harus diawali http://, https://, atau /.", false); return; }
     hideMsg(); cb(u);
   }
 
@@ -413,16 +522,68 @@
           var res = textarea("pf-cap", "Info singkat / quick resume foto (muncul di pop-up saat foto diklik)", "Quick resume foto", b.resume);
           res.addEventListener("input", function () { b.resume = res.value; changed(); });
           fig.appendChild(res);
+          var setBlockImg = function (res, info) {
+            if (res && typeof res === "object") {
+              b.src = res.url || "";
+              b.srcset = res.srcset || "";
+              b.ogImage = res.ogImage || res.url || "";
+              b.w = res.width || "";
+              b.h = res.height || "";
+              b.info = res.info || info || "";
+            } else {
+              b.src = res || "";
+              b.srcset = "";
+              b.ogImage = "";
+              b.w = "";
+              b.h = "";
+              b.info = info || "";
+            }
+          };
+          var blockPreview = {
+            onPreview: function (objUrl) {
+              fig.textContent = "";
+              var imPrev = document.createElement("img");
+              imPrev.src = objUrl;
+              imPrev.alt = b.alt || b.cap || "Mengunggah gambar…";
+              imPrev.style.opacity = "0.75";
+              fig.appendChild(imPrev);
+              fig.appendChild(el("p", "pf-hint", "Mengunggah ke server…"));
+            },
+            onRevert: show
+          };
           var row = el("div", "btn-row"); row.style.marginTop = "6px";
-          var ch = btn("Ganti gambar", "btn btn--sm"); ch.addEventListener("click", function () { pickImage("portofolio", function (u, info) { b.src = u; b.info = info; show(); changed(); }); });
+          var ch = btn("Ganti gambar", "btn btn--sm"); ch.addEventListener("click", function () { pickImage("portofolio", function (res, info) { setBlockImg(res, info); show(); changed(); }, blockPreview); });
           var rm = btn("Hapus gambar", "btn btn--sm btn--danger"); rm.addEventListener("click", function () { removeBlock(b); });
           row.appendChild(ch); row.appendChild(rm); fig.appendChild(row);
-          if (b.info) fig.appendChild(el("p", "pf-hint", "Dikompres otomatis: " + b.info));
+          if (b.info) fig.appendChild(el("p", "pf-hint", "Diunggah & dikompres: " + b.info));
         } else {
-          var em = el("div", "pf-fig__empty"); em.appendChild(el("span", "", "Tambahkan gambar (diperkecil & dikompres otomatis)"));
+          var em = el("div", "pf-fig__empty"); em.appendChild(el("span", "", "Tambahkan gambar (diperkecil, dikompres & diunggah ke media situs)"));
+          var emptyPreview = {
+            onPreview: function (objUrl) {
+              fig.textContent = "";
+              var imPrev = document.createElement("img");
+              imPrev.src = objUrl;
+              imPrev.alt = "Mengunggah gambar…";
+              imPrev.style.opacity = "0.75";
+              fig.appendChild(imPrev);
+              fig.appendChild(el("p", "pf-hint", "Mengunggah ke server…"));
+            },
+            onRevert: show
+          };
           var r2 = el("div", "btn-row");
-          var up2 = btn("Unggah gambar", "btn btn--sm"); up2.addEventListener("click", function () { pickImage("portofolio", function (u, info) { b.src = u; b.info = info; show(); changed(); }); });
-          var ur = btn("Tempel URL", "btn btn--sm"); ur.addEventListener("click", function () { askUrl(function (u) { b.src = u; b.info = ""; show(); changed(); }); });
+          var up2 = btn("Unggah gambar", "btn btn--sm"); up2.addEventListener("click", function () { pickImage("portofolio", function (res, info) {
+            b.src = (res && typeof res === "object" ? res.url : res) || "";
+            b.srcset = (res && typeof res === "object" ? res.srcset : "") || "";
+            b.ogImage = (res && typeof res === "object" ? res.ogImage : "") || b.src;
+            b.w = (res && typeof res === "object" ? res.width : "") || "";
+            b.h = (res && typeof res === "object" ? res.height : "") || "";
+            b.info = (res && typeof res === "object" ? res.info : info) || "";
+            show(); changed();
+          }, emptyPreview); });
+          var ur = btn("Tempel URL", "btn btn--sm"); ur.addEventListener("click", function () { askUrl(function (u) {
+            b.src = u; b.srcset = ""; b.ogImage = ""; b.w = ""; b.h = ""; b.info = "";
+            show(); changed();
+          }); });
           r2.appendChild(up2); r2.appendChild(ur); em.appendChild(r2); fig.appendChild(em);
         }
         $all("textarea", fig).forEach(autoH);
@@ -442,10 +603,17 @@
     if (j < 0 || j >= a.length) return;
     a.splice(i, 1); a.splice(j, 0, b); renderBlocks(); focusBlock(b); changed();
   }
-  function removeBlock(b) {
+  async function removeBlock(b) {
     var a = blocks(), i = a.indexOf(b);
     if (i < 0) return;
-    if (blockHasText(b) && b.k === "img" && !window.confirm("Hapus gambar ini dari cerita?")) return;
+    if (blockHasText(b) && b.k === "img") {
+      var ok = window.DAUI && DAUI.confirm
+        ? await DAUI.confirm("Hapus gambar ini dari cerita?", { title: "Hapus Gambar", okLabel: "Hapus", cancelLabel: "Batal", danger: true })
+        : false;
+      if (!ok) return;
+      i = a.indexOf(b);
+      if (i < 0) return;
+    }
     a.splice(i, 1); if (!a.length) a.push(newBlock("p"));
     renderBlocks(); changed();
   }
@@ -488,14 +656,23 @@
       fmt.style.left = Math.min(Math.max(8, rect.left + rect.width / 2 - w / 2), window.innerWidth - w - 8) + "px";
     });
     fmt.addEventListener("mousedown", function (e) { e.preventDefault(); });
-    fmt.addEventListener("click", function (e) {
+    fmt.addEventListener("click", async function (e) {
       var b = e.target.closest("button[data-cmd]"); if (!b) return;
       var p = inPara(); if (!p) return;
       var cmd = b.getAttribute("data-cmd");
       if (cmd === "link") {
-        var sel = window.getSelection(); saved = sel.getRangeAt(0).cloneRange();
-        var u = window.prompt("Alamat tautan (https://…):", "https://");
-        sel.removeAllRanges(); sel.addRange(saved); saved = null;
+        var sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return;
+        saved = sel.getRangeAt(0).cloneRange();
+        var u = window.DAUI && DAUI.prompt
+          ? await DAUI.prompt("Alamat tautan (https://…):", { title: "Sisipkan Tautan", value: "https://", okLabel: "Sisipkan" })
+          : null;
+        fmt.hidden = true;
+        p.focus();
+        var sel2 = window.getSelection();
+        sel2.removeAllRanges();
+        if (saved) sel2.addRange(saved);
+        saved = null;
         if (!u) return;
         u = u.trim();
         if (!safeHref(u)) { showMsg("Tautan harus diawali http:// atau https://.", false); return; }
@@ -506,7 +683,39 @@
   }
 
   /* ---------- sampul ---------- */
-  function setCover(x, info) { cur.cover = x; cur.coverInfo = info || ""; renderCover(); changed(); }
+  function setCover(x, info) {
+    if (x && typeof x === "object") {
+      cur.cover = x.url || "";
+      cur.coverSrcset = x.srcset || "";
+      cur.ogImage = x.ogImage || x.url || "";
+      cur.coverWidth = x.width || "";
+      cur.coverHeight = x.height || "";
+      cur.coverInfo = x.info || info || "";
+    } else {
+      cur.cover = x || "";
+      cur.coverSrcset = "";
+      cur.ogImage = "";
+      cur.coverWidth = "";
+      cur.coverHeight = "";
+      cur.coverInfo = info || "";
+    }
+    renderCover(); changed();
+  }
+  function coverPreviewHooks() {
+    return {
+      onPreview: function (objUrl) {
+        var box = $("#pf-cover"); if (!box) return;
+        box.textContent = "";
+        var im = document.createElement("img");
+        im.src = objUrl;
+        im.alt = "Mengunggah sampul…";
+        im.style.opacity = "0.75";
+        box.appendChild(im);
+        box.appendChild(el("p", "pf-hint", "Mengunggah gambar sampul ke server…"));
+      },
+      onRevert: renderCover
+    };
+  }
   function renderCover() {
     var box = $("#pf-cover"); box.textContent = "";
     if (cur.cover) {
@@ -514,18 +723,18 @@
       var cr = textarea("pf-cap", "Info singkat / quick resume foto sampul (muncul di pop-up saat foto diklik)", "Quick resume foto sampul", cur.coverResume);
       cr.addEventListener("input", function () { cur.coverResume = cr.value; changed(); });
       box.appendChild(cr); autoH(cr);
-      if (cur.coverInfo) box.appendChild(el("p", "pf-hint", "Sampul dikompres otomatis: " + cur.coverInfo));
+      if (cur.coverInfo) box.appendChild(el("p", "pf-hint", "Sampul diunggah & dikompres: " + cur.coverInfo));
       var r = el("div", "btn-row");
       var a = btn("Ganti sampul", "btn btn--sm"), u = btn("Pakai URL", "btn btn--sm"), d = btn("Hapus sampul", "btn btn--sm btn--danger");
-      a.addEventListener("click", function () { pickImage("sampul", setCover); });
+      a.addEventListener("click", function () { pickImage("sampul", setCover, coverPreviewHooks()); });
       u.addEventListener("click", function () { askUrl(function (x) { setCover(x, ""); }); });
       d.addEventListener("click", function () { setCover("", ""); });
       r.appendChild(a); r.appendChild(u); r.appendChild(d); box.appendChild(r);
     } else {
-      var e = el("div", "pf-cover__empty"); e.appendChild(el("span", "", "Gambar sampul (dipakai di daftar dan di atas " + K.noun + "); diperkecil & dikompres otomatis"));
+      var e = el("div", "pf-cover__empty"); e.appendChild(el("span", "", "Gambar sampul (dipakai di daftar dan di atas " + K.noun + "); diperkecil, dikompres & diunggah otomatis"));
       var r2 = el("div", "btn-row");
       var up = btn("Unggah gambar", "btn btn--sm"), ur = btn("Tempel URL", "btn btn--sm");
-      up.addEventListener("click", function () { pickImage("sampul", setCover); });
+      up.addEventListener("click", function () { pickImage("sampul", setCover, coverPreviewHooks()); });
       ur.addEventListener("click", function () { askUrl(function (x) { setCover(x, ""); }); });
       r2.appendChild(up); r2.appendChild(ur); e.appendChild(r2); box.appendChild(e);
     }
@@ -588,13 +797,18 @@
     if ((hasBody(en) || (en.sub || "").trim()) && !en.title.trim()) errs.push("Versi English punya isi tetapi belum ada judul.");
     return errs;
   }
-  function togglePublish() {
+  async function togglePublish() {
     if (!cur) return;
     var name = cur.t.id.title + " (" + cur.slug + ")";
     if (!canPublish()) {
       if (cur.status === "review") {
         cur.status = "draf"; changed(); persist(true); updateBar();
-        audit("Tarik ajuan " + K.name, name); showMsg("Ajuan ditarik; kembali menjadi draf.", true); return;
+        audit("Tarik ajuan " + K.name, name);
+        var cleanPull = clone(cur); delete cleanPull._seed;
+        syncAction(K, "upsert_item", { item: cleanPull }).then(function (r) {
+          showMsg(r && r.ok ? "Ajuan ditarik, kembali menjadi draf dan tersimpan di server." : "Ajuan ditarik; kembali menjadi draf.", true);
+        });
+        return;
       }
       var er = validate();
       if (er.length) { showMsg(er.join(" "), false); fillMeta(); return; }
@@ -602,13 +816,21 @@
       if (!persist(true)) { cur.status = "draf"; return; }
       updateBar(); fillMeta();
       audit("Ajukan terbit " + K.name, name);
-      showMsg("Diajukan. Head atau CEO akan memeriksa lalu menerbitkan " + K.noun + " ini.", true);
+      var cleanSub = clone(cur); delete cleanSub._seed;
+      syncAction(K, "upsert_item", { item: cleanSub }).then(function (r) {
+        if (r && r.ok) showMsg("Diajukan & tersimpan di server. Head atau CEO akan memeriksa lalu menerbitkan " + K.noun + " ini.", true);
+        else showMsg("Diajukan. Head atau CEO akan memeriksa lalu menerbitkan " + K.noun + " ini.", true);
+      });
       return;
     }
     if (cur.status === "tayang") {
       cur.status = "draf"; changed(); persist(true); updateBar();
       audit("Tarik " + K.name, name);
-      syncToServer(K).then(function (r) {
+      var cleanUnpub = clone(cur); delete cleanUnpub._seed;
+      syncAction(K, "upsert_item", { item: cleanUnpub }).then(function (r1) {
+        if (r1 && r1.ok) return syncToServer(K);
+        return r1;
+      }).then(function (r) {
         if (r && r.ok) showMsg(K.Noun + " ditarik dari situs publik dan disinkronkan.", true);
         else showMsg(K.Noun + " ditarik ke draf di browser ini." + (r && !r.offline && r.message ? " (" + r.message + ")" : ""), true);
       });
@@ -616,14 +838,23 @@
     }
     var errs = validate();
     if (errs.length) { showMsg(errs.join(" "), false); fillMeta(); return; }
-    if (!cur.cover && !window.confirm("Belum ada gambar sampul. Tetap terbitkan?")) return;
+    if (!cur.cover) {
+      var okCov = window.DAUI && DAUI.confirm
+        ? await DAUI.confirm("Belum ada gambar sampul. Tetap terbitkan?", { title: "Terbitkan tanpa sampul?", okLabel: "Tetap terbitkan", cancelLabel: "Batal" })
+        : false;
+      if (!okCov) return;
+    }
     cur.status = "tayang"; if (!cur.publishedAt) cur.publishedAt = new Date().toISOString();
     cur.updated = new Date().toISOString();
     if (!persist(true)) { cur.status = "draf"; return; }
     updateBar(); fillMeta();
     audit("Terbitkan " + K.name, name);
     showMsg(K.Noun + " tayang. Menyinkronkan ke situs publik…", true);
-    syncToServer(K).then(function (r) {
+    var cleanPub = clone(cur); delete cleanPub._seed;
+    syncAction(K, "upsert_item", { item: cleanPub }).then(function (r1) {
+      if (r1 && r1.ok) return syncToServer(K);
+      return r1;
+    }).then(function (r) {
       if (r && r.ok) showMsg(K.Noun + " tayang dan langsung tersinkron ke situs publik (www.doing-architecture.com)!", true);
       else if (r && !r.offline && r.message) showMsg(K.Noun + " tersimpan di browser ini, tetapi sinkron server gagal: " + r.message, false);
       else showMsg(K.Noun + " tayang di browser ini (pratinjau lokal). Untuk tayang ke semua pengunjung, gunakan portal di hosting atau unduh " + K.file + ".", true);
@@ -636,21 +867,28 @@
     var path = lang === "en" && cur.t.en.title ? K.pathEn : K.pathId;
     window.open(siteRoot() + path + "?id=" + encodeURIComponent(key) + "&preview=1", "_blank", "noopener");
   }
-  function doDelete() {
+  async function doDelete() {
     if (!cur) return;
     if (!canDeleteEntry(cur)) { showMsg("Anda tidak berhak menghapus ini (hanya Head/CEO untuk yang sudah tayang atau milik orang lain).", false); return; }
     var name = cur.t.id.title || "(Tanpa judul)";
-    if (!window.confirm("Hapus “" + name + "” dari portal dan situs publik? Tindakan ini tidak bisa dibatalkan.")) return;
+    var ok = window.DAUI && DAUI.confirm
+      ? await DAUI.confirm("Hapus “" + name + "” dari portal dan situs publik? Tindakan ini tidak bisa dibatalkan.", { title: "Hapus " + K.Noun, okLabel: "Hapus", cancelLabel: "Batal", danger: true })
+      : false;
+    if (!ok) return;
     clearTimeout(timer); dirty = false;
-    var isSeed = seedList().some(function (e) { return e.id === cur.id; });
-    var list = localList().filter(function (e) { return e.id !== cur.id; });
-    if (isSeed) list.push({ id: cur.id, status: "dihapus", updated: new Date().toISOString() });
+    var delId = cur.id, delSlug = cur.slug, wasPub = cur.status === "tayang";
+    var isSeed = !serverHydrated[K.name] && seedList().some(function (e) { return e.id === delId; });
+    var list = localList().filter(function (e) { return e.id !== delId; });
+    if (isSeed) list.push({ id: delId, status: "dihapus", updated: new Date().toISOString() });
     save(K.key, list);
-    audit("Hapus " + K.name, name + " (" + cur.slug + ")");
+    audit("Hapus " + K.name, name + " (" + delSlug + ")");
     cur = null;
     renderList();
-    if (canPublish()) syncToServer(K).then(function (r) {
-      if (r && r.ok && window.DAUI) DAUI.toast("Dihapus dan langsung disinkronkan ke situs publik.", "ok");
+    syncAction(K, "delete_item", { id: delId }).then(function (r1) {
+      if (canPublish() && wasPub && r1 && r1.ok) return syncToServer(K);
+      return r1;
+    }).then(function (r) {
+      if (r && r.ok && window.DAUI) DAUI.toast(wasPub && canPublish() ? "Dihapus dan langsung disinkronkan ke situs publik." : "Dihapus dari database portal.", "ok");
     });
   }
 
@@ -686,12 +924,24 @@
     }
     $("#pf-back").addEventListener("click", function () { flush(); cur = null; renderList(); });
     $("#pf-save").addEventListener("click", function () {
-      if (!persist(true)) return;
-      if (cur.status === "tayang" && canPublish()) {
-        syncToServer(K).then(function (r) {
-          showMsg(r && r.ok ? "Tersimpan dan langsung disinkronkan ke situs publik." : "Tersimpan di browser ini.", true);
-        });
-      } else showMsg("Draf tersimpan di browser ini.", true);
+      if (!persist(true) || !cur) return;
+      var clean = clone(cur); delete clean._seed;
+      var targetStatus = cur.status;
+      showMsg("Menyimpan ke server…", true);
+      syncAction(K, "upsert_item", { item: clean }).then(function (r1) {
+        if (targetStatus === "tayang" && canPublish() && r1 && r1.ok) return syncToServer(K);
+        return r1;
+      }).then(function (r) {
+        if (r && r.ok) {
+          showMsg(targetStatus === "tayang" && canPublish()
+            ? "Tersimpan dan langsung disinkronkan ke situs publik."
+            : "Tersimpan di database portal.", true);
+        } else if (r && !r.offline && r.message) {
+          showMsg("Tersimpan lokal, sinkron server gagal: " + r.message, false);
+        } else {
+          showMsg(targetStatus === "tayang" ? "Tersimpan di browser ini (pratinjau lokal)." : "Draf tersimpan di browser ini.", true);
+        }
+      });
     });
     $("#pf-preview").addEventListener("click", doPreview);
     $("#pf-publish").addEventListener("click", togglePublish);
@@ -741,39 +991,58 @@
       var hit = allEntries().filter(function (e) { return e.id === m[1]; })[0];
       if (hit && canEditEntry(hit)) openEditor(hit);
     }
+    hydrateKind(K).then(function (r) {
+      if (r && r.ok) {
+        if (!cur) renderList();
+        if (m && !cur) {
+          var hit2 = allEntries().filter(function (e) { return e.id === m[1]; })[0];
+          if (hit2 && canEditEntry(hit2)) openEditor(hit2);
+        }
+      }
+    });
   }
 
   /* ---------- ringkasan & pengaturan situs (D10 › Jurnal & situs) ---------- */
   function initSite() {
-    var jr = entriesOf(KINDS.jurnal), pf = entriesOf(KINDS.portofolio);
-    var tmLocal = load("da_team", []), tmMap = {};
-    (Array.isArray(window.DA_TEAM) ? window.DA_TEAM : []).concat(Array.isArray(tmLocal) ? tmLocal : []).forEach(function (x) { if (x && x.id) tmMap[x.id] = x; });
-    var tmLive = Object.keys(tmMap).filter(function (k) { return tmMap[k].status === "tayang"; }).length;
-    function n(list, st) { return list.filter(function (e) { return e.status === st; }).length; }
-    var stats = $("#st-stats");
-    [["Portofolio tayang", n(pf, "tayang")], ["Tampil di Beranda", pf.filter(function (e) { return e.status === "tayang" && e.featured; }).length],
-     ["Artikel jurnal tayang", n(jr, "tayang")], ["Jurnal menunggu terbit", n(jr, "review")],
-     ["Tim Studio tayang", tmLive]].forEach(function (p) {
-      var d = el("div", "stat"); d.appendChild(el("span", "stat__label", p[0])); d.appendChild(el("strong", "stat__value", String(p[1]))); stats.appendChild(d);
-    });
-    var rv = $("#st-review"), waiting = jr.filter(function (e) { return e.status === "review"; });
-    if (!waiting.length) rv.appendChild(el("p", "muted", "Tidak ada artikel yang menunggu terbit."));
-    waiting.forEach(function (e) {
-      var li = el("li"); li.appendChild(el("strong", "", e.t.id.title || "(Tanpa judul)"));
-      li.appendChild(document.createTextNode(" — " + (e.author || "") + ", " + fmtDate(e.updated) + " "));
-      if (isHead()) { var a = el("a", "btn btn--sm btn--primary", "Periksa & terbitkan"); a.href = "artikel/#buka=" + encodeURIComponent(e.id); li.appendChild(a); }
-      rv.appendChild(li);
-    });
-    updateStore();
-
-    var head = isHead(), set = readSettings(), msg = $("#st-msg");
+    var head = isHead(), msg = $("#st-msg");
     function say(t, ok) { msg.hidden = false; msg.textContent = t; msg.className = "form-msg " + (ok ? "form-msg--ok" : "form-msg--bad"); }
     var inputs = $all("[data-s]");
     function fill(s) {
       inputs.forEach(function (i) { i.value = s[i.getAttribute("data-s")] || ""; i.disabled = !head; });
       $all("[data-sc]").forEach(function (c) { var f = $("[data-s='" + c.getAttribute("data-sc") + "']"); c.textContent = f.value.length + " / " + f.maxLength; });
     }
-    fill(set);
+    var info = $("#st-exp-info");
+    function expInfo() { info.textContent = exportListOf(KINDS.jurnal).length + " artikel tayang dan " + exportListOf(KINDS.portofolio).length + " portofolio tayang saat ini."; }
+
+    function renderSiteSummary() {
+      var jr = entriesOf(KINDS.jurnal), pf = entriesOf(KINDS.portofolio);
+      var tmLocal = load("da_team", []), tmMap = {};
+      var tmBase = timServerHydrated ? [] : (Array.isArray(window.DA_TEAM) ? window.DA_TEAM : []);
+      tmBase.concat(Array.isArray(tmLocal) ? tmLocal : []).forEach(function (x) { if (x && x.id) tmMap[x.id] = x; });
+      var tmLive = Object.keys(tmMap).filter(function (k) { return tmMap[k].status === "tayang"; }).length;
+      function n(list, st) { return list.filter(function (e) { return e.status === st; }).length; }
+      var stats = $("#st-stats");
+      stats.textContent = "";
+      [["Portofolio tayang", n(pf, "tayang")], ["Tampil di Beranda", pf.filter(function (e) { return e.status === "tayang" && e.featured; }).length],
+       ["Artikel jurnal tayang", n(jr, "tayang")], ["Jurnal menunggu terbit", n(jr, "review")],
+       ["Tim Studio tayang", tmLive]].forEach(function (p) {
+        var d = el("div", "stat"); d.appendChild(el("span", "stat__label", p[0])); d.appendChild(el("strong", "stat__value", String(p[1]))); stats.appendChild(d);
+      });
+      var rv = $("#st-review"), waiting = jr.filter(function (e) { return e.status === "review"; });
+      rv.textContent = "";
+      if (!waiting.length) rv.appendChild(el("p", "muted", "Tidak ada artikel yang menunggu terbit."));
+      waiting.forEach(function (e) {
+        var li = el("li"); li.appendChild(el("strong", "", e.t.id.title || "(Tanpa judul)"));
+        li.appendChild(document.createTextNode(" — " + (e.author || "") + ", " + fmtDate(e.updated) + " "));
+        if (isHead()) { var a = el("a", "btn btn--sm btn--primary", "Periksa & terbitkan"); a.href = "artikel/#buka=" + encodeURIComponent(e.id); li.appendChild(a); }
+        rv.appendChild(li);
+      });
+      updateStore();
+      expInfo();
+    }
+
+    renderSiteSummary();
+    fill(readSettings());
     inputs.forEach(function (i) { i.addEventListener("input", function () { var c = $("[data-sc='" + i.getAttribute("data-s") + "']"); if (c) c.textContent = i.value.length + " / " + i.maxLength; }); });
     $("#st-save").hidden = $("#st-reset").hidden = !head;
     $("#st-note").hidden = head;
@@ -783,18 +1052,24 @@
       s.updated = new Date().toISOString(); s.by = session().username;
       if (!save(SETKEY, s)) { say("Gagal menyimpan: penyimpanan browser penuh.", false); return; }
       audit("Simpan pengaturan halaman Jurnal", Object.keys(s).join(", "));
-      syncToServer(KINDS.jurnal).then(function (r) {
-        say(r && r.ok ? "Tersimpan dan langsung disinkronkan ke situs publik." : "Tersimpan di browser ini; ikut terbawa saat sinkron/ekspor jurnal.js.", true);
+      say("Menyimpan pengaturan ke server…", true);
+      syncAction(KINDS.jurnal, "save_settings", { settings: s }).then(function (r) {
+        if (r && r.ok) say("Tersimpan ke server portal; klik Sinkron Jurnal untuk menerbitkan ke situs publik.", true);
+        else if (r && !r.offline && r.message) say("Tersimpan lokal, gagal sinkron server: " + r.message, false);
+        else say("Tersimpan di browser ini; ikut terbawa saat sinkron/ekspor jurnal.js.", true);
       });
     });
-    $("#st-reset").addEventListener("click", function () {
-      if (!window.confirm("Kembalikan judul dan pengantar halaman Jurnal ke teks bawaan?")) return;
+    $("#st-reset").addEventListener("click", async function () {
+      var ok = window.DAUI && DAUI.confirm
+        ? await DAUI.confirm("Kembalikan judul dan pengantar halaman Jurnal ke teks bawaan?", { title: "Reset Pengaturan Jurnal", okLabel: "Kembalikan", cancelLabel: "Batal" })
+        : false;
+      if (!ok) return;
       try { window.localStorage.removeItem(SETKEY); } catch (e) { /* abaikan */ }
-      fill({}); audit("Reset pengaturan halaman Jurnal", ""); say("Dikembalikan ke teks bawaan.", true);
+      fill({}); audit("Reset pengaturan halaman Jurnal", "");
+      syncAction(KINDS.jurnal, "save_settings", { settings: {} }).then(function (r) {
+        say(r && r.ok ? "Dikembalikan ke teks bawaan dan disinkronkan." : "Dikembalikan ke teks bawaan.", true);
+      });
     });
-    var info = $("#st-exp-info");
-    function expInfo() { info.textContent = exportListOf(KINDS.jurnal).length + " artikel tayang dan " + exportListOf(KINDS.portofolio).length + " portofolio tayang saat ini."; }
-    expInfo();
     function bindSync(btnId, kd) {
       var b = $(btnId); if (!b) return;
       b.hidden = !head;
@@ -812,6 +1087,17 @@
     bindSync("#st-sync-jurnal", KINDS.jurnal);
     $("#st-exp-jurnal").addEventListener("click", function () { var c = doExportOf(KINDS.jurnal); info.textContent = "jurnal.js diunduh (" + c + " artikel + pengaturan). Unggah ke assets/data/jurnal.js."; });
     $("#st-exp-pf").addEventListener("click", function () { var c = doExportOf(KINDS.portofolio); info.textContent = "portfolio.js diunduh (" + c + " portofolio). Unggah ke assets/data/portfolio.js."; });
+
+    Promise.all([
+      hydrateKind(KINDS.portofolio),
+      hydrateKind(KINDS.jurnal),
+      hydrateTimSummary()
+    ]).then(function (res) {
+      if (res && res.some(function (x) { return x && x.ok; })) {
+        renderSiteSummary();
+        fill(readSettings());
+      }
+    });
   }
 
   function init() {

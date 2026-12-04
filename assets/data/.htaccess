@@ -1,0 +1,19 @@
+# Hanya izinkan berkas data .js publik; tolak ekstensi lain (.json, .php, dll.)
+Options -Indexes
+<FilesMatch "^.*$">
+  Require all denied
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+<FilesMatch "\.js$">
+  Require all granted
+  <IfModule !mod_authz_core.c>
+    Allow from all
+  </IfModule>
+</FilesMatch>
+<IfModule mod_headers.c>
+  <FilesMatch "\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>

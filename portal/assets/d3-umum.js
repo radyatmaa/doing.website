@@ -327,13 +327,6 @@
       }
       if ((x.file || []).length) h += '<p class="report__note"><strong>Berkas kontrak bertanda tangan:</strong> ' + x.file.map(function (m) { return esc(m.name); }).join(", ") + "</p>";
       return h;
-    },
-    seed: function (c) {
-      if (!c.hasBase || c.project.short !== "LEIS") return [];
-      return [{ author: "head.konstruksi", status: "draf", data: {
-        nomor: "001/DA-LEIS/XI/2026", tanggal: "2026-11-27", pihak1: c.project.client || "Klien LEIS", pihak2: "doing architecture", asumsi: true,
-        nilai: c.project.value || 575960000, mulai: c.project.start, durasiMinggu: c.project.weeks || 14, pemeliharaanHari: 90, retensiPct: 5, dendaPct: 0.1, dendaMaksPct: 5,
-        domisili: "Jakarta Selatan", termin: terminStd(), pasal: pasalStd(), file: [] } }];
     }
   });
 
@@ -394,11 +387,6 @@
       h += '<p class="report__note">Bobot dalam % dari total nilai RAB. Kurva S memakai rencana mingguan per item RAB; realisasi dihitung dari laporan harian' + (tf ? " sampai minggu ke-" + tf : "") + ". Snapshot per " + esc(F.date(sd)) + ".</p>";
       if (d.data.catatan) h += '<div class="report__text"><strong>Catatan</strong><p>' + esc(d.data.catatan).replace(/\n/g, "<br>") + "</p></div>";
       return h;
-    },
-    seed: function (c) {
-      if (!c.hasBase || c.project.short !== "LEIS") return [];
-      var sn = snapshot();
-      return [{ author: "sm.leis", status: "disetujui", approvedBy: "admin157", data: Object.assign({ date: S.today(), format: "mendatar", catatan: "Snapshot contoh dari rencana mingguan RAB." }, sn) }];
     }
   });
 
@@ -511,12 +499,7 @@
         if (!add) { alert("Semua butir Cek kesesuaian yang perlu tindak lanjut/konfirmasi sudah ada di tabel."); return; }
         if (m) { m.save(true); m.edit(d); }
       } }],
-    validate: function (d) { return (d.data.rows || []).some(function (r) { return !r.titik; }) ? ["kolom Titik periksa pada tabel tidak boleh kosong"] : []; },
-    seed: function (c) {
-      if (!c.hasBase || c.project.short !== "LEIS") return [];
-      var rows = rpbLeis();
-      return [{ author: "sm.leis", status: "draf", data: { date: S.today(), rows: rows, catatan: "Draf awal dari konsep format dan Cek kesesuaian estimasi LEIS." } }];
-    }
+    validate: function (d) { return (d.data.rows || []).some(function (r) { return !r.titik; }) ? ["kolom Titik periksa pada tabel tidak boleh kosong"] : []; }
   });
 
   function currentRpb() { return S.docs.list({ type: "RPB" })[0] || null; }
@@ -661,13 +644,6 @@
     ["DHSP", "Daftar Harga Satuan Pekerjaan", "perencanaan/dhsp/"], ["HARGA", "Bahan, Jasa & Sewa (harga dasar)", "perencanaan/harga/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
     ["RPB", "Rencana Pengawasan Berkala", "perencanaan/pengawasan/"], ["LPB", "Laporan Pengawasan Berkala", "perencanaan/pengawasan/"]
   ];
-  function ensureSeeds(types) {   // contoh awal hanya dibuat saat halaman berformat dibuka; di ringkasan kita picu agar status langsung terisi
-    var need = types.filter(function (t) { return !S.load("da_seeded:" + S.current() + ":" + t, false); });
-    if (!need.length) return;
-    var w = document.createElement("div"), d = document.createElement("div");
-    d.setAttribute("data-forms", need.join(" ")); w.appendChild(d);
-    DF.mountAll(w);
-  }
   function infoFor(t) {
     var items = C.rabItems();
     if (t === "KTR") { var k = S.docs.list({ type: "KTR" })[0]; return k ? F.rp(k.data.nilai) + (k.data.asumsi ? " · asumsi" : "") : ""; }
@@ -681,7 +657,6 @@
     return "";
   }
   function renderRingkasan(root) {
-    ensureSeeds(["KTR", "RPB", "JDW"]);
     var p = proj(), n = nW(), items = C.rabItems(), total = C.rabTotal(), wk = weekNow();
     var ktr = S.docs.list({ type: "KTR" })[0], ks = C.kurvaS(), real = C.realisasi({ upTo: S.today() }).total;
     var nilai = ktr ? +ktr.data.nilai : +p.value || 0;
@@ -728,7 +703,7 @@
   }
 
   /* ---------- Editor jadwal & Kurva S ---------- */
-  var J = { root: null, rab: null, real: null, open: null, timer: null, self: false };
+  var J = { root: null, projectCode: "", rab: null, real: null, open: null, timer: null, self: false };
   function inferRange(plan) {
     var a = -1, b = -1; (plan || []).forEach(function (v, i) { if (+v > 0) { if (a < 0) a = i; b = i; } });
     return a < 0 ? [1, 1] : [a + 1, b - a + 1];
@@ -749,7 +724,8 @@
     if (secs) secs.innerHTML = "<h3>Bobot rencana per seksi × minggu</h3>" + secTable(snap, false);
   }
   function renderJadwal(root) {
-    J.root = root; var n = nW(); J.rab = S.data("rab") || [];
+    if (J.timer && J.rab && J.projectCode) flush();
+    J.root = root; J.projectCode = S.current() || ""; var n = nW(); J.rab = S.data("rab", J.projectCode) || [];
     var items = C.rabItems(J.rab);
     if (!items.length) {
       root.innerHTML = '<section class="panel"><h2>Rencana mingguan &amp; Kurva S</h2><p>Belum ada item RAB pada proyek ini, jadi jadwal belum bisa disusun. Susun RAB lebih dulu; setiap item RAB nanti dijadwalkan per minggu di sini.</p><p><a class="btn btn--primary" href="' + link("perencanaan/rab/") + '">Buka halaman RAB</a></p></section>';
@@ -789,7 +765,9 @@
   function itemOf(tr) { return J.rab[+tr.getAttribute("data-si")].subs[+tr.getAttribute("data-bi")].items[+tr.getAttribute("data-ii")]; }
   function flush() {
     clearTimeout(J.timer); J.timer = null;
-    J.self = true; var ok = S.setData("rab", J.rab); J.self = false;
+    if (!J.rab) return;
+    var target = J.projectCode || S.current();
+    J.self = true; var ok = S.setData("rab", J.rab, target); J.self = false;
     msg(ok ? "Tersimpan " + F.time(S.now()) : "Gagal menyimpan — penyimpanan browser penuh.", !ok);
   }
   function scheduleSave() { msg("Menyimpan…"); clearTimeout(J.timer); J.timer = setTimeout(flush, 500); }
@@ -824,7 +802,9 @@
       if (act === "clear") { tr.querySelector(".d3-ms").value = 1; tr.querySelector(".d3-dur").value = 1; }
       afterEdit(tr);
     });
-    window.addEventListener("beforeunload", function () { if (J.timer) flush(); });
+    var flushPending = function () { if (J.timer) flush(); };
+    window.addEventListener("beforeunload", flushPending);
+    window.addEventListener("da:before-project-switch", flushPending);
   }
 
   /* ---------- Dokumen unggah: filter, daftar gambar, unduh ---------- */

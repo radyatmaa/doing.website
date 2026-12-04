@@ -98,55 +98,68 @@
     var hit = S.docs.list({ type: type, where: function (x) { return x.id !== doc.id && x.status !== "dikembalikan" && test(x); } })[0];
     return hit ? label + " sudah ada (" + hit.no + ")" : null;
   }
+  function sayMsg(msg, title) {
+    if (window.DAUI && DAUI.alert) return Promise.resolve(DAUI.alert(msg, title ? { title: title } : {}));
+    if (window.DAUI && DAUI.toast) DAUI.toast(msg, "info");
+    return Promise.resolve();
+  }
+  function askMsg(msg, opts) {
+    return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(msg, opts || {})) : Promise.resolve(false);
+  }
+  function wbsMatch(a, b) {
+    a = String(a || "").trim(); b = String(b || "").trim();
+    if (!a || !b) return false;
+    return a === b || a.indexOf(b + ".") === 0 || b.indexOf(a + ".") === 0;
+  }
+  function activeHoldPoints() {
+    var lpis = S.docs.list({ type: "LPI" }).filter(function (d) { return d.status !== "dikembalikan"; });
+    var ncrs = S.docs.list({ type: "NCR" });
+    return lpis.filter(function (d) {
+      if (!d.data || d.data.kesimpulan !== "Tahan") return false;
+      var linkedNcr = ncrs.filter(function (n) { return n.data && n.data.lpi === d.id; });
+      if (linkedNcr.length && linkedNcr.every(function (n) { return /tutup/i.test(String(n.data.statusNcr || "")); })) return false;
+      var wList = (d.data.rows || []).map(function (r) { return String(r.wbs || "").trim(); }).filter(Boolean);
+      var clearedLater = lpis.some(function (other) {
+        if (other.id === d.id || !other.data || other.data.kesimpulan === "Tahan") return false;
+        if (SUBM.indexOf(other.status) < 0) return false;
+        if ((other.data.date || "") < (d.data.date || "")) return false;
+        if ((other.data.date || "") === (d.data.date || "") && (other.seq || 0) <= (d.seq || 0)) return false;
+        var ow = (other.data.rows || []).map(function (r) { return String(r.wbs || "").trim(); }).filter(Boolean);
+        if (!wList.length) return (other.data.tahap || "") === (d.data.tahap || "");
+        return wList.some(function (w1) { return ow.some(function (w2) { return wbsMatch(w1, w2); }); });
+      });
+      return !clearedLater;
+    }).map(function (d) {
+      return {
+        doc: d,
+        tahap: d.data.tahap || "",
+        date: d.data.date || "",
+        wbsList: (d.data.rows || []).map(function (r) { return String(r.wbs || "").trim(); }).filter(Boolean)
+      };
+    });
+  }
+  function holdPointBlocksFor(wbsList) {
+    var holds = activeHoldPoints();
+    if (!holds.length) return [];
+    var arr = (wbsList || []).filter(Boolean);
+    return holds.filter(function (h) {
+      if (!h.wbsList.length) return true;
+      if (!arr.length) return true;
+      return arr.some(function (w) { return h.wbsList.some(function (hw) { return wbsMatch(w, hw); }); });
+    });
+  }
+  function holdPointBannerHtml(blocks) {
+    if (!blocks || !blocks.length) return "";
+    return '<div class="d4-hold" role="alert"><strong>Hold-Point Inspeksi Aktif (Tahan):</strong> Pekerjaan terkait tidak dapat diajukan sampai inspeksi lanjutan atau NCR terkait ditutup.<ul>' +
+      blocks.map(function (b) {
+        var href = S.href("LPI", b.doc.id) || "#";
+        return '<li><a href="' + esc(href) + '"><strong>' + esc(b.doc.no) + "</strong></a>" + (b.tahap ? " · " + esc(b.tahap) : "") + (b.wbsList.length ? " (WBS: " + esc(b.wbsList.join(", ")) + ")" : "") + (b.date ? " — " + esc(F.dateShort(b.date)) : "") + "</li>";
+      }).join("") + "</ul></div>";
+  }
 
   /* =========================================================
      LH — Laporan harian
      ========================================================= */
-  var LH_LOK = { demol: "Area bongkaran Lt.1–2", demolLast: "Fasad Lt.2", str: "Kolom & balok praktis Lt.1", wall: "Dinding Lt.1 as 1–3", mep: "Jalur pipa area servis", other: "Area kerja" };
-  var LH_W = { demol: [0.35, 0.35, 0.3, 0], demolLast: [0.2, 0.3, 0.2, 0.3], str: [0, 0, 0.45, 0.55], wall: [0, 0, 0.3, 0.7], mep: [0, 0.3, 0.3, 0.4], other: [0.25, 0.25, 0.25, 0.25] };
-  function lhKind(w) { if (w === "1.00.01.13") return "demolLast"; var h = String(w).charAt(0); return h === "1" ? "demol" : h === "3" ? "str" : h === "4" ? "wall" : h === "5" ? "mep" : "other"; }
-  var LH_SEED = [
-    { cuaca: ["Cerah", "Cerah", "Berawan"], efektif: 8, status: "disetujui",
-      tenaga: [["Mandor", 1, 1], ["Kepala Tukang", 1, 1], ["Tukang Batu", 2, 2], ["Pekerja", 8, 8]],
-      material: [], alat: [["Jack hammer", 2, 5, "Baik"], ["Scaffolding (set)", 1, 8, "Baik"]], kendala: "", tindakan: "" },
-    { cuaca: ["Cerah", "Berawan", "Berawan"], efektif: 8, status: "disetujui",
-      tenaga: [["Mandor", 1, 1], ["Kepala Tukang", 1, 1], ["Tukang Batu", 2, 2], ["Tukang Kayu", 2, 2], ["Pekerja", 9, 9]],
-      material: [["MR-LEIS-001", "Pasir pasang", "m³", 6, "Baik"]], alat: [["Jack hammer", 2, 5, "Baik"], ["Scaffolding (set)", 1, 8, "Baik"]],
-      kendala: "Suplai air kerja belum lancar pukul 09.00–10.30.", tindakan: "Memakai tandon cadangan; koordinasi dengan pemilik lokasi." },
-    { cuaca: ["Berawan", "Cerah", "Cerah"], efektif: 8, status: "diperiksa",
-      tenaga: [["Mandor", 1, 1], ["Kepala Tukang", 1, 1], ["Tukang Batu", 3, 3], ["Tukang Kayu", 3, 3], ["Tukang Besi", 1, 1], ["Pekerja", 8, 7]],
-      material: [["MR-LEIS-001", "Besi beton polos Ø10 mm", "batang", 40, "Baik"]], alat: [["Molen beton", 1, 6, "Baik"], ["Scaffolding (set)", 1, 8, "Baik"]], kendala: "", tindakan: "" },
-    { cuaca: ["Cerah", "Berawan", "Hujan ringan"], efektif: 7, status: "diajukan",
-      tenaga: [["Mandor", 1, 1], ["Kepala Tukang", 1, 1], ["Tukang Batu", 3, 3], ["Tukang Kayu", 4, 3], ["Tukang Besi", 2, 2], ["Pekerja", 7, 7]],
-      material: [["MR-LEIS-001", "Semen Portland", "sak", 60, "Baik"]], alat: [["Molen beton", 1, 4, "Baik"], ["Scaffolding (set)", 1, 7, "Baik"]],
-      kendala: "Hujan sore hari mulai 14.30; pekerjaan plester dihentikan, jam efektif berkurang 1 jam.", tindakan: "Area plester ditutup terpal; dilanjutkan besok pagi." }
-  ];
-
-  function lhSeed(c) {
-    var items = c.items, p = c.project;
-    if (!items.length || !p || !p.start) return [];
-    var planned = items.filter(function (it) { return it.plan && numv(it.plan[0]) > 0 && sum(it.plan) > 0; });
-    if (!planned.length) return [];
-    return LH_SEED.map(function (day, di) {
-      var rows = [];
-      planned.forEach(function (it) {
-        var kind = lhKind(it.wbs), tot = it.vol * (it.plan[0] / sum(it.plan)) * 0.55, v = r2(tot * LH_W[kind][di]);
-        if (v > 0) rows.push({ wbs: it.wbs, uraian: clean(it.name), sat: it.unit, volRab: it.vol, lokasi: LH_LOK[kind], vol: v });
-      });
-      return {
-        author: "sm.leis", status: day.status,
-        data: {
-          date: addDays(p.start, di), cuacaPagi: day.cuaca[0], cuacaSiang: day.cuaca[1], cuacaSore: day.cuaca[2], jamKerja: "08.00–16.00", jamEfektif: day.efektif,
-          tenaga: day.tenaga.map(function (t) { return { jenis: t[0], rencana: t[1], jumlah: t[2], ket: t[0] === "Tukang Kayu" && t[1] > t[2] ? "1 orang izin sakit" : t[0] === "Pekerja" && t[1] > t[2] ? "1 orang izin" : "" }; }),
-          pekerjaan: rows,
-          material: day.material.map(function (m) { return { ref: m[0], nama: m[1], sat: m[2], vol: m[3], ket: m[4] }; }),
-          alat: day.alat.map(function (a) { return { nama: a[0], jumlah: a[1], jam: a[2], ket: a[3] }; }),
-          kendala: day.kendala, tindakan: day.tindakan, toolbox: "Ya", insiden: "Nihil", foto: []
-        }
-      };
-    });
-  }
-
   var LH = {
     type: "LH", title: "Laporan Harian", reportTitle: "LAPORAN HARIAN", no: "LH-{S}-{nnn}", orientation: "portrait",
     page: "konstruksi/harian/", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
@@ -162,6 +175,11 @@
     ],
     summary: function (d) { return "Hari ke-" + (CA.dayOf(d.data.date) || "?") + " · " + (d.data.pekerjaan || []).length + " item · " + F.pct(d.data.progresHari, 3); },
     fields: [
+      { key: "_holdBanner", type: "html", print: function () { return ""; },
+        render: function (doc) {
+          var wbs = (doc.data.pekerjaan || []).map(function (r) { return r.wbs; }).filter(Boolean);
+          return holdPointBannerHtml(wbs.length ? holdPointBlocksFor(wbs) : activeHoldPoints());
+        } },
       { key: "date", label: "Tanggal", type: "date", required: true, meta: true },
       { key: "jamKerja", label: "Jam kerja", type: "text", default: "08.00–16.00", meta: true, placeholder: "08.00–16.00" },
       { key: "jamEfektif", label: "Jam efektif (jam)", type: "number", default: 7, meta: true, min: 0, max: 24 },
@@ -262,10 +280,11 @@
       var m = [], d = doc.data;
       if (!(d.pekerjaan || []).length && !d.kendala) m.push("Pekerjaan (atau isi kendala bila hari itu tidak ada pekerjaan)");
       (d.pekerjaan || []).forEach(function (r, i) { if (!r.wbs) m.push("Kode WBS pada baris pekerjaan " + (i + 1)); });
+      var blocks = holdPointBlocksFor((d.pekerjaan || []).filter(function (r) { return numv(r.vol) > 0; }).map(function (r) { return r.wbs; }));
+      blocks.forEach(function (b) { m.push("Hold-Point aktif pada " + b.doc.no + " (" + (b.tahap || "Inspeksi") + ") berstatus Tahan — tutup ketidaksesuaian terlebih dahulu"); });
       var du = d.date && dupMsg(doc, "LH", function (x) { return x.data.date === d.date; }, "LH tanggal ini"); if (du) m.push(du);
       return m;
-    },
-    seed: lhSeed
+    }
   };
 
   /* =========================================================
@@ -294,8 +313,9 @@
       return r;
     }
     if (kry.length) kry.forEach(function (k) {
-      var u = upahByName(k.jenis);
-      rows.push(mk(k.nama, k.jenis || "", k.kodeUpah || (u && u.code) || "", k.upah || (u && u.price) || 0));
+      var j = k.keahlian || k.jenis || "";
+      var u = upahByName(j) || upahByName(k.jenis) || (k.kodeUpah ? upahByCode(k.kodeUpah) : null);
+      rows.push(mk(k.nama, j, k.kodeUpah || (u && u.code) || "", k.upah || (u && u.price) || 0));
     });
     else {   // belum ada registri karyawan → dari tenaga LH minggu itu
       var mx = {};
@@ -371,7 +391,11 @@
       var r = doc.data.rows[+m[1]], k = m[2];
       if (k === "nama") {
         var kr = kryList().filter(function (x) { return String(x.nama).toLowerCase() === String(value).trim().toLowerCase(); })[0];
-        if (kr) { var u = upahByName(kr.jenis); r.jenis = kr.jenis || r.jenis; r.kodeUpah = kr.kodeUpah || (u && u.code) || r.kodeUpah; r.upah = numv(kr.upah) || (u && u.price) || r.upah; }
+        if (kr) {
+          var kj = kr.keahlian || kr.jenis || "";
+          var u = upahByName(kj) || upahByName(kr.jenis) || (kr.kodeUpah ? upahByCode(kr.kodeUpah) : null);
+          r.jenis = kj || r.jenis; r.kodeUpah = kr.kodeUpah || (u && u.code) || r.kodeUpah; r.upah = numv(kr.upah) || (u && u.price) || r.upah;
+        }
       } else if (k === "jenis") {
         var u2 = upahByName(value); if (u2) { r.kodeUpah = u2.code; r.upah = u2.price; }
       } else if (k === "kodeUpah") {
@@ -392,12 +416,7 @@
         if (ex) { return S.href("UPH", ex.id); }
         return DF.createFrom("UPH", { data: { week: d.data.week, abs: d.id, rows: (d.data.rows || []).map(function (r) { return { nama: r.nama, oh: r.oh, upah: r.upah, jumlah: r.jumlah }; }), total: d.data.totalUpah }, links: [d.id] }, "Dari " + d.no);
       }
-    }],
-    seed: function (c) {
-      var p = c.project; if (!p || !lhDocs().length) return [];
-      var rows = absBuild(1); if (!rows.length) return [];
-      return [{ author: "sm.leis", data: { week: 1, rows: rows } }];
-    }
+    }]
   };
 
   /* =========================================================
@@ -428,23 +447,39 @@
     if (!doc.data.kendala) doc.data.kendala = b.kendala;
     return true;
   }
-  function kurvaSvg(w) {
-    var ks = CA.kurvaS(), n = ks.length || 1, W = 560, H = 210, L = 34, R = 10, T = 12, B = 26, pw = W - L - R, ph = H - T - B;
+  function kurvaSvg(w, doc) {
+    var ks = CA.kurvaS(), n = ks.length || 1, W = 560, H = 216, L = 34, R = 10, T = 14, B = 26, pw = W - L - R, ph = H - T - B;
     function X(i) { return L + pw * i / n; }
-    function Y(v) { return T + ph * (1 - v / 100); }
+    function Y(v) { return T + ph * (1 - Math.max(0, Math.min(100, v)) / 100); }
+    var d = (doc && doc.data) || {}, hasDocRows = !!(d.rows && d.rows.length);
+    var lmByW = {};
+    S.docs.list({ type: "LM" }).forEach(function (lm) {
+      var lw = +(lm.data && lm.data.week);
+      if (lw > 0 && (!doc || lm.id !== doc.id) && !lmByW[lw]) lmByW[lw] = lm.data;
+    });
+    var planCums = ks.map(function (k, j) {
+      var wn = j + 1;
+      if (wn === w && hasDocRows && d.rencanaKum != null) return numv(d.rencanaKum);
+      return lmByW[wn] && (lmByW[wn].rows || []).length ? numv(lmByW[wn].rencanaKum) : numv(k.cum);
+    });
     var s = '<svg class="d4-ks__svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Kurva S mini: rencana dan realisasi kumulatif" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif">';
     [0, 25, 50, 75, 100].forEach(function (v) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#ccc" stroke-width="0.6"/><text x="' + (L - 4) + '" y="' + (Y(v) + 3) + '" font-size="9" text-anchor="end" fill="#333">' + v + '%</text>'; });
     for (var i = 1; i <= n; i++) s += '<text x="' + X(i) + '" y="' + (H - 12) + '" font-size="8" text-anchor="middle" fill="#333">W' + i + "</text>";
-    var pts = [X(0) + "," + Y(0)].concat(ks.map(function (k, j) { return X(j + 1) + "," + Y(k.cum); }));
+    var pts = [X(0) + "," + Y(0)].concat(planCums.map(function (v, j) { return X(j + 1) + "," + Y(v); }));
     s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#000" stroke-width="1.4" stroke-dasharray="5 3"/>';
-    var rp = [X(0) + "," + Y(0)], dots = "";
+    var rp = [X(0) + "," + Y(0)], dots = "", lastPlan = w > 0 ? (planCums[w - 1] != null ? planCums[w - 1] : numv(d.rencanaKum)) : 0, lastReal = 0;
     for (var j = 1; j <= Math.min(w || 0, n); j++) {
-      var wi = weekInfo(j); if (!wi) continue;
-      var v = CA.realisasi({ upTo: wi.end }).total; rp.push(X(j) + "," + Y(v)); dots += '<circle cx="' + X(j) + '" cy="' + Y(v) + '" r="3" fill="#000"/>';
+      var wi = weekInfo(j); if (!wi && !(j === w && hasDocRows)) continue;
+      var v;
+      if (j === w && (hasDocRows || d.realisasiKum > 0)) v = numv(d.realisasiKum);
+      else if (lmByW[j] && ((lmByW[j].rows || []).length || lmByW[j].realisasiKum > 0)) v = numv(lmByW[j].realisasiKum);
+      else v = wi ? CA.realisasi({ upTo: wi.end }).total : 0;
+      lastReal = v;
+      rp.push(X(j) + "," + Y(v)); dots += '<circle cx="' + X(j) + '" cy="' + Y(v) + '" r="3" fill="#000"/>';
     }
     if (rp.length > 1) s += '<polyline points="' + rp.join(" ") + '" fill="none" stroke="#000" stroke-width="2.4"/>' + dots;
-    s += '<line x1="' + L + '" x2="' + (L + 22) + '" y1="' + (T + 2) + '" y2="' + (T + 2) + '" stroke="#000" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + (L + 26) + '" y="' + (T + 5) + '" font-size="9" fill="#000">Rencana kumulatif</text>' +
-      '<line x1="' + (L + 120) + '" x2="' + (L + 142) + '" y1="' + (T + 2) + '" y2="' + (T + 2) + '" stroke="#000" stroke-width="2.4"/><text x="' + (L + 146) + '" y="' + (T + 5) + '" font-size="9" fill="#000">Realisasi kumulatif</text>';
+    s += '<line x1="' + L + '" x2="' + (L + 22) + '" y1="' + (T + 2) + '" y2="' + (T + 2) + '" stroke="#000" stroke-width="1.4" stroke-dasharray="5 3"/><text x="' + (L + 26) + '" y="' + (T + 5) + '" font-size="9" fill="#000">Rencana (' + F.num(lastPlan, 2) + '%)</text>' +
+      '<line x1="' + (L + 135) + '" x2="' + (L + 157) + '" y1="' + (T + 2) + '" y2="' + (T + 2) + '" stroke="#000" stroke-width="2.4"/><text x="' + (L + 161) + '" y="' + (T + 5) + '" font-size="9" fill="#000">Realisasi (' + F.num(lastReal, 2) + '%)</text>';
     return s + "</svg>";
   }
   function lmMeta(doc) {
@@ -457,10 +492,13 @@
   }
   function bindFill(el, act, doc, mount, fn, needMsg) {
     var b = el.querySelector('[data-d4="' + act + '"]'); if (!b) return;
-    b.onclick = function () {
-      if (needMsg && !doc.data[needMsg[0]]) { alert(needMsg[1]); return; }
-      if ((doc.data.rows || []).length && !confirm("Ganti isi tabel dengan data terbaru dari LH?")) return;
-      if (!fn(doc)) { alert("Belum ada RAB/jadwal atau data LH untuk periode ini."); return; }
+    b.onclick = async function () {
+      if (needMsg && !doc.data[needMsg[0]]) { sayMsg(needMsg[1]); return; }
+      if ((doc.data.rows || []).length) {
+        var ok = await askMsg("Ganti isi tabel dengan data terbaru dari LH?", { title: "Isi ulang tabel", okLabel: "Ganti", danger: true });
+        if (!ok) return;
+      }
+      if (!fn(doc)) { sayMsg("Belum ada RAB/jadwal atau data LH untuk periode ini."); return; }
       mount.save(true); mount.edit(doc);
     };
   }
@@ -491,7 +529,7 @@
       { key: "statusJadwal", label: "Status jadwal", type: "computed" },
       { key: "rows", label: "A. Progres per item", type: "table", seedLabel: "Isi item dari LH", addLabel: "Tambah item",
         totals: ["rencanaMg", "rencanaKum", "realMg", "realKum", "dev"],
-        seed: function (doc) { var b = lmBuild(+doc.data.week); if (!doc.data.week) { alert("Pilih minggu dulu."); return []; } return b ? b.rows : []; },
+        seed: function (doc) { var b = lmBuild(+doc.data.week); if (!doc.data.week) { sayMsg("Pilih minggu dulu."); return []; } return b ? b.rows : []; },
         newRow: function () { return { wbs: "", uraian: "", sat: "", volRab: "", bobot: "", volMg: 0 }; },
         columns: [
           { key: "wbs", label: "Kode WBS", type: "wbs", width: "9%", fill: { uraian: "name", sat: "unit", volRab: "vol", bobot: function (it) { return r4(it.bobotCalc); } } },
@@ -526,8 +564,8 @@
         ] },
       { key: "narasi", label: "Catatan / narasi Team Leader", type: "textarea", rows: 4 },
       { key: "kurva", label: "F. Kurva S", type: "html",
-        render: function (doc) { return doc.data.week ? '<h3>F. Kurva S (rencana vs realisasi)</h3><figure class="d4-ks">' + kurvaSvg(+doc.data.week) + "</figure>" : ""; },
-        print: function (doc) { return doc.data.week ? '<h3>F. Kurva S (rencana vs realisasi)</h3><figure class="d4-ks">' + kurvaSvg(+doc.data.week) + "</figure>" : ""; } }
+        render: function (doc) { return doc.data.week ? '<h3>F. Kurva S (rencana vs realisasi)</h3><figure class="d4-ks">' + kurvaSvg(+doc.data.week, doc) + "</figure>" : ""; },
+        print: function (doc) { return doc.data.week ? '<h3>F. Kurva S (rencana vs realisasi)</h3><figure class="d4-ks">' + kurvaSvg(+doc.data.week, doc) + "</figure>" : ""; } }
     ],
     meta: lmMeta,
     compute: function (doc, c) {
@@ -560,12 +598,7 @@
       var du = d.week && dupMsg(doc, "LM", function (x) { return +x.data.week === +d.week; }, "Laporan mingguan minggu " + d.week); if (du) m.push(du);
       return m;
     },
-    afterRender: function (el, doc, c, mount) { bindFill(el, "lm-fill", doc, mount, fillLM, ["week", "Pilih minggu dulu."]); },
-    seed: function (c) {
-      if (!lhDocs().length || !c.items.length) return [];
-      var d = { week: 1 }; if (!fillLM({ data: d })) return [];
-      return [{ author: "sm.leis", data: d }];
-    }
+    afterRender: function (el, doc, c, mount) { bindFill(el, "lm-fill", doc, mount, fillLM, ["week", "Pilih minggu dulu."]); }
   };
 
   /* =========================================================
@@ -602,15 +635,46 @@
     return out;
   }
   function lbFinance(doc) {
-    var total = CA.rabTotal(), inv = S.docs.list({ type: "INV" }), byr = S.docs.list({ type: "BYR" }), cco = S.docs.list({ type: "CCO" }), d = doc.data;
-    var tertagih = sum(inv.map(function (x) { return x.data.nilai; })), terbayar = sum(inv.filter(function (x) { return /bayar|lunas/i.test(String(x.data.statusBayar || "")) && !/belum/i.test(String(x.data.statusBayar || "")); }).map(function (x) { return x.data.nilai; }));
-    var biaya = sum(byr.map(function (x) { return x.data.nilai; })), prest = numv(d.realisasiKum) / 100 * total;
-    var spi = numv(d.rencanaKum) ? numv(d.realisasiKum) / numv(d.rencanaKum) : null, cpi = biaya ? prest / biaya : null;
-    var rows = [["Nilai prestasi s.d. periode (Rp)", F.num(prest)], ["Termin tertagih (Rp) — " + inv.length + " tagihan", inv.length ? F.num(tertagih) : "Belum ada tagihan"], ["Termin terbayar (Rp)", inv.length ? F.num(terbayar) : "—"],
-      ["Biaya realisasi (BYR, Rp) — " + byr.length + " catatan", byr.length ? F.num(biaya) : "Belum ada catatan pengeluaran"],
-      ["SPI = realisasi ÷ rencana", spi == null ? "—" : F.num(spi, 2)], ["CPI = prestasi ÷ biaya realisasi", cpi == null ? "—" : F.num(cpi, 2)],
-      ["CCO disetujui / menunggu", cco.filter(function (x) { return x.status === "disetujui"; }).length + " / " + cco.filter(function (x) { return x.status !== "disetujui"; }).length]];
-    return '<h3>B. Keuangan (dibaca dari tagihan, pengeluaran, dan CCO)</h3><table class="report__kv rtable--kv">' + rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>:</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>";
+    var d = doc.data || {}, total = CA.rabTotal(), items = CA.rabItems(), rapTotal = sum(items.map(function (it) { return numv(it.jmlRAP); }));
+    var p = +d.bulan, pw = p ? periodWeeks(p) : null, ew = pw && weekInfo(pw.b);
+    var cutoff = (ew && ew.end) || d.date || "";
+    var isDocOk = function (x) { return /^(disetujui|terbayar|lunas)$/i.test(String((x && x.status) || "").trim()); };
+    var inCut = function (dt) { return !cutoff || !dt || String(dt) <= String(cutoff); };
+    var inv = S.docs.list({ type: "INV" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+    var byr = S.docs.list({ type: "BYR" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+    var cco = S.docs.list({ type: "CCO" }).filter(function (x) { return inCut(x.data && x.data.date); });
+    var tertagih = sum(inv.map(function (x) { var dx = x.data || {}; return numv(dx.tagihan || dx.nilai); }));
+    var terbayar = sum(inv.map(function (x) {
+      var dx = x.data || {}, sb = String(dx.statusBayar || "").trim().toLowerCase();
+      if (!sb || sb === "belum") return 0;
+      if (dx.tglBayar && !inCut(dx.tglBayar)) return 0;
+      var fullAmt = numv(dx.neto || dx.tagihan || dx.nilai);
+      if (sb === "sebagian") return Math.min(numv(dx.diterima), fullAmt || numv(dx.diterima));
+      return /lunas|bayar|terbayar/i.test(sb) ? fullAmt : 0;
+    }));
+    var biaya = sum(byr.map(function (x) { return numv(x.data && x.data.nilai); }));
+    var prest = numv(d.realisasiKum) / 100 * total;
+    var volMap = cutoff ? lhVolMap(null, cutoff) : lhVolMap(null, null), earnedRap = 0;
+    items.forEach(function (it) {
+      var vr = Math.abs(numv(it.vol));
+      if (!vr) return;
+      var pct = Math.min(1, Math.max(0, numv(volMap[it.wbs]) / vr));
+      earnedRap += pct * numv(it.jmlRAP);
+    });
+    var bcwp = earnedRap > 0 ? Math.round(earnedRap) : Math.round(numv(d.realisasiKum) / 100 * (rapTotal || total));
+    var spi = numv(d.rencanaKum) ? numv(d.realisasiKum) / numv(d.rencanaKum) : null;
+    var cpi = biaya > 0 ? bcwp / biaya : null;
+    var rows = [
+      ["Nilai prestasi RAB s.d. periode (Rp)", F.num(prest)],
+      ["Earned Value RAP / BCWP s.d. periode (Rp)", F.num(bcwp)],
+      ["Termin tertagih (Rp) — " + inv.length + " tagihan disetujui", inv.length ? F.num(tertagih) : "Belum ada tagihan disetujui"],
+      ["Termin terbayar (Rp) s.d. periode", inv.length ? F.num(terbayar) : "—"],
+      ["Biaya realisasi (BYR, Rp) — " + byr.length + " catatan disetujui", byr.length ? F.num(biaya) : "Belum ada catatan pengeluaran disetujui"],
+      ["SPI = realisasi ÷ rencana", spi == null ? "—" : F.num(spi, 2)],
+      ["CPI = Earned Value RAP ÷ biaya realisasi", cpi == null ? "—" : F.num(cpi, 2)],
+      ["CCO disetujui / menunggu", cco.filter(function (x) { return x.status === "disetujui"; }).length + " / " + cco.filter(function (x) { return x.status !== "disetujui"; }).length]
+    ];
+    return '<h3>B. Keuangan (dibaca dari tagihan, pengeluaran, dan CCO s.d. periode)</h3><table class="report__kv rtable--kv">' + rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>:</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>";
   }
   function lbPhotoPicker(doc, ro) {
     var all = lbPhotos(doc), sel = (doc.data.fotoPilihan || []).map(function (f) { return f.ref; });
@@ -734,10 +798,30 @@
   function terminInfo(doc) {
     var ts = CA.termin(), prog = numv(doc.data.progress);
     if (!ts.length) return { none: true };
-    var inv = S.docs.list({ type: "INV" }), has = function (i) { return inv.some(function (x) { return +x.data.termin === i; }); };
+    var inv = S.docs.list({ type: "INV" }).filter(function (x) {
+      return ["draf", "dikembalikan", "ditolak"].indexOf(String(x.status || "").toLowerCase()) < 0;
+    });
+    var has = function (i) { return inv.some(function (x) { return +x.data.termin === i; }); };
+    var bast2Ok = S.docs.list({ type: "BA", status: ["disetujui"] }).some(function (b) {
+      var x = b.data || {};
+      return x.jenis === "ST2" || /bast\s*-?\s*2|serah terima kedua/i.test(String(x.jenis || "") + " " + String(x.judul || ""));
+    });
+    var isRetensi = function (t) {
+      return /retensi|pemeliharaan|bast\s*-?\s*2/i.test(String((t && t.label) || "") + " " + String((t && t.syarat) || ""));
+    };
     var next = null, ok = null;
-    for (var i = 0; i < ts.length; i++) { if (has(i)) continue; next = { t: ts[i], i: i }; if (prog >= numv(ts[i].progress)) ok = next; break; }   // termin berikutnya berurutan
-    return { ts: ts, next: next, ok: ok, prog: prog };
+    for (var i = 0; i < ts.length; i++) {
+      if (has(i)) continue;
+      next = { t: ts[i], i: i };
+      if (isRetensi(ts[i])) {
+        if (bast2Ok && prog >= numv(ts[i].progress)) ok = next;
+        else next.needBast2 = !bast2Ok;
+      } else if (prog >= numv(ts[i].progress)) {
+        ok = next;
+      }
+      break;
+    }
+    return { ts: ts, next: next, ok: ok, prog: prog, bast2Ok: bast2Ok };
   }
   function terminLabel(doc) { var ti = terminInfo(doc); return ti.none ? "—" : ti.ok ? "Termin " + ti.ok.t.no + " (" + ti.ok.t.label + ")" : "—"; }
   function opnBakp(doc, c, print) {
@@ -746,12 +830,14 @@
       F.num(d.progress, 3) + "% senilai " + F.rp(d.nilaiKum) + ", sehingga ";
     if (ti.none) ket += "belum dapat dikaitkan dengan termin karena kontrak/termin belum dibuat.";
     else if (ti.ok) ket += "memenuhi syarat Termin " + ti.ok.t.no + " (" + ti.ok.t.label + ", minimum " + F.num(ti.ok.t.progress, 1) + "%).";
+    else if (ti.next && ti.next.needBast2) ket += "Termin " + ti.next.t.no + " (" + ti.next.t.label + ") menunggu persetujuan Berita Acara Serah Terima Kedua (BAST-2).";
     else if (ti.next) ket += "belum memenuhi syarat Termin " + ti.next.t.no + " (" + ti.next.t.label + ", minimum " + F.num(ti.next.t.progress, 1) + "%).";
     else ket += "seluruh termin telah ditagih.";
     h += '<h3>Berita Acara Kemajuan Pekerjaan (BAKP)</h3><p class="d4-bakp">' + esc(ket) + "</p>";
     if (print) h += '<div class="d4-ttd"><span>Mengetahui,</span><span class="d4-ttd__line"></span><strong>Pemberi Tugas</strong></div>';
     else if (ti.none) h += '<p class="small"><span class="badge badge--warn">Termin</span> Kontrak/termin belum ada. <a href="' + esc(S.href("KTR")) + '">Buka halaman Kontrak</a> untuk membuat termin.</p>';
     else if (ti.ok) h += '<p class="small"><span class="badge badge--ok">Termin</span> Memenuhi syarat Termin ' + ti.ok.t.no + ": setelah disetujui, tombol “Buat tagihan termin” membuat tagihan senilai " + esc(F.rp(ti.ok.t.value)) + ".</p>";
+    else if (ti.next && ti.next.needBast2) h += '<p class="small"><span class="badge badge--warn">Retensi</span> ' + esc(ti.next.t.label) + ' belum dapat ditagih sebelum dokumen <strong>BAST-2 (ST2)</strong> disetujui.</p>';
     else h += '<p class="small"><span class="badge badge--neutral">Termin</span> ' + (ti.next ? "Termin berikutnya: " + esc(ti.next.t.label) + " (minimum " + F.num(ti.next.t.progress, 1) + "%)." : "Semua termin sudah ditagih.") + "</p>";
     return h;
   }
@@ -769,6 +855,11 @@
     ],
     summary: function (d) { return "Progres " + F.pct(d.data.progress, 3) + " · " + F.rp(d.data.nilaiKum); },
     fields: [
+      { key: "_holdBanner", type: "html", print: function () { return ""; },
+        render: function (doc) {
+          var wbs = (doc.data.rows || []).map(function (r) { return r.wbs; }).filter(Boolean);
+          return holdPointBannerHtml(wbs.length ? holdPointBlocksFor(wbs) : activeHoldPoints());
+        } },
       { key: "date", label: "Tanggal opname", type: "date", required: true, meta: true },
       { key: "week", label: "Minggu ke-", type: "select", options: weekOptions, meta: true, empty: "— pilih minggu —" },
       { key: "auto", label: "Isi otomatis", type: "html", print: function () { return ""; },
@@ -798,7 +889,7 @@
           { key: "bobotKum", label: "Bobot prestasi s.d. ini %", type: "computed", format: "percent", decimals: 3 },
           { key: "ket", label: "Keterangan", type: "text", width: "10%" }
         ] },
-      { key: "bakp", label: "BAKP", type: "html", render: function (doc, c) { return opnBakp(doc, c, false); }, print: function (doc, c) { return '<h3>Rekap</h3><table class="report__kv"><tr><th>Progres kumulatif lalu</th><td>:</td><td>' + esc(F.pct(doc.data.progressLalu, 3)) + "</td></tr><tr><th>Progres periode ini</th><td>:</td><td>" + esc(F.pct(doc.data.progressIni, 3)) + "</td></tr><tr><th>Progres kumulatif</th><td>:</td><td>" + esc(F.pct(doc.data.progress, 3)) + "</td></tr><tr><th>Nilai prestasi kumulatif</th><td>:</td><td>" + esc(F.rp(doc.data.nilaiKum)) + "</td></tr></table>" + opnBakp(doc, c, true); } },
+      { key: "bakp", label: "BAKP", type: "html", render: function (doc, c) { return opnBakp(doc, c, false); }, print: function (doc, c) { return '<h3>Rekap</h3><table class="report__kv"><tr><th>Progres kumulatif lalu</th><td>:</td><td>' + esc(F.pct(doc.data.progressLalu, 3)) + '</td></tr><tr><th>Progres periode ini</th><td>:</td><td>' + esc(F.pct(doc.data.progressIni, 3)) + '</td></tr><tr><th>Progres kumulatif</th><td>:</td><td>' + esc(F.pct(doc.data.progress, 3)) + '</td></tr><tr><th>Nilai prestasi kumulatif</th><td>:</td><td>' + esc(F.rp(doc.data.nilaiKum)) + '</td></tr></table>' + opnBakp(doc, c, true); } },
       { key: "catatan", label: "Catatan", type: "textarea", rows: 3 }
     ],
     meta: function (doc) {
@@ -829,14 +920,20 @@
         var u = numv(r.volLH), v = numv(r.volIni);
         if ((u ? Math.abs(v - u) / u > 0.05 : v > 0) && !String(r.ket || "").trim()) m.push("Alasan selisih >5% vs LH pada baris " + (i + 1) + " (" + (r.wbs || "?") + ")");
       });
+      var blocks = holdPointBlocksFor((d.rows || []).filter(function (r) { return numv(r.volIni) > 0; }).map(function (r) { return r.wbs; }));
+      blocks.forEach(function (b) { m.push("Hold-Point aktif pada " + b.doc.no + " (" + (b.tahap || "Inspeksi") + ") berstatus Tahan — tutup ketidaksesuaian terlebih dahulu"); });
       return m;
     },
     actions: [{
       label: "Buat tagihan termin", show: function (d) { return d.status === "disetujui"; },
       run: function (d) {
         var ti = terminInfo(d);
-        if (ti.none) { alert("Belum ada kontrak/termin. Buat kontrak dengan tabel termin dulu di halaman Kontrak."); return S.href("KTR"); }
-        if (!ti.ok) { alert(ti.next ? "Progres " + F.num(d.data.progress, 3) + "% belum memenuhi syarat Termin " + ti.next.t.no + " (" + ti.next.t.label + ", minimum " + F.num(ti.next.t.progress, 1) + "%)." : "Semua termin sudah memiliki tagihan."); return; }
+        if (ti.none) { sayMsg("Belum ada kontrak/termin. Buat kontrak dengan tabel termin dulu di halaman Kontrak."); return S.href("KTR"); }
+        if (!ti.ok) {
+          if (ti.next && ti.next.needBast2) sayMsg("Termin " + ti.next.t.no + " (" + ti.next.t.label + ") belum dapat ditagih karena Berita Acara Serah Terima Kedua (BAST-2) belum disetujui.");
+          else sayMsg(ti.next ? "Progres " + F.num(d.data.progress, 3) + "% belum memenuhi syarat Termin " + ti.next.t.no + " (" + ti.next.t.label + ", minimum " + F.num(ti.next.t.progress, 1) + "%)." : "Semua termin sudah memiliki tagihan.");
+          return;
+        }
         var ktr = S.docs.list({ type: "KTR", status: ["disetujui"] })[0] || S.docs.list({ type: "KTR" })[0];
         return DF.createFrom("INV", { data: { termin: ti.ok.i, kontrak: ktr ? ktr.id : "", opn: d.id, date: S.today(), nilai: ti.ok.t.value, ppnPct: 11, pphPct: 1.75 }, links: [d.id] }, "Dari " + d.no + " · termin " + ti.ok.t.no);
       }
@@ -845,13 +942,6 @@
   };
 
   [LH, ABS, LM, LB, OPN].forEach(function (s) { DF.define(s); });
-
-  /* seed contoh sekali per proyek (lewat mesin DAForms, tanpa perlu membuka halaman jenis itu) */
-  function ensureSeed(type) {
-    var M = DF.Mount, orig = M.prototype.route;
-    M.prototype.route = function () {};
-    try { var m = new M(document.createElement("div"), type); m.route = function () {}; } finally { M.prototype.route = orig; }
-  }
 
   /* =========================================================
      Input lapangan (mobile) — menulis dokumen LH yang sama
@@ -887,6 +977,7 @@
     }
     function changed() { st.dirty = true; DF.compute(st.doc); live(); setSaved("Menyimpan…"); clearTimeout(st.timer); st.timer = setTimeout(doSave, 800); }
     window.addEventListener("beforeunload", flush);
+    window.addEventListener("da:before-project-switch", flush);
 
     function metaLine() {
       var e = root.querySelector("#d4l-meta"); if (!e || !st.doc) return;
@@ -897,11 +988,16 @@
       var vr = numv(r.volRab);
       return "Kontrak " + F.num(vr, 2) + " " + esc(r.sat || "") + " · s.d. kemarin " + F.num(r.volLalu, 2) + " · kumulatif " + F.num(r.volKum, 2) + " (" + F.num(r.pct, 1) + "%)";
     }
+    function holdBoxHtml() {
+      var wbs = ((st.doc && st.doc.data && st.doc.data.pekerjaan) || []).map(function (r) { return r.wbs; }).filter(Boolean);
+      return holdPointBannerHtml(wbs.length ? holdPointBlocksFor(wbs) : activeHoldPoints());
+    }
     function live() {
       var d = st.doc.data;
       root.querySelectorAll("[data-info]").forEach(function (el) { var r = (d.pekerjaan || [])[+el.getAttribute("data-info")]; if (r) el.innerHTML = infoHtml(r); });
       var s = root.querySelector("#d4l-sum"); if (s) s.innerHTML = sumHtml();
       var t = root.querySelector("#d4l-tot"); if (t) t.textContent = F.num(sum((d.tenaga || []).map(function (x) { return x.jumlah; }))) + " orang";
+      var hb = root.querySelector("#d4l-hold"); if (hb) hb.innerHTML = holdBoxHtml();
     }
     function sumHtml() {
       var d = st.doc.data;
@@ -937,13 +1033,15 @@
         }).join("") + '</div><button type="button" class="btn btn--sm" data-act="del" data-sec="' + sec + '" data-i="' + i + '"' + dis + ">Hapus</button></article>";
       }).join("") || '<p class="muted small">Tidak ada.</p>';
     }
+    var MAT_FIELDS = [{ k: "ref", l: "No. MR / PO", w: "w1" }, { k: "nama", l: "Material", w: "w2" }, { k: "sat", l: "Sat" }, { k: "vol", l: "Jumlah", t: "number" }, { k: "ket", l: "Kondisi" }];
+    var ALAT_FIELDS = [{ k: "nama", l: "Alat", w: "w2" }, { k: "jumlah", l: "Jumlah", t: "number" }, { k: "jam", l: "Jam pakai", t: "number" }, { k: "ket", l: "Kondisi" }];
     function recents() {
       var l = S.docs.list({ type: "LH" }).sort(function (a, b) { return (b.data.date || "").localeCompare(a.data.date || ""); }).slice(0, 6);
       return l.map(function (d) { return '<button type="button" class="d4l-chip' + (st.doc && d.id === st.doc.id ? " is-on" : "") + '" data-act="open" data-date="' + esc(d.data.date) + '" data-id="' + esc(d.id) + '">' + esc(F.dateShort(d.data.date)) + ' <small>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</small></button>"; }).join("");
     }
     function render() {
       var openState = Array.prototype.map.call(root.querySelectorAll("details.d4l-sec"), function (x) { return x.open; });
-      var d = st.doc, dd = d.data, P = S.docs.perms(d), dis = ro() ? " disabled" : "", hasRab = CA.rabItems().length > 0, c = DF.ctx();
+      var d = st.doc, dd = d.data, P = S.docs.perms(d), dis = ro() ? " disabled" : "", hasRab = CA.rabItems().length > 0;
       var h = '<section class="d4l" aria-label="Input lapangan laporan harian">';
       h += '<div class="d4l-head"><div class="d4l-date"><label for="d4l-date">Tanggal laporan</label><input type="date" id="d4l-date" value="' + esc(dd.date) + '"></div>' +
         '<button type="button" class="btn" data-act="today">Hari ini</button></div>';
@@ -951,6 +1049,7 @@
       h += '<p class="d4l-meta" id="d4l-meta"></p>';
       if (dis) h += '<p class="fx-lock">LH ini berstatus <strong>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</strong> atau milik pengguna lain — hanya baca. " + (P.revise ? "Buat revisi dari halaman Harian. " : "") + '<a href="' + esc(S.href("LH", d.id) || "#") + '">Buka di Laporan harian</a></p>';
       h += '<p class="d4l-sum" id="d4l-sum" aria-live="polite">' + sumHtml() + "</p>";
+      h += '<div id="d4l-hold">' + holdBoxHtml() + "</div>";
       h += '<details class="d4l-sec" open><summary>1. Cuaca dan jam kerja</summary><div class="d4l-g d4l-g--3">';
       [["cuacaPagi", "Pagi"], ["cuacaSiang", "Siang"], ["cuacaSore", "Sore"]].forEach(function (x) {
         h += '<label><span>' + x[1] + '</span><select data-f="' + x[0] + '"' + dis + ">" + CUACA.map(function (o) { return "<option" + (o === dd[x[0]] ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>";
@@ -965,15 +1064,15 @@
       else if (!dis) h += '<div class="d4l-search"><label for="d4l-q">Cari item RAB (kode atau nama)</label><input type="search" id="d4l-q" placeholder="mis. bekisting, 3.03, plester" autocomplete="off" value="' + esc(st.q) + '"><div id="d4l-res" class="d4l-res"></div></div>' +
         '<button type="button" class="btn btn--block d4l-big" data-act="fillplan">Isi item rencana minggu ini</button>';
       h += '<div id="d4l-items">' + ((dd.pekerjaan || []).length ? dd.pekerjaan.map(function (r, i) { return itemCard(r, i, dis); }).join("") : '<p class="muted small">Belum ada item. Cari item di atas atau isi dari rencana minggu ini.</p>') + "</div></details>";
-      h += '<details class="d4l-sec"><summary>4. Material masuk</summary><div id="d4l-mat">' + listHtml("material", [{ k: "ref", l: "No. MR / PO", w: "w1" }, { k: "nama", l: "Material", w: "w2" }, { k: "sat", l: "Sat" }, { k: "vol", l: "Jumlah", t: "number" }, { k: "ket", l: "Kondisi" }], dis) + "</div>" +
+      h += '<details class="d4l-sec"><summary>4. Material masuk</summary><div id="d4l-mat">' + listHtml("material", MAT_FIELDS, dis) + "</div>" +
         (dis ? "" : '<button type="button" class="btn btn--block" data-act="addrow" data-sec="material">+ Tambah material masuk</button>') + "</details>";
-      h += '<details class="d4l-sec"><summary>5. Alat</summary><div id="d4l-alat">' + listHtml("alat", [{ k: "nama", l: "Alat", w: "w2" }, { k: "jumlah", l: "Jumlah", t: "number" }, { k: "jam", l: "Jam pakai", t: "number" }, { k: "ket", l: "Kondisi" }], dis) + "</div>" +
+      h += '<details class="d4l-sec"><summary>5. Alat</summary><div id="d4l-alat">' + listHtml("alat", ALAT_FIELDS, dis) + "</div>" +
         (dis ? "" : '<button type="button" class="btn btn--block" data-act="addrow" data-sec="alat">+ Tambah alat</button>') + "</details>";
       h += '<details class="d4l-sec" open><summary>6. Kendala dan tindakan</summary><label class="d4l-l"><span>Kendala</span><textarea data-f="kendala" rows="3"' + dis + ">" + esc(dd.kendala) + '</textarea></label><label class="d4l-l"><span>Tindakan / usulan</span><textarea data-f="tindakan" rows="3"' + dis + ">" + esc(dd.tindakan) + "</textarea></label>" +
         '<div class="d4l-g"><label><span>Toolbox meeting</span><select data-f="toolbox"' + dis + "><option" + (dd.toolbox === "Ya" ? " selected" : "") + ">Ya</option><option" + (dd.toolbox === "Tidak" ? " selected" : "") + '>Tidak</option></select></label><label><span>Insiden / nyaris celaka</span><input type="text" data-f="insiden" value="' + esc(dd.insiden) + '"' + dis + "></label></div></details>";
       h += '<details class="d4l-sec" open><summary>7. Foto progres</summary>' + (dis ? "" : '<div class="d4l-cams"><label class="btn btn--primary d4l-big">Ambil foto<input type="file" accept="image/*" capture="environment" class="sr-only" id="d4l-cam"></label><label class="btn d4l-big">Pilih dari galeri<input type="file" accept="image/*" multiple class="sr-only" id="d4l-gal"></label></div><p class="small muted" id="d4l-fmsg">Foto dikompres otomatis agar ringan.</p>') +
         '<div id="d4l-fotos">' + photosHtml(dis) + "</div></details>";
-      h += '<div class="d4l-bar" role="group" aria-label="Aksi laporan"><span id="d4l-saved" class="d4l-saved" aria-live="polite">' + (st.isNew ? "Belum disimpan" : "Tersimpan " + esc(F.time(d.updated))) + "</span>" +
+      h += '<div class="d4l-bar" role="group" aria-label="Aksi laporan"><span id="d4l-saved" class="d4l-saved" aria-live="polite">' + (st.isNew ? (st.dirty ? "Belum disimpan" : "Draf baru — belum ada perubahan") : "Tersimpan " + esc(F.time(d.updated))) + "</span>" +
         (dis ? "" : '<button type="button" class="btn" data-act="save">Simpan draf</button>') + (P.submit ? '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan</button>' : "") +
         '<button type="button" class="btn" data-act="pdf">PDF</button><button type="button" class="btn" data-act="view">Laporan</button></div>';
       root.innerHTML = h + "</section>";
@@ -992,7 +1091,19 @@
       var rows = st.doc.data.pekerjaan = st.doc.data.pekerjaan || [];
       rows.push({ wbs: it.wbs, uraian: clean(it.name), sat: it.unit, volRab: it.vol, lokasi: "", vol: 0 });
     }
-    function rerenderItems() { root.querySelector("#d4l-items").innerHTML = (st.doc.data.pekerjaan || []).map(function (r, i) { return itemCard(r, i, ro() ? " disabled" : ""); }).join("") || '<p class="muted small">Belum ada item.</p>'; live(); }
+    function rerenderItems() {
+      var box = root.querySelector("#d4l-items");
+      if (box) box.innerHTML = (st.doc.data.pekerjaan || []).map(function (r, i) { return itemCard(r, i, ro() ? " disabled" : ""); }).join("") || '<p class="muted small">Belum ada item. Cari item di atas atau isi dari rencana minggu ini.</p>';
+      live();
+    }
+    function rerenderSec(sec) {
+      var dis = ro() ? " disabled" : "";
+      if (sec === "pekerjaan") { rerenderItems(); return; }
+      if (sec === "material") { var me = root.querySelector("#d4l-mat"); if (me) me.innerHTML = listHtml("material", MAT_FIELDS, dis); }
+      else if (sec === "alat") { var ae = root.querySelector("#d4l-alat"); if (ae) ae.innerHTML = listHtml("alat", ALAT_FIELDS, dis); }
+      else if (sec === "tenaga") { var te = root.querySelector("#d4l-ten"); if (te) te.innerHTML = (st.doc.data.tenaga || []).map(function (t, i) { return tenagaRow(t, i, dis); }).join(""); }
+      live();
+    }
     function setPath(path, val) { DF.setP(st.doc.data, path, val); }
 
     root.addEventListener("input", function (e) {
@@ -1008,7 +1119,7 @@
       if (t.id === "d4l-cam" || t.id === "d4l-gal") { addPhotos(t); return; }
       var p = t.getAttribute("data-f"); if (p && t.tagName === "SELECT" && st.doc && !ro()) { setPath(p, t.value); changed(); }
     });
-    root.addEventListener("click", function (e) {
+    root.addEventListener("click", async function (e) {
       var b = e.target.closest("[data-act]"); if (!b || !root.contains(b)) return;
       var act = b.getAttribute("data-act"), d = st.doc && st.doc.data, sec = b.getAttribute("data-sec"), i = +b.getAttribute("data-i");
       switch (act) {
@@ -1019,31 +1130,76 @@
           var nv = Math.max(0, Math.round((numv(row[k]) + dir * stp) * 1000) / 1000); row[k] = nv;
           var inp = root.querySelector('[data-f="' + sec + "." + i + "." + k + '"]'); if (inp) inp.value = nv; changed(); break;
         }
-        case "del": d[sec].splice(i, 1); changed(); render(); break;
-        case "addrow": d[sec] = d[sec] || []; d[sec].push(sec === "material" ? { ref: "", nama: "", sat: "", vol: "", ket: "Baik" } : { nama: "", jumlah: 1, jam: "", ket: "Baik" }); changed(); render();
-          var last = root.querySelector("#d4l-" + (sec === "material" ? "mat" : "alat") + " .d4l-card:last-child input"); if (last) last.focus(); break;
-        case "addten": { var sel = root.querySelector("#d4l-tadd"); if (!sel.value) { sel.focus(); break; } (d.tenaga = d.tenaga || []).push({ jenis: sel.value, rencana: "", jumlah: 0, ket: "" }); changed(); render(); break; }
-        case "additem": { var it = CA.findItem(b.getAttribute("data-wbs")); if (it) { addItem(it); st.q = ""; changed(); render(); var q = root.querySelector("#d4l-q"); if (q) q.focus(); } break; }
+        case "del": {
+          var okDel = await askMsg("Hapus baris " + (sec === "pekerjaan" ? "pekerjaan" : sec) + " ini?", { title: "Hapus baris", okLabel: "Hapus", danger: true });
+          if (!okDel) break;
+          d[sec].splice(i, 1); changed(); rerenderSec(sec); break;
+        }
+        case "addrow": {
+          d[sec] = d[sec] || []; d[sec].push(sec === "material" ? { ref: "", nama: "", sat: "", vol: "", ket: "Baik" } : { nama: "", jumlah: 1, jam: "", ket: "Baik" });
+          changed(); rerenderSec(sec);
+          var last = root.querySelector("#d4l-" + (sec === "material" ? "mat" : "alat") + " .d4l-card:last-child input"); if (last) last.focus();
+          break;
+        }
+        case "addten": {
+          var sel = root.querySelector("#d4l-tadd"); if (!sel.value) { sel.focus(); break; }
+          var tVal = sel.value;
+          (d.tenaga = d.tenaga || []).push({ jenis: tVal, rencana: "", jumlah: 0, ket: "" });
+          if (sel.selectedIndex >= 0) sel.remove(sel.selectedIndex); sel.value = "";
+          changed(); rerenderSec("tenaga"); break;
+        }
+        case "additem": {
+          var it = CA.findItem(b.getAttribute("data-wbs"));
+          if (it) {
+            addItem(it); st.q = ""; changed(); rerenderItems(); searchRes();
+            var qi = root.querySelector("#d4l-q"); if (qi) { qi.value = ""; qi.focus(); }
+          }
+          break;
+        }
         case "fillplan": {
           var w = CA.weekOf(d.date), have = (d.pekerjaan || []).map(function (r) { return r.wbs; }), n = 0;
-          if (!w) { alert("Tanggal ini di luar jadwal proyek (minggu " + w + ")."); break; }
-          CA.rabItems().forEach(function (it) { if (it.plan && numv(it.plan[w - 1]) > 0 && have.indexOf(it.wbs) < 0) { addItem(it); n++; } });
-          if (!n) alert("Tidak ada item rencana baru untuk minggu " + w + "."); else { changed(); render(); }
+          if (!w) { sayMsg("Tanggal ini di luar jadwal proyek (minggu " + w + ")."); break; }
+          CA.rabItems().forEach(function (it2) { if (it2.plan && numv(it2.plan[w - 1]) > 0 && have.indexOf(it2.wbs) < 0) { addItem(it2); n++; } });
+          if (!n) sayMsg("Tidak ada item rencana baru untuk minggu " + w + "."); else { changed(); rerenderItems(); }
           break;
         }
         case "delfoto": {
-          var m = d.foto[i]; if (!confirm("Hapus foto ini?")) break; DAFiles.remove(m.fileId); d.foto.splice(i, 1); changed(); root.querySelector("#d4l-fotos").innerHTML = photosHtml(""); break;
+          var m = d.foto[i];
+          var okFoto = await askMsg("Hapus foto ini?", { title: "Hapus foto", okLabel: "Hapus", danger: true });
+          if (!okFoto) break;
+          DAFiles.remove(m.fileId); d.foto.splice(i, 1); changed(); root.querySelector("#d4l-fotos").innerHTML = photosHtml(""); DF.loadImages(root); break;
         }
-        case "save": if (doSave()) { setSaved("Tersimpan " + F.time(st.doc.updated)); } break;
+        case "save":
+          if (!st.dirty) {
+            setSaved(st.isNew ? "Belum ada perubahan" : "Sudah tersimpan " + F.time(st.doc.updated));
+            if (window.DAUI && DAUI.toast) DAUI.toast(st.isNew ? "Belum ada perubahan" : "Tidak ada perubahan baru", "info");
+            break;
+          }
+          if (doSave()) { setSaved("Tersimpan " + F.time(st.doc.updated)); }
+          break;
         case "ajukan": {
-          if (!st.dirty && !st.isNew) { /* sudah tersimpan */ } else if (!doSave()) break;
+          if (st.dirty) { if (!doSave()) break; }
+          if (st.isNew) { sayMsg("Isi laporan harian terlebih dahulu sebelum mengajukan."); break; }
           var miss = []; if (!d.date) miss.push("Tanggal"); miss = miss.concat(sch.validate(st.doc, DF.ctx()) || []);
-          if (miss.length) { alert("Lengkapi dulu: " + miss.join(", ")); break; }
-          try { S.docs.transition(st.doc.id, "ajukan", "Dari input lapangan"); st.doc = S.docs.get(st.doc.id); render(); setSaved("LH diajukan ke Site Manager"); } catch (err) { alert(err.message); }
+          if (miss.length) { sayMsg("Lengkapi dulu: " + miss.join(", "), "Tidak bisa diajukan"); break; }
+          var sig = window.DASign && DASign.esign
+            ? await DASign.esign({ title: "Ajukan & tanda tangani", text: "Anda mengajukan " + st.doc.no + " untuk diperiksa/disetujui. Tanda tangan Anda dibubuhkan sebagai pembuat.", okLabel: "Ajukan + tanda tangani", note: false })
+            : { note: "Dari input lapangan" };
+          if (!sig) break;
+          sig.sign = true;
+          if (!sig.note) sig.note = "Dari input lapangan";
+          try { S.docs.transition(st.doc.id, "ajukan", sig); st.doc = S.docs.get(st.doc.id); render(); setSaved("LH diajukan ke Site Manager"); } catch (err) { sayMsg(err.message, "Gagal mengajukan"); }
           break;
         }
-        case "pdf": if (st.dirty || st.isNew) { st.dirty = true; if (!doSave()) { DF.compute(st.doc); } } DF.print(st.doc); break;
-        case "view": if (st.dirty || st.isNew) { st.dirty = true; doSave(); } if (!st.isNew) location.href = S.href("LH", st.doc.id) + ":view"; else alert("Isi sesuatu dulu agar laporan tersimpan."); break;
+        case "pdf":
+          if (st.dirty) { if (!doSave()) DF.compute(st.doc); }
+          else if (st.isNew) DF.compute(st.doc);
+          DF.print(st.doc); break;
+        case "view":
+          if (st.dirty) doSave();
+          if (!st.isNew) location.href = S.href("LH", st.doc.id) + ":view";
+          else sayMsg("Isi sesuatu dulu agar laporan tersimpan.");
+          break;
       }
     });
     function addPhotos(input) {
@@ -1056,7 +1212,7 @@
         changed(); doSave(); root.querySelector("#d4l-fotos").innerHTML = photosHtml(""); DF.loadImages(root);
         if (msg) msg.textContent = files.length + " foto tersimpan · " + F.bytes(before) + " → " + F.bytes(after);
         input.value = "";
-      }).catch(function (err) { if (msg) msg.textContent = "Gagal: " + err.message; alert(err.message); });
+      }).catch(function (err) { if (msg) msg.textContent = "Gagal: " + err.message; sayMsg(err.message); });
     }
     var h = decodeURIComponent(location.hash.slice(1)).split(":");
     if (h[0] === "LH" && h[1] && S.docs.get(h[1])) { var dc = S.docs.get(h[1]); open(dc.data.date, dc.id); } else open(S.today());
@@ -1074,7 +1230,7 @@
   function initHome(root) {
     var p = S.project(), today = S.today(), items = CA.rabItems(), hasRab = items.length > 0;
     var real = CA.realisasi({ upTo: today }).total, plan = hasRab ? CA.planCumAt(today) : 0, dev = real - plan, w = CA.weekOf(today), tot = (p && p.weeks) || 0;
-    var h = '<div class="d4-grid">';
+    var h = holdPointBannerHtml(activeHoldPoints()) + '<div class="d4-grid">';
     h += '<section class="panel d4-card"><h2>Progres proyek</h2>';
     if (!hasRab) h += '<p class="muted">Proyek ini belum punya RAB/jadwal, jadi progres belum bisa dihitung. Isi dulu di <a href="' + esc(S.href("RAB")) + '">Perencanaan → RAB</a> dan <a href="' + esc(S.href("JDW")) + '">Jadwal</a>.</p>';
     else h += '<p class="muted small">' + esc(p.name) + " · " + (w > 0 ? "hari ke-" + CA.dayOf(today) + ", minggu " + w + (tot ? " dari " + tot : "") : "belum mulai (" + F.date(p.start) + ")") + "</p>" +
@@ -1112,7 +1268,6 @@
 
   /* ---------------- mulai ---------------- */
   S.ready().then(function () {
-    try { ensureSeed("LH"); ensureSeed("ABS"); ensureSeed("LM"); } catch (e) { console.error(e); }
     var l = document.getElementById("d4-lapangan"); if (l) initLapangan(l);
     var hm = document.getElementById("d4-home"); if (hm) initHome(hm);
   });

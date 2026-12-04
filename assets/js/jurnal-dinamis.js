@@ -10,17 +10,23 @@
   var TXT = {
     id: { back: "← Semua artikel", home: "Beranda", journal: "Jurnal", nf: "Artikel tidak ditemukan", nfText: "Artikel ini belum tayang atau sudah ditarik.",
       read: "mnt baca", by: "Oleh tim doing architecture", prev: "Pratinjau — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul artikel",
-      title: " — doing architecture", locale: "id-ID", journalPath: "jurnal/", homePath: "", contact: "kontak/", cta: "Punya rencana membangun?",
+      title: " — doing architecture", locale: "id-ID", journalPath: "jurnal/", readPath: "jurnal/baca/", homePath: "", contact: "kontak/", cta: "Punya rencana membangun?",
       ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek", newest: "Artikel terbaru", empty: "Belum ada artikel dinamis yang tayang." },
     en: { back: "← All articles", home: "Home", journal: "Journal", nf: "Article not found", nfText: "This article is not published or has been withdrawn.",
       read: "min read", by: "By the doing architecture team", prev: "Preview — only visible in this browser, not published.", noCover: "Article cover image",
-      title: " — doing architecture", locale: "en-GB", journalPath: "en/journal/", homePath: "en/", contact: "en/contact/", cta: "Planning to build?",
+      title: " — doing architecture", locale: "en-GB", journalPath: "en/journal/", readPath: "en/journal/read/", homePath: "en/", contact: "en/contact/", cta: "Planning to build?",
       ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project", newest: "Latest articles", empty: "No dynamic articles have been published yet." }
   };
   var CATS = { id: { panduan: "Panduan", lapangan: "Catatan lapangan", riset: "Riset" }, en: { panduan: "Guide", lapangan: "Site notes", riset: "Research" } };
   var T = TXT[LANG];
 
   /* ---------- data ---------- */
+  var SEEDED_STATIC = {};
+  (Array.isArray(window.DA_JURNAL) ? window.DA_JURNAL : []).forEach(function (e) {
+    if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) {
+      SEEDED_STATIC[e.id] = e.slug;
+    }
+  });
   function readLocal() {
     try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
   }
@@ -48,14 +54,63 @@
     if (c && typeof c.title === "string" && c.title.trim()) return { c: c, fb: false };
     return { c: e.t.id, fb: LANG !== "id" };
   }
+  function hasStaticPage(e) {
+    if (!e || e.status !== "tayang" || !str(e.slug) || !/^[a-z0-9][a-z0-9-]*$/i.test(e.slug)) return false;
+    return e.staticPage === true || e.static_page === true || SEEDED_STATIC[e.id] === e.slug;
+  }
+  function itemHref(e, root, hrefBase) {
+    var key = encodeURIComponent(e.slug || e.id);
+    if (hasStaticPage(e)) {
+      return location.protocol === "file:"
+        ? root + T.journalPath + encodeURIComponent(e.slug) + "/index.html"
+        : "/" + T.journalPath + encodeURIComponent(e.slug) + "/";
+    }
+    if (location.protocol !== "file:") {
+      return "/" + T.readPath + "?id=" + key;
+    }
+    return (hrefBase || "") + "?id=" + key;
+  }
 
   /* ---------- util ---------- */
   function h(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function str(v) { return typeof v === "string" ? v : ""; }
-  function safeLink(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(str(u)) ? u : ""; }
+  function safeLink(u) {
+    u = str(u).trim();
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) return u;
+    if (/^\/(?!\/)[^\s"'<>]*$/.test(u)) return u;
+    if (/^#[^\s"'<>]*$/.test(u)) return u;
+    return "";
+  }
   function safeImg(u) {
     u = str(u);
     return /^https?:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) || /^\/(?!\/)[^\s"'<>]*$/.test(u);
+  }
+  function safeSrcset(ss) {
+    ss = str(ss).trim();
+    if (!ss) return "";
+    var out = [], parts = ss.split(",");
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      var m = p.match(/^(\S+)(?:\s+(\d+(?:\.\d+)?[wx]))?$/i);
+      if (!m || !safeImg(m[1])) return "";
+      out.push(m[2] ? m[1] + " " + m[2] : m[1]);
+    }
+    return out.join(", ");
+  }
+  function applyResponsiveImg(im, obj, defaultSizes) {
+    if (!obj || typeof obj !== "object") return;
+    var ss = safeSrcset(obj.srcset || obj.coverSrcset);
+    if (ss) {
+      im.setAttribute("srcset", ss);
+      var sz = str(obj.sizes || obj.coverSizes).trim();
+      if (sz && !/["'<>]/.test(sz)) im.setAttribute("sizes", sz);
+      else if (defaultSizes && /\d+w(?:\s*,|\s*$)/i.test(ss)) im.setAttribute("sizes", defaultSizes);
+    }
+    var w = parseInt(obj.width || obj.coverWidth, 10);
+    var hgt = parseInt(obj.height || obj.coverHeight, 10);
+    if (w > 0) im.width = w;
+    if (hgt > 0) im.height = hgt;
   }
   function fmtDate(iso) {
     var d = new Date(iso);
@@ -70,15 +125,24 @@
     var v = view(e), c = v.c;
     var a = h("article", "card card--article");
     if (v.fb) a.setAttribute("lang", "id");
-    var href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    var href = itemHref(e, root, hrefBase);
+    var lbHref = href;
+    if (location.protocol !== "file:") {
+      try {
+        var u = new URL(href, location.href);
+        if (u.origin === location.origin) lbHref = u.pathname + u.search + u.hash;
+      } catch (err) {}
+    }
     var media = h("div", "card__media");
     var im = document.createElement("img");
     var has = safeImg(e.cover);
     im.src = has ? e.cover : root + "assets/img/placeholder/3x2.svg"; im.width = 900; im.height = 600;
     im.alt = has ? str(c.title) : T.noCover; im.loading = "lazy"; im.decoding = "async";
+    if (has) applyResponsiveImg(im, e, "(max-width: 860px) 100vw, 420px");
     media.appendChild(im);
     var zb = h("button", "card__zoom", LANG === "en" ? "Quick info" : "Info foto");
     zb.type = "button";
+    zb.setAttribute("aria-label", (LANG === "en" ? "Zoom photo: " : "Perbesar foto: ") + (str(c.title) || im.alt));
     zb.setAttribute("data-lightbox", "1");
     zb.setAttribute("data-lb-src", im.src);
     zb.setAttribute("data-lb-alt", im.alt);
@@ -86,7 +150,7 @@
     zb.setAttribute("data-lb-title", str(c.title));
     zb.setAttribute("data-lb-meta", fmtDate(e.publishedAt || e.updated));
     zb.setAttribute("data-lb-resume", str(e.coverResume).trim() || str(c.summary).trim() || str(c.sub).trim());
-    zb.setAttribute("data-lb-href", href);
+    zb.setAttribute("data-lb-href", lbHref);
     zb.setAttribute("data-lb-href-label", LANG === "en" ? "Read article →" : "Baca artikel →");
     media.appendChild(zb);
     a.appendChild(media);
@@ -140,6 +204,7 @@
           n = h("figure", "story__figure");
           var im = document.createElement("img");
           im.src = b.src; im.alt = str(b.alt) || str(b.cap); im.loading = "lazy"; im.decoding = "async";
+          applyResponsiveImg(im, b, "(max-width: 860px) 100vw, 860px");
           im.setAttribute("data-lightbox", "1");
           im.setAttribute("data-lb-group", "article");
           im.setAttribute("data-lb-title", str(b.cap).trim() || (ctx && ctx.title) || "");
@@ -217,6 +282,7 @@
     if (safeImg(e.cover)) {
       var fig = h("figure", "story__cover"), im = document.createElement("img");
       im.src = e.cover; im.alt = str(c.title); im.decoding = "async";
+      applyResponsiveImg(im, e, "(max-width: 860px) 100vw, 920px");
       im.setAttribute("data-lightbox", "1");
       im.setAttribute("data-lb-group", "article");
       im.setAttribute("data-lb-eyebrow", CATS[LANG][e.category] || T.journal);
@@ -238,7 +304,14 @@
     if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
     setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
     var canon = document.querySelector('link[rel="canonical"]');
-    if (canon && !preview) { var cu = canon.getAttribute("href").split("?")[0] + "?id=" + encodeURIComponent(e.slug || e.id); canon.setAttribute("href", cu); setMeta('meta[property="og:url"]', "content", cu); }
+    if (canon && !preview) {
+      var base = str(canon.getAttribute("href")).split("?")[0];
+      var cu = hasStaticPage(e)
+        ? base.replace(/\/(jurnal\/baca|en\/journal\/read)\/?$/i, "/" + T.journalPath + encodeURIComponent(e.slug) + "/")
+        : base + "?id=" + encodeURIComponent(e.slug || e.id);
+      canon.setAttribute("href", cu);
+      setMeta('meta[property="og:url"]', "content", cu);
+    }
     if (preview) setMeta('meta[name="robots"]', "content", "noindex, nofollow");
     var ld = document.createElement("script"); ld.type = "application/ld+json";
     ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,

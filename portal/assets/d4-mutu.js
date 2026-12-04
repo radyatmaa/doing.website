@@ -117,7 +117,7 @@
         var ord = ordered(d.id), items = [], tot = 0;
         (d.data.items || []).forEach(function (r) {
           var sisa = r2((+r.vol || 0) - (ord[key(r.nama)] || 0));
-          if (r.nama && sisa > 0) { var h = harga(r.nama), j = Math.round(sisa * h); tot += j; items.push({ nama: r.nama, sat: r.sat || "", vol: sisa, harga: h, jumlah: j }); }
+          if (r.nama && sisa > 0) { var h = harga(r.nama), j = Math.round(sisa * h); tot += j; items.push({ nama: r.nama, sat: r.sat || "", vol: sisa, harga: h, jumlah: j, wbs: r.wbs || "" }); }
         });
         if (!items.length) throw new Error("Semua material pada MR ini sudah dipesan lewat PO.");
         var url = D.createFrom("PO", { data: { mr: d.id, date: today(), items: items, total: tot }, links: [d.id] }, "Dari " + d.no);
@@ -220,11 +220,28 @@
           if (exist) return S.href("NCR", exist.id);
           throw new Error("Tidak ada butir Tidak sesuai.");
         }
-        alert(made.length + " NCR dibuat dari butir no. " + made.join(", ") + ". Lengkapi akar penyebab, tindakan koreksi, PIC, dan targetnya.");
+        if (window.DAUI && DAUI.alert) DAUI.alert(made.length + " NCR dibuat dari butir no. " + made.join(", ") + ". Lengkapi akar penyebab, tindakan koreksi, PIC, dan targetnya.");
         return first;
       }
     }],
+    afterRender: function (el, d) {
+      el.addEventListener("change", function (ev) {
+        var t = ev.target;
+        if (!t || !t.getAttribute || t.getAttribute("data-path") !== "kesimpulan") return;
+        var box = el.querySelector("[data-lpi-hold]");
+        if (box) box.style.display = t.value === "Tahan" ? "" : "none";
+      });
+    },
     fields: [
+      { key: "_holdBanner", type: "html", print: function () { return ""; },
+        render: function (d) {
+          var on = d && d.data && d.data.kesimpulan === "Tahan";
+          var wbs = ((d && d.data && d.data.rows) || []).map(function (r) { return r.wbs; }).filter(Boolean);
+          return '<div class="notice d4-hold" data-lpi-hold role="alert" style="background:#fff5f5;border:1.5px solid #b42318;padding:10px 14px;border-radius:8px;margin-bottom:12px;' + (on ? "" : "display:none;") + '">' +
+            '<strong style="color:#b42318;">Hold-Point Aktif (Tahan):</strong> Pengajuan progres terkait (Laporan Harian, Input Lapangan, dan Opname)' +
+            (wbs.length ? " pada WBS <code>" + esc(wbs.join(", ")) + "</code>" : "") +
+            " diblokir sampai inspeksi lanjutan menyetujui atau seluruh NCR terkait ditutup.</div>";
+        } },
       { key: "date", label: "Tanggal inspeksi", type: "date", required: true, meta: true },
       { key: "tahap", label: "Tahap pekerjaan", type: "text", placeholder: "mis. Struktur praktis", meta: true },
       { key: "rpb", label: "Ref. RPB (rencana pengawasan)", type: "doc", docType: "RPB", empty: "— tanpa RPB —", meta: true },
@@ -290,16 +307,6 @@
     onTransition: function (d, act) {
       if (act === "setujui" && d.status === "disetujui") { S.docs.save(d); }
     },
-    seed: function (c) {
-      if (!c.hasBase) return [];
-      var cek = (c.data("cek") || []).filter(function (x) { return x.no === 6; })[0];
-      if (!cek) return [];
-      return [{ author: "sm.leis", status: "draf", data: {
-        date: "2026-12-03", cek: 6, kategori: "Desain", tingkat: "Minor", wbs: "4.05.01.00",
-        uraian: cek.uraian + ": " + cek.temuan, acuan: "CEK KESESUAIAN no. 6 (" + cek.sheet + ", " + cek.lokasi + ")",
-        penyebab: "Uraian RAB menyebut baja ringan, sedangkan AHSP dan daftar material memakai rangka hollow galvanis 40.40; kedua dokumen tidak disinkronkan.",
-        tindakan: cek.rekomendasi, pic: "head.desain", target: "2026-12-14", statusNcr: "Terbuka", biaya: 0, hari: 0 } }];
-    },
     validate: function (d) {
       var m = [];
       if (d.data.statusNcr === "Tutup" && !(d.data.tindakan)) m.push("tindakan koreksi (untuk status Tutup)");
@@ -357,30 +364,123 @@
      ====================================================== */
   var ROMAN = (window.DACalc && DACalc.ROMAN) || ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
 
-  function applyToRab(d, c, mount) {
+  async function applyToRab(d, c, mount) {
     if (d.data.diterapkan) throw new Error("CCO ini sudah diterapkan ke RAB.");
     if (!S.atLeast("Head")) throw new Error("Hanya CEO/Head yang dapat menerapkan CCO ke RAB.");
-    var items = (d.data.items || []).filter(function (x) { return x.uraian && +x.vol; });
-    if (!items.length) throw new Error("Tidak ada item bervolume untuk diterapkan.");
-    if (!confirm("Terapkan " + items.length + " item (netto " + F.rp(d.data.total || 0) + ") ke RAB seksi PEKERJAAN TAMBAH/KURANG?\nNilai RAB akan berubah. Ini hanya dapat dilakukan sekali per CCO.")) return;
-    var rab = S.data("rab") || [], idx = -1;
+    var rawItems = (d.data.items || []).filter(function (x) { return x.uraian && (+x.vol || 0) !== 0; });
+    if (!rawItems.length) throw new Error("Tidak ada item bervolume untuk diterapkan.");
+    var rab = S.data("rab") || [];
+    var baseVol = {}, oldTotal = DACalc.rabTotal(rab);
+    DACalc.rabItems(rab).forEach(function (it) {
+      if (it.wbs) baseVol[it.wbs] = (baseVol[it.wbs] || 0) + (+it.vol || 0);
+      if (it.refWbs) baseVol[it.refWbs] = (baseVol[it.refWbs] || 0) + (+it.vol || 0);
+    });
+    var clamped = [], applied = [], netto = 0;
+    rawItems.forEach(function (it) {
+      var v = +it.vol || 0, hs = +it.hs || 0;
+      if (v < 0 && it.wbs && Object.prototype.hasOwnProperty.call(baseVol, it.wbs)) {
+        var nextCum = baseVol[it.wbs] + v;
+        if (nextCum < 0) {
+          var allowed = -Math.max(0, baseVol[it.wbs]);
+          clamped.push(it.wbs + " (" + it.uraian + "): " + v + " → " + r2(allowed) + " (kumulatif min. 0)");
+          v = r2(allowed);
+        }
+        baseVol[it.wbs] = Math.max(0, baseVol[it.wbs] + v);
+      }
+      if (v !== 0) {
+        var jml = r2(v * hs);
+        netto += jml;
+        applied.push({ src: it, vol: v, hs: hs, jml: jml });
+      }
+    });
+    if (!applied.length) {
+      if (window.DAUI && DAUI.alert) await DAUI.alert("Seluruh pengurangan volume menghasilkan kumulatif 0 atau nol efektif sehingga tidak ada perubahan yang dapat diterapkan.", { title: "Validasi CCO" });
+      return;
+    }
+    var rawNewTotal = oldTotal + netto;
+    if (rawNewTotal < 0) {
+      if (window.DAUI && DAUI.alert) await DAUI.alert("Pengurangan nilai CCO (" + F.rp(netto) + ") melebihi total RAB saat ini (" + F.rp(oldTotal) + "); total kumulatif RAB tidak boleh kurang dari Rp 0.", { title: "Validasi Kerja Kurang" });
+      return;
+    }
+    var wks = S.clone(S.data("weeks") || []);
+    var proj = S.project() || {};
+    var curWeeks = wks.length || +proj.weeks || 14;
+    var deltaWeeks = Math.round((+d.data.hari || 0) / 7);
+    var newWeeks = Math.max(1, curWeeks + deltaWeeks);
+    var msg = "Terapkan " + applied.length + " item (netto " + F.rp(netto) + ") ke RAB seksi PEKERJAAN TAMBAH/KURANG?\n\n" +
+      "Total RAB: " + F.rp(oldTotal) + " → " + F.rp(Math.max(0, rawNewTotal)) +
+      (deltaWeeks ? "\nDurasi proyek: " + curWeeks + " → " + newWeeks + " minggu (" + (deltaWeeks > 0 ? "+" : "") + deltaWeeks + " mgg)" : "") +
+      (clamped.length ? "\n\nPenyesuaian batas kumulatif ≥ 0:\n• " + clamped.join("\n• ") : "") +
+      "\n\nIni hanya dapat dilakukan sekali per CCO.";
+    var ok = window.DAUI && DAUI.confirm ? await DAUI.confirm(msg, { title: "Terapkan CCO ke RAB", okLabel: "Terapkan" }) : false;
+    if (!ok) return;
+
+    if (deltaWeeks && wks.length) {
+      if (newWeeks > wks.length) {
+        for (var wi = wks.length; wi < newWeeks; wi++) {
+          var prevEnd = wks[wi - 1] && wks[wi - 1].end;
+          var ws = prevEnd ? addDays(prevEnd, 1) : addDays(proj.start || today(), wi * 7);
+          wks.push({ w: wi + 1, start: ws, end: addDays(ws, 6) });
+        }
+      } else if (newWeeks < wks.length) {
+        wks = wks.slice(0, newWeeks);
+      }
+      S.setData("weeks", wks);
+    }
+    (rab || []).forEach(function (sec0) {
+      (sec0.subs || []).forEach(function (sub0) {
+        (sub0.items || []).forEach(function (item0) {
+          var pl = item0.plan || [];
+          while (pl.length < newWeeks) pl.push(0);
+          if (pl.length > newWeeks) pl = pl.slice(0, newWeeks);
+          item0.plan = pl;
+        });
+      });
+    });
+
+    var idx = -1;
     rab.forEach(function (s, i) { if (/TAMBAH\s*\/\s*KURANG/i.test(s.name || "")) idx = i; });
     if (idx < 0) { rab.push({ no: ROMAN[rab.length] || String(rab.length + 1), name: "PEKERJAAN TAMBAH/KURANG", total: 0, subs: [{ no: "-", name: "", total: 0, items: [] }] }); idx = rab.length - 1; }
     var sec = rab[idx];
     if (!sec.subs || !sec.subs.length) sec.subs = [{ no: "-", name: "", total: 0, items: [] }];
     var sub = sec.subs[0]; sub.items = sub.items || [];
-    var nW = (S.data("weeks") || []).length || (S.project() || {}).weeks || 14;
-    items.forEach(function (it) {
-      var n = sub.items.length + 1, plan = [];
-      for (var i = 0; i < nW; i++) plan.push(0);
-      sub.items.push({ wbs: (idx + 1) + ".00.01." + pad(n), name: "- " + it.uraian, group: "PEK. TAMBAH/KURANG", spec: "Ref. " + d.no, unit: it.sat || "Ls",
-        vol: +it.vol, hsMaterial: null, hsJasa: null, hsRAP: +it.hs || 0, hs: +it.hs || 0, ahsp: null, plan: plan, cco: d.no });
+    var wNow = Math.max(1, Math.min(newWeeks, weekNow() || 1));
+    var remWeeks = Math.max(1, newWeeks - wNow + 1);
+    var totForBobot = Math.max(0, rawNewTotal);
+    applied.forEach(function (row) {
+      var it = row.src, n = sub.items.length + 1, plan = [];
+      for (var i = 0; i < newWeeks; i++) plan.push(0);
+      var bobotItem = totForBobot > 0 ? Math.round((row.jml / totForBobot * 100) * 10000) / 10000 : 0;
+      if (bobotItem !== 0) {
+        var each = Math.round((bobotItem / remWeeks) * 10000) / 10000, used = 0;
+        for (var j = wNow - 1; j < newWeeks; j++) {
+          var val = j === newWeeks - 1 ? Math.round((bobotItem - used) * 10000) / 10000 : each;
+          plan[j] = val;
+          used += val;
+        }
+      }
+      sub.items.push({ wbs: (idx + 1) + ".00.01." + pad(n), refWbs: it.wbs || "", name: "- " + it.uraian, group: "PEK. TAMBAH/KURANG", spec: "Ref. " + d.no, unit: it.sat || "Ls",
+        vol: row.vol, hsMaterial: null, hsJasa: null, hsRAP: row.hs, hs: row.hs, ahsp: null, plan: plan, cco: d.no });
     });
     DACalc.recalcRab(rab);
-    if (!S.setData("rab", rab)) throw new Error("Gagal menyimpan RAB: penyimpanan browser penuh.");
-    d.data.diterapkan = { tgl: today(), oleh: S.session().username, items: items.length };
+    if (!S.setData("rab", rab)) {
+      if (window.DAUI && DAUI.alert) await DAUI.alert("Gagal menyimpan RAB: penyimpanan browser penuh.");
+      return;
+    }
+    var finalTotal = Math.max(0, Math.round(DACalc.rabTotal(rab)));
+    if (S.projects && S.projects.update) {
+      try { S.projects.update(S.current(), { value: finalTotal, weeks: newWeeks }); } catch (e) {}
+    }
+    var ktr = S.docs.list({ type: "KTR", status: ["disetujui"] })[0] || S.docs.list({ type: "KTR" })[0];
+    if (ktr && ktr.data) {
+      ktr.data.nilai = Math.max(0, Math.round((+ktr.data.nilai || oldTotal) + netto));
+      if (deltaWeeks) ktr.data.durasiMinggu = newWeeks;
+      ktr.data.ccoTotal = r2((+ktr.data.ccoTotal || 0) + netto);
+      S.docs.save(ktr);
+    }
+    d.data.diterapkan = { tgl: today(), oleh: S.session().username, items: applied.length, netto: netto, newTotal: finalTotal, newWeeks: newWeeks };
     S.docs.save(d);
-    alert(items.length + " item ditambahkan ke RAB seksi " + sec.no + ". PEKERJAAN TAMBAH/KURANG. Total RAB sekarang " + F.rp(DACalc.rabTotal()) + ".");
+    if (window.DAUI && DAUI.alert) await DAUI.alert(applied.length + " item diterapkan ke RAB seksi " + sec.no + ". PEKERJAAN TAMBAH/KURANG. Total RAB sekarang " + F.rp(finalTotal) + ".", { title: "CCO diterapkan ke RAB" });
     if (mount) mount.edit(S.docs.get(d.id));
   }
 
@@ -564,14 +664,6 @@
         if (mount.save(true) !== false) { if (wasNew) mount.isNew = false; }
         mount.edit(S.docs.get(doc.id) || doc);
       });
-    },
-    seed: function (c) {
-      if (!c.hasBase) return [];
-      var ceo = (S.users() || []).filter(function (u) { return u.tier === "CEO"; })[0], p = c.project;
-      return [{ author: "sm.leis", status: "disetujui", checkedBy: "head.konstruksi", approvedBy: ceo ? ceo.username : "admin157", data: {
-        jenis: "MK", date: "2026-11-30", tempat: p.location || "", nama1: p.client || "Perwakilan Pemberi Tugas", jab1: "Pemberi Tugas",
-        nama2: ceo ? ceo.name : "", jab2: "CEO doing architecture", rencanaMulai: "2026-11-30", rencanaSelesai: "2027-03-07",
-        kondisi: "Lapangan telah diserahkan dan siap dikerjakan; pekerjaan diawali dengan persiapan dan pembongkaran sesuai jadwal minggu ke-1." } }];
     },
     fields: [
       { key: "jenis", label: "Jenis berita acara", type: "select", required: true, meta: true,

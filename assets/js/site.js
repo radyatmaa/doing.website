@@ -2,14 +2,34 @@
    1. Menu mobile  2. Filter proyek  3. Tahun berjalan  4. Form demo */
 (function () {
   "use strict";
+  var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
 
   /* 1. Menu mobile */
   var toggle = document.querySelector(".menu-toggle");
   var nav = document.getElementById("site-nav");
   if (toggle && nav) {
+    var closeNav = function (restoreFocus) {
+      if (!nav.classList.contains("is-open")) return;
+      nav.classList.remove("is-open");
+      toggle.setAttribute("aria-expanded", "false");
+      if (restoreFocus && toggle.focus) try { toggle.focus(); } catch (e) {}
+    };
     toggle.addEventListener("click", function () {
       var open = nav.classList.toggle("is-open");
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("is-open")) {
+        e.preventDefault();
+        closeNav(true);
+      }
+    });
+    document.addEventListener("click", function (e) {
+      if (!nav.classList.contains("is-open")) return;
+      if (!nav.contains(e.target) && !toggle.contains(e.target)) closeNav(false);
+    });
+    nav.querySelectorAll("a").forEach(function (a) {
+      a.addEventListener("click", function () { closeNav(false); });
     });
   }
 
@@ -52,40 +72,104 @@
 
   /* 4. Form brief: kirim ke form/brief.php (PHP di Hostinger).
         Tanpa JS, form tetap terkirim biasa lalu diarahkan ke halaman terima kasih. */
+  var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  var attribution = (function () {
+    var data = {};
+    try { data = JSON.parse(window.sessionStorage.getItem("da_utm") || "{}") || {}; } catch (e) { data = {}; }
+    var q = new URLSearchParams(location.search || "");
+    UTM_KEYS.forEach(function (k) {
+      var v = q.get(k);
+      if (v) data[k] = v.slice(0, 120);
+    });
+    if (!data.referrer && document.referrer) {
+      try {
+        var refUrl = new URL(document.referrer);
+        if (refUrl.origin !== location.origin) data.referrer = document.referrer.slice(0, 300);
+      } catch (e) {
+        data.referrer = String(document.referrer).slice(0, 300);
+      }
+    }
+    try { window.sessionStorage.setItem("da_utm", JSON.stringify(data)); } catch (e) {}
+    return data;
+  })();
+
+  function setHidden(form, name, value) {
+    var inp = form.querySelector('input[name="' + name + '"]');
+    if (!inp) {
+      inp = document.createElement("input");
+      inp.type = "hidden";
+      inp.name = name;
+      form.appendChild(inp);
+    }
+    inp.value = value;
+  }
+
+  function seedBriefMeta(form) {
+    setHidden(form, "ts", String(Date.now()));
+    setHidden(form, "halaman", location.pathname);
+    UTM_KEYS.forEach(function (k) { setHidden(form, k, attribution[k] || ""); });
+    setHidden(form, "referrer", attribution.referrer || document.referrer || "");
+  }
+
   document.querySelectorAll("form[data-brief]").forEach(function (form) {
-    var ts = form.querySelector('input[name="ts"]');
-    if (ts) ts.value = Date.now();
-    var page = form.querySelector('input[name="halaman"]');
-    if (page) page.value = location.pathname;
+    seedBriefMeta(form);
     var status = form.querySelector(".form-status");
     var btn = form.querySelector('button[type="submit"]');
     var say = function (text, isError) {
+      if (!status) return;
       status.textContent = text;
       status.classList.toggle("form-status--error", !!isError);
       status.hidden = false;
-      status.focus();
+      if (status.focus) status.focus();
     };
     form.addEventListener("submit", function (e) {
+      seedBriefMeta(form);
       if (!window.fetch || !window.FormData) return;   // browser lama: kirim biasa
       e.preventDefault();
-      btn.disabled = true;
+      var origLabel = btn ? (btn.dataset.origLabel || btn.textContent) : "";
+      if (btn) {
+        btn.dataset.origLabel = origLabel;
+        btn.disabled = true;
+        btn.setAttribute("aria-busy", "true");
+        btn.textContent = LANG === "en" ? "Sending..." : "Mengirim...";
+      }
       fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } })
         .then(function (res) {
           return res.json().catch(function () { return { ok: false, offline: true }; });
         })
         .then(function (data) {
-          if (data.ok) { say(data.message || form.dataset.ok); form.reset(); }
-          else if (data.offline) { say(form.dataset.local, true); }
-          else { say(data.message || form.dataset.fail, true); }
+          if (data.ok) {
+            say(data.message || form.dataset.ok);
+            form.reset();
+            seedBriefMeta(form);
+          } else if (data.offline) {
+            say(form.dataset.local, true);
+          } else {
+            say(data.message || form.dataset.fail, true);
+          }
         })
         .catch(function () { say(form.dataset.fail, true); })
-        .then(function () { btn.disabled = false; });
+        .then(function () {
+          if (btn) {
+            btn.disabled = false;
+            btn.removeAttribute("aria-busy");
+            btn.textContent = origLabel;
+          }
+        });
     });
   });
 
   /* 5. Pop-up foto + informasi singkat / quick resume (window.DALightbox) */
-  var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
   var lbEl = null, lbItems = [], lbIdx = 0, lbPrevFocus = null;
+
+  function safeLink(u) {
+    u = typeof u === "string" ? u.trim() : "";
+    if (!u) return "";
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) return u;
+    if (/^\/(?!\/)[^\s"'<>]*$/.test(u)) return u;
+    if (/^#[^\s"'<>]*$/.test(u)) return u;
+    return "";
+  }
 
   function lbCreate() {
     if (lbEl) return lbEl;
@@ -93,7 +177,7 @@
     wrap.className = "da-lb";
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-modal", "true");
-    wrap.setAttribute("aria-label", LANG === "en" ? "Photo details" : "Detail foto");
+    wrap.setAttribute("aria-labelledby", "da-lb-title");
     wrap.hidden = true;
     wrap.style.display = "none";
     wrap.innerHTML =
@@ -107,7 +191,7 @@
         '</div>' +
         '<aside class="da-lb__info">' +
           '<p class="da-lb__eyebrow" hidden></p>' +
-          '<h2 class="da-lb__title"></h2>' +
+          '<h2 class="da-lb__title" id="da-lb-title"></h2>' +
           '<p class="da-lb__meta" hidden></p>' +
           '<dl class="da-lb__facts" hidden></dl>' +
           '<div class="da-lb__resume"></div>' +
@@ -125,6 +209,20 @@
       if (e.key === "Escape") { e.preventDefault(); lbClose(); }
       else if (e.key === "ArrowLeft" && lbItems.length > 1) { e.preventDefault(); lbStep(-1); }
       else if (e.key === "ArrowRight" && lbItems.length > 1) { e.preventDefault(); lbStep(1); }
+      else if (e.key === "Tab") {
+        var box = lbEl.querySelector(".da-lb__box");
+        if (!box) return;
+        var focusables = Array.prototype.slice.call(box.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(function (el) {
+          return !el.hidden && !el.closest("[hidden]") && el.offsetParent !== null;
+        });
+        if (!focusables.length) { e.preventDefault(); return; }
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !box.contains(document.activeElement)) { e.preventDefault(); last.focus(); }
+        } else {
+          if (document.activeElement === last || !box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        }
+      }
     });
     lbEl = wrap;
     return wrap;
@@ -168,8 +266,9 @@
       rs.appendChild(emp);
     }
     var lw = box.querySelector(".da-lb__link-wrap"), la = box.querySelector(".da-lb__link");
-    if (it.href) { la.href = it.href; la.textContent = it.hrefLabel || (LANG === "en" ? "View full page →" : "Lihat selengkapnya →"); lw.hidden = false; }
-    else { lw.hidden = true; }
+    var safeHref = safeLink(it.href);
+    if (safeHref) { la.href = safeHref; la.textContent = it.hrefLabel || (LANG === "en" ? "View full page →" : "Lihat selengkapnya →"); lw.hidden = false; }
+    else { la.removeAttribute("href"); lw.hidden = true; }
     var multi = lbItems.length > 1;
     box.querySelector("[data-lb-prev]").hidden = !multi;
     box.querySelector("[data-lb-next]").hidden = !multi;
@@ -197,7 +296,9 @@
     lbEl.hidden = true;
     lbEl.style.display = "none";
     document.body.classList.remove("is-lb-open");
-    if (lbPrevFocus && lbPrevFocus.focus) try { lbPrevFocus.focus(); } catch (e) {}
+    var prev = lbPrevFocus;
+    lbPrevFocus = null;
+    if (prev && prev.focus) try { prev.focus(); } catch (e) {}
   }
 
   function itemFromEl(el) {

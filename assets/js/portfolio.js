@@ -14,13 +14,13 @@
       read: "mnt baca", by: "doing architecture", loc: "Lokasi", year: "Tahun", area: "Luas", type: "Tipe", scope: "Lingkup",
       cta: "Punya rencana serupa?", ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek",
       prev: "Pratinjau draf — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul cerita proyek", fb: "Terjemahan belum tersedia; ditampilkan dalam Bahasa Indonesia.",
-      title: " — doing architecture", locale: "id-ID", contact: "kontak/", home_: "", projects_: "proyek/" },
+      title: " — doing architecture", locale: "id-ID", contact: "kontak/", home_: "", projects_: "proyek/", stories_: "proyek/kabar/" },
     en: { more: "All stories", back: "← All project stories", home: "Home", projects: "Projects", stories: "Project stories",
       empty: "No project stories have been published yet.", nf: "Story not found", nfText: "This story is not published or has been withdrawn.",
       read: "min read", by: "doing architecture", loc: "Location", year: "Year", area: "Area", type: "Type", scope: "Scope",
       cta: "Planning something similar?", ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project",
       prev: "Draft preview — only visible in this browser, not published.", noCover: "Project story cover image", fb: "No translation yet; shown in Indonesian.",
-      title: " — doing architecture", locale: "en-GB", contact: "en/contact/", home_: "en/", projects_: "en/projects/" }
+      title: " — doing architecture", locale: "en-GB", contact: "en/contact/", home_: "en/", projects_: "en/projects/", stories_: "en/projects/stories/" }
   };
   var TYPES = { id: { rumah: "Rumah", komersial: "Komersial", renovasi: "Renovasi", interior: "Interior" },
                 en: { rumah: "House", komersial: "Commercial", renovasi: "Renovation", interior: "Interior" } };
@@ -29,6 +29,12 @@
   var T = TXT[LANG];
 
   /* ---------- data ---------- */
+  var SEEDED_STATIC = {};
+  (Array.isArray(window.DA_PORTFOLIO) ? window.DA_PORTFOLIO : []).forEach(function (e) {
+    if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) {
+      SEEDED_STATIC[e.id] = e.slug;
+    }
+  });
   function readLocal() {
     try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
@@ -60,6 +66,22 @@
     if (c && typeof c.title === "string" && c.title.trim()) return { c: c, fb: false };
     return { c: e.t.id, fb: LANG !== "id" };
   }
+  function hasStaticPage(e) {
+    if (!e || e.status !== "tayang" || !str(e.slug) || !/^[a-z0-9][a-z0-9-]*$/i.test(e.slug)) return false;
+    return e.staticPage === true || e.static_page === true || SEEDED_STATIC[e.id] === e.slug;
+  }
+  function itemHref(e, root, hrefBase) {
+    var key = encodeURIComponent(e.slug || e.id);
+    if (hasStaticPage(e)) {
+      return location.protocol === "file:"
+        ? root + T.projects_ + encodeURIComponent(e.slug) + "/index.html"
+        : "/" + T.projects_ + encodeURIComponent(e.slug) + "/";
+    }
+    if (location.protocol !== "file:") {
+      return "/" + T.stories_ + "?id=" + key;
+    }
+    return (hrefBase || "") + "?id=" + key;
+  }
 
   /* ---------- util DOM & keamanan ---------- */
   function h(tag, cls, text) {
@@ -69,10 +91,43 @@
     return n;
   }
   function str(v) { return typeof v === "string" ? v : ""; }
-  function safeLink(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(str(u)) ? u : ""; }
+  function safeLink(u) {
+    u = str(u).trim();
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) return u;
+    if (/^\/(?!\/)[^\s"'<>]*$/.test(u)) return u;
+    if (/^#[^\s"'<>]*$/.test(u)) return u;
+    return "";
+  }
   function safeImg(u) {
     u = str(u);
     return /^https?:\/\/[^\s"'<>]+$/i.test(u) || /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u) || /^\/(?!\/)[^\s"'<>]*$/.test(u);
+  }
+  function safeSrcset(ss) {
+    ss = str(ss).trim();
+    if (!ss) return "";
+    var out = [], parts = ss.split(",");
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      var m = p.match(/^(\S+)(?:\s+(\d+(?:\.\d+)?[wx]))?$/i);
+      if (!m || !safeImg(m[1])) return "";
+      out.push(m[2] ? m[1] + " " + m[2] : m[1]);
+    }
+    return out.join(", ");
+  }
+  function applyResponsiveImg(im, obj, defaultSizes) {
+    if (!obj || typeof obj !== "object") return;
+    var ss = safeSrcset(obj.srcset || obj.coverSrcset);
+    if (ss) {
+      im.setAttribute("srcset", ss);
+      var sz = str(obj.sizes || obj.coverSizes).trim();
+      if (sz && !/["'<>]/.test(sz)) im.setAttribute("sizes", sz);
+      else if (defaultSizes && /\d+w(?:\s*,|\s*$)/i.test(ss)) im.setAttribute("sizes", defaultSizes);
+    }
+    var w = parseInt(obj.width || obj.coverWidth, 10);
+    var hgt = parseInt(obj.height || obj.coverHeight, 10);
+    if (w > 0) im.width = w;
+    if (hgt > 0) im.height = hgt;
   }
   function fmtDate(iso) {
     var d = new Date(iso);
@@ -80,10 +135,12 @@
     try { return d.toLocaleDateString(T.locale, { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return d.getFullYear() + ""; }
   }
   function img(root, e, c, w, hgt, lazy) {
-    var src = safeImg(e.cover) ? e.cover : root + "assets/img/placeholder/" + (w === 1600 ? "16x9" : "4x3") + ".svg";
+    var has = safeImg(e.cover);
+    var src = has ? e.cover : root + "assets/img/placeholder/" + (w === 1600 ? "16x9" : "4x3") + ".svg";
     var im = document.createElement("img");
     im.src = src; im.width = w; im.height = hgt;
-    im.alt = safeImg(e.cover) ? str(c.title) : T.noCover;
+    im.alt = has ? str(c.title) : T.noCover;
+    if (has) applyResponsiveImg(im, e, "(max-width: 860px) 100vw, 420px");
     if (lazy) { im.loading = "lazy"; im.decoding = "async"; }
     return im;
   }
@@ -98,7 +155,14 @@
     if (e.type) a.setAttribute("data-tipe", e.type);
     if (e.scope) a.setAttribute("data-lingkup", e.scope);
     if (v.fb) a.setAttribute("lang", "id");
-    var href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    var href = itemHref(e, root, hrefBase);
+    var lbHref = href;
+    if (location.protocol !== "file:") {
+      try {
+        var u = new URL(href, location.href);
+        if (u.origin === location.origin) lbHref = u.pathname + u.search + u.hash;
+      } catch (err) {}
+    }
     var media = h("div", "card__media");
     var im = img(root, e, v.c, 800, 600, true);
     media.appendChild(im);
@@ -111,7 +175,7 @@
     zb.setAttribute("data-lb-title", str(v.c.title));
     zb.setAttribute("data-lb-meta", metaLine(e));
     zb.setAttribute("data-lb-resume", str(e.coverResume).trim() || str(v.c.sub).trim() || str(v.c.summary).trim());
-    zb.setAttribute("data-lb-href", href);
+    zb.setAttribute("data-lb-href", lbHref);
     zb.setAttribute("data-lb-href-label", LANG === "en" ? "Open project story →" : "Baca cerita proyek →");
     zb.setAttribute("aria-label", (LANG === "en" ? "Quick info for " : "Info cepat ") + str(v.c.title));
     media.appendChild(zb);
@@ -167,6 +231,7 @@
           n = h("figure", "story__figure");
           var im = document.createElement("img");
           im.src = b.src; im.alt = str(b.alt) || str(b.cap); im.loading = "lazy"; im.decoding = "async";
+          applyResponsiveImg(im, b, "(max-width: 860px) 100vw, 860px");
           im.setAttribute("data-lightbox", "1");
           im.setAttribute("data-lb-group", "story");
           im.setAttribute("data-lb-title", str(b.cap).trim() || (ctx && ctx.title) || "");
@@ -242,6 +307,7 @@
       var fig = h("figure", "story__cover");
       var im = document.createElement("img");
       im.src = e.cover; im.alt = str(c.title); im.decoding = "async";
+      applyResponsiveImg(im, e, "(max-width: 860px) 100vw, 920px");
       im.setAttribute("data-lightbox", "1");
       im.setAttribute("data-lb-group", "story");
       im.setAttribute("data-lb-eyebrow", SCOPES[LANG][e.scope] || "");
@@ -265,11 +331,23 @@
     var bk = h("a", "link-arrow", T.back); bk.href = listHref; art.appendChild(h("p", "story__back")).appendChild(bk);
     wrap.appendChild(art);
 
-    // judul dokumen, meta, pengalih bahasa membawa ?id=
+    // judul dokumen, meta, canonical, pengalih bahasa membawa ?id=
     document.title = str(c.title) + T.title;
     var desc = str(c.summary).trim() || str(c.sub).trim();
     if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
     setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
+    var canon = document.querySelector('link[rel="canonical"]');
+    if (canon && !preview) {
+      var base = str(canon.getAttribute("href")).split("?")[0];
+      var cu = base;
+      if (hasStaticPage(e)) {
+        cu = base.replace(/\/(proyek\/kabar|en\/projects\/stories)\/?$/i, "/" + T.projects_ + encodeURIComponent(e.slug) + "/");
+      } else {
+        cu = base + "?id=" + encodeURIComponent(e.slug || e.id);
+      }
+      canon.setAttribute("href", cu);
+      setMeta('meta[property="og:url"]', "content", cu);
+    }
     if (preview) setMeta('meta[name="robots"]', "content", "noindex, nofollow");
     document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
   }
