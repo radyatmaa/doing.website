@@ -1,6 +1,14 @@
 # Untuk Cloudflare Pages (Hostinger memakai .htaccess)
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
 /portal/*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store, no-cache, must-revalidate
+/assets/data/*
+  Cache-Control: no-cache, must-revalidate
 /*.md
   X-Robots-Tag: noindex
 /form/*

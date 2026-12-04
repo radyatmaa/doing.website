@@ -146,7 +146,7 @@ def crumbs_html(depth, lang, items):
 ORG_ID = SITE + "/#organisasi"
 
 # ------------------------------------------------------------------ kerangka halaman
-def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="website", ld=(), robots="index, follow, max-image-preview:large", extra_head=""):
+def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="website", ld=(), robots="index, follow, max-image-preview:large", extra_head="", extra_scripts=""):
     t = T[lang]
     depth = path.count("/")
     if alt_path is None:
@@ -266,7 +266,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
 
   <a class="wa-float" href="{wa(t["wa_msg"])}" aria-label="{t["wa_float_label"]}">{WA_ICON}<span>{t["wa_float"]}</span></a>
   <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
-</body>
+{extra_scripts}</body>
 </html>
 '''
 
@@ -386,7 +386,7 @@ def home(lang):
           <div><p class="eyebrow">{"Portofolio" if L else "Portfolio"}</p><h2 id="pilihan">{"Proyek pilihan" if L else "Selected projects"}</h2><p class="lead">{HOME["projects_lead"][i]}</p></div>
           <a class="btn btn--secondary" href="{rel(d, PAIRS["projects"][i])}">{"Semua proyek" if L else "All projects"}</a>
         </div>
-        <div class="cards">
+        <div class="cards" data-pf-home data-root="{"" if d == 0 else "../" * d}" data-pf-href="{rel(d, "proyek/kabar/" if L else "en/projects/stories/")}" data-limit="6">
 {cards}
         </div>
       </div>
@@ -453,7 +453,9 @@ def home(lang):
   <meta name="msvalidate.01" content="KODE-BING">
   -->
 '''
-    write(path, page(lang, path, title, desc, body, alt_path=PAIRS["home"][1 - i], ld=(org_ld(lang), website_ld()), extra_head=verify))
+    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}?v={V}" defer></script>\n'
+                  f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
+    write(path, page(lang, path, title, desc, body, alt_path=PAIRS["home"][1 - i], ld=(org_ld(lang), website_ld()), extra_head=verify, extra_scripts=pf_scripts))
 
 # ------------------------------------------------------------------ PROYEK
 def projects_index(lang):
@@ -484,7 +486,7 @@ def projects_index(lang):
           </div>
           <p class="filter-count" aria-live="polite" data-filter-count data-template="{"Menampilkan {n} proyek" if L else "Showing {n} projects"}">{"Menampilkan 9 proyek" if L else "Showing 9 projects"}</p>
         </div>
-        <div class="cards" data-filter-grid>
+        <div class="cards" data-filter-grid data-pf-grid data-root="{"" if d == 0 else "../" * d}" data-pf-href="{"kabar/" if L else "stories/"}">
 {cards}
         </div>
         <p data-filter-empty hidden>{"Belum ada proyek untuk kombinasi filter ini." if L else "No projects match this filter yet."}</p>
@@ -494,7 +496,9 @@ def projects_index(lang):
     desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh doing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
             if L else "Houses, commercial spaces, interiors and renovations by doing architecture: design, build and Design &amp; Build in Greater Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proyek" if L else "Projects", path)]
-    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["projects"][1 - i], ld=(breadcrumb_ld(bc),)))
+    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}?v={V}" defer></script>\n'
+                  f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
+    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["projects"][1 - i], ld=(breadcrumb_ld(bc),), extra_scripts=pf_scripts))
 
 def project_detail(lang, p):
     L = lang == "id"; i = 0 if L else 1

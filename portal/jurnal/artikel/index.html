@@ -7,17 +7,17 @@
   <title>D10 Jurnal (artikel) — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Jurnal (artikel).">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612041416">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612041416">
-  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612041416">
-  <script src="../../assets/store.js?v=202612041416" defer></script>
-  <script src="../../assets/ui.js?v=202612041416" defer></script>
-  <script src="../../assets/portal.js?v=202612041416" defer></script>
-  <script src="../../assets/report.js?v=202612041416" defer></script>
-  <script src="../../assets/forms.js?v=202612041416" defer></script>
-  <script src="../../assets/topbar.js?v=202612041416" defer></script>
-  <script src="../../../assets/data/jurnal.js?v=202612041416" defer></script>
-  <script src="../../assets/portofolio.js?v=202612041416" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612040846">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612040846">
+  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612040846">
+  <script src="../../assets/store.js?v=202612040846" defer></script>
+  <script src="../../assets/ui.js?v=202612040846" defer></script>
+  <script src="../../assets/portal.js?v=202612040846" defer></script>
+  <script src="../../assets/report.js?v=202612040846" defer></script>
+  <script src="../../assets/forms.js?v=202612040846" defer></script>
+  <script src="../../assets/topbar.js?v=202612040846" defer></script>
+  <script src="../../../assets/data/jurnal.js?v=202612040846" defer></script>
+  <script src="../../assets/portofolio.js?v=202612040846" defer></script>
 </head>
 <body data-deck="D10" data-base="../../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -71,10 +71,10 @@
             <div class="pf-cards" id="pf-cards"></div>
           </section>
           <section class="panel" aria-labelledby="h-pf-exp">
-            <h2 id="h-pf-exp">Ekspor untuk situs</h2>
-            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca artikel tayang dari penyimpanan browser (localStorage). Agar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/jurnal.js</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
+            <h2 id="h-pf-exp">Sinkron ke situs publik</h2>
+            <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), setiap perubahan yang Anda terbitkan langsung disinkronkan ke situs publik untuk semua pengunjung. Anda juga bisa klik <strong>Sinkron langsung ke situs</strong> di bawah, atau unduh <code>jurnal.js</code> sebagai cadangan / pratinjau lokal.</p>
             <p class="muted small" id="pf-exp-info"></p>
-            <div class="btn-row"><button class="btn" id="pf-export" type="button">Unduh jurnal.js</button></div>
+            <div class="btn-row"><button class="btn btn--primary" id="pf-sync" type="button">Sinkron langsung ke situs</button><button class="btn" id="pf-export" type="button">Unduh jurnal.js</button></div>
           </section>
         </div>
 
@@ -119,7 +119,7 @@
           <section class="panel pf-meta" aria-labelledby="h-pf-meta">
             <h2 id="h-pf-meta">Keterangan artikel</h2>
             <div class="form"><div class="field"><label for="pf-f-category">Kategori</label><select id="pf-f-category" data-f="category"><option value="panduan">Panduan</option><option value="lapangan">Catatan lapangan</option><option value="riset">Riset</option></select></div><div class="field"><label for="pf-f-slug">Slug (alamat)</label><input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="huruf-kecil-dan-minus" autocomplete="off"><span class="hint">Huruf kecil, angka, tanda minus. Alamat: <span id="pf-slug-url">/jurnal/baca/?id=…</span></span></div><div class="field field--full"><label for="pf-f-summary">Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)</label><textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea><span class="hint">Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span></span></div></div>
-            <p class="pf-help" style="margin-top:12px">Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) dan disimpan di browser. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan.</p>
+            <p class="pf-help" style="margin-top:12px">Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) sebelum disimpan. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan.</p>
           </section>
         </div>
       </div>

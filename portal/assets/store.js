@@ -40,7 +40,11 @@
 
   /* ---------------- sesi & peran (dibaca langsung dari localStorage) ---------------- */
   var TIERS = ["CEO", "Head", "Team Leader", "Staff"];
-  function session() { return load("da_session", null) || { username: "admin157", name: "Admin 157", tier: "CEO", division: "", demo: true }; }
+  function session() {
+    var s = load("da_session", null);
+    if (!s || s.demo || !s.username) return { username: "", name: "", tier: "", division: "" };
+    return s;
+  }
   function rank(tier) { var i = TIERS.indexOf(tier); return i < 0 ? 99 : i; }
   function atLeast(tier, s) { return rank((s || session()).tier) <= rank(tier); }   // atLeast("Head") → Head atau CEO
   function users() { return (load("da_users", []) || []).filter(function (u) { return (u.status || (u.active ? "active" : "inactive")) === "active"; }); }

@@ -34,6 +34,8 @@ META_PF = "".join([
     field("pf-f-type", "Tipe", '<select id="pf-f-type" data-f="type"><option value="rumah">Rumah tinggal</option><option value="komersial">Komersial</option><option value="renovasi">Renovasi</option><option value="interior">Interior</option></select>'),
     field("pf-f-scope", "Lingkup", '<select id="pf-f-scope" data-f="scope"><option value="db">Design &amp; Build</option><option value="desain">Desain saja</option><option value="build">Bangun saja</option></select>'),
     field("pf-f-area", "Luas (m²)", '<input id="pf-f-area" data-f="area" inputmode="decimal" maxlength="8" placeholder="Opsional">'),
+    field("pf-f-order", "Urutan di Beranda", '<input id="pf-f-order" data-f="order" type="number" min="1" max="99" inputmode="numeric" placeholder="1–6 (opsional)">', hint="Angka lebih kecil tampil lebih awal di Beranda."),
+    '<div class="field field--full"><label class="check"><input id="pf-f-featured" data-f="featured" type="checkbox"> Tampilkan di Beranda (Proyek pilihan · maks. 6 kartu)</label></div>',
     slug_field("proyek/kabar/"), SUMMARY])
 META_JR = "".join([
     field("pf-f-category", "Kategori", '<select id="pf-f-category" data-f="category"><option value="panduan">Panduan</option><option value="lapangan">Catatan lapangan</option><option value="riset">Riset</option></select>'),
@@ -52,25 +54,25 @@ def editor_body(kind):
     noun = "artikel" if jr else "cerita"
     denied = DENIED_JR if jr else DENIED_PF
     meta = META_JR if jr else META_PF
-    help_img = "Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) dan disimpan di browser. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan."
+    help_img = "Gambar diperkecil dan dikompres otomatis (sampul maks. 2000 px, isi maks. 1600 px, WebP/JPEG, ± 350–500 KB) sebelum disimpan. Pilih teks di paragraf untuk memunculkan tebal, miring, dan tautan."
     list_intro = ('Tulis artikel panduan, catatan lapangan, atau riset. Semua peran boleh menulis; <strong>menerbitkan hanya Head dan CEO</strong> — peran lain memakai “Ajukan terbit”.' if jr
-                  else 'Tulis cerita proyek ala Medium lalu terbitkan ke situs publik. Hanya Head dan CEO yang bisa menyunting.')
+                  else 'Semua portofolio di Beranda dan halaman Proyek terhubung ke sini. Tambah, ganti foto (otomatis dikompres), atau hapus proyek langsung dari web. Hanya Head dan CEO yang bisa menyunting.')
     datafile = "jurnal.js" if jr else "portfolio.js"
     return f'''      <div id="pf-root" data-kind="{kind}">
 {denied}      <div id="pf-app" hidden>
         <div id="pf-list-view">
           <section class="panel" aria-labelledby="h-pf-list">
-            <div class="panel__head"><h2 id="h-pf-list">{"Artikel jurnal" if jr else "Cerita proyek"}</h2><button class="btn btn--primary" id="pf-new" type="button">{"Tulis artikel baru" if jr else "Tulis cerita baru"}</button></div>
+            <div class="panel__head"><h2 id="h-pf-list">{"Artikel jurnal" if jr else "Portofolio proyek"}</h2><button class="btn btn--primary" id="pf-new" type="button">{"Tulis artikel baru" if jr else "Tambah portofolio baru"}</button></div>
             <p class="pf-help">{list_intro}</p>
             <p class="pf-who" id="pf-who"></p>
             <p class="pf-store" id="pf-store" role="status"></p>
             <div class="pf-cards" id="pf-cards"></div>
           </section>
           <section class="panel" aria-labelledby="h-pf-exp">
-            <h2 id="h-pf-exp">Ekspor untuk situs</h2>
-            <p class="pf-help">Di prototipe ini, situs publik yang dibuka di <strong>browser yang sama</strong> langsung membaca {noun} tayang dari penyimpanan browser (localStorage). Agar tayang untuk semua pengunjung, unduh file di bawah lalu unggah ke <code>assets/data/{datafile}</code> di hosting (Hostinger), menimpa file lama. Nanti bagian ini diganti server.</p>
+            <h2 id="h-pf-exp">Sinkron ke situs publik</h2>
+            <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), setiap perubahan yang Anda terbitkan langsung disinkronkan ke situs publik untuk semua pengunjung. Anda juga bisa klik <strong>Sinkron langsung ke situs</strong> di bawah, atau unduh <code>{datafile}</code> sebagai cadangan / pratinjau lokal.</p>
             <p class="muted small" id="pf-exp-info"></p>
-            <div class="btn-row"><button class="btn" id="pf-export" type="button">Unduh {datafile}</button></div>
+            <div class="btn-row"><button class="btn btn--primary" id="pf-sync" type="button">Sinkron langsung ke situs</button><button class="btn" id="pf-export" type="button">Unduh {datafile}</button></div>
           </section>
         </div>
 
@@ -159,10 +161,15 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
       </section>
       <section class="panel" aria-labelledby="h-sync">
-        <h2 id="h-sync">Sinkron ke hosting</h2>
-        <p class="pf-help">Konten tayang disimpan di browser ini. Unduh berkas data lalu unggah ke <code>assets/data/</code> di hosting (menimpa file lama) agar semua pengunjung melihatnya. <code>jurnal.js</code> sudah memuat pengaturan judul/pengantar di atas.</p>
+        <h2 id="h-sync">Sinkron ke situs publik</h2>
+        <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), klik tombol sinkron untuk langsung memperbarui situs publik. Anda juga bisa mengunduh berkas data sebagai cadangan.</p>
         <p class="muted small" id="st-exp-info"></p>
-        <div class="btn-row"><button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button><button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button></div>
+        <div class="btn-row">
+          <button class="btn btn--primary" id="st-sync-pf" type="button">Sinkron portofolio ke situs</button>
+          <button class="btn btn--primary" id="st-sync-jurnal" type="button">Sinkron jurnal ke situs</button>
+          <button class="btn" id="st-exp-pf" type="button">Unduh portfolio.js</button>
+          <button class="btn" id="st-exp-jurnal" type="button">Unduh jurnal.js</button>
+        </div>
       </section>
       </div>'''
 
@@ -295,27 +302,6 @@ MARK = re.compile(r"[ \t]*<!-- \[D10-PORTOFOLIO\] mulai -->.*?<!-- \[D10-PORTOFO
 def inject(path, lang):
     s = read(path)
     s = MARK.sub("", s)
-    if lang == "id":
-        root, href, h2, more, label = "../", "kabar/", "Cerita proyek terbaru", "Semua cerita", "Cerita proyek terbaru"
-    else:
-        root, href, h2, more, label = "../../", "stories/", "Latest project stories", "All stories", "Latest project stories"
-    block = f'''  <!-- [D10-PORTOFOLIO] mulai -->
-    <section class="section--tight section--surface" aria-labelledby="pf-latest-h" data-pf-latest data-root="{root}" data-pf-href="{href}" data-limit="3" hidden>
-      <div class="container">
-        <div class="section__head"><h2 id="pf-latest-h">{h2}</h2><a class="link-arrow" href="{href}">{more}</a></div>
-        <div class="cards" data-pf-cards></div>
-      </div>
-    </section>
-  <!-- [D10-PORTOFOLIO] selesai -->
-'''
-    scripts = f'''  <!-- [D10-PORTOFOLIO] mulai -->
-  <script src="{root}assets/data/portfolio.js" defer></script>
-  <script src="{root}assets/js/portfolio.js" defer></script>
-  <!-- [D10-PORTOFOLIO] selesai -->
-'''
-    assert "</main>" in s and "</body>" in s
-    s = s.replace("  </main>", block + "  </main>", 1)
-    s = s.replace("</body>", scripts + "</body>", 1)
     write(path, s)
 
 def sitemap():
