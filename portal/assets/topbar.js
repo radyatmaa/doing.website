@@ -53,16 +53,24 @@
   function timeStr(d) { return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds()); }
   function shortTime(ts, off) { var d = new Date(ts + off * 1000); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
 
+  var elHm, elSec, elDate, elHandH, elHandM, elHandS, lastDateStr = "", lastLabelTime = "";
+
   function build() {
     var bar = document.querySelector("header.topbar"); if (!bar || document.querySelector(".tb-wx")) return !!document.querySelector(".tb-wx");
     root = document.createElement("div"); root.className = "tb-wx";
     root.innerHTML = '<button type="button" class="tb-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="tb-pop">' + CLOCK +
-      '<span class="tb-txt"><span class="tb-time" data-tb="time">--:--:--</span><span class="tb-date" data-tb="date"></span></span>' +
+      '<span class="tb-txt"><span class="tb-time" data-tb="time"><span class="tb-hm">--:--</span><span class="tb-sec">:--</span></span><span class="tb-date" data-tb="date"></span></span>' +
       '<span class="tb-w" data-tb="wx"></span></button>' +
       '<div class="tb-pop" id="tb-pop" role="dialog" aria-label="Waktu dan cuaca proyek" hidden></div>';
     var sp = bar.querySelector(".topbar__spacer");
     if (sp && sp.nextSibling) bar.insertBefore(root, sp.nextSibling); else bar.appendChild(root);
     btn = root.querySelector(".tb-btn"); pop = root.querySelector(".tb-pop");
+    elHm = root.querySelector(".tb-hm");
+    elSec = root.querySelector(".tb-sec");
+    elDate = q("date");
+    elHandH = root.querySelector(".tb-h");
+    elHandM = root.querySelector(".tb-m");
+    elHandS = root.querySelector(".tb-s");
     btn.addEventListener("click", function () { pop.hidden ? open() : close(); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) { close(); btn.focus(); } });
     document.addEventListener("click", function (e) { if (!pop.hidden && !root.contains(e.target)) close(); });
@@ -75,11 +83,17 @@
   function tick() {
     if (!root) return;
     var d = pt(), h = d.getUTCHours() % 12, m = d.getUTCMinutes(), s = d.getUTCSeconds();
-    q("time").innerHTML = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + '<span class="tb-sec">:' + pad(s) + " " + st.abbr + "</span>";
-    q("date").textContent = dateStr(d);
-    var set = function (c, a) { var el = root.querySelector("." + c); if (el) el.setAttribute("transform", "rotate(" + a + " 16 16)"); };
-    set("tb-h", (h + m / 60) * 30); set("tb-m", (m + s / 60) * 6); set("tb-s", s * 6);
-    if (!pop.hidden) { var pt2 = pop.querySelector("[data-tb=ptime]"); if (pt2) pt2.textContent = dateStr(d) + " · " + timeStr(d) + " " + st.abbr; }
+    var hm = pad(d.getUTCHours()) + ":" + pad(m);
+    var sec = ":" + pad(s) + " " + st.abbr;
+    if (elHm && elHm.textContent !== hm) elHm.textContent = hm;
+    if (elSec && elSec.textContent !== sec) elSec.textContent = sec;
+    var ds = dateStr(d);
+    if (elDate && lastDateStr !== ds) { elDate.textContent = ds; lastDateStr = ds; }
+    if (elHandH) elHandH.setAttribute("transform", "rotate(" + ((h + m / 60) * 30) + " 16 16)");
+    if (elHandM) elHandM.setAttribute("transform", "rotate(" + ((m + s / 60) * 6) + " 16 16)");
+    if (elHandS) elHandS.setAttribute("transform", "rotate(" + (s * 6) + " 16 16)");
+    if (!pop.hidden) { var pt2 = pop.querySelector("[data-tb=ptime]"); if (pt2) pt2.textContent = ds + " · " + timeStr(d) + " " + st.abbr; }
+    if (lastLabelTime !== hm) { lastLabelTime = hm; label(); }
   }
   function label() {
     var d = pt(), p = st.proj, w = st.wx, t = dateStr(d) + ", " + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + " " + st.abbr;
@@ -102,9 +116,9 @@
     else if (w) {
       var c = wmo(w.code, w.day);
       h += '<div class="tb-pop__main">' + svg(c[1], "tb-ico tb-ico--lg") + '<div><strong>' + Math.round(w.temp) + "°C</strong><br>" + esc(c[0]) + "</div></div>" +
-        '<dl class="tb-pop__dl"><dt>Kelembapan</dt><dd>' + Math.round(w.hum) + "%</dd><dt>Curah hujan</dt><dd>" + (+w.rain).toFixed(1) + " mm</dd><dt>Angin</dt><dd>" + Math.round(w.wind) + " km/jam</dd><dt>Diperbarui</dt><dd>" + shortTime(w.at, st.off) + " " + st.abbr + "</dd></dl>";
+        '<dl class="tb-pop__dl"><dt>Kelembapan</dt><dd>' + Math.round(w.hum) + "%</dd><dt>Curah hujan</dt><dd>" + (+w.rain).toFixed(1) + " mm</dd><dt>Angin</dt><dd>" + Math.round(w.wind) + " km/jam</dd><dt>Diperbarui</dt><dd>" + esc(shortTime(w.at, st.off) + " " + st.abbr) + "</dd></dl>";
     } else h += '<p class="tb-pop__m">' + (st.err ? "Cuaca tidak tersedia. Periksa koneksi internet." : "Memuat cuaca…") + "</p>";
-    if (can) h += '<a class="tb-pop__a" href="' + S.base() + "proyek/#edit=" + encodeURIComponent(p.code || "") + '">' + (validCoord(p) ? "Ubah lokasi proyek" : "Atur lokasi") + "</a>";
+    if (can) h += '<a class="tb-pop__a" href="' + esc(S.base() + "proyek/#edit=" + encodeURIComponent(p.code || "")) + '">' + (validCoord(p) ? "Ubah lokasi proyek" : "Atur lokasi") + "</a>";
     else if (!validCoord(p)) h += '<p class="tb-pop__m">Minta Head atau CEO mengatur lokasi proyek.</p>';
     pop.innerHTML = h; tick();
   }

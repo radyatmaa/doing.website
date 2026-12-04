@@ -26,6 +26,8 @@
     setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 500);
   }
   function msg(el, text, ok) { if (!el) return; el.hidden = false; el.textContent = text; el.className = "form-msg " + (ok ? "form-msg--ok" : "form-msg--bad"); }
+  function askConf(m, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(m, o || {})) : Promise.resolve(false); }
+  function sayInfo(m, t) { if (window.DAUI && DAUI.alert) return Promise.resolve(DAUI.alert(m, t ? { title: t } : {})); if (window.DAUI && DAUI.toast) DAUI.toast(m, "info"); return Promise.resolve(); }
 
   /* =====================================================
      Skema global: VND, LEAD, PNW
@@ -39,7 +41,7 @@
       type: "VND", title: "Vendor", tabLabel: "Vendor", listTitle: "Daftar vendor, subkon & mandor", newLabel: "Tambah vendor",
       no: "VND-{nnn}", scope: "global", workflow: false, page: "data/", create: "Staff", sharedEdit: "Staff", titleField: false, sign: "none",
       reportTitle: "DATA VENDOR",
-      intro: "Registri bersama semua proyek. Data contoh berlabel (contoh) boleh diubah atau dihapus.",
+      intro: "Registri vendor, subkon & mandor bersama semua proyek.",
       list: [
         { label: "Nama", get: function (d) { return "<strong>" + esc(d.data.nama || "") + "</strong>"; } },
         { label: "Jenis", get: function (d) { return esc(d.data.jenis || ""); } },
@@ -55,22 +57,14 @@
         { key: "npwp", label: "NPWP", type: "text" },
         { key: "rekening", label: "Rekening bank", type: "text", help: "Contoh: BCA 1234567890 a.n. Nama Usaha" },
         { key: "catatan", label: "Catatan (bahan/jasa utama, kualitas, termin)", type: "textarea" }
-      ],
-      seed: function () {
-        return [
-          { author: "admin157", data: { nama: "CV Contoh Bahan Bangunan", jenis: "Supplier", kontak: "Bapak Hendra", telp: "0812-0000-0001", alamat: "Jl. Contoh Raya No. 1, Sukabumi", npwp: "", rekening: "BCA 0000000001 a.n. CV Contoh Bahan Bangunan", catatan: "Contoh: semen, pasir, besi. Termin 14 hari." } },
-          { author: "admin157", data: { nama: "UD Contoh Keramik & Sanitary", jenis: "Supplier", kontak: "Ibu Rina", telp: "0812-0000-0002", alamat: "Jl. Contoh Niaga No. 8, Jakarta", npwp: "", rekening: "", catatan: "Contoh: keramik, closet, kran." } },
-          { author: "admin157", data: { nama: "PT Contoh Mekanikal Elektrikal", jenis: "Subkon", kontak: "Bapak Rudi", telp: "0812-0000-0003", alamat: "Jl. Contoh Industri No. 3, Bekasi", npwp: "", rekening: "", catatan: "Contoh subkon MEP: instalasi listrik & plumbing." } },
-          { author: "admin157", data: { nama: "Mandor Contoh — Pak Asep", jenis: "Mandor", kontak: "Asep", telp: "0812-0000-0004", alamat: "Sukabumi", npwp: "", rekening: "", catatan: "Contoh mandor borongan pasangan & finishing." } }
-        ];
-      }
+      ]
     });
 
     DF.define({
       type: "LEAD", title: "Lead", tabLabel: "Lead", listTitle: "Daftar lead", newLabel: "Tambah lead",
       no: "LEAD-{YY}-{nnn}", scope: "global", workflow: false, page: "crm/", create: "Staff", sharedEdit: "Staff", titleField: false, sign: "none",
       reportTitle: "DATA LEAD",
-      intro: "Calon klien dari situs, WhatsApp, atau referensi. Data contoh berlabel (contoh).",
+      intro: "Calon klien dari formulir situs web, WhatsApp, atau referensi.",
       list: [
         { label: "Calon klien", get: function (d) { return "<strong>" + esc(d.data.nama || "") + "</strong><br><span class=\"muted small\">" + esc(d.data.kebutuhan || "") + "</span>"; } },
         { label: "Tahap", get: function (d) { return '<span data-tahap="' + esc(d.data.tahap || "") + '">' + badge(TAHAP_TONE[d.data.tahap] || "neutral", d.data.tahap || "—") + "</span>"; } },
@@ -96,27 +90,19 @@
             return DF.createFrom("PNW", { data: { lead: d.id, nilai: d.data.anggaran || "", lingkup: d.data.kebutuhan || "" } }, "Dari " + d.no);
           } },
         { label: "Jadikan proyek", show: function (d) { return S.atLeast("Head") && !d.data.proyek && d.data.tahap !== "Kalah"; },
-          run: function (d) {
-            if (!S.atLeast("Head")) throw new Error("Hanya CEO dan Head yang bisa menjadikan lead sebagai proyek.");
+          run: async function (d) {
+            if (!S.atLeast("Head")) { sayInfo("Hanya CEO dan Head yang bisa menjadikan lead sebagai proyek."); return; }
             var D = d.data, short = String(D.nama || "").split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "BARU";
-            if (!confirm("Buat proyek baru untuk " + D.nama + "? Anda lalu diarahkan ke halaman proyek untuk melengkapi datanya.")) return;
+            var ok = await askConf("Buat proyek baru untuk " + D.nama + "? Anda lalu diarahkan ke halaman proyek untuk melengkapi datanya.", { title: "Jadikan proyek", okLabel: "Buat proyek" });
+            if (!ok) return;
             var p = S.projects.create({ short: short, name: (D.kebutuhan ? D.kebutuhan + " " : "Proyek ") + D.nama, client: D.nama, location: D.lokasi || "",
               value: +D.anggaran || 0, start: S.today(), stage: "Desain" });
             D.proyek = p.code; D.tahap = "Menang";
             d.history.push({ t: S.now(), by: S.session().username, action: "Dijadikan proyek", note: p.code });
             S.docs.save(d); S.audit("Lead dijadikan proyek", d.no + " → " + p.code);
-            return S.base() + "proyek/#edit=" + encodeURIComponent(p.code);
+            location.href = S.base() + "proyek/#edit=" + encodeURIComponent(p.code);
           } }
-      ],
-      seed: function () {
-        var d = new Date(), iso = S.today();
-        return [
-          { author: "admin157", data: { nama: "Keluarga Contoh Santoso", kontak: "0812-1111-0001", sumber: SUMBER[0], tahap: "Prospek", kebutuhan: "Rumah tinggal 2 lantai", lokasi: "Bandung", anggaran: 1800000000, catatan: "Contoh lead dari form situs." } },
-          { author: "admin157", data: { nama: "Bu Contoh Wulandari", kontak: "0812-1111-0002", sumber: SUMBER[1], tahap: "Survei", kebutuhan: "Renovasi dapur & ruang makan", lokasi: "Jakarta Selatan", anggaran: 350000000, catatan: "Contoh: survei dijadwalkan pekan depan." } },
-          { author: "admin157", data: { nama: "PT Contoh Kopi Nusantara", kontak: "0812-1111-0003", sumber: SUMBER[3], tahap: "Penawaran", kebutuhan: "Interior kafe 120 m²", lokasi: "Bogor", anggaran: 900000000, catatan: "Contoh: menunggu surat penawaran." } },
-          { author: "admin157", data: { nama: "Pak Contoh Hartono", kontak: "0812-1111-0004", sumber: SUMBER[2], tahap: "Negosiasi", kebutuhan: "Renovasi ruko 3 lantai", lokasi: "Depok", anggaran: 2500000000, catatan: "Contoh: nego lingkup finishing." } }
-        ];
-      }
+      ]
     });
 
     DF.define({
@@ -159,12 +145,6 @@
           "<tr><th>Terbilang</th><td>:</td><td><em>" + esc(F.terbilang(D.nilai)) + "</em></td></tr>" +
           "<tr><th>Masa berlaku</th><td>:</td><td>sampai dengan " + esc(c.fmt.date(D.berlaku)) + "</td></tr></table>" +
           '<div class="report__text"><p>Demikian penawaran ini kami sampaikan. Atas perhatian dan kepercayaan Bapak/Ibu, kami ucapkan terima kasih.</p></div>';
-      },
-      seed: function () {
-        var l = S.docs.list({ type: "LEAD" }).filter(function (x) { return x.data.tahap === "Penawaran"; })[0];
-        if (!l) return [];
-        var d = new Date(Date.now() + 30 * 864e5), iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-        return [{ author: "head.konstruksi", checkedBy: "head.konstruksi", status: "disetujui", title: "", data: { lead: l.id, nilai: 880000000, berlaku: iso, lingkup: "Desain interior kafe 120 m² (contoh)\nPekerjaan sipil & finishing\nFurnitur built-in\nPengawasan pelaksanaan" } }];
       }
     });
 
@@ -314,22 +294,139 @@
     info.innerHTML = crmFilter ? 'Daftar disaring: <strong>' + esc(crmFilter) + '</strong> <button type="button" class="btn btn--sm" id="crm-clear">Tampilkan semua</button>' : leads.length + " lead";
     applyCrmFilter();
   }
+  var WEB_LEAD_STATUS = ["baru", "dihubungi", "masuk_pipeline", "ditolak"];
+  function webLeadBadge(st) {
+    var s = String(st || "baru").toLowerCase();
+    var tone = s === "masuk_pipeline" || s === "selesai" ? "ok" : s === "dihubungi" ? "info" : s === "ditolak" || s === "spam" ? "bad" : "warn";
+    return badge(tone, st || "baru");
+  }
   function initCrm() {
     S.ready().then(function () {
       renderBoard(); S.on("docs", renderBoard);
       var host = $('[data-forms="LEAD PNW"]');
-      new MutationObserver(applyCrmFilter).observe(host, { childList: true, subtree: true });
+      if (host) new MutationObserver(applyCrmFilter).observe(host, { childList: true, subtree: true });
+
+      /* Panel Lead Website Masuk (api/leads.php) */
+      var app = $("#crm-app"), webLeads = [];
+      var webBox = $("#crm-web-leads");
+      if (!webBox && app) {
+        webBox = document.createElement("section");
+        webBox.className = "panel";
+        webBox.id = "crm-web-leads";
+        webBox.setAttribute("aria-labelledby", "h-webleads");
+        var formSec = host ? host.closest("section") : null;
+        app.insertBefore(webBox, formSec || null);
+      }
+      function csrfToken() {
+        if (window.DAPortal && DAPortal.csrf) return DAPortal.csrf();
+        try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; }
+      }
+      function leadsUrl() { return S.apiUrl ? S.apiUrl("leads.php") : (S.base() + "api/leads.php"); }
+      function renderWebLeads(stateMsg) {
+        if (!webBox) return;
+        var baru = webLeads.filter(function (x) { return !x.status || String(x.status).toLowerCase() === "baru"; }).length;
+        var h = '<div class="panel__head"><h2 id="h-webleads">Lead Website Masuk ' + badge(baru ? "warn" : "neutral", webLeads.length ? (baru + " baru / " + webLeads.length) : "0") + '</h2>' +
+          '<button type="button" class="btn btn--sm" data-wl-act="refresh">Muat ulang</button></div>';
+        if (stateMsg) h += '<p class="muted small">' + esc(stateMsg) + "</p>";
+        else if (!webLeads.length) h += '<p class="muted small">Belum ada kiriman formulir brief dari situs publik.</p>';
+        else {
+          h += '<div class="table-wrap"><table class="table"><thead><tr><th>Tanggal</th><th>Calon klien</th><th>Kontak</th><th>Lingkup / lokasi</th><th>Pesan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
+            webLeads.map(function (it) {
+              var st = String(it.status || "baru");
+              var opts = WEB_LEAD_STATUS.indexOf(st) >= 0 ? WEB_LEAD_STATUS : [st].concat(WEB_LEAD_STATUS);
+              return '<tr data-wl-id="' + esc(it.id) + '">' +
+                "<td>" + esc(F.dateShort(String(it.created_at || it.createdAt || it.date || "").slice(0, 10)) || "—") + "</td>" +
+                "<td><strong>" + esc(it.nama || it.name || "—") + "</strong>" + (it.sumber || it.source ? '<br><span class="muted small">' + esc(it.sumber || it.source) + "</span>" : "") + "</td>" +
+                "<td>" + esc([it.email, it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" · ") || "—") + "</td>" +
+                "<td>" + esc([it.kebutuhan || it.layanan || it.service, it.lokasi || it.location, it.anggaran ? rp(it.anggaran) : ""].filter(Boolean).join(" · ") || "—") + "</td>" +
+                '<td class="small">' + esc((it.pesan || it.message || it.catatan || "—").slice(0, 140)) + "</td>" +
+                "<td>" + webLeadBadge(st) + "</td>" +
+                '<td class="nowrap"><select class="btn btn--sm" data-wl-status="' + esc(it.id) + '" aria-label="Status lead website ' + esc(it.nama || it.name || "") + '">' +
+                opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === st ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select> " +
+                '<button type="button" class="btn btn--sm" data-wl-act="tolead" data-id="' + esc(it.id) + '">Salin ke LEAD</button></td></tr>';
+            }).join("") + "</tbody></table></div>";
+        }
+        webBox.innerHTML = h;
+      }
+      async function loadWebLeads() {
+        if (!webBox) return;
+        renderWebLeads("Memuat lead website…");
+        try {
+          var res = await fetch(leadsUrl(), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } });
+          var ct = res.headers.get("content-type") || "";
+          if (ct.indexOf("application/json") < 0) { renderWebLeads("Endpoint lead website (api/leads.php) belum aktif pada pratinjau ini."); return; }
+          var data = await res.json();
+          if (!res.ok || (data && data.ok === false)) { renderWebLeads((data && data.message) || "Gagal memuat lead website."); return; }
+          webLeads = Array.isArray(data.items) ? data.items : Array.isArray(data.leads) ? data.leads : Array.isArray(data) ? data : [];
+          renderWebLeads("");
+        } catch (err) {
+          renderWebLeads("Endpoint lead website tidak terjangkau (" + esc(err && err.message ? err.message : "offline") + ").");
+        }
+      }
+      async function markWebLeadStatus(id, status) {
+        try {
+          var res = await fetch(leadsUrl(), {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ action: "mark_status", id: id, status: status, csrf: csrfToken() })
+          });
+          var data = await res.json();
+          if (!res.ok || (data && data.ok === false)) throw new Error((data && data.message) || ("HTTP " + res.status));
+          var hit = webLeads.filter(function (x) { return String(x.id) === String(id); })[0];
+          if (hit) hit.status = status;
+          renderWebLeads("");
+          if (window.DAUI && DAUI.toast) DAUI.toast("Status lead website diperbarui: " + status, "ok");
+        } catch (err) {
+          sayInfo("Gagal memperbarui status lead: " + (err && err.message ? err.message : "kesalahan server"));
+          renderWebLeads("");
+        }
+      }
+      if (webBox) {
+        loadWebLeads();
+        webBox.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-wl-act]"); if (!b) return;
+          var act = b.getAttribute("data-wl-act");
+          if (act === "refresh") { loadWebLeads(); return; }
+          if (act === "tolead") {
+            var id = b.getAttribute("data-id");
+            var it = webLeads.filter(function (x) { return String(x.id) === String(id); })[0];
+            if (!it || !DF) return;
+            var kontak = [it.email, it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" / ");
+            var href = DF.createFrom("LEAD", { data: {
+              nama: it.nama || it.name || "",
+              kontak: kontak,
+              sumber: SUMBER[0],
+              tahap: "Prospek",
+              kebutuhan: it.kebutuhan || it.layanan || it.service || "",
+              lokasi: it.lokasi || it.location || "",
+              anggaran: +it.anggaran || "",
+              catatan: [it.pesan || it.message || it.catatan || "", it.id ? "Ref. Lead Website #" + it.id : ""].filter(Boolean).join("\n")
+            } }, "Dari Lead Website");
+            markWebLeadStatus(id, "masuk_pipeline");
+            if (href) location.href = href;
+          }
+        });
+        webBox.addEventListener("change", function (e) {
+          var s = e.target.closest("[data-wl-status]"); if (!s) return;
+          markWebLeadStatus(s.getAttribute("data-wl-status"), s.value);
+        });
+      }
+
       $("#crm-app").addEventListener("click", function (e) {
         var b = e.target.closest(".crm-stage");
         if (b) { crmFilter = crmFilter === b.getAttribute("data-stage") ? "" : b.getAttribute("data-stage"); renderBoard(); return; }
         if (e.target.id === "crm-clear") { crmFilter = ""; renderBoard(); }
       });
-      $("#crm-app").addEventListener("change", function (e) {
+      $("#crm-app").addEventListener("change", async function (e) {
         var sel = e.target.closest(".crm-move"); if (!sel) return;
         var d = S.docs.get(sel.getAttribute("data-move"), "global");
         if (!d) return;
-        if (!S.docs.perms(d).edit) { alert("Anda tidak berwenang mengubah lead ini."); renderBoard(); return; }
-        if (sel.value === "Kalah" && !confirm("Tandai " + d.data.nama + " sebagai Kalah?")) { renderBoard(); return; }
+        if (!S.docs.perms(d).edit) { sayInfo("Anda tidak berwenang mengubah lead ini."); renderBoard(); return; }
+        if (sel.value === "Kalah") {
+          var ok = await askConf("Tandai " + d.data.nama + " sebagai Kalah?", { title: "Tandai Kalah", okLabel: "Tandai Kalah", danger: true });
+          if (!ok) { renderBoard(); return; }
+        }
         d.data.tahap = sel.value;
         d.history.push({ t: S.now(), by: S.session().username, action: "Tahap → " + sel.value, note: "" });
         S.docs.save(d); S.audit("Pindah tahap lead", d.no + " → " + sel.value);
@@ -370,14 +467,20 @@
       DABrand.setLogoFile(f).then(function () { msg(m, "Logo diganti: " + f.name, true); renderBrand(); })
         .catch(function (err) { msg(m, err.message, false); }).then(function () { e.target.value = ""; });
     });
-    $("#brand-reset").addEventListener("click", function () {
-      if (!confirm("Kembalikan logo dan nama brand ke bawaan?")) return;
+    $("#brand-reset").addEventListener("click", async function () {
+      var ok = await askConf("Kembalikan logo dan nama brand ke bawaan?", { title: "Kembalikan brand", okLabel: "Kembalikan", danger: true });
+      if (!ok) return;
       try { DABrand.reset(); msg(m, "Logo dan nama brand dikembalikan ke bawaan.", true); renderBrand(); } catch (e) { msg(m, e.message, false); }
     });
     S.on("brand", renderBrand);
   }
 
   function lsKeys() { var k = []; try { for (var i = 0; i < localStorage.length; i++) { var n = localStorage.key(i); if (n && n.indexOf("da_") === 0) k.push(n); } } catch (e) { /* abaikan */ } return k; }
+  var EXCLUDED_BACKUP_KEYS = { da_users: 1, da_audit: 1, da_session: 1, da_csrf: 1 };
+  function isSafeBackupKey(k) {
+    if (!k || EXCLUDED_BACKUP_KEYS[k]) return false;
+    return /^da_(project|projects|brand|sign|notif)$/.test(k) || /^da_(docs:|pd:|lib:|seeded:)/.test(k);
+  }
   function kb(n) { return F.num(n / 1024, 1) + " KB"; }
   function idbStats() {
     return new Promise(function (res) {
@@ -415,22 +518,23 @@
     var m = $("#bk-msg"), isCEO = S.session().tier === "CEO";
     renderStore();
     $("#bk-download").addEventListener("click", function () {
-      var data = {}; lsKeys().forEach(function (k) { if (k !== "da_session") data[k] = localStorage.getItem(k); });
+      var data = {}; lsKeys().forEach(function (k) { if (isSafeBackupKey(k)) data[k] = localStorage.getItem(k); });
       var pack = { app: "doing-portal", versi: 1, dibuat: S.now(), oleh: S.session().username, data: data };
       dl("cadangan-portal-" + S.today() + ".json", JSON.stringify(pack));
       S.audit("Unduh cadangan data", Object.keys(data).length + " kunci");
-      msg(m, "Cadangan diunduh (" + Object.keys(data).length + " kunci). Foto dan file unggahan tidak ikut.", true);
+      msg(m, "Cadangan diunduh (" + Object.keys(data).length + " kunci; akun, audit, sesi, dan CSRF dikecualikan). Foto dan file unggahan tidak ikut.", true);
     });
     if (!isCEO) return;
     $("#bk-file").addEventListener("change", function (e) {
       var f = e.target.files[0]; if (!f) return;
       var fr = new FileReader();
-      fr.onload = function () {
+      fr.onload = async function () {
         var pack; try { pack = JSON.parse(fr.result); } catch (x) { msg(m, "Berkas bukan JSON yang valid.", false); e.target.value = ""; return; }
-        var keys = pack && pack.app === "doing-portal" && pack.data ? Object.keys(pack.data).filter(function (k) { return k.indexOf("da_") === 0 && k !== "da_session" && typeof pack.data[k] === "string"; }) : [];
-        if (!keys.length) { msg(m, "Berkas ini bukan cadangan portal.", false); e.target.value = ""; return; }
-        if (!window.confirm("Pulihkan " + keys.length + " kunci data dari cadangan (" + (pack.dibuat || "").slice(0, 10) + ")? Data portal saat ini di browser ini akan DITIMPA.")) { e.target.value = ""; return; }
-        lsKeys().forEach(function (k) { if (k !== "da_session") localStorage.removeItem(k); });
+        var keys = pack && pack.app === "doing-portal" && pack.data ? Object.keys(pack.data).filter(function (k) { return isSafeBackupKey(k) && typeof pack.data[k] === "string"; }) : [];
+        if (!keys.length) { msg(m, "Berkas ini bukan cadangan portal yang valid.", false); e.target.value = ""; return; }
+        var ok = await askConf("Pulihkan " + keys.length + " kunci data dari cadangan (" + (pack.dibuat || "").slice(0, 10) + ")? Data proyek & dokumen saat ini di browser ini akan DITIMPA (akun, audit, sesi, dan CSRF tetap dilindungi).", { title: "Pulihkan cadangan", okLabel: "Pulihkan", danger: true });
+        if (!ok) { e.target.value = ""; return; }
+        lsKeys().forEach(function (k) { if (isSafeBackupKey(k)) localStorage.removeItem(k); });
         keys.forEach(function (k) { localStorage.setItem(k, pack.data[k]); });
         S.audit("Pulihkan dari cadangan", keys.length + " kunci");
         msg(m, "Dipulihkan: " + keys.length + " kunci. Memuat ulang…", true);
@@ -438,11 +542,12 @@
       };
       fr.readAsText(f);
     });
-    $("#bk-clear").addEventListener("click", function () {
+    $("#bk-clear").addEventListener("click", async function () {
       var del = lsKeys().filter(function (k) { return /^da_(docs:|seeded:|pd:)/.test(k); });
-      if (!window.confirm("Hapus " + del.length + " kunci data proyek contoh (dokumen, isian proyek, penanda contoh)? Tidak bisa dibatalkan; akun dan daftar proyek tetap. Disarankan unduh cadangan dulu.")) return;
+      var ok = await askConf("Hapus " + del.length + " kunci data proyek (dokumen, isian proyek, penanda)? Tidak bisa dibatalkan; akun dan daftar proyek tetap. Disarankan unduh cadangan dulu.", { title: "Kosongkan data proyek", okLabel: "Hapus", danger: true });
+      if (!ok) return;
       del.forEach(function (k) { localStorage.removeItem(k); });
-      S.audit("Kosongkan data proyek contoh", del.length + " kunci");
+      S.audit("Kosongkan data proyek", del.length + " kunci");
       msg(m, "Dihapus: " + del.length + " kunci. Memuat ulang…", true);
       setTimeout(function () { location.reload(); }, 700);
     });

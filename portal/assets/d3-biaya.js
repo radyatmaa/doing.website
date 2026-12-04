@@ -55,10 +55,10 @@
     return n;
   }
 
-  /* ---------------- dialog (DAUI bila ada, cadangan: bawaan browser) ---------------- */
-  function ask(msg, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(msg, o || {})) : Promise.resolve(window.confirm(msg)); }
+  /* ---------------- dialog (DAUI) ---------------- */
+  function ask(msg, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(msg, o || {})) : Promise.resolve(false); }
   function conf(msg, o, fn) { ask(msg, o).then(function (ok) { if (ok) fn(); }); }
-  function tell(msg, o) { if (window.DAUI && DAUI.alert) return Promise.resolve(DAUI.alert(msg, o || {})); window.alert(msg); return Promise.resolve(); }
+  function tell(msg, o) { if (window.DAUI && DAUI.alert) return Promise.resolve(DAUI.alert(msg, o || {})); toast(msg, "info"); return Promise.resolve(); }
   function toast(msg, k) { if (window.DAUI && DAUI.toast) DAUI.toast(msg, k || "info"); }
 
   /* ---------------- set AHSP + utilitas bersama ---------------- */
@@ -66,7 +66,7 @@
   var SETTAB = { PUPR: "AHSP PUPR", DOING: "AHSP RAP V1 (doing)", PROYEK: "Analisa sendiri (proyek ini)" };
   var SETLONG = { PUPR: "AHSP PUPR", DOING: "AHSP RAP V1 (doing architecture)", PROYEK: "AHSP analisa sendiri (proyek)" };
   var AH = { set: "PUPR" };
-  function ahspSets() { return { PUPR: S.ahsp("PUPR") || {}, DOING: S.ahsp("DOING") || {}, PROYEK: S.ahsp("PROYEK") || {} }; }
+  function ahspSets(proj) { return { PUPR: S.ahsp("PUPR", proj) || {}, DOING: S.ahsp("DOING", proj) || {}, PROYEK: S.ahsp("PROYEK", proj) || {} }; }
   function setRab(it) { return it.ahspSet === "PROYEK" ? "PROYEK" : "PUPR"; }
   function setRap(it) { return it.ahspRapSet === "PROYEK" ? "PROYEK" : "DOING"; }
   function rapCode(it) { return it.ahspRap || it.ahsp || ""; }
@@ -80,20 +80,45 @@
   }
   function groupSums(a, H) {
     var o = { upah: 0, bahan: 0, sewa: 0 };
-    (a.groups || []).forEach(function (g) { var k = C.dhspGroup(g.name); (g.rows || []).forEach(function (r) { var hit = C.dhspFind(r.code, r.name, k, H); o[k] += (+r.koef || 0) * (hit ? +hit.price || 0 : +r.price || 0); }); });
+    if (!a) return o;
+    (a.groups || []).forEach(function (g) {
+      var k = C.dhspGroup(g.name);
+      (g.rows || []).forEach(function (r) {
+        var hit = C.dhspFind(r.code, r.name, k, H);
+        var p = hit ? +hit.price || 0 : +r.price || 0;
+        var v = (+r.koef || 0) * p;
+        if (isFinite(v)) o[k] += v;
+      });
+    });
     return o;
   }
   /* AHSP doing → HS RAPL: material = bahan; jasa = tenaga + peralatan; overhead (bila ada) dibagi sebanding */
-  function rapSplit(a, H) { var g = groupSums(a, H), f = 1 + (+a.ohPct || 0) / 100; return { hsMaterial: Math.round(g.bahan * f), hsJasa: Math.round((g.upah + g.sewa) * f) }; }
+  function rapSplit(a, H) {
+    var g = groupSums(a, H), oh = +a.ohPct || 0, f = isFinite(oh) ? 1 + oh / 100 : 1;
+    var mat = g.bahan * f, jasa = (g.upah + g.sewa) * f;
+    return {
+      hsMaterial: isFinite(mat) ? Math.round(mat) : NaN,
+      hsJasa: isFinite(jasa) ? Math.round(jasa) : NaN
+    };
+  }
 
   /* ---------------- penyimpan otomatis + bilah status ---------------- */
-  function Saver(key, get, opt) { this.key = key; this.get = get; this.o = opt || {}; this.t = null; this.dirty = false; this.msg = ""; this.el = null; }
-  Saver.prototype.edited = function () { return this.o.edited ? this.o.edited() : S.isEdited(this.key); };
+  function Saver(key, get, opt) {
+    this.key = key;
+    this.get = get;
+    this.o = opt || {};
+    this.projectCode = (this.o && this.o.projectCode) || S.current() || "";
+    this.t = null;
+    this.dirty = false;
+    this.msg = "";
+    this.el = null;
+  }
+  Saver.prototype.edited = function () { return this.o.edited ? this.o.edited(this.projectCode) : S.isEdited(this.key, this.projectCode); };
   Saver.prototype.bind = function (el) { this.el = el; this.paint(); };
   Saver.prototype.paint = function () {
     if (!this.el) return;
-    var ed = this.edited(), canReset = this.o.canReset ? this.o.canReset() : S.hasBase();
-    this.el.innerHTML = '<div class="dc-bar"><span class="badge badge--' + (ed ? "info" : "neutral") + '">' + (ed ? "Disunting di web" : (this.o.baseLabel || (S.hasBase() ? "Sesuai data Excel" : "Belum ada data tersimpan"))) + "</span>" +
+    var ed = this.edited(), canReset = this.o.canReset ? this.o.canReset(this.projectCode) : S.hasBase(this.projectCode);
+    this.el.innerHTML = '<div class="dc-bar"><span class="badge badge--' + (ed ? "info" : "neutral") + '">' + (ed ? "Disunting di web" : (this.o.baseLabel || (S.hasBase(this.projectCode) ? "Sesuai data Excel" : "Belum ada data tersimpan"))) + "</span>" +
       '<span class="dc-saved" aria-live="polite">' + esc(this.msg) + '</span><span class="dc-spacer"></span>' +
       (canEdit() ? '<button type="button" class="btn btn--sm" data-act="save">Simpan</button>' : '<span class="muted small">Hanya baca untuk peran Anda</span>') +
       (isHead() && canReset && ed ? '<button type="button" class="btn btn--sm btn--danger" data-act="reset">' + (this.o.resetLabel || "Kembalikan ke data Excel") + "</button>" : "") + "</div>";
@@ -106,7 +131,7 @@
   Saver.prototype.save = function (manual) {
     clearTimeout(this.t);
     if (!this.dirty && !manual) return true;
-    var v = this.get(), ok = this.o.set ? this.o.set(v) : S.setData(this.key, v);
+    var v = this.get(), ok = this.o.set ? this.o.set(v, this.projectCode) : S.setData(this.key, v, this.projectCode);
     this.dirty = false;
     this.msg = ok ? "Tersimpan " + tm() : "Gagal menyimpan — penyimpanan browser penuh";
     if (!ok) tell("Gagal menyimpan: penyimpanan browser penuh.", { title: "Penyimpanan penuh" });
@@ -117,13 +142,14 @@
     var me = this;
     if (!isHead()) return;
     conf("Kembalikan " + (this.o.noun || this.key.toUpperCase()) + " ke " + (this.o.resetTo || "data Excel") + "? Semua suntingan di web untuk bagian ini akan hilang.", { title: "Kembalikan ke bawaan", okLabel: "Kembalikan", danger: true }, function () {
-      clearTimeout(me.t); me.dirty = false; if (me.o.reset) me.o.reset(); else S.resetData(me.key); me.msg = "Dikembalikan " + tm(); after();
+      clearTimeout(me.t); me.dirty = false; if (me.o.reset) me.o.reset(me.projectCode); else S.resetData(me.key, me.projectCode); me.msg = "Dikembalikan " + tm(); after();
     });
   };
   var SAVERS = [];
-  window.addEventListener("beforeunload", function () { SAVERS.forEach(function (s) { s.flush(); }); });
-  function mk(key, get, opt) { var s = new Saver(key, get, opt); SAVERS.push(s); return s; }
   function flushAll() { SAVERS.forEach(function (s) { s.flush(); }); }
+  window.addEventListener("beforeunload", flushAll);
+  window.addEventListener("da:before-project-switch", flushAll);
+  function mk(key, get, opt) { var s = new Saver(key, get, opt); SAVERS.push(s); return s; }
   function onUndo(fn) {
     function h(e) { if (e && e.undo) fn(); }
     S.on("data", h); S.on("lib", h);
@@ -376,16 +402,17 @@
      AHSP — tiga set: PUPR, RAP V1 (doing), Analisa sendiri (proyek)
      ===================================================== */
   function startAhsp(root, ed) {
-    var H, AS, R, sel = {}, aq = "", af = "", cur = null, msg = "", set = "PUPR", savers = {};
+    var proj = S.current() || "", H, AS, R, sel = {}, aq = "", af = "", cur = null, msg = "", set = "PUPR", savers = {};
     function A() { return AS[set]; }
     function saver(s) {
       if (!savers[s]) savers[s] = mk("ahsp:" + s, function () { Object.keys(AS[s]).forEach(function (c) { norm(AS[s][c]); }); return AS[s]; }, {
-        edited: function () { return s === "PROYEK" ? S.isEdited("ahspProyek") : S.libEdited("ahsp:" + s); },
+        projectCode: proj,
+        edited: function (pc) { return s === "PROYEK" ? S.isEdited("ahspProyek", pc) : S.libEdited("ahsp:" + s); },
         baseLabel: s === "PROYEK" ? "Analisa sendiri — mulai dari kosong" : "Sesuai pustaka bawaan", canReset: function () { return s !== "PROYEK"; },
-        resetLabel: "Kembalikan ke bawaan", resetTo: "bawaan", noun: SETLONG[s], set: function (v) { return S.setAhsp(s, v); }, reset: function () { S.resetLib("ahsp:" + s); } });
+        resetLabel: "Kembalikan ke bawaan", resetTo: "bawaan", noun: SETLONG[s], set: function (v, pc) { return S.setAhsp(s, v, pc); }, reset: function () { S.resetLib("ahsp:" + s); } });
       return savers[s];
     }
-    function load() { H = S.harga(); AS = ahspSets(); R = S.data("rab") || []; }
+    function load() { H = S.harga(); AS = ahspSets(proj); R = S.data("rab", proj) || []; }
     function ensure(a) {
       a.groups = a.groups || [];
       var out = GK.map(function (k) { return a.groups.filter(function (g) { return C.dhspGroup(g.name) === k; })[0] || { name: GAHSP[k], rows: [] }; });
@@ -528,24 +555,24 @@
         its.slice(0, 40).map(function (it) { return "<tr>" + rowFn(it) + "</tr>"; }).join("") + (its.length > 40 ? '<tr><td colspan="6" class="muted small">… dan ' + (its.length - 40) + " item lain.</td></tr>" : "") + "</tbody></table></div>";
     }
     function applyHsp() {
-      var a = A()[cur], hs = Math.round(C.ahspPrice(a, H).total), rab = S.data("rab") || [], n = 0, diff = 0;
-      if (hs <= 0) { tell("HSP analisa masih 0; isi koefisien dulu."); return; }
+      var a = A()[cur], hs = Math.round(C.ahspPrice(a, H).total), rab = S.data("rab", proj) || [], n = 0, diff = 0;
+      if (!isFinite(hs) || hs <= 0) { tell("HSP analisa tidak valid atau masih 0; isi koefisien dulu."); return; }
       allItems(rab).forEach(function (it) { if (it.ahsp === cur && setRab(it) === set) { n++; diff += (+it.vol || 0) * (hs - (+it.hs || 0)); } });
       if (!n) { tell("Tidak ada item RAB berkode " + cur + " pada set ini."); return; }
       conf("Terapkan HSP Rp " + nf(hs) + " ke " + n + " item RAB berkode " + cur + " (" + SETTAB[set] + ")?\n\nSelisih nilai RAB: " + (diff >= 0 ? "+" : "−") + "Rp " + nf(Math.abs(diff), 2) + ".\nHarga satuan lama diganti. RAPL tidak berubah bila sudah diisi.", { title: "Terapkan HSP ke RAB", okLabel: "Terapkan" }, function () {
         allItems(rab).forEach(function (it) { if (it.ahsp === cur && setRab(it) === set) setHs(it, hs); });
-        C.recalcRab(rab); S.setData("rab", rab); R = rab;
+        C.recalcRab(rab); S.setData("rab", rab, proj); R = rab;
         msg = "HSP Rp " + nf(hs) + " diterapkan ke " + n + " item RAB. Total RAB sekarang " + rp(C.rabTotal(rab)) + "."; toast(msg, "ok"); detail(cur);
       });
     }
     function applyRap() {
-      var a = A()[cur], sp = rapSplit(a, H), rab = S.data("rab") || [], n = 0, diff = 0;
-      if (sp.hsMaterial + sp.hsJasa <= 0) { tell("AHSP ini masih 0; isi koefisien dulu."); return; }
+      var a = A()[cur], sp = rapSplit(a, H), rab = S.data("rab", proj) || [], n = 0, diff = 0;
+      if (!isFinite(sp.hsMaterial) || !isFinite(sp.hsJasa) || sp.hsMaterial + sp.hsJasa <= 0) { tell("AHSP ini masih 0 atau menghasilkan nilai tidak valid; periksa koefisien dan harga satuan."); return; }
       allItems(rab).forEach(function (it) { if (rapCode(it) === cur && setRap(it) === set) { n++; diff += (+it.vol || 0) * (sp.hsMaterial + sp.hsJasa - (+it.hsRAP || 0)); } });
       if (!n) { tell("Tidak ada item RAP berkode " + cur + " pada set ini."); return; }
       conf("Terapkan AHSP " + cur + " (" + SETTAB[set] + ") ke " + n + " item RAP?\n\nHS material Rp " + nf(sp.hsMaterial) + ", HS jasa Rp " + nf(sp.hsJasa) + ".\nPerubahan Jumlah RAPL: " + (diff >= 0 ? "+" : "−") + "Rp " + nf(Math.abs(diff), 2) + ".", { title: "Terapkan AHSP ke RAP", okLabel: "Terapkan" }, function () {
         allItems(rab).forEach(function (it) { if (rapCode(it) === cur && setRap(it) === set) { it.hsMaterial = sp.hsMaterial; it.hsJasa = sp.hsJasa; } });
-        C.recalcRab(rab); S.setData("rab", rab); R = rab; msg = "AHSP diterapkan ke " + n + " item RAP."; toast(msg, "ok"); detail(cur);
+        C.recalcRab(rab); S.setData("rab", rab, proj); R = rab; msg = "AHSP diterapkan ke " + n + " item RAP."; toast(msg, "ok"); detail(cur);
       });
     }
     function copyA(from, code, to) {
@@ -554,7 +581,7 @@
       AS[to][code] = c; ensureFor(c, to); return true;
     }
     function ensureFor(a, s) { var keep = set; set = s; norm(a); set = keep; }
-    function saveSet(s) { Object.keys(AS[s]).forEach(function (c) { var k = set; set = s; norm(AS[s][c]); set = k; }); return S.setAhsp(s, AS[s]); }
+    function saveSet(s) { Object.keys(AS[s]).forEach(function (c) { var k = set; set = s; norm(AS[s][c]); set = k; }); return S.setAhsp(s, AS[s], proj); }
 
     function route() {
       var h = decodeURIComponent(location.hash.slice(1)), i = h.indexOf(":"), code = "";
@@ -650,7 +677,7 @@
   function startRab(root, ed) {
     var rab, AS, H, open = [], q = "", msg = "", touched = false, chk = [];
     var sv = mk("rab", function () { C.recalcRab(rab); return rab; });
-    function load() { rab = S.data("rab") || []; AS = { PUPR: S.ahsp("PUPR") || {}, PROYEK: S.ahsp("PROYEK") || {} }; H = S.harga(); touched = false; chk = C.rabCheck ? C.rabCheck(rab) : []; }
+    function load() { rab = S.data("rab", sv.projectCode) || []; AS = { PUPR: S.ahsp("PUPR", sv.projectCode) || {}, PROYEK: S.ahsp("PROYEK", sv.projectCode) || {} }; H = S.harga(); touched = false; chk = C.rabCheck ? C.rabCheck(rab) : []; }
     function hspOf(code, st) { var a = (AS[st] || {})[code]; return a ? C.ahspPrice(a, H).total : 0; }
     function ahHref(st, code) { return "../ahsp/#" + st + ":" + encodeURIComponent(code); }
     /* kode WBS C.SS.GG.NN — kode lama tidak berubah; item baru mendapat nomor berikutnya yang belum terpakai */
@@ -878,9 +905,9 @@
     if (mar < 0) return ["bad", "Rugi"]; if (Math.abs(mar) < 0.5) return ["neutral", "Margin 0"]; if (mp < 10) return ["warn", "Tipis"]; return ["ok", "OK"];
   }
   function startRap(root, ed) {
-    var rab, AS, H, q = "", fs = "", touched = false, chk = [];
+    var rab, AS, H, q = "", fs = "", touched = false, chk = [], skippedNan = [];
     var sv = mk("rab", function () { C.recalcRab(rab); return rab; });
-    function load() { rab = S.data("rab") || []; AS = ahspSets(); H = S.harga(); touched = false; chk = C.rabCheck ? C.rabCheck(rab) : []; }
+    function load() { rab = S.data("rab", sv.projectCode) || []; AS = ahspSets(sv.projectCode); H = S.harga(); touched = false; skippedNan = []; chk = C.rabCheck ? C.rabCheck(rab) : []; }
     function rapAcu(it) { var a = (AS[setRap(it)] || {})[rapCode(it)]; return a && !isEmptyA(a) ? C.ahspPrice(a, H).subtotal : 0; }
     function rapCell(it, ro) {
       var st = setRap(it), code = rapCode(it), ok = !!(AS[st] || {})[code];
@@ -888,8 +915,37 @@
       return '<td class="dc-ahc"><select class="dc-in dc-ss" data-f="ahspRapSet" aria-label="Set AHSP RAP"><option value="DOING"' + (st === "DOING" ? " selected" : "") + '>Doing</option><option value="PROYEK"' + (st === "PROYEK" ? " selected" : "") + '>Sendiri</option></select><input class="dc-in dc-s" list="dl-rap-' + st + '" data-f="ahspRap" value="' + esc(code) + '" aria-label="Kode AHSP RAP">' +
         ' <button type="button" class="dc-x" data-act="rapone" title="Terapkan AHSP ini ke HS material/jasa RAPL item ini" aria-label="Terapkan AHSP ke RAP">↧</button>' + (ok ? ' <a class="dc-lnk" href="../ahsp/#' + st + ":" + encodeURIComponent(code) + '" title="Buka analisa">↗</a>' : "") + "</td>";
     }
-    function applyOne(it) { var a = (AS[setRap(it)] || {})[rapCode(it)]; if (!a || isEmptyA(a)) return false; var sp = rapSplit(a, H); it.hsMaterial = sp.hsMaterial; it.hsJasa = sp.hsJasa; return true; }
-    function agg(its) { var a = { rab: 0, rapl: 0 }; its.forEach(function (it) { a.rab += +it.jml || 0; a.rapl += +it.jmlRAP || 0; }); a.mar = a.rab - a.rapl; a.mp = a.rab ? a.mar / a.rab * 100 : 0; return a; }
+    function applyOne(it) {
+      var a = (AS[setRap(it)] || {})[rapCode(it)]; if (!a || isEmptyA(a)) return false;
+      var sp = rapSplit(a, H);
+      if (!isFinite(sp.hsMaterial) || !isFinite(sp.hsJasa) || sp.hsMaterial < 0 || sp.hsJasa < 0) return false;
+      it.hsMaterial = sp.hsMaterial; it.hsJasa = sp.hsJasa;
+      return true;
+    }
+    function rapAnomalies(its) {
+      var out = [];
+      (its || []).forEach(function (it) {
+        var mat = +it.hsMaterial || 0, jasa = +it.hsJasa || 0, rap = +it.hsRAP || 0, rabHs = +it.hs || 0;
+        if (!isFinite(mat) || !isFinite(jasa) || !isFinite(rap) || !isFinite(+it.jmlRAP || 0)) {
+          out.push({ wbs: it.wbs, name: nm(it), reason: "Nilai NaN/tak hingga pada komponen HS RAP" });
+        } else if (rabHs > 0 && rap > 50 * rabHs) {
+          out.push({ wbs: it.wbs, name: nm(it), reason: "HS RAPL Rp " + nf(rap) + " melebihi 50× HS RAB (Rp " + nf(rabHs) + ", rasio " + nf(rap / rabHs, 1) + "×)" });
+        }
+      });
+      return out;
+    }
+    function anomalyHtml(list, nanList) {
+      if ((!list || !list.length) && (!nanList || !nanList.length)) return "";
+      var h = '<div class="dc-warn notice" role="alert"><span class="badge badge--bad">Peringatan Anomali RAP</span> <strong>';
+      if (list.length) h += list.length + " item memiliki HS RAPL tidak valid (NaN) atau melebihi 50× HS RAB. Periksa koefisien/satuan AHSP &amp; harga bahan.";
+      else h += nanList.length + " item dilewati saat terapkan AHSP karena nilai NaN/tak hingga.";
+      h += "</strong><ul>";
+      list.slice(0, 12).forEach(function (c) { h += '<li><a href="#" data-go="' + esc(c.wbs) + '">' + esc(c.wbs) + "</a> " + esc(String(c.name).replace(/^-\s*/, "")) + " — " + esc(c.reason) + "</li>"; });
+      if (list.length > 12) h += "<li>… dan " + (list.length - 12) + " item anomali lainnya.</li>";
+      if (nanList && nanList.length) h += "<li>Dilewati (NaN/tak hingga): " + esc(nanList.slice(0, 8).map(function (x) { return x.wbs; }).join(", ")) + (nanList.length > 8 ? "…" : "") + "</li>";
+      return h + "</ul></div>";
+    }
+    function agg(its) { var a = { rab: 0, rapl: 0 }; its.forEach(function (it) { var r = +it.jml || 0, p = +it.jmlRAP || 0; if (isFinite(r)) a.rab += r; if (isFinite(p)) a.rapl += p; }); a.mar = a.rab - a.rapl; a.mp = a.rab ? a.mar / a.rab * 100 : 0; return a; }
     function aggCells(a) { return td(nf(a.rab), "num") + td("", "") + td("", "") + td("", "") + td("", "") + td(nf(a.rapl), "num") + td(nf(a.mar), "num") + td(a.rab ? nf(a.mp, 1) + "%" : "", "num") + td("", "") + td("", "") + td("", ""); }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div><div data-sum></div>';
@@ -918,7 +974,7 @@
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); $(".dc-f", ed) && ($(".dc-f", ed).value = fs); paint(); filter();
     }
     function paint() {
-      if (touched || sv.dirty || S.isEdited("rab")) C.recalcRab(rab);
+      if (touched || sv.dirty || S.isEdited("rab", sv.projectCode)) C.recalcRab(rab);
       var all = [];
       $$("tr.dc-item", ed).forEach(function (tr) {
         var it = rab[+tr.dataset.s].subs[+tr.dataset.b].items[+tr.dataset.i]; all.push(it);
@@ -931,9 +987,9 @@
         var s = rab[+tr.dataset.as], its = []; if (tr.dataset.ab != null) its = s.subs[+tr.dataset.ab].items; else s.subs.forEach(function (b) { its = its.concat(b.items); });
         var a = agg(its), cs = tr.children; cs[2].textContent = nf(a.rab); cs[7].textContent = nf(a.rapl); cs[8].textContent = nf(a.mar); cs[9].textContent = a.rab ? nf(a.mp, 1) + "%" : "";
       });
-      var a = agg(all), el = $("[data-sum]", ed), neg = all.filter(function (i) { return rapStat(i)[0] === "bad"; }).length;
+      var a = agg(all), el = $("[data-sum]", ed), neg = all.filter(function (i) { return rapStat(i)[0] === "bad"; }).length, anom = rapAnomalies(all);
       el.innerHTML = '<div class="dc-kpis"><div class="dc-kpi"><span>Σ Jumlah RAB</span><strong>' + rp(a.rab) + '</strong></div><div class="dc-kpi"><span>Σ Jumlah RAPL</span><strong>' + rp(a.rapl) + '</strong></div><div class="dc-kpi"><span>Margin kotor</span><strong>' + rp(a.mar) + '</strong></div><div class="dc-kpi"><span>Margin %</span><strong>' + (a.rab ? nf(a.mp, 2) + "%" : "—") + "</strong></div></div>" +
-        (neg ? '<p>' + badge("bad", neg + " item rugi") + "</p>" : "") + (touched || sv.dirty || S.isEdited("rab") ? "" : warnHtml(chk)) + (canEdit() ? '<p><a class="btn btn--primary btn--sm" href="#RAP:new" data-act="newdoc">Buat dokumen RAP (persetujuan &amp; PDF)</a></p>' : "");
+        (neg ? '<p>' + badge("bad", neg + " item rugi") + "</p>" : "") + anomalyHtml(anom, skippedNan) + (touched || sv.dirty || S.isEdited("rab", sv.projectCode) ? "" : warnHtml(chk)) + (canEdit() ? '<p><a class="btn btn--primary btn--sm" href="#RAP:new" data-act="newdoc">Buat dokumen RAP (persetujuan &amp; PDF)</a></p>' : "");
     }
     function filter() {
       var s = q.trim().toLowerCase();
@@ -968,14 +1024,45 @@
       if (act === "save") sv.save(true); else if (act === "reset") sv.reset(function () { load(); render(); });
       else if (act === "rapone") {
         var tr = b.closest("tr"), it = rab[+tr.dataset.s].subs[+tr.dataset.b].items[+tr.dataset.i];
-        if (!applyOne(it)) { tell("AHSP " + (rapCode(it) || "(kode kosong)") + " belum ada di set yang dipilih atau belum berisi koefisien."); return; }
-        touched = true; if (!(+it.hsMaterial || 0) && !(+it.hsJasa || 0)) it.hsRAP = 0;
-        $('[data-f="hsMaterial"]', tr).value = it.hsMaterial; $('[data-f="hsJasa"]', tr).value = it.hsJasa; paint(); sv.mark(); toast("HS material dan jasa item " + it.wbs + " diisi dari AHSP.", "ok");
+        var a1 = (AS[setRap(it)] || {})[rapCode(it)], sp1 = a1 && !isEmptyA(a1) ? rapSplit(a1, H) : null;
+        if (!sp1 || !isFinite(sp1.hsMaterial) || !isFinite(sp1.hsJasa)) { tell("AHSP " + (rapCode(it) || "(kode kosong)") + " belum ada, belum berisi koefisien, atau menghasilkan nilai NaN/tak hingga."); return; }
+        var applySingle = function () {
+          it.hsMaterial = sp1.hsMaterial; it.hsJasa = sp1.hsJasa;
+          touched = true; if (!(+it.hsMaterial || 0) && !(+it.hsJasa || 0)) it.hsRAP = 0;
+          $('[data-f="hsMaterial"]', tr).value = it.hsMaterial; $('[data-f="hsJasa"]', tr).value = it.hsJasa; paint(); sv.mark(); toast("HS material dan jasa item " + it.wbs + " diisi dari AHSP.", "ok");
+        };
+        if (+it.hs > 0 && (sp1.hsMaterial + sp1.hsJasa) > 50 * (+it.hs)) {
+          conf("Peringatan anomali: HS RAPL hasil AHSP " + rapCode(it) + " (Rp " + nf(sp1.hsMaterial + sp1.hsJasa) + ") melebihi 50× HS RAB (Rp " + nf(+it.hs) + "). Tetap terapkan?", { title: "Peringatan anomali harga AHSP", okLabel: "Tetap terapkan", danger: true }, applySingle);
+        } else applySingle();
       } else if (act === "rapall") {
-        var ok = [], old = 0, nw = 0; allItems(rab).forEach(function (it) { var a = (AS[setRap(it)] || {})[rapCode(it)]; if (a && !isEmptyA(a)) { var sp = rapSplit(a, H); ok.push(it); old += (+it.vol || 0) * (+it.hsRAP || 0); nw += (+it.vol || 0) * (sp.hsMaterial + sp.hsJasa); } });
-        if (!ok.length) { tell("Belum ada item dengan AHSP yang terisi koefisien. Periksa kolom AHSP RAP."); return; }
-        conf("Terapkan AHSP ke " + ok.length + " dari " + allItems(rab).length + " item RAP?\n\nHS material dan jasa item itu diganti. Total RAPL: Rp " + nf(old) + " → Rp " + nf(nw) + " (" + (nw - old >= 0 ? "+" : "−") + "Rp " + nf(Math.abs(nw - old)) + ").", { title: "Terapkan AHSP doing ke RAP", okLabel: "Terapkan" }, function () {
-          ok.forEach(applyOne); touched = true; C.recalcRab(rab); sv.mark(); render(); toast(ok.length + " item RAP diisi dari AHSP.", "ok");
+        var ok = [], badNan = [], explosions = [], old = 0, nw = 0;
+        allItems(rab).forEach(function (it) {
+          var a = (AS[setRap(it)] || {})[rapCode(it)];
+          if (!a || isEmptyA(a)) return;
+          var sp = rapSplit(a, H), hsNew = sp.hsMaterial + sp.hsJasa, vol = +it.vol || 0;
+          var extOld = vol * (+it.hsRAP || 0), extNew = vol * hsNew;
+          if (!isFinite(sp.hsMaterial) || !isFinite(sp.hsJasa) || !isFinite(extNew) || sp.hsMaterial < 0 || sp.hsJasa < 0) {
+            badNan.push(it);
+            return;
+          }
+          ok.push(it);
+          if (isFinite(extOld)) old += extOld;
+          nw += extNew;
+          if (+it.hs > 0 && hsNew > 50 * (+it.hs)) {
+            explosions.push({ wbs: it.wbs, code: rapCode(it), hsNew: hsNew, hsRab: +it.hs });
+          }
+        });
+        if (!ok.length) {
+          tell(badNan.length ? "Semua item AHSP menghasilkan nilai NaN/tak hingga (" + badNan.length + " item). Periksa harga satuan & koefisien." : "Belum ada item dengan AHSP yang terisi koefisien. Periksa kolom AHSP RAP.");
+          return;
+        }
+        var warnTxt = "";
+        if (badNan.length) warnTxt += "\n\nCatatan: " + badNan.length + " item dengan nilai NaN/tak hingga akan dilewati.";
+        if (explosions.length) warnTxt += "\n\nPERINGATAN ANOMALI: " + explosions.length + " item menghasilkan HS RAPL > 50× HS RAB (" + explosions.slice(0, 4).map(function (e2) { return e2.wbs + " (" + e2.code + ")"; }).join(", ") + (explosions.length > 4 ? "…" : "") + "). Periksa satuan/harga pada pustaka DHSP sebelum menyetujui.";
+        conf("Terapkan AHSP ke " + ok.length + " dari " + allItems(rab).length + " item RAP?\n\nHS material dan jasa item itu diganti. Total RAPL: Rp " + nf(old) + " → Rp " + nf(nw) + " (" + (nw - old >= 0 ? "+" : "−") + "Rp " + nf(Math.abs(nw - old)) + ")." + warnTxt, { title: explosions.length ? "Peringatan anomali AHSP ke RAP" : "Terapkan AHSP doing ke RAP", okLabel: "Terapkan", danger: explosions.length > 0 }, function () {
+          skippedNan = badNan.slice();
+          ok.forEach(applyOne); touched = true; C.recalcRab(rab); sv.mark(); render();
+          toast(ok.length + " item RAP diisi dari AHSP" + (explosions.length ? " (" + explosions.length + " item melebihi 50× RAB — lihat peringatan)." : "."), explosions.length ? "warn" : "ok");
         });
       }
     });

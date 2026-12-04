@@ -107,7 +107,7 @@
     return '<div class="fx-field' + (full ? " fx-full" : "") + '"><label for="pj-' + k + '">' + label + "</label>" + input + (help ? '<p class="fx-help">' + help + "</p>" : "") + "</div>";
   }
 
-  document.addEventListener("click", function (e) {
+  document.addEventListener("click", async function (e) {
     var b = e.target.closest("[data-pj]"); if (!b) return;
     var a = b.getAttribute("data-pj"), code = b.getAttribute("data-code");
     try {
@@ -116,10 +116,13 @@
       else if (a === "cancel") { location.hash = ""; render(); }
       else if (a === "use") { S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.reload(); }
       else if (a === "del") {
-        if (!confirm("Hapus proyek " + code + " beserta semua data dan laporannya di browser ini? Tidak bisa dibatalkan.")) return;
+        var ok = window.DAUI && DAUI.confirm ? await DAUI.confirm("Hapus proyek " + code + " beserta semua data dan laporannya di browser ini? Tidak bisa dibatalkan.", { title: "Hapus proyek", okLabel: "Hapus", danger: true }) : false;
+        if (!ok) return;
         S.projects.remove(code); location.reload();
       }
-    } catch (err) { alert(err.message); }
+    } catch (err) {
+      if (window.DAUI && DAUI.alert) DAUI.alert(err.message);
+    }
   });
   document.addEventListener("DOMContentLoaded", render);
 })();

@@ -1,4 +1,10 @@
-# Portal internal: jangan diindeks mesin pencari
+# Portal internal: jangan diindeks mesin pencari, blokir listing folder, jangan cache halaman/API
+Options -Indexes
+
 <IfModule mod_headers.c>
-  Header set X-Robots-Tag "noindex, nofollow"
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive"
+  <FilesMatch "\.(html?|php)$">
+    Header always set Cache-Control "no-store, no-cache, must-revalidate"
+    Header always set Pragma "no-cache"
+  </FilesMatch>
 </IfModule>

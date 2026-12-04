@@ -1,15 +1,12 @@
 /* =========================================================
-   doing architecture — lapisan data portal (prototipe, di browser)
-   Dimuat PERTAMA di setiap halaman portal (sebelum portal.js).
+   doing architecture — lapisan data portal (online-first + offline sync)
+   Dimuat PERTAMA di setiap halaman portal (sebelum ui.js / portal.js).
 
-   window.DAStore   proyek, data proyek (RAB, AHSP, DHSP, jadwal…), dokumen/laporan + alur status, audit
-   window.DAFiles   file & foto unggahan (IndexedDB — muat ratusan MB, bukan localStorage)
+   window.DAStore   proyek, data proyek (RAB, AHSP, DHSP, jadwal…), dokumen/laporan + alur status, sync outbox, audit
+   window.DAFiles   file & foto unggahan (server api/upload.php + IndexedDB cache/offline queue)
    window.DAImage   kompres foto sebelum disimpan/diunggah (optimal untuk internet)
    window.DABrand   logo laporan yang bisa diganti (D11 → Identitas & logo)
    window.DACalc    rumus bersama yang menghubungkan format (bobot, Kurva S, progres, termin)
-
-   Semua data disimpan di browser ini saja (localStorage + IndexedDB). Nanti diganti server.
-   Panduan untuk pengembang: docs/panduan-pengembangan-portal.md
    ========================================================= */
 (function () {
   "use strict";
@@ -33,16 +30,46 @@
   function todayIso() {
     var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   }
-  function base() { return (document.body && document.body.getAttribute("data-base")) || "./"; }
+  function base() {
+    var b = document.body && document.body.getAttribute("data-base");
+    if (b) return /\/$/.test(b) ? b : b + "/";
+    var m = location.pathname.match(/\/portal\/(.*)$/);
+    if (!m) return "./";
+    var rest = m[1].replace(/[^/]*$/, "");
+    var depth = rest.split("/").filter(Boolean).length;
+    return depth ? new Array(depth + 1).join("../") : "./";
+  }
+  function apiUrl(ep) {
+    return base() + "api/" + String(ep || "").replace(/^\/+/, "");
+  }
+  function getCsrf() { try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; } }
+  function setCsrf(t) { try { if (t) sessionStorage.setItem("da_csrf", t); else sessionStorage.removeItem("da_csrf"); } catch (e) {} }
+  function sameUser(a, b) {
+    return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+  }
+  function normUserKey(u) { return String(u || "").trim().toLowerCase(); }
+  function storageKeys(st) {
+    var keys = [];
+    if (!st) return keys;
+    if (typeof st.key === "function" && typeof st.length === "number") {
+      for (var i = 0; i < st.length; i++) {
+        var k = st.key(i);
+        if (k != null) keys.push(k);
+      }
+      return keys;
+    }
+    try { return Object.keys(st); } catch (e) { return keys; }
+  }
+
   var listeners = {};
   function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }
   function emit(ev, detail) { (listeners[ev] || []).forEach(function (fn) { try { fn(detail); } catch (e) { console.error(e); } }); }
 
-  /* ---------------- sesi & peran (dibaca langsung dari localStorage) ---------------- */
+  /* ---------------- sesi & peran ---------------- */
   var TIERS = ["CEO", "Head", "Team Leader", "Staff"];
   function session() {
     var s = load("da_session", null);
-    if (!s || s.demo || !s.username) return { username: "", name: "", tier: "", division: "" };
+    if (!s || s.demo || !s.username) return { username: "", name: "", tier: "", division: "", projects: [] };
     return s;
   }
   function rank(tier) { var i = TIERS.indexOf(tier); return i < 0 ? 99 : i; }
@@ -53,6 +80,353 @@
     var log = load("da_audit", []);
     log.unshift({ t: nowIso(), actor: session().username, action: action, detail: detail || "" });
     save("da_audit", log.slice(0, 300));
+  }
+
+  /* ---------------- IndexedDB v2 (files + outbox) ---------------- */
+  var DB_NAME = "da_files";
+  var DB_VER = 2;
+  var dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error("IndexedDB tidak tersedia di browser ini.")); return; }
+      var r = indexedDB.open(DB_NAME, DB_VER);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains("files")) d.createObjectStore("files", { keyPath: "id" });
+        if (!d.objectStoreNames.contains("outbox")) d.createObjectStore("outbox", { keyPath: "id", autoIncrement: true });
+      };
+      r.onsuccess = function () {
+        var d = r.result;
+        d.onversionchange = function () { d.close(); dbp = null; };   // jangan menahan hapus/upgrade dari tab lain
+        res(d);
+      };
+      r.onerror = function () { dbp = null; rej(r.error); };
+      r.onblocked = function () { console.warn("IndexedDB da_files tertahan tab lain; tutup tab portal lain lalu muat ulang."); };
+    });
+    return dbp;
+  }
+  function storeTx(storeName, mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction(storeName, mode), st = t.objectStore(storeName), out = fn(st);
+        t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); };
+        t.onerror = function () { rej(t.error); };
+      });
+    });
+  }
+  function tx(mode, fn) { return storeTx("files", mode, fn); }
+
+  /* ---------------- outbox offline + sinkronisasi server ---------------- */
+  var OUTBOX_FB_KEY = "da_outbox_fb";
+  var syncState = {
+    state: (typeof navigator !== "undefined" && navigator.onLine === false) ? "offline" : "synced",
+    pending: 0,
+    lastSync: null,
+    error: null
+  };
+  function syncStatus() { return Object.assign({}, syncState); }
+  function setSyncState(patch) {
+    syncState = Object.assign({}, syncState, patch);
+    emit("sync", syncStatus());
+  }
+
+  function outboxKeyOf(action, payload) {
+    if (action === "save_project_data") return "pd:" + (payload.project || "") + ":" + (payload.key || "");
+    if (action === "reset_project_data") return "pd:" + (payload.project || "") + ":" + (payload.key || "");
+    if (action === "save_lib" || action === "reset_lib") return "lib:" + (payload.name || "");
+    if (action === "save_doc") return "doc:" + (payload.doc && payload.doc.id ? payload.doc.id : "");
+    if (action === "save_brand") return "brand";
+    if (action === "save_sign") return "sign:" + normUserKey(payload.username);
+    if (action === "save_project") return "proj:" + (payload.code || (payload.project && payload.project.code) || "");
+    if (action === "read_all_notif") return "notif_all";
+    return null;
+  }
+
+  function outboxGetAll() {
+    return storeTx("outbox", "readonly", function (st) { return st.getAll(); }).catch(function () {
+      var fb = load(OUTBOX_FB_KEY, []);
+      return Array.isArray(fb) ? fb : [];
+    });
+  }
+  function outboxPut(action, payload) {
+    var rec = { action: action, payload: clone(payload), ts: nowIso() };
+    var ck = outboxKeyOf(action, rec.payload);
+    return storeTx("outbox", "readwrite", function (st) {
+      var req = st.getAll();
+      req.onsuccess = function () {
+        var rows = req.result || [];
+        if (ck) {
+          var dup = rows.filter(function (x) { return x && x.action === action && outboxKeyOf(x.action, x.payload) === ck; })[0];
+          if (dup) {
+            st.put(Object.assign({ id: dup.id }, rec));
+            return;
+          }
+        }
+        st.add(rec);
+      };
+      return req;
+    }).catch(function () {
+      var fb = load(OUTBOX_FB_KEY, []);
+      if (!Array.isArray(fb)) fb = [];
+      if (ck) fb = fb.filter(function (x) { return !(x && x.action === action && outboxKeyOf(x.action, x.payload) === ck); });
+      rec.id = Date.now() + Math.floor(Math.random() * 1000);
+      fb.push(rec);
+      save(OUTBOX_FB_KEY, fb);
+      return rec.id;
+    }).then(function () {
+      return refreshPendingCount();
+    });
+  }
+  function outboxDeleteIds(ids) {
+    if (!ids || !ids.length) return Promise.resolve();
+    return storeTx("outbox", "readwrite", function (st) {
+      ids.forEach(function (id) { st.delete(id); });
+    }).catch(function () {
+      var fb = load(OUTBOX_FB_KEY, []);
+      if (Array.isArray(fb)) save(OUTBOX_FB_KEY, fb.filter(function (x) { return ids.indexOf(x.id) < 0; }));
+    });
+  }
+  function outboxClear() {
+    return storeTx("outbox", "readwrite", function (st) { st.clear(); }).catch(function () {
+      del(OUTBOX_FB_KEY);
+    });
+  }
+  function refreshPendingCount() {
+    return Promise.all([outboxGetAll(), pendingFilesList()]).then(function (r) {
+      var n = (r[0] || []).length + (r[1] || []).length;
+      setSyncState({ pending: n });
+      return n;
+    });
+  }
+
+  function pendingFilesList() {
+    return tx("readonly", function (st) { return st.getAll(); }).then(function (rows) {
+      return (rows || []).filter(function (r) { return r && r.meta && r.meta.pendingUpload && r.blob; });
+    }).catch(function () { return []; });
+  }
+
+  function isNetworkErr(err) {
+    if (!err) return false;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+    return err.name === "TypeError" || /network|fetch|timeout|abort/i.test(String(err.message || err));
+  }
+
+  function postDataApi(body, opts) {
+    opts = opts || {};
+    if (!window.fetch) return Promise.reject(Object.assign(new Error("fetch tidak tersedia"), { network: true }));
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return Promise.reject(Object.assign(new Error("Offline"), { network: true }));
+    }
+    var payload = Object.assign({}, body, { csrf: getCsrf() });
+    var raw = JSON.stringify(payload);
+    return fetch(apiUrl("data.php"), {
+      method: "POST",
+      credentials: "same-origin",
+      keepalive: !!opts.keepalive && raw.length < 60000,
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: raw
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (res.status >= 502 && res.status <= 504) {
+        throw Object.assign(new Error("Server sibuk (" + res.status + ")"), { network: true, status: res.status });
+      }
+      if (ct.indexOf("application/json") < 0) {
+        throw Object.assign(new Error("Respons server bukan JSON (" + res.status + ")"), { status: res.status, serverUnavailable: true });
+      }
+      return res.json().then(function (data) {
+        if (!res.ok || !data || data.ok === false) {
+          throw Object.assign(new Error((data && data.message) || ("HTTP " + res.status)), { status: res.status, data: data });
+        }
+        return data;
+      });
+    });
+  }
+
+  var flushPromise = null;
+  var pendingWrites = [];
+  function trackWrite(p) {
+    pendingWrites.push(p);
+    var rm = function () { var i = pendingWrites.indexOf(p); if (i >= 0) pendingWrites.splice(i, 1); };
+    p.then(rm, rm);
+    return p;
+  }
+
+  function remapFileIdInValue(val, oldId, newId, newUrl) {
+    var changed = false;
+    (function walk(v) {
+      if (!v) return;
+      if (Array.isArray(v)) { v.forEach(walk); return; }
+      if (typeof v === "object") {
+        if (v.fileId === oldId) {
+          v.fileId = newId;
+          if (newUrl) v.url = newUrl;
+          changed = true;
+        }
+        Object.keys(v).forEach(function (k) { walk(v[k]); });
+      }
+    })(val);
+    return changed;
+  }
+
+  function flushPendingUploads() {
+    return pendingFilesList().then(function (items) {
+      if (!items.length) return [];
+      var remaps = [];
+      return items.reduce(function (pr, rec) {
+        return pr.then(function () {
+          return uploadBinaryToServer(rec.blob, rec.meta).then(function (res) {
+            var oldId = rec.id, newId = res.fileId || oldId, newUrl = res.url || ("api/upload.php?id=" + encodeURIComponent(newId));
+            var updatedMeta = Object.assign({}, rec.meta, {
+              fileId: newId,
+              url: newUrl,
+              name: res.name || rec.meta.name,
+              type: res.type || rec.meta.type,
+              size: res.size != null ? res.size : rec.meta.size,
+              w: res.w != null ? res.w : rec.meta.w,
+              h: res.h != null ? res.h : rec.meta.h,
+              origSize: res.origSize != null ? res.origSize : rec.meta.origSize,
+              pendingUpload: false,
+              synced: true
+            });
+            remaps.push({ oldId: oldId, newId: newId, newUrl: newUrl });
+            return tx("readwrite", function (st) {
+              if (newId !== oldId) {
+                st.put({ id: oldId, aliasOf: newId, blob: rec.blob, meta: updatedMeta });
+              }
+              st.put({ id: newId, blob: rec.blob, meta: updatedMeta });
+            });
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        if (!remaps.length) return remaps;
+        // Perbarui fileId sementara di localStorage docs & outbox
+        try {
+          storageKeys(localStorage).forEach(function (k) {
+            if (k.indexOf("da_docs:") !== 0) return;
+            var arr = load(k, null);
+            if (!Array.isArray(arr)) return;
+            var ch = false;
+            arr.forEach(function (d) {
+              remaps.forEach(function (rm) {
+                if (d && d.data && remapFileIdInValue(d.data, rm.oldId, rm.newId, rm.newUrl)) ch = true;
+              });
+            });
+            if (ch) save(k, arr);
+          });
+        } catch (e) {}
+        return outboxGetAll().then(function (ops) {
+          var dirtyOps = [];
+          ops.forEach(function (op) {
+            var ch = false;
+            remaps.forEach(function (rm) {
+              if (remapFileIdInValue(op.payload, rm.oldId, rm.newId, rm.newUrl)) ch = true;
+            });
+            if (ch) dirtyOps.push(op);
+          });
+          if (!dirtyOps.length) return remaps;
+          return storeTx("outbox", "readwrite", function (st) {
+            dirtyOps.forEach(function (op) { st.put(op); });
+          }).catch(function () {}).then(function () { return remaps; });
+        });
+      });
+    });
+  }
+
+  function flushOutbox() {
+    if (flushPromise) return flushPromise;
+    if (!session().username || !getCsrf()) return Promise.resolve({ ok: false, skipped: true });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return refreshPendingCount().then(function (n) {
+        setSyncState({ state: "offline", pending: n });
+        return { ok: false, offline: true, pending: n };
+      });
+    }
+    setSyncState({ state: "syncing", error: null });
+    flushPromise = flushPendingUploads()
+      .then(function () { return outboxGetAll(); })
+      .then(function (ops) {
+        if (!ops.length) {
+          return refreshPendingCount().then(function (n) {
+            setSyncState({ state: n ? "offline" : "synced", pending: n, lastSync: nowIso(), error: null });
+            return { ok: true, flushed: 0 };
+          });
+        }
+        return postDataApi({
+          action: "batch_sync",
+          ops: ops.map(function (o) { return { id: o.id, action: o.action, payload: o.payload, ts: o.ts }; })
+        }, { keepalive: true }).then(function (res) {
+          var ids = ops.map(function (o) { return o.id; });
+          return outboxDeleteIds(ids).then(function () {
+            return refreshPendingCount().then(function (n) {
+              setSyncState({ state: "synced", pending: n, lastSync: nowIso(), error: null });
+              return { ok: true, flushed: ids.length, res: res };
+            });
+          });
+        });
+      })
+      .catch(function (err) {
+        return refreshPendingCount().then(function (n) {
+          var offline = isNetworkErr(err) || (err && err.serverUnavailable);
+          setSyncState({
+            state: offline ? "offline" : "error",
+            pending: n,
+            error: offline ? null : (err && err.message) || "Gagal sinkronisasi"
+          });
+          return { ok: false, offline: offline, error: err && err.message };
+        });
+      })
+      .then(function (r) { flushPromise = null; return r; }, function (e) { flushPromise = null; throw e; });
+    return flushPromise;
+  }
+
+  function queueMutation(action, payload) {
+    if (!session().username || !getCsrf()) return Promise.resolve(false);
+    var p = outboxGetAll().then(function (existing) {
+      var online = typeof navigator === "undefined" || navigator.onLine !== false;
+      if (!existing.length && online && !flushPromise) {
+        setSyncState({ state: "syncing", error: null });
+        var directBody = Object.assign({ action: action }, payload);
+        return postDataApi(directBody, { keepalive: true }).then(function () {
+          return refreshPendingCount().then(function (n) {
+            setSyncState({ state: n ? "offline" : "synced", pending: n, lastSync: nowIso(), error: null });
+            return true;
+          });
+        }).catch(function (err) {
+          return outboxPut(action, payload).then(function (n) {
+            var offline = isNetworkErr(err) || (err && err.serverUnavailable);
+            setSyncState({
+              state: offline ? "offline" : "error",
+              pending: n,
+              error: offline ? null : (err && err.message) || "Gagal sinkronisasi"
+            });
+            return false;
+          });
+        });
+      }
+      return outboxPut(action, payload).then(function () {
+        if (online) return flushOutbox().then(function (r) { return !!(r && r.ok); });
+        setSyncState({ state: "offline" });
+        return false;
+      });
+    });
+    return trackWrite(p);
+  }
+
+  function flushPending() {
+    return Promise.all(pendingWrites.slice()).then(function () {
+      return flushOutbox();
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", function () {
+      if (session().username && getCsrf()) sync({ background: true });
+      else setSyncState({ state: "synced", error: null });
+    });
+    window.addEventListener("offline", function () {
+      refreshPendingCount().then(function () { setSyncState({ state: "offline" }); });
+    });
   }
 
   /* ---------------- peta jenis dokumen → halaman (untuk tautan antar-format) ----------------
@@ -116,6 +490,7 @@
     p.createdBy = session().username; p.createdAt = todayIso();
     l.push(p); save("da_projects", l); audit("Tambah proyek", p.code + " · " + p.name);
     emit("projects", l);
+    queueMutation("save_project", { code: p.code, project: p });
     return p;
   }
   function projUpdate(code, patch) {
@@ -123,39 +498,252 @@
     var l = projList(), i = l.findIndex(function (p) { return p.code === code; });
     if (i < 0) throw new Error("Proyek tidak ditemukan.");
     delete patch.code; l[i] = Object.assign(l[i], patch); save("da_projects", l);
-    audit("Ubah proyek", code); emit("projects", l); return l[i];
+    audit("Ubah proyek", code); emit("projects", l);
+    queueMutation("save_project", { code: code, project: l[i] });
+    return l[i];
   }
   function projRemove(code) {
     if (session().tier !== "CEO") throw new Error("Hanya CEO yang bisa menghapus proyek.");
     var l = projList().filter(function (p) { return p.code !== code; });
     if (!l.length) throw new Error("Minimal satu proyek harus ada.");
     save("da_projects", l);
-    Object.keys(localStorage).forEach(function (k) { if (k.indexOf("da_pd:" + code + ":") === 0 || k === "da_docs:" + code) del(k); });
+    storageKeys(localStorage).forEach(function (k) { if (k.indexOf("da_pd:" + code + ":") === 0 || k === "da_docs:" + code) del(k); });
     if (load("da_project") === code) save("da_project", l[0].code);
     audit("Hapus proyek", code); emit("projects", l);
+    queueMutation("delete_project", { code: code });
   }
 
-  /* ---------------- data proyek (RAB, AHSP, DHSP, jadwal, …) ----------------
-     Basis = file data Excel (mis. data/leis.js → window.DA_DATA) bila ada; suntingan web disimpan
-     sebagai override per kunci di localStorage "da_pd:<kode>:<kunci>". */
+  /* ---------------- data proyek (RAB, AHSP, DHSP, jadwal, …) ---------------- */
   var EMPTY = { rab: [], ahsp: {}, dhsp: { basis: "", upah: [], bahan: [], sewa: [] }, schedule: [], kurvaS: [],
     drawings: [], tukang: [], material: [], cek: [], rekap: [] };
   var loaded = {};
+  var authPromise = null;
+  var readyPromise = null;
+
   function loadScript(src) {
     return new Promise(function (res) {
       var s = document.createElement("script"); s.src = src; s.onload = function () { res(true); }; s.onerror = function () { res(false); };
       document.head.appendChild(s);
     });
   }
+  function loadSeedAsset(kind, globalVar, staticPath) {
+    if (window[globalVar]) return Promise.resolve(true);
+    return loadScript(base() + staticPath).then(function (ok) {
+      if (ok && window[globalVar]) return true;
+      if (!window.fetch) return false;
+      return fetch(apiUrl("data.php?action=seed_asset&file=" + encodeURIComponent(kind)), {
+        credentials: "same-origin",
+        headers: { Accept: "application/json, text/javascript" }
+      }).then(function (res) {
+        if (!res.ok) return false;
+        var ct = res.headers.get("content-type") || "";
+        if (ct.indexOf("application/json") >= 0) {
+          return res.json().then(function (j) {
+            var val = j && j.data !== undefined ? j.data : j;
+            if (val && typeof val === "object") { window[globalVar] = val; return true; }
+            return false;
+          });
+        }
+        return loadScript(apiUrl("data.php?action=seed_asset&file=" + encodeURIComponent(kind)));
+      }).catch(function () { return false; });
+    });
+  }
+
+  function checkAuth() {
+    if (authPromise) return authPromise;
+    if (!window.fetch) {
+      authPromise = Promise.resolve({ serverAvailable: false, status: 0, data: null });
+      return authPromise;
+    }
+    authPromise = fetch(apiUrl("auth.php"), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (ct.indexOf("application/json") < 0) return { serverAvailable: false, status: res.status, data: null };
+      return res.json().then(function (data) {
+        if (data && data.ok === true && data.user) {
+          var prev = load("da_session", null) || {};
+          var projs = Array.isArray(data.projects) ? data.projects : (Array.isArray(data.user.projects) ? data.user.projects : (Array.isArray(prev.projects) ? prev.projects : []));
+          var now = Date.now();
+          var merged = {
+            username: data.user.username,
+            name: data.user.name || data.user.username,
+            tier: data.user.tier || "Staff",
+            division: data.user.division || "",
+            projects: projs,
+            mustChangePass: !!data.user.mustChangePass,
+            showOnStudio: data.user.showOnStudio,
+            studioRole: data.user.studioRole || "",
+            studioBio: data.user.studioBio || "",
+            issuedAt: prev.username && sameUser(prev.username, data.user.username) && prev.issuedAt ? prev.issuedAt : now,
+            lastActive: now,
+            exp: prev.username && sameUser(prev.username, data.user.username) && prev.exp ? prev.exp : (now + 8 * 60 * 60 * 1000)
+          };
+          save("da_session", merged);
+          if (data.csrf) setCsrf(data.csrf);
+        }
+        return { serverAvailable: true, status: res.status, data: data };
+      });
+    }).catch(function () {
+      return { serverAvailable: false, status: 0, data: null };
+    });
+    return authPromise;
+  }
+
+  function hydrateFromBootstrap(res, requestedCode) {
+    if (!res || !res.ok) return;
+    if (Array.isArray(res.projects) && res.projects.length) {
+      save("da_projects", res.projects);
+    }
+    var targetCode = res.activeProject || requestedCode || currentCode();
+    if (targetCode && projGet(targetCode)) save("da_project", targetCode);
+    var activeCode = currentCode();
+
+    if (res.library && typeof res.library === "object") {
+      ["harga", "ahsp:PUPR", "ahsp:DOING"].forEach(function (name) {
+        if (Object.prototype.hasOwnProperty.call(res.library, name)) {
+          if (res.library[name] != null) save("da_lib:" + name, res.library[name]);
+          else del("da_lib:" + name);
+        }
+      });
+    }
+
+    if (res.projectData && typeof res.projectData === "object") {
+      var prefix = "da_pd:" + activeCode + ":";
+      var serverPd = res.projectData;
+      try {
+        storageKeys(localStorage).forEach(function (k) {
+          if (k.indexOf(prefix) === 0) {
+            var subKey = k.slice(prefix.length);
+            if (!Object.prototype.hasOwnProperty.call(serverPd, subKey)) del(k);
+          }
+        });
+      } catch (e) {}
+      Object.keys(serverPd).forEach(function (k) {
+        if (serverPd[k] != null) save(prefix + k, serverPd[k]);
+        else del(prefix + k);
+      });
+    }
+
+    if (Array.isArray(res.docsGlobal)) save("da_docs:_global", res.docsGlobal);
+    if (Array.isArray(res.docsProject)) save("da_docs:" + activeCode, res.docsProject);
+    if (Array.isArray(res.notifications)) save("da_notif", res.notifications);
+    if (Array.isArray(res.audit)) save("da_audit", res.audit);
+    if (res.brand && typeof res.brand === "object") save("da_brand", res.brand);
+    if (res.signatures && typeof res.signatures === "object") save("da_sign", res.signatures);
+    if (Array.isArray(res.users)) {
+      var cleanUsers = res.users.map(function (u) {
+        var c = Object.assign({}, u);
+        delete c.passHash; delete c.passSalt; delete c.passIter; delete c.password;
+        return c;
+      });
+      save("da_users", cleanUsers);
+    }
+  }
+
+  function fetchBootstrap(code) {
+    if (!window.fetch || !session().username) return Promise.resolve(null);
+    var c = code || currentCode();
+    return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(c || "")), {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (ct.indexOf("application/json") < 0) {
+        throw Object.assign(new Error("Bootstrap bukan JSON (" + res.status + ")"), { status: res.status, serverUnavailable: true });
+      }
+      return res.json().then(function (data) {
+        if (!res.ok || !data || data.ok === false) {
+          throw Object.assign(new Error((data && data.message) || ("HTTP " + res.status)), { status: res.status, data: data });
+        }
+        hydrateFromBootstrap(data, c);
+        return data;
+      });
+    });
+  }
+
+  function sync(opts) {
+    opts = opts || {};
+    if (!session().username || !getCsrf()) return Promise.resolve({ ok: false, unauthenticated: true });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return refreshPendingCount().then(function (n) {
+        setSyncState({ state: "offline", pending: n });
+        return { ok: false, offline: true, pending: n };
+      });
+    }
+    setSyncState({ state: "syncing", error: null });
+    return flushOutbox().then(function (fl) {
+      if (fl && fl.offline) return fl;
+      if (fl && !fl.ok && !fl.skipped) return fl;
+      return fetchBootstrap(currentCode()).then(function (data) {
+        return refreshPendingCount().then(function (n) {
+          setSyncState({ state: n ? "offline" : "synced", pending: n, lastSync: nowIso(), error: null });
+          emit("projects", projList());
+          emit("lib", { sync: true });
+          emit("data", { sync: true, code: currentCode() });
+          emit("docs", { sync: true, project: currentCode() });
+          emit("notif", { sync: true });
+          emit("brand", DABrand.get());
+          emit("users", users());
+          return { ok: true, data: data, flushed: fl ? fl.flushed || 0 : 0 };
+        });
+      }).catch(function (err) {
+        return refreshPendingCount().then(function (n) {
+          var offline = isNetworkErr(err) || (err && err.serverUnavailable);
+          setSyncState({
+            state: offline ? "offline" : "error",
+            pending: n,
+            error: offline ? null : (err && err.message) || "Gagal sinkronisasi"
+          });
+          return { ok: false, offline: offline, error: err && err.message };
+        });
+      });
+    });
+  }
+
   function ready() {
+    if (readyPromise) return readyPromise;
     var p = projGet(currentCode());
-    if (!loaded.lib) loaded.lib = window.DA_LIB ? Promise.resolve(true) : loadScript(base() + "data/lib.js");
-    if (!p || !p.dataFile) return loaded.lib;
-    return loaded.lib.then(function () { return readyProj(p); });
+    if (!loaded.lib) loaded.lib = loadSeedAsset("lib", "DA_LIB", "data/lib.js");
+    var seedChain = loaded.lib.then(function () {
+      p = projGet(currentCode());
+      if (!p || !p.dataFile) return true;
+      return readyProj(p);
+    });
+    readyPromise = Promise.all([seedChain, checkAuth()]).then(function (arr) {
+      var auth = arr[1];
+      if (document.body && document.body.hasAttribute("data-access-denied")) return new Promise(function () {});
+      if (!auth || !auth.serverAvailable || !auth.data || !auth.data.ok) {
+        // Login page or unauthenticated/denied shell: jangan jalankan bootstrap data
+        if (document.body && document.body.getAttribute("data-page") !== "login" && document.body.hasAttribute("data-deck")) {
+          return new Promise(function () {});
+        }
+        return true;
+      }
+      // Cek izin deck sebelum muat data deck sensitif
+      var deck = document.body && document.body.getAttribute("data-deck");
+      if (deck && window.DAPortal && DAPortal.allowedDecks) {
+        try {
+          if (DAPortal.allowedDecks(auth.data.user).indexOf(deck) < 0) return new Promise(function () {});
+        } catch (e) {}
+      }
+      return sync({ initial: true }).then(function () {
+        var np = projGet(currentCode());
+        if (np && np.dataFile) return readyProj(np);
+        return true;
+      }).catch(function () { return true; });
+    });
+    return readyPromise;
   }
   function readyProj(p) {
-    if (window.DA_DATA && window.DA_DATA.project && window.DA_DATA.project.code === p.code) return Promise.resolve();
-    if (!loaded[p.dataFile]) loaded[p.dataFile] = loadScript(base() + p.dataFile);
+    if (window.DA_DATA && window.DA_DATA.project && window.DA_DATA.project.code === p.code) return Promise.resolve(true);
+    if (!loaded[p.dataFile]) {
+      var assetName = p.code === "DA-LEIS-2608" ? "leis" : p.dataFile.replace(/^data\/|\.js$/g, "");
+      loaded[p.dataFile] = loadSeedAsset(assetName, "DA_DATA", p.dataFile);
+    }
     return loaded[p.dataFile];
   }
   function baseData(code) {
@@ -172,10 +760,8 @@
     return out;
   }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  /* ---------------- pustaka global: harga dasar (Bahan/Jasa/Sewa) + AHSP PUPR / DOING ----------------
-     Basis = data/lib.js (window.DA_LIB); suntingan web → localStorage "da_lib:<nama>".
-     AHSP "PROYEK" (analisa sendiri) = data proyek "ahspProyek" (per proyek).
-     Kompatibel: data("dhsp") = harga dasar {basis, upah(=jasa), bahan, sewa}; data("ahsp") = AHSP PUPR. */
+
+  /* ---------------- pustaka global: harga dasar (Bahan/Jasa/Sewa) + AHSP PUPR / DOING ---------------- */
   var AHSP_SETS = { PUPR: "AHSP PUPR", DOING: "AHSP RAP V1 (doing architecture)", PROYEK: "AHSP analisa sendiri (proyek)" };
   function libBase(name) {
     var L = window.DA_LIB || {};
@@ -194,15 +780,29 @@
     var ok = save("da_lib:" + name, val);
     if (ok) {
       audit("Ubah pustaka " + name, "");
-      if (window.DAUndo) DAUndo.push({ label: "Ubah " + libLabel(name), undo: function () { if (prev === undefined) del("da_lib:" + name); else save("da_lib:" + name, prev); emit("lib", { name: name, undo: true }); emit("data", { key: libKey(name), undo: true }); },
-        redo: function () { save("da_lib:" + name, val); emit("lib", { name: name }); emit("data", { key: libKey(name) }); } });
+      queueMutation("save_lib", { name: name, data: val });
+      if (window.DAUndo) DAUndo.push({ label: "Ubah " + libLabel(name),
+        undo: function () {
+          if (prev === undefined) { del("da_lib:" + name); queueMutation("reset_lib", { name: name }); }
+          else { save("da_lib:" + name, prev); queueMutation("save_lib", { name: name, data: prev }); }
+          emit("lib", { name: name, undo: true }); emit("data", { key: libKey(name), undo: true });
+        },
+        redo: function () {
+          save("da_lib:" + name, val); queueMutation("save_lib", { name: name, data: val });
+          emit("lib", { name: name }); emit("data", { key: libKey(name) });
+        } });
       emit("lib", { name: name }); emit("data", { key: libKey(name) });
     }
     return ok;
   }
   function libKey(name) { return name === "harga" ? "dhsp" : name === "ahsp:PUPR" ? "ahsp" : name; }
   function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa" : AHSP_SETS[name.split(":")[1]] || name; }
-  function resetLib(name) { del("da_lib:" + name); audit("Kembalikan pustaka " + name, ""); emit("lib", { name: name }); emit("data", { key: libKey(name) }); }
+  function resetLib(name) {
+    del("da_lib:" + name);
+    audit("Kembalikan pustaka " + name, "");
+    queueMutation("reset_lib", { name: name });
+    emit("lib", { name: name }); emit("data", { key: libKey(name) });
+  }
   function libEdited(name) { return load("da_lib:" + name, undefined) !== undefined; }
   function harga() { var h = lib("harga"); h.upah = h.jasa; return h; }   // upah = alias jasa (kompatibel)
   function ahspOf(set, code) {
@@ -230,32 +830,42 @@
     var k = "da_pd:" + code + ":" + key, prev = load(k, undefined);
     var ok = save(k, val);
     if (ok) {
-      audit("Ubah data " + key, code); emit("data", { key: key, code: code });
+      audit("Ubah data " + key, code);
+      queueMutation("save_project_data", { project: code, key: key, data: val });
+      emit("data", { key: key, code: code });
       if (window.DAUndo) DAUndo.push({ label: "Ubah " + key.toUpperCase(),
-        undo: function () { if (prev === undefined) del(k); else save(k, prev); emit("data", { key: key, code: code, undo: true }); },
-        redo: function () { save(k, val); emit("data", { key: key, code: code }); } });
+        undo: function () {
+          if (prev === undefined) { del(k); queueMutation("reset_project_data", { project: code, key: key }); }
+          else { save(k, prev); queueMutation("save_project_data", { project: code, key: key, data: prev }); }
+          emit("data", { key: key, code: code, undo: true });
+        },
+        redo: function () {
+          save(k, val); queueMutation("save_project_data", { project: code, key: key, data: val });
+          emit("data", { key: key, code: code });
+        } });
     }
     return ok;
   }
   function resetData(key, code) {
     if (key === "dhsp") return resetLib("harga");
     if (key === "ahsp") return resetLib("ahsp:PUPR");
-    code = code || currentCode(); del("da_pd:" + code + ":" + key); audit("Kembalikan data " + key + " ke Excel", code); emit("data", { key: key, code: code }); }
+    code = code || currentCode();
+    del("da_pd:" + code + ":" + key);
+    audit("Kembalikan data " + key + " ke Excel", code);
+    queueMutation("reset_project_data", { project: code, key: key });
+    emit("data", { key: key, code: code });
+  }
   function isEdited(key, code) { if (key === "dhsp") return libEdited("harga"); if (key === "ahsp") return libEdited("ahsp:PUPR"); return load("da_pd:" + (code || currentCode()) + ":" + key, undefined) !== undefined; }
   function hasBase(code) { var p = projGet(code || currentCode()); return !!(p && p.dataFile); }
 
-  /* ---------------- dokumen / laporan ----------------
-     doc = { id, type, project, no, seq, rev, title, status, author, created, updated, data:{}, history:[{t,by,action,note}] }
-     status: draf → diajukan → diperiksa → disetujui ; "dikembalikan" (bisa disunting lagi) ; registri tanpa alur: "aktif" */
+  /* ---------------- dokumen / laporan ---------------- */
   var STATUS = {
     draf: ["neutral", "Draf"], diajukan: ["info", "Diajukan"], diperiksa: ["warn", "Diperiksa"],
     disetujui: ["ok", "Disetujui"], dikembalikan: ["bad", "Dikembalikan"], aktif: ["ok", "Aktif"], arsip: ["neutral", "Arsip"]
   };
-  // code: proyek pemilik dokumen (bawaan: proyek aktif). Dokumen selalu disimpan ke proyeknya sendiri.
   function docKey(scope, code) { return "da_docs:" + (scope === "global" ? "_global" : (code || currentCode())); }
   function allDocs(scope, code) { return load(docKey(scope, code), []); }
   function writeDocs(scope, arr, code) { return save(docKey(scope, code), arr); }
-  // jenis lintas proyek (registri) — dikenal di semua halaman walau skemanya tidak dimuat
   var GLOBAL_TYPES = { VND: 1, LEAD: 1, PNW: 1, KRY: 1 };
   function scopeOf(type) {
     var sc = (window.DAForms && DAForms.schema(type)) || {};
@@ -264,7 +874,7 @@
   }
   function docList(q) {
     q = q || {};
-    var arr = allDocs(q.scope || (q.type ? scopeOf(q.type) : "project"));
+    var arr = allDocs(q.scope || (q.type ? scopeOf(q.type) : "project"), q.project);
     return arr.filter(function (d) {
       if (q.type && (Array.isArray(q.type) ? q.type.indexOf(d.type) < 0 : d.type !== q.type)) return false;
       if (q.status && (Array.isArray(q.status) ? q.status.indexOf(d.status) < 0 : d.status !== q.status)) return false;
@@ -283,8 +893,12 @@
     var seq = (seqs.length ? Math.max.apply(null, seqs) : 0) + 1;
     var w = calc.weekOf(todayIso());
     var no = (pattern || type + "-{S}-{nnn}")
-      .replace("{S}", p.short || "X").replace("{nnn}", String(seq).padStart(3, "0")).replace("{nn}", String(seq).padStart(2, "0"))
-      .replace("{YY}", todayIso().slice(2, 4)).replace("{MM}", todayIso().slice(5, 7)).replace("{ww}", String(Math.max(1, w)).padStart(2, "0"));
+      .replace("{S}", function () { return p.short || "X"; })
+      .replace("{nnn}", function () { return String(seq).padStart(3, "0"); })
+      .replace("{nn}", function () { return String(seq).padStart(2, "0"); })
+      .replace("{YY}", function () { return todayIso().slice(2, 4); })
+      .replace("{MM}", function () { return todayIso().slice(5, 7); })
+      .replace("{ww}", function () { return String(Math.max(1, w)).padStart(2, "0"); });
     return { no: no, seq: seq };
   }
   function docCreate(type, init, opts) {
@@ -303,13 +917,18 @@
     if (opts.persist !== false) docSave(d, true);
     return d;
   }
-  function docSave(d, isNew) {
+  function docSave(d, isNew, opts) {
+    opts = opts || {};
     var scope = d.project === "_global" ? "global" : "project", code = scope === "project" ? d.project : null;
     var arr = allDocs(scope, code), i = arr.findIndex(function (x) { return x.id === d.id; });
     d.updated = nowIso();
     if (i < 0) arr.push(d); else arr[i] = d;
     var ok = writeDocs(scope, arr, code);
-    if (ok) { if (isNew) audit("Buat " + d.type, d.no); emit("docs", d); }
+    if (ok) {
+      if (isNew) audit("Buat " + d.type, d.no);
+      if (!opts.noSync) queueMutation("save_doc", { doc: d, isNew: !!isNew });
+      emit("docs", d);
+    }
     return ok;
   }
   function docRemove(id, ropts) {
@@ -317,14 +936,18 @@
     var scope = d.project === "_global" ? "global" : "project", code = scope === "project" ? d.project : null;
     var fids = collectFiles(d);
     writeDocs(scope, allDocs(scope, code).filter(function (x) { return x.id !== id; }), code);
-    audit("Hapus " + d.type, d.no); emit("docs", { id: id, removed: true });
-    // file disimpan dulu di memori supaya penghapusan bisa diurungkan (Cmd/Ctrl+Z)
+    audit("Hapus " + d.type, d.no);
+    queueMutation("delete_doc", { id: id, project: d.project });
+    emit("docs", { id: id, removed: true });
     Promise.all(fids.map(function (fid) { return DAFiles.get(fid).catch(function () { return null; }); })).then(function (recs) {
       fids.forEach(function (fid) { DAFiles.remove(fid); });
       if (window.DAUndo && !(ropts && ropts.noUndo)) DAUndo.push({ label: "hapus " + d.no,
         undo: function () {
           Promise.all(recs.filter(Boolean).map(function (r) { return tx("readwrite", function (st) { return st.put(r); }); })).then(function () {
-            writeDocs(scope, allDocs(scope, code).concat([d]), code); audit("Pulihkan " + d.type, d.no); emit("docs", d); emit("data", { undo: true, doc: d });
+            writeDocs(scope, allDocs(scope, code).concat([d]), code);
+            audit("Pulihkan " + d.type, d.no);
+            queueMutation("save_doc", { doc: d, isNew: true });
+            emit("docs", d); emit("data", { undo: true, doc: d });
             try { window.dispatchEvent(new HashChangeEvent("hashchange")); } catch (e) {}
           });
         },
@@ -346,8 +969,8 @@
   function perms(d) {
     var s = session(), sc = (window.DAForms && DAForms.schema(d.type)) || {};
     var ap = Object.assign({ check: "Team Leader", approve: "Head" }, sc.approve || {});
-    var mine = d.author === s.username, ceo = s.tier === "CEO";
-    var authorTier = ((load("da_users", []) || []).filter(function (u) { return u.username === d.author; })[0] || {}).tier || "Staff";
+    var mine = sameUser(d.author, s.username), ceo = s.tier === "CEO";
+    var authorTier = ((load("da_users", []) || []).filter(function (u) { return sameUser(u.username, d.author); })[0] || {}).tier || "Staff";
     var higher = rank(s.tier) < rank(authorTier) || ceo;
     var editable = ["draf", "dikembalikan", "aktif"].indexOf(d.status) >= 0;
     return {
@@ -367,34 +990,53 @@
     kembalikan: { from: ["diajukan", "diperiksa"], to: "dikembalikan", label: "Dikembalikan", perm: "ret" },
     revisi: { from: ["disetujui"], to: "draf", label: "Revisi dibuka", perm: "revise" }
   };
+
   /* ---------------- notifikasi ---------------- */
   function notifAll() { return load("da_notif", []) || []; }
+  function notifTarget(n) { return (n && (n.to || n.target_user)) || ""; }
   function notifAdd(list) {   // list: [{to, type, text, href, docId, docType, project}]
-    if (!list.length) return;
-    var s = session(), all = notifAll(), t = nowIso();
+    if (!list || !list.length) return [];
+    var s = session(), all = notifAll(), t = nowIso(), added = [];
     list.forEach(function (n) {
-      if (!n.to || n.to === s.username) return;
-      all.unshift(Object.assign({ id: uid("n"), from: s.username, fromName: s.name, time: t, read: false }, n));
+      var target = notifTarget(n);
+      if (!target || sameUser(target, s.username)) return;
+      var item = Object.assign({ id: uid("n"), from: s.username, fromName: s.name, time: t, read: false }, n, { to: target, target_user: target });
+      all.unshift(item);
+      added.push(item);
     });
     if (all.length > 300) all.length = 300;
-    save("da_notif", all); emit("notif", list);
+    save("da_notif", all); emit("notif", added);
+    return added;
   }
   var notif = {
-    mine: function () { var u = session().username; return notifAll().filter(function (n) { return n.to === u; }); },
+    mine: function () { var u = session().username; return notifAll().filter(function (n) { return sameUser(notifTarget(n), u); }); },
     unread: function () { return notif.mine().filter(function (n) { return !n.read; }).length; },
-    read: function (id) { var all = notifAll(); all.forEach(function (n) { if (n.id === id) n.read = true; }); save("da_notif", all); emit("notif"); },
-    readAll: function () { var u = session().username, all = notifAll(); all.forEach(function (n) { if (n.to === u) n.read = true; }); save("da_notif", all); emit("notif"); },
-    add: function (n) { notifAdd([].concat(n)); }
+    read: function (id) {
+      var all = notifAll();
+      all.forEach(function (n) { if (n.id === id) n.read = true; });
+      save("da_notif", all);
+      queueMutation("read_notif", { id: id });
+      emit("notif");
+    },
+    readAll: function () {
+      var u = session().username, all = notifAll();
+      all.forEach(function (n) { if (sameUser(notifTarget(n), u)) n.read = true; });
+      save("da_notif", all);
+      queueMutation("read_all_notif", {});
+      emit("notif");
+    },
+    add: function (n) { return notifAdd([].concat(n)); }
   };
+
   /* siapa yang berhak memeriksa/menyetujui dokumen d (untuk notifikasi) */
   function reviewers(d, stage) {
     var sc = (window.DAForms && DAForms.schema(d.type)) || {};
     var ap = Object.assign({ check: "Team Leader", approve: "Head" }, sc.approve || {});
     var minTier = stage === "check" ? ap.check : ap.approve;
-    var authorTier = ((load("da_users", []) || []).filter(function (u) { return u.username === d.author; })[0] || {}).tier || "Staff";
+    var authorTier = ((load("da_users", []) || []).filter(function (u) { return sameUser(u.username, d.author); })[0] || {}).tier || "Staff";
     var deck = document.body && document.body.getAttribute("data-deck");   // kode deck halaman ini, mis. "D4"
     return (load("da_users", []) || []).filter(function (u) {
-      if ((u.status || (u.active ? "active" : "inactive")) !== "active" || u.username === d.author) return false;
+      if ((u.status || (u.active ? "active" : "inactive")) !== "active" || sameUser(u.username, d.author)) return false;
       if (rank(u.tier) > rank(minTier)) return false;
       if (u.tier !== "CEO" && rank(u.tier) >= rank(authorTier)) return false;
       if (u.tier !== "CEO" && d.project !== "_global" && u.projects && u.projects.length && u.projects.indexOf(d.project) < 0) return false;
@@ -408,18 +1050,18 @@
     return page + "#" + d.type + ":" + d.id;
   }
   function transitionNotify(d, action) {
-    var label = (d.title ? d.title + " · " : "") + d.no, s = session(), base = { docId: d.id, docType: d.type, project: d.project, href: docHref(d), type: action };
+    var label = (d.title ? d.title + " · " : "") + d.no, s = session(), baseInfo = { docId: d.id, docType: d.type, project: d.project, href: docHref(d), type: action };
     var out = [];
     if (action === "ajukan") {
       var chk = reviewers(d, "check"), apv = reviewers(d, "approve");
       var to = chk.length ? chk : apv;
-      to.forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " meminta tanda tangan: " + label }, base)); });
+      to.forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " meminta tanda tangan: " + label }, baseInfo)); });
     } else if (action === "periksa") {
-      reviewers(d, "approve").forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " sudah memeriksa, menunggu persetujuan Anda: " + label }, base)); });
-      out.push(Object.assign({ to: d.author, text: label + " sudah diperiksa oleh " + s.name }, base));
-    } else if (action === "setujui") out.push(Object.assign({ to: d.author, text: label + " disetujui & ditandatangani " + s.name }, base));
-    else if (action === "kembalikan") out.push(Object.assign({ to: d.author, text: label + " dikembalikan oleh " + s.name }, base));
-    notifAdd(out);
+      reviewers(d, "approve").forEach(function (u) { out.push(Object.assign({ to: u, text: s.name + " sudah memeriksa, menunggu persetujuan Anda: " + label }, baseInfo)); });
+      out.push(Object.assign({ to: d.author, text: label + " sudah diperiksa oleh " + s.name }, baseInfo));
+    } else if (action === "setujui") out.push(Object.assign({ to: d.author, text: label + " disetujui & ditandatangani " + s.name }, baseInfo));
+    else if (action === "kembalikan") out.push(Object.assign({ to: d.author, text: label + " dikembalikan oleh " + s.name }, baseInfo));
+    return notifAdd(out);
   }
 
   function transition(id, action, note, opts) {
@@ -441,13 +1083,24 @@
     }
     if (action === "ajukan") d.signs = (d.signs || []).filter(function (x) { return x.slot === 0 && opts.sign; });
     d.history.push({ t: at, by: session().username, action: A.label + (opts.sign ? " (E-Sign)" : ""), note: note || "" });
-    docSave(d); audit(A.label + " " + d.type, d.no + (note ? " — " + note : ""));
+    docSave(d, false, { noSync: true });
+    audit(A.label + " " + d.type, d.no + (note ? " — " + note : ""));
+    var addedNotifs = [];
     try {
-      transitionNotify(d, action);
-      var me = session().username, all = notifAll(), ch = false;   // notifikasi saya untuk dokumen ini → dibaca
-      all.forEach(function (n) { if (n.to === me && n.docId === d.id && !n.read) { n.read = true; ch = true; } });
+      addedNotifs = transitionNotify(d, action) || [];
+      var me = session().username, all = notifAll(), ch = false;
+      all.forEach(function (n) { if (sameUser(notifTarget(n), me) && n.docId === d.id && !n.read) { n.read = true; ch = true; } });
       if (ch) { save("da_notif", all); emit("notif"); }
     } catch (e) { console.error(e); }
+    queueMutation("transition_doc", {
+      id: d.id,
+      project: d.project,
+      transition: action,
+      note: note || "",
+      sign: !!opts.sign,
+      doc: d,
+      notifications: addedNotifs
+    });
     emit("transition", { doc: d, action: action });
     return d;
   }
@@ -456,79 +1109,246 @@
       .filter(function (d) { var p = perms(d); return p.check || p.approve; });
   }
 
-  /* ---------------- file & foto: IndexedDB ---------------- */
-  var dbp = null;
-  function db() {
-    if (dbp) return dbp;
-    dbp = new Promise(function (res, rej) {
-      if (!window.indexedDB) { rej(new Error("IndexedDB tidak tersedia di browser ini.")); return; }
-      var r = indexedDB.open("da_files", 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore("files", { keyPath: "id" }); };
-      r.onsuccess = function () {
-        var d = r.result;
-        d.onversionchange = function () { d.close(); dbp = null; };   // jangan menahan hapus/upgrade dari tab lain
-        res(d);
-      };
-      r.onerror = function () { rej(r.error); };
-      r.onblocked = function () { console.warn("IndexedDB da_files tertahan tab lain; tutup tab portal lain lalu muat ulang."); };
-    });
-    return dbp;
+  /* ---------------- tanda tangan sync bridge ---------------- */
+  function findSignEntry(all, username) {
+    if (!all || !username) return null;
+    if (all[username]) return { key: username, rec: all[username] };
+    var low = normUserKey(username);
+    var keys = Object.keys(all);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === low) return { key: keys[i], rec: all[keys[i]] };
+    }
+    return null;
   }
-  function tx(mode, fn) {
-    return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var t = d.transaction("files", mode), st = t.objectStore("files"), out = fn(st);
-        t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); };
-        t.onerror = function () { rej(t.error); };
+  var signStore = {
+    getAll: function () { return load("da_sign", {}) || {}; },
+    get: function (username) {
+      var hit = findSignEntry(signStore.getAll(), username);
+      return hit ? hit.rec : null;
+    },
+    save: function (username, record) {
+      var all = signStore.getAll();
+      var hit = findSignEntry(all, username);
+      var key = hit ? hit.key : String(username || "");
+      if (!key) throw new Error("Nama pengguna tanda tangan tidak valid.");
+      all[key] = record;
+      if (!save("da_sign", all)) throw new Error("Penyimpanan browser penuh; tanda tangan gagal disimpan.");
+      queueMutation("save_sign", { username: key, sign: record });
+      return record;
+    }
+  };
+
+  /* ---------------- file & foto: validasi keamanan + server upload + IndexedDB ---------------- */
+  var SAFE_EXTS = {
+    jpg: 1, jpeg: 1, png: 1, webp: 1,
+    pdf: 1, txt: 1, csv: 1,
+    doc: 1, docx: 1, xls: 1, xlsx: 1
+  };
+  var SAFE_MIMES = {
+    "image/jpeg": 1,
+    "image/png": 1,
+    "image/webp": 1,
+    "application/pdf": 1,
+    "text/plain": 1,
+    "text/csv": 1,
+    "application/csv": 1,
+    "application/msword": 1,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": 1,
+    "application/vnd.ms-excel": 1,
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": 1
+  };
+  var BLOCKED_EXT_RE = /\.(svg|svgz|html?|xhtml|php\d*|phtml|phar|js|mjs|cjs|jsx|ts|xml|exe|bat|cmd|sh|cgi|pl|py|rb|asp|aspx|jsp|swf)$/i;
+  var BLOCKED_MIME_RE = /(svg|html|javascript|ecmascript|php|application\/xml|text\/xml)/i;
+
+  function validateUploadFile(file, fallbackName) {
+    if (!file) return "Berkas kosong.";
+    var name = String(file.name || fallbackName || "").trim();
+    var type = String(file.type || "").trim().toLowerCase();
+    if (BLOCKED_EXT_RE.test(name)) return "Format berkas " + name + " ditolak demi keamanan (SVG/HTML/skrip tidak diizinkan).";
+    if (type && BLOCKED_MIME_RE.test(type)) return "Tipe MIME " + type + " ditolak demi keamanan (SVG/HTML/skrip tidak diizinkan).";
+    var extMatch = /\.([a-z0-9]+)$/i.exec(name);
+    var ext = extMatch ? extMatch[1].toLowerCase() : "";
+    if (ext && !SAFE_EXTS[ext]) {
+      return "Ekstensi ." + ext + " tidak diizinkan. Format yang didukung: JPG, PNG, WebP, PDF, TXT, CSV, DOC/DOCX, XLS/XLSX.";
+    }
+    if (type && type !== "application/octet-stream" && !SAFE_MIMES[type]) {
+      return "Tipe file " + type + " tidak diizinkan. Gunakan JPG, PNG, WebP, PDF, TXT, CSV, atau dokumen Office.";
+    }
+    if (!ext && (!type || !SAFE_MIMES[type])) {
+      return "Format file tidak dikenali atau tidak diizinkan.";
+    }
+    return null;
+  }
+
+  function uploadBinaryToServer(blob, meta) {
+    if (!window.fetch) return Promise.reject(Object.assign(new Error("fetch tidak tersedia"), { network: true }));
+    if (!session().username || !getCsrf()) return Promise.reject(Object.assign(new Error("Sesi server belum siap"), { network: true }));
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return Promise.reject(Object.assign(new Error("Offline"), { network: true }));
+    }
+    var fd = new FormData();
+    fd.append("csrf", getCsrf());
+    fd.append("scope", "portal");
+    fd.append("project", (meta && meta.project) || currentCode() || "");
+    fd.append("file", blob, (meta && meta.name) || blob.name || "file");
+    return fetch(apiUrl("upload.php"), {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+      body: fd
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (res.status >= 502 && res.status <= 504) {
+        throw Object.assign(new Error("Server unggah sibuk (" + res.status + ")"), { network: true, status: res.status });
+      }
+      if (ct.indexOf("application/json") < 0) {
+        throw Object.assign(new Error("Respons server bukan JSON"), { network: true, status: res.status });
+      }
+      return res.json().then(function (data) {
+        if (!res.ok || !data || !data.ok) {
+          throw Object.assign(new Error((data && data.message) || ("Gagal unggah (HTTP " + res.status + ")")), { status: res.status, rejected: res.status >= 400 && res.status < 500 });
+        }
+        return data;
       });
     });
   }
+
+  function resolveServerFileUrl(id, rawUrl) {
+    if (rawUrl) {
+      var u = String(rawUrl).trim();
+      if (/^api\/upload\.php/i.test(u)) return base() + u;
+      if (/^https?:\/\//i.test(u) || /^\/(?!\/)/.test(u)) return u;
+    }
+    return apiUrl("upload.php?id=" + encodeURIComponent(id));
+  }
+
   var urlCache = {};
   var DAFiles = {
-    /* simpan Blob/File → Promise<meta {fileId, name, type, size, w, h, origSize}> */
-    put: function (blob, meta) {
-      var id = uid("f");
-      var m = Object.assign({ fileId: id, name: blob.name || "file", type: blob.type || "application/octet-stream", size: blob.size, at: nowIso(), by: session().username, project: currentCode() }, meta || {});
-      return tx("readwrite", function (st) { return st.put({ id: id, blob: blob, meta: m }); }).then(function () { return m; });
+    /* simpan Blob/File → Promise<meta {fileId, url, name, type, size, w, h, origSize}> */
+    put: function (blob, projectOrMeta) {
+      var meta = typeof projectOrMeta === "string" ? { project: projectOrMeta } : (projectOrMeta || {});
+      var errMsg = validateUploadFile(blob, meta.name);
+      if (errMsg) return Promise.reject(new Error(errMsg));
+      var max = meta.maxBytes || 25 * 1024 * 1024;
+      if (blob.size > max) return Promise.reject(new Error((meta.name || blob.name || "File") + " terlalu besar (" + fmtBytes(blob.size) + "; maks " + fmtBytes(max) + ")."));
+
+      var localId = uid("f");
+      var m = Object.assign({
+        fileId: localId,
+        url: "",
+        name: blob.name || "file",
+        type: blob.type || "application/octet-stream",
+        size: blob.size,
+        at: nowIso(),
+        by: session().username,
+        project: currentCode()
+      }, meta);
+      delete m.maxBytes;
+
+      return uploadBinaryToServer(blob, m).then(function (res) {
+        var srvId = res.fileId || localId;
+        var srvUrl = res.url || ("api/upload.php?id=" + encodeURIComponent(srvId));
+        var syncedMeta = Object.assign({}, m, {
+          fileId: srvId,
+          url: srvUrl,
+          name: res.name || m.name,
+          type: res.type || m.type,
+          size: res.size != null ? res.size : m.size,
+          w: res.w != null ? res.w : m.w,
+          h: res.h != null ? res.h : m.h,
+          origSize: res.origSize != null ? res.origSize : m.origSize,
+          pendingUpload: false,
+          synced: true
+        });
+        return tx("readwrite", function (st) {
+          return st.put({ id: srvId, blob: blob, meta: syncedMeta });
+        }).catch(function () {}).then(function () { return syncedMeta; });
+      }).catch(function (err) {
+        if (err && err.rejected) return Promise.reject(err);
+        // Offline / server tidak terjangkau → simpan Blob di IndexedDB + tandai pendingUpload
+        var offMeta = Object.assign({}, m, { pendingUpload: true, synced: false });
+        return tx("readwrite", function (st) {
+          return st.put({ id: localId, blob: blob, meta: offMeta });
+        }).then(function () {
+          refreshPendingCount();
+          return offMeta;
+        });
+      });
     },
-    get: function (id) { return tx("readonly", function (st) { return st.get(id); }); },
+    get: function (id) {
+      if (!id) return Promise.resolve(null);
+      return tx("readonly", function (st) { return st.get(id); }).then(function (rec) {
+        if (rec && rec.aliasOf && !rec.blob) {
+          return tx("readonly", function (st) { return st.get(rec.aliasOf); }).then(function (target) { return target || rec; });
+        }
+        return rec || null;
+      }).catch(function () { return null; });
+    },
     url: function (id) {
+      if (!id) return Promise.resolve(null);
       if (urlCache[id]) return Promise.resolve(urlCache[id]);
-      return DAFiles.get(id).then(function (rec) { if (!rec) return null; urlCache[id] = URL.createObjectURL(rec.blob); return urlCache[id]; });
+      return DAFiles.get(id).then(function (rec) {
+        if (rec && rec.blob) {
+          urlCache[id] = URL.createObjectURL(rec.blob);
+          return urlCache[id];
+        }
+        if (rec && rec.meta && rec.meta.url) {
+          return resolveServerFileUrl(rec.meta.fileId || id, rec.meta.url);
+        }
+        if (session().username) return resolveServerFileUrl(id);
+        return null;
+      });
     },
     dataUrl: function (id) {
       return DAFiles.get(id).then(function (rec) {
-        if (!rec) return null;
+        if (!rec || !rec.blob) return null;
         return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(rec.blob); });
       });
     },
     download: function (id, name) {
       return DAFiles.get(id).then(function (rec) {
-        if (!rec) throw new Error("File tidak ditemukan di browser ini.");
-        var a = document.createElement("a"); a.href = URL.createObjectURL(rec.blob); a.download = name || rec.meta.name;
-        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        if (rec && rec.blob) {
+          var a = document.createElement("a"); a.href = URL.createObjectURL(rec.blob); a.download = name || (rec.meta && rec.meta.name) || id;
+          document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+          return;
+        }
+        if (session().username && window.fetch) {
+          var u = resolveServerFileUrl(id, rec && rec.meta && rec.meta.url);
+          return fetch(u, { credentials: "same-origin" }).then(function (res) {
+            if (!res.ok) throw new Error("File tidak ditemukan di server (" + res.status + ").");
+            return res.blob();
+          }).then(function (blob) {
+            var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name || (rec && rec.meta && rec.meta.name) || id;
+            document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+          });
+        }
+        throw new Error("File tidak ditemukan di browser ini.");
       });
     },
     remove: function (id) { delete urlCache[id]; return tx("readwrite", function (st) { return st.delete(id); }).catch(function () {}); },
-    /* unggah dari <input type=file>: foto dikompres otomatis, file lain disimpan apa adanya (maks 25 MB) */
+    /* unggah dari <input type=file>: validasi whitelist MIME/ekstensi, kompres foto otomatis */
     upload: function (file, opts) {
       opts = opts || {};
-      if (/^image\/(jpeg|png|webp|heic|heif|gif|bmp)$/i.test(file.type) && opts.compress !== false) {
+      var errMsg = validateUploadFile(file);
+      if (errMsg) return Promise.reject(new Error(errMsg));
+      if (/^image\/(jpeg|png|webp)$/i.test(file.type) && opts.compress !== false) {
         return DAImage.compress(file, opts).then(function (r) {
-          return DAFiles.put(r.blob, { name: r.name, type: r.blob.type, size: r.blob.size, w: r.width, h: r.height, origSize: file.size, origName: file.name, compressed: r.compressed });
+          return DAFiles.put(r.blob, {
+            name: r.name, type: r.blob.type, size: r.blob.size, w: r.width, h: r.height,
+            origSize: file.size, origName: file.name, compressed: r.compressed,
+            project: opts.project || currentCode()
+          });
         });
       }
       var max = opts.maxBytes || 25 * 1024 * 1024;
       if (file.size > max) return Promise.reject(new Error(file.name + " terlalu besar (" + fmtBytes(file.size) + "; maks " + fmtBytes(max) + ")."));
-      return DAFiles.put(file, { name: file.name, type: file.type, size: file.size });
-    }
+      return DAFiles.put(file, { name: file.name, type: file.type, size: file.size, project: opts.project || currentCode() });
+    },
+    validate: validateUploadFile
   };
   function fmtBytes(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
 
-  /* ---------------- kompres foto ----------------
-     Ubah ukuran sisi terpanjang ke maks 1920 px (laporan) / 1600 px (portofolio), simpan WebP (atau JPEG bila
-     browser tak mendukung) dengan kualitas 0,82; turunkan kualitas bertahap bila masih > target (bawaan 450 KB).
-     Orientasi EXIF dihormati browser modern saat menggambar <img>. Foto yang sudah kecil tidak diperbesar. */
+  /* ---------------- kompres foto ---------------- */
   var webpOk = null;
   function supportsWebp() {
     if (webpOk !== null) return webpOk;
@@ -536,10 +1356,17 @@
     return webpOk;
   }
   var DAImage = {
-    PRESETS: { laporan: { maxSide: 1920, quality: 0.82, target: 450 * 1024 }, portofolio: { maxSide: 1600, quality: 0.82, target: 350 * 1024 },
-      sampul: { maxSide: 2000, quality: 0.8, target: 500 * 1024 }, logo: { maxSide: 800, quality: 0.9, target: 120 * 1024, keepAlpha: true },
-      thumb: { maxSide: 480, quality: 0.75, target: 60 * 1024 } },
+    PRESETS: {
+      laporan: { maxSide: 1920, quality: 0.82, target: 450 * 1024 },
+      portofolio: { maxSide: 1600, quality: 0.82, target: 350 * 1024 },
+      sampul: { maxSide: 2000, quality: 0.8, target: 500 * 1024 },
+      logo: { maxSide: 512, quality: 0.9, target: 150 * 1024, keepAlpha: true },
+      thumb: { maxSide: 480, quality: 0.75, target: 60 * 1024 }
+    },
     compress: function (file, opts) {
+      if (file && ((file.type && BLOCKED_MIME_RE.test(file.type)) || BLOCKED_EXT_RE.test(file.name || ""))) {
+        return Promise.reject(new Error("Format SVG/HTML tidak diizinkan. Gunakan JPG, PNG, atau WebP."));
+      }
       opts = Object.assign({}, DAImage.PRESETS.laporan, opts && opts.preset ? DAImage.PRESETS[opts.preset] : {}, opts || {});
       return new Promise(function (res, rej) {
         var url = URL.createObjectURL(file), img = new Image();
@@ -548,7 +1375,7 @@
           var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
           var c = document.createElement("canvas"); c.width = cw; c.height = ch;
           var g = c.getContext("2d");
-          var alpha = opts.keepAlpha && /png|webp|gif/i.test(file.type);
+          var alpha = opts.keepAlpha && /png|webp/i.test(file.type);
           if (!alpha) { g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch); }
           g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cw, ch);
           URL.revokeObjectURL(url);
@@ -558,7 +1385,19 @@
             c.toBlob(function (blob) {
               if (!blob) { rej(new Error("Gagal mengompres " + file.name)); return; }
               if (blob.size > opts.target && q > 0.5 && type !== "image/png") { q = Math.round((q - 0.08) * 100) / 100; attempt(); return; }
-              var keepOrig = blob.size >= file.size && sc === 1 && /jpeg|webp/i.test(file.type);
+              // Jika PNG atau masih melewati batas ukuran target (mis. <= 150KB untuk logo), perkecil dimensi bertahap
+              if (blob.size > opts.target && Math.max(cw, ch) > 128) {
+                cw = Math.max(64, Math.round(cw * 0.75));
+                ch = Math.max(64, Math.round(ch * 0.75));
+                var c2 = document.createElement("canvas"); c2.width = cw; c2.height = ch;
+                var g2 = c2.getContext("2d");
+                if (!alpha) { g2.fillStyle = "#fff"; g2.fillRect(0, 0, cw, ch); }
+                g2.imageSmoothingQuality = "high"; g2.drawImage(c, 0, 0, cw, ch);
+                c = c2;
+                attempt();
+                return;
+              }
+              var keepOrig = blob.size >= file.size && sc === 1 && /jpeg|webp/i.test(file.type) && blob.size <= opts.target;
               var out = keepOrig ? file : blob;
               var ext = (out.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
               res({ blob: out, width: cw, height: ch, quality: q, compressed: !keepOrig,
@@ -566,50 +1405,75 @@
             }, type, q);
           })();
         };
-        img.onerror = function () { URL.revokeObjectURL(url); rej(new Error(file.name + ": format gambar tidak didukung browser ini (coba JPG/PNG).")); };
+        img.onerror = function () { URL.revokeObjectURL(url); rej(new Error(file.name + ": format gambar tidak didukung browser ini (coba JPG/PNG/WebP).")); };
         img.src = url;
       });
     },
     /* versi dataURL (untuk data yang harus ikut diekspor, mis. portofolio & logo) */
     compressToDataUrl: function (file, opts) {
       return DAImage.compress(file, opts).then(function (r) {
-        return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res({ dataUrl: fr.result, width: r.width, height: r.height, size: r.blob.size, origSize: file.size }); }; fr.readAsDataURL(r.blob); });
+        return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res({ dataUrl: fr.result, name: r.name, width: r.width, height: r.height, size: r.blob.size, origSize: file.size }); }; fr.readAsDataURL(r.blob); });
       });
     },
     fmtBytes: fmtBytes
   };
 
   /* ---------------- logo / identitas (bisa diganti di D11) ---------------- */
+  function isSafeCustomLogo(u) {
+    if (!u || typeof u !== "string") return false;
+    u = u.trim();
+    if (/^\s*(javascript|vbscript|data:text|data:image\/svg)/i.test(u)) return false;
+    if (/\.svg(\?|#|$)/i.test(u)) return false;
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(u)) return true;
+    if (/^https?:\/\/[^\s"'<>]+$/i.test(u)) return true;
+    return false;
+  }
   var DABrand = {
     get: function () { return load("da_brand", {}) || {}; },
-    logo: function () { var b = DABrand.get(); return b.logo || (base() + "assets/logo.svg"); },
+    logo: function () {
+      var b = DABrand.get();
+      return isSafeCustomLogo(b.logo) ? b.logo : (base() + "assets/logo.svg");
+    },
     name: function () { return DABrand.get().name || "doing/architecture"; },
     set: function (patch) {
       if (!atLeast("Head")) throw new Error("Hanya CEO dan Head yang bisa mengganti logo.");
+      if (patch && patch.logo && !isSafeCustomLogo(patch.logo)) throw new Error("Format logo tidak diizinkan.");
       var b = Object.assign(DABrand.get(), patch, { updatedBy: session().username, updatedAt: nowIso() });
       if (!save("da_brand", b)) throw new Error("Penyimpanan browser penuh — pakai logo yang lebih kecil.");
-      audit("Ganti identitas/logo", patch.logo ? "logo baru" : JSON.stringify(patch).slice(0, 60)); emit("brand", b); return b;
+      audit("Ganti identitas/logo", patch.logo ? "logo baru" : JSON.stringify(patch).slice(0, 60));
+      queueMutation("save_brand", { brand: b });
+      emit("brand", b);
+      return b;
     },
-    reset: function () { del("da_brand"); audit("Logo dikembalikan ke bawaan", ""); emit("brand", {}); },
+    reset: function () {
+      del("da_brand");
+      audit("Logo dikembalikan ke bawaan", "");
+      queueMutation("save_brand", { brand: {}, reset: true });
+      emit("brand", {});
+    },
     setLogoFile: function (file) {
-      if (/svg/i.test(file.type)) {
-        if (file.size > 200 * 1024) return Promise.reject(new Error("SVG maks 200 KB."));
-        return new Promise(function (res, rej) {
-          var fr = new FileReader();
-          fr.onload = function () {
-            var txt = String(fr.result);
-            if (/<script|on\w+\s*=|javascript:/i.test(txt)) { rej(new Error("SVG berisi skrip — tidak diizinkan.")); return; }
-            res(DABrand.set({ logo: "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(txt))), logoName: file.name }));
-          };
-          fr.readAsText(file);
-        });
+      if (!file) return Promise.reject(new Error("Berkas logo kosong."));
+      if (/svg|html|javascript|php|xml/i.test(file.type || "") || /\.(svg|svgz|html?|xhtml|php|js)$/i.test(file.name || "")) {
+        return Promise.reject(new Error("Format SVG/HTML tidak diizinkan untuk logo. Gunakan PNG, JPG, atau WebP."));
       }
-      return DAImage.compressToDataUrl(file, { preset: "logo" }).then(function (r) { return DABrand.set({ logo: r.dataUrl, logoName: file.name }); });
+      if (!/^image\/(png|jpeg|webp)$/i.test(file.type || "") && !/\.(png|jpe?g|webp)$/i.test(file.name || "")) {
+        return Promise.reject(new Error("Format logo harus PNG, JPG, atau WebP."));
+      }
+      return DAImage.compressToDataUrl(file, { preset: "logo", maxSide: 512, target: 150 * 1024, keepAlpha: true }).then(function (r) {
+        if (!/^data:image\/(png|jpeg|webp);base64,/i.test(r.dataUrl || "") || r.size > 150 * 1024) {
+          throw new Error("Ukuran logo melebihi 150 KB setelah dikompres. Pilih gambar yang lebih ringkas.");
+        }
+        return DABrand.set({ logo: r.dataUrl, logoName: r.name || file.name });
+      });
     }
   };
 
   /* ---------------- rumus bersama (keterhubungan antar-format) ---------------- */
   var ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
+  var APPROVED_REAL_STATUS = { disetujui: 1, terbayar: 1, lunas: 1, approved: 1, verified: 1 };
+  function isApprovedRealStatus(st) {
+    return !!APPROVED_REAL_STATUS[String(st || "").trim().toLowerCase()];
+  }
   var calc = {
     ROMAN: ROMAN,
     /* item RAB datar: [{wbs, name, unit, vol, hs, jml, bobot, plan[], ahsp, sec, sub, group, ref}] — bobot dihitung ulang dari jml/total */
@@ -621,7 +1485,7 @@
         });
       });
       var tot = out.reduce(function (a, b) { return a + (+b.jml || 0); }, 0);
-      out.forEach(function (it) { it.bobotCalc = tot ? (+it.jml || 0) / tot * 100 : 0; });
+      out.forEach(function (it) { it.bobotCalc = tot > 0 ? (+it.jml || 0) / tot * 100 : 0; });
       return out;
     },
     rabTotal: function (rab) { return calc.rabItems(rab).reduce(function (a, b) { return a + (+b.jml || 0); }, 0); },
@@ -664,16 +1528,13 @@
       var oh = sub * (+a.ohPct || 0) / 100;
       return { subtotal: round2(sub), ohAmount: round2(oh), total: round2(sub + oh) };
     },
-    /* kelompok DHSP dari nama kelompok AHSP: TENAGA → upah, BAHAN → bahan, PERALATAN → sewa */
     dhspGroup: function (groupName) { var n = String(groupName || "").toUpperCase(); return /TENAGA|UPAH/.test(n) ? "upah" : /ALAT|SEWA/.test(n) ? "sewa" : "bahan"; },
-    /* cari baris DHSP: kode yang sama bisa muncul di kelompok berbeda (A.1 bahan ≠ A.1 sewa) → cocokkan kelompok + kode (+ uraian bila ganda) */
     dhspFind: function (code, name, group, dhsp) {
       dhsp = dhsp || data("dhsp"); if (!code) return null;
       var rows = ((dhsp && dhsp[group]) || []).filter(function (r) { return r.code === code; });
       if (rows.length > 1 && name) { var nm = String(name).trim().toLowerCase(); rows = rows.filter(function (r) { return String(r.name).trim().toLowerCase() === nm; }).concat(rows); }
       return rows[0] || null;
     },
-    /* minggu ke-n dari tanggal ISO (1-based; 0 = sebelum mulai) */
     weekOf: function (dateIso, code) {
       var p = projGet(code || currentCode()) || {}; if (!p.start || !dateIso) return 0;
       var d = (new Date(dateIso + "T00:00:00") - new Date(p.start + "T00:00:00")) / 864e5;
@@ -683,18 +1544,30 @@
       var p = projGet(code || currentCode()) || {}; if (!p.start || !dateIso) return 0;
       return Math.floor((new Date(dateIso + "T00:00:00") - new Date(p.start + "T00:00:00")) / 864e5) + 1;
     },
-    /* Kurva S rencana dari rencana mingguan item RAB (item.plan[] = bobot % per minggu) */
+    /* Kurva S rencana dari rencana mingguan item RAB; menangani bobot CCO Kerja Kurang (-) dengan bersih */
     kurvaS: function (rab, nWeeks) {
       var items = calc.rabItems(rab), n = nWeeks || data("weeks").length || 14, plan = [];
       for (var i = 0; i < n; i++) plan.push(0);
       items.forEach(function (it) {
         var p = it.plan || [], s = p.reduce(function (a, b) { return a + (+b || 0); }, 0);
-        if (!s) return;
-        var k = it.bobotCalc / s;   // skala supaya Σ plan item = bobot item terkini
-        p.forEach(function (v, w) { if (w < n) plan[w] += (+v || 0) * k; });
+        if (s) {
+          var k = it.bobotCalc / s;   // skala supaya Σ plan item = bobot item terkini (mempertahankan tanda bobotCalc)
+          p.forEach(function (v, w) { if (w < n) plan[w] += (+v || 0) * k; });
+        } else if (p.some(function (v) { return (+v || 0) !== 0; })) {
+          // Penyesuaian +/- yang jumlahnya 0: pertahankan nilai mingguan apa adanya tanpa dibagi 0
+          p.forEach(function (v, w) { if (w < n) plan[w] += (+v || 0); });
+        }
       });
+      var totalPlan = plan.reduce(function (a, b) { return a + b; }, 0);
+      if (totalPlan > 100) {
+        var norm = 100 / totalPlan;
+        plan = plan.map(function (v) { return v * norm; });
+      }
       var cum = 0;
-      return plan.map(function (v, i) { cum += v; return { w: i + 1, plan: round4(v), cum: round4(Math.min(cum, 100)) }; });
+      return plan.map(function (v, i) {
+        cum += v;
+        return { w: i + 1, plan: round4(v), cum: round4(cum) };
+      });
     },
     planCumAt: function (dateIso, ks) {
       ks = ks || calc.kurvaS(); var day = calc.dayOf(dateIso); if (day <= 0) return 0;
@@ -702,21 +1575,94 @@
       var prev = w > 1 && ks[w - 2] ? ks[w - 2].cum : 0, cur = ks[w - 1] ? ks[w - 1].cum : 100;
       return round4(prev + (cur - prev) * within / 7);
     },
-    /* realisasi dari Laporan Harian (LH) yang disetujui/diajukan: Σ volume per WBS → bobot terpasang.
-       opts.upTo (ISO), opts.statuses (bawaan: diajukan, diperiksa, disetujui) */
+    /* Realisasi terverifikasi: HANYA status disetujui / terbayar / lunas (TIDAK PERNAH diajukan).
+       Menggabungkan OPN (Opname) disetujui terbaru sebagai baseline + LH/PRO disetujui setelah tanggal opname + biaya BYR disetujui/lunas. */
     realisasi: function (opts) {
       opts = opts || {};
-      var st = opts.statuses || ["diajukan", "diperiksa", "disetujui"];
-      var lh = docList({ type: "LH", status: st }).filter(function (d) { return !opts.upTo || (d.data.date || "") <= opts.upTo; });
+      var allowedSet = {};
+      if (Array.isArray(opts.statuses) && opts.statuses.length) {
+        opts.statuses.forEach(function (st) {
+          if (isApprovedRealStatus(st)) allowedSet[String(st).trim().toLowerCase()] = 1;
+        });
+      }
+      if (!Object.keys(allowedSet).length) allowedSet = APPROVED_REAL_STATUS;
+      var okStatus = function (d) { return d && !!allowedSet[String(d.status || "").trim().toLowerCase()]; };
+      var upTo = opts.upTo || "";
+
+      var opnList = docList({ type: "OPN", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        return !upTo || dt <= upTo;
+      }).sort(function (a, b) {
+        var da = (a.data && a.data.date) || "", db2 = (b.data && b.data.date) || "";
+        return db2.localeCompare(da) || (b.updated || "").localeCompare(a.updated || "");
+      });
+      var lastOpn = opnList[0] || null;
+      var opnDate = lastOpn && lastOpn.data ? (lastOpn.data.date || "") : "";
+
       var vol = {};
-      lh.forEach(function (d) { (d.data.pekerjaan || []).forEach(function (r) { if (r.wbs) vol[r.wbs] = (vol[r.wbs] || 0) + (+r.vol || 0); }); });
-      var items = calc.rabItems(), byWbs = {}, total = 0;
+      if (lastOpn && lastOpn.data && Array.isArray(lastOpn.data.rows)) {
+        lastOpn.data.rows.forEach(function (r) {
+          if (!r || !r.wbs) return;
+          var vKum = r.volKum != null ? (+r.volKum || 0) : ((+r.volLalu || 0) + (+r.volIni || 0));
+          vol[r.wbs] = (vol[r.wbs] || 0) + vKum;
+        });
+      }
+
+      var lh = docList({ type: "LH", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        if (upTo && dt > upTo) return false;
+        if (opnDate && dt <= opnDate) return false;
+        return true;
+      });
+      lh.forEach(function (d) {
+        ((d.data && d.data.pekerjaan) || []).forEach(function (r) {
+          if (r && r.wbs) vol[r.wbs] = (vol[r.wbs] || 0) + (+r.vol || 0);
+        });
+      });
+
+      var pro = docList({ type: "PRO", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        if (upTo && dt > upTo) return false;
+        if (opnDate && dt <= opnDate) return false;
+        return true;
+      });
+      pro.forEach(function (d) {
+        var rows = (d.data && (d.data.pekerjaan || d.data.rows)) || [];
+        rows.forEach(function (r) {
+          if (r && r.wbs) vol[r.wbs] = (vol[r.wbs] || 0) + (+r.vol || +r.volIni || 0);
+        });
+      });
+
+      var byr = docList({ type: "BYR", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        return !upTo || dt <= upTo;
+      });
+      var costSum = byr.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0);
+
+      var items = calc.rabItems(opts.rab), byWbs = {}, total = 0;
       items.forEach(function (it) {
         var v = vol[it.wbs] || 0; if (!v) return;
-        var pct = it.vol ? Math.min(1, v / it.vol) : 0, b = pct * it.bobotCalc;
-        byWbs[it.wbs] = { vol: round4(v), pct: round4(pct * 100), bobot: round4(b) }; total += b;
+        var denom = Math.abs(+it.vol || 0);
+        var pct = denom ? Math.min(1, Math.max(0, v / denom)) : 0, b = pct * it.bobotCalc;
+        byWbs[it.wbs] = { vol: round4(v), pct: round4(pct * 100), bobot: round4(b) };
+        total += b;
       });
-      return { total: round4(total), byWbs: byWbs, reports: lh.length };
+      if (!items.length && lastOpn && lastOpn.data && lastOpn.data.progress != null) {
+        total = +lastOpn.data.progress || 0;
+      }
+      return {
+        total: round4(total),
+        byWbs: byWbs,
+        reports: lh.length + (lastOpn ? 1 : 0) + pro.length,
+        cost: Math.round(costSum),
+        opnProgress: lastOpn && lastOpn.data ? round4(+lastOpn.data.progress || total) : 0,
+        opnNilai: lastOpn && lastOpn.data ? Math.round(+lastOpn.data.nilaiKum || 0) : 0,
+        byrCount: byr.length
+      };
     },
     /* termin dari dokumen Kontrak (KTR) disetujui/terakhir: [{no, label, pct, value, syarat, progress}] */
     termin: function () {
@@ -733,6 +1679,20 @@
 
   /* ---------------- format angka/tanggal Indonesia ---------------- */
   var BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  function escHtml(str) {
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function parseIsoDate(isoStr) {
+    if (isoStr == null || isoStr === "") return null;
+    var s = String(isoStr).trim();
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/.exec(s);
+    if (!m) return null;
+    var mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    return { y: m[1], mo: mo, moStr: m[2], d: d, dStr: m[3] };
+  }
   var fmt = {
     num: function (x, d) {
       if (x === "" || x == null || isNaN(+x)) return "";
@@ -742,9 +1702,24 @@
     },
     rp: function (x) { return x === "" || x == null || isNaN(+x) ? "" : "Rp " + fmt.num(Math.round(+x)); },
     pct: function (x, d) { return x === "" || x == null || isNaN(+x) ? "" : fmt.num(x, d == null ? 2 : d) + "%"; },
-    date: function (isoStr) { if (!isoStr) return ""; var p = String(isoStr).slice(0, 10).split("-"); return p.length === 3 ? (+p[2]) + " " + BULAN[+p[1] - 1] + " " + p[0] : isoStr; },
-    dateShort: function (isoStr) { if (!isoStr) return ""; var p = String(isoStr).slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0].slice(2) : isoStr; },
-    time: function (isoStr) { if (!isoStr) return ""; var d = new Date(isoStr); return fmt.dateShort(iso(d)) + " " + String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0"); },
+    date: function (isoStr) {
+      if (!isoStr) return "";
+      var p = parseIsoDate(isoStr);
+      if (!p) return escHtml(String(isoStr));
+      return p.d + " " + BULAN[p.mo - 1] + " " + p.y;
+    },
+    dateShort: function (isoStr) {
+      if (!isoStr) return "";
+      var p = parseIsoDate(isoStr);
+      if (!p) return escHtml(String(isoStr));
+      return p.dStr + "/" + p.moStr + "/" + p.y.slice(2);
+    },
+    time: function (isoStr) {
+      if (!isoStr) return "";
+      var d = new Date(isoStr);
+      if (isNaN(d.getTime())) return escHtml(String(isoStr));
+      return fmt.dateShort(iso(d)) + " " + String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0");
+    },
     bytes: fmtBytes,
     terbilang: function (n) {
       n = Math.floor(Math.abs(+n || 0));
@@ -758,16 +1733,49 @@
       }
       var r = t(n).replace(/\s+/g, " ").trim(); return (r || "nol") + " rupiah";
     },
-    esc: function (str) { return String(str == null ? "" : str).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    esc: escHtml
   };
+
+  /* ---------------- pembersihan cache lokal sensitif saat keluar ---------------- */
+  function clearLocalCache(opts) {
+    opts = opts || {};
+    try {
+      storageKeys(localStorage).forEach(function (k) {
+        if (k.indexOf("da_") === 0) del(k);
+      });
+    } catch (e) {}
+    try {
+      storageKeys(sessionStorage).forEach(function (k) {
+        if (k.indexOf("da_") === 0) sessionStorage.removeItem(k);
+      });
+    } catch (e) {}
+    setCsrf("");
+    Object.keys(urlCache).forEach(function (id) {
+      try { URL.revokeObjectURL(urlCache[id]); } catch (e) {}
+      delete urlCache[id];
+    });
+    if (opts.clearIdb !== false) {
+      outboxClear();
+      tx("readwrite", function (st) { st.clear(); }).catch(function () {});
+    }
+    authPromise = null;
+    readyPromise = null;
+    setSyncState({ state: "synced", pending: 0, error: null });
+  }
+
+  refreshPendingCount().catch(function () {});
 
   window.DAStore = {
     notif: notif,
+    sign: signStore,
     // umum
     GLOBAL_TYPES: GLOBAL_TYPES, scopeOf: scopeOf,
     AHSP_SETS: AHSP_SETS, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
-    load: load, save: save, uid: uid, today: todayIso, now: nowIso, base: base, on: on, emit: emit, clone: clone, fmt: fmt,
+    load: load, save: save, del: del, uid: uid, today: todayIso, now: nowIso, base: base, apiUrl: apiUrl,
+    on: on, emit: emit, clone: clone, fmt: fmt, sameUser: sameUser,
     session: session, rank: rank, atLeast: atLeast, users: users, TIERS: TIERS, audit: audit,
+    checkAuth: checkAuth, sync: sync, syncStatus: syncStatus, flushOutbox: flushOutbox, flushPending: flushPending,
+    clearLocalCache: clearLocalCache,
     // proyek
     STAGES: STAGES, TYPES: TYPES, SCOPES: SCOPES,
     projects: { list: projList, get: projGet, create: projCreate, update: projUpdate, remove: projRemove, suggestCode: suggestCode },

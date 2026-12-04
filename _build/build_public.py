@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """Generator sekali-pakai untuk situs publik doing architecture (ID + EN).
 Hasilnya file HTML statis biasa; generator ini TIDAK ikut diunggah."""
-import json, os, sys, struct, zlib, re
+import html, json, os, sys, struct, zlib, re
 from urllib.parse import quote
 import time
 V = time.strftime("%Y%m%d%H%M")   # versi aset → browser memuat CSS/JS terbaru setelah unggah
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from copy_text import HOME, PROJECTS_LEAD, PROCESS, STUDIO, CONTACT, ARTICLES, SERVICES
 
-OUT = sys.argv[1]
+OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SITE = "https://www.doing-architecture.com"   # domain sementara
 WA_NUM = "62XXXXXXXXXX"
 EMAIL = "halo@doing-architecture.com"
 PHONE = "+62 21 0000 0000"
 WA_DISPLAY = "+62 8XX XXXX XXXX"
-TODAY = "2026-12-03"
+TODAY = time.strftime("%Y-%m-%d")
 NAMES = ["doing architecture", "Do/ing Architecture", "doingarchitecture", "Doing Architecture"]
 
 LOREM = [
@@ -91,6 +91,16 @@ def fmt_date(iso, lang):
 def plain(s):
     return re.sub(r"<[^>]+>", "", s).replace("&amp;", "&").replace("&nbsp;", " ")
 
+def trim_desc(text, limit=155):
+    t = re.sub(r"\s+", " ", plain(text)).strip()
+    if len(t) <= limit:
+        return html.escape(t, quote=True)
+    cut = t[:max(1, limit - 3)]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    cut = cut.rstrip(" ,;:-—–.")
+    return html.escape((cut or t[:max(1, limit - 3)].rstrip()) + "...", quote=True)
+
 # ------------------------------------------------------------------ helper
 def rel(depth, target):
     p = "../" * depth + target
@@ -99,10 +109,12 @@ def rel(depth, target):
 def wa(text):
     return f"https://wa.me/{WA_NUM}?text={quote(text)}"
 
-def img(depth, ratio, alt, lazy=True, cls="", prefix="Foto placeholder"):
+def img(depth, ratio, alt, lazy=True, cls="", prefix=None, lang="id"):
     w, h = IMG[ratio]
     lz = ' loading="lazy" decoding="async"' if lazy else ' fetchpriority="high"'
     c = f' class="{cls}"' if cls else ""
+    if prefix is None:
+        prefix = "Foto placeholder" if lang == "id" else "Placeholder photo"
     return f'<img src="{rel(depth, "assets/img/placeholder/" + ratio + ".svg")}" width="{w}" height="{h}" alt="{prefix}: {alt}"{lz}{c}>'
 
 def proj_path(lang, slug):
@@ -122,7 +134,7 @@ def card(depth, lang, p, h="h3"):
     if p.get("slug"):
         title = f'<a class="card__link" href="{rel(depth, proj_path(lang, p["slug"]))}">{p["name"]}</a>'
     return f'''<article class="card" data-tipe="{p["tipe"]}" data-lingkup="{p["lingkup"]}">
-  {img(depth, "4x3", alt)}
+  {img(depth, "4x3", alt, lang=lang)}
   <{h}>{title}</{h}>
   <p class="card__meta">{loc} · {p["year"]} · {TIPE[lang][p["tipe"]]}</p>
   <span class="{tag_cls}">{LINGKUP[lang][p["lingkup"]]}</span>
@@ -153,6 +165,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
         alt_path = path
     id_path, en_path = (path, alt_path) if lang == "id" else (alt_path, path)
     canon = f"{SITE}/{path}"
+    safe_desc = trim_desc(desc, 160)
     nav = "\n".join(
         f'        <li><a href="{rel(depth, href)}"{AC_PAGE if current == href else ""}>{label}</a></li>'
         for label, href in t["nav"])
@@ -162,13 +175,14 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
     footer_nav = "\n".join(f'            <li><a href="{rel(depth, href)}">{label}</a></li>' for label, href in t["nav"])
     footer_svc = "\n".join(f'            <li><a href="{rel(depth, svc_path(lang, s))}">{s["name"][0 if lang=="id" else 1]}</a></li>' for s in SERVICES)
     ld_html = "".join(jsonld(x) for x in ld)
+    og_img = f"{SITE}/assets/img/og-default.png"
     return f'''<!DOCTYPE html>
 <html lang="{lang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{title}</title>
-  <meta name="description" content="{desc}">
+  <meta name="description" content="{safe_desc}">
   <meta name="robots" content="{robots}">
   <meta name="author" content="doing architecture">
   <meta name="geo.region" content="ID-JK">
@@ -182,15 +196,16 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <meta property="og:locale" content="{"id_ID" if lang=="id" else "en_US"}">
   <meta property="og:locale:alternate" content="{"en_US" if lang=="id" else "id_ID"}">
   <meta property="og:title" content="{title}">
-  <meta property="og:description" content="{desc}">
+  <meta property="og:description" content="{safe_desc}">
   <meta property="og:url" content="{canon}">
-  <meta property="og:image" content="{SITE}/assets/img/og-default.png">
+  <meta property="og:image" content="{og_img}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{title}">
-  <meta name="twitter:description" content="{desc}">
+  <meta name="twitter:description" content="{safe_desc}">
+  <meta name="twitter:image" content="{og_img}">
   <link rel="icon" href="{rel(depth, "favicon.svg")}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{rel(depth, "assets/img/apple-touch-icon.png")}">
   <link rel="manifest" href="{rel(depth, "site.webmanifest")}">
@@ -367,7 +382,7 @@ def home(lang):
     cards = "\n".join(card(d, lang, p) for p in PROJECTS[:6])
     svc = "\n".join(f'''          <article class="service-card"><h3><a class="card__link" href="{rel(d, svc_path(lang, s))}">{s["name"][i]}</a></h3><p class="card__meta">{s["fit"][i]}</p></article>''' for s in SERVICES)
     body = f'''    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__media">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False)}</div>
+      <div class="hero__media">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
       <div class="hero__body">
         <div class="container">
           <h1 id="hero-title">{"Desain dan bangun, satu tim." if L else "Design and build, one team."}</h1>
@@ -453,7 +468,7 @@ def home(lang):
   <meta name="msvalidate.01" content="KODE-BING">
   -->
 '''
-    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}?v={V}" defer></script>\n'
+    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}" defer></script>\n'
                   f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
     write(path, page(lang, path, title, desc, body, alt_path=PAIRS["home"][1 - i], ld=(org_ld(lang), website_ld()), extra_head=verify, extra_scripts=pf_scripts))
 
@@ -496,7 +511,7 @@ def projects_index(lang):
     desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh doing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
             if L else "Houses, commercial spaces, interiors and renovations by doing architecture: design, build and Design &amp; Build in Greater Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proyek" if L else "Projects", path)]
-    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}?v={V}" defer></script>\n'
+    pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}" defer></script>\n'
                   f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["projects"][1 - i], ld=(breadcrumb_ld(bc),), extra_scripts=pf_scripts))
 
@@ -513,20 +528,20 @@ def project_detail(lang, p):
     G = [("ruang keluarga dengan void", "family room with double-height void"), ("tangga beton dan cahaya alami", "concrete stair and daylight"),
          ("detail kusen kayu", "timber frame detail"), ("kamar tidur utama", "master bedroom"), ("kamar mandi dengan skylight", "bathroom with skylight"),
          ("taman belakang", "back garden")]
-    gallery = f'''          <figure class="g-wide">{img(d, "16x9", G[0][i])}</figure>
-          <figure class="g-half">{img(d, "4x3", G[1][i])}</figure>
-          <figure class="g-half">{img(d, "4x3", G[2][i])}</figure>
-          <figure class="g-third">{img(d, "1x1", G[3][i])}</figure>
-          <figure class="g-third">{img(d, "1x1", G[4][i])}</figure>
-          <figure class="g-third">{img(d, "1x1", G[5][i])}</figure>'''
+    gallery = f'''          <figure class="g-wide">{img(d, "16x9", G[0][i], lang=lang)}</figure>
+          <figure class="g-half">{img(d, "4x3", G[1][i], lang=lang)}</figure>
+          <figure class="g-half">{img(d, "4x3", G[2][i], lang=lang)}</figure>
+          <figure class="g-third">{img(d, "1x1", G[3][i], lang=lang)}</figure>
+          <figure class="g-third">{img(d, "1x1", G[4][i], lang=lang)}</figure>
+          <figure class="g-third">{img(d, "1x1", G[5][i], lang=lang)}</figure>'''
     ba_html = ""
     if p.get("ba"):
         pairs = [("Fasad", "Facade", "fasad rumah", "house facade"), ("Ruang keluarga", "Family room", "ruang keluarga", "family room"),
                  ("Dapur", "Kitchen", "dapur", "kitchen")]
         rows = "\n".join(f'''        <h3 class="ba-title">{a[i]}</h3>
         <div class="ba">
-          <figure>{img(d, "4x3", (a[2] + " sebelum renovasi") if L else (a[3] + " before renovation"))}<span class="ba-label">{"Sebelum" if L else "Before"}</span></figure>
-          <figure>{img(d, "4x3", (a[2] + " sesudah renovasi") if L else (a[3] + " after renovation"))}<span class="ba-label">{"Sesudah" if L else "After"}</span></figure>
+          <figure>{img(d, "4x3", (a[2] + " sebelum renovasi") if L else (a[3] + " before renovation"), lang=lang)}<span class="ba-label">{"Sebelum" if L else "Before"}</span></figure>
+          <figure>{img(d, "4x3", (a[2] + " sesudah renovasi") if L else (a[3] + " after renovation"), lang=lang)}<span class="ba-label">{"Sesudah" if L else "After"}</span></figure>
         </div>''' for a in pairs)
         ba_html = f'''
     <section class="section--tight" aria-labelledby="sebelum-sesudah">
@@ -541,7 +556,7 @@ def project_detail(lang, p):
               ("Tahap 2 · Struktur", "Stage 2 · Structure", "pengecoran kolom dan balok", "casting columns and beams"),
               ("Tahap 3 · Atap &amp; MEP", "Stage 3 · Roof &amp; MEP", "rangka atap dan instalasi listrik", "roof frame and electrical works"),
               ("Tahap 4 · Finishing", "Stage 4 · Finishing", "pengecatan dan pemasangan lantai", "painting and floor finishes")]
-    stages_html = "\n".join(f'''          <figure class="span-3">{img(d, "4x3", s[2] if L else s[3])}<figcaption><span class="stage-label">{s[i]}</span></figcaption></figure>''' for s in stages)
+    stages_html = "\n".join(f'''          <figure class="span-3">{img(d, "4x3", s[2] if L else s[3], lang=lang)}<figcaption><span class="stage-label">{s[i]}</span></figcaption></figure>''' for s in stages)
     similar = [q for q in PROJECTS if q["tipe"] == p["tipe"] and q["slug"] != p["slug"]][:2]
     if len(similar) < 2:
         similar += [q for q in PROJECTS if q not in similar and q["slug"] != p["slug"]][:2 - len(similar)]
@@ -558,7 +573,7 @@ def project_detail(lang, p):
       </div>
     </header>
     <div class="container">
-      {img(d, "16x9", p["alt"][i], lazy=False)}
+      {img(d, "16x9", p["alt"][i], lazy=False, lang=lang)}
     </div>
 
     <section class="section--tight" aria-label="{"Fakta proyek" if L else "Project facts"}">
@@ -591,8 +606,8 @@ def project_detail(lang, p):
       <div class="container">
         <h2 id="gambar-kerja">{"Gambar kerja" if L else "Drawings"}</h2>
         <div class="grid">
-          <figure class="span-6">{img(d, "3x2", "denah lantai dasar" if L else "ground floor plan", prefix="Gambar placeholder")}<figcaption>{"Denah lantai dasar" if L else "Ground floor plan"}</figcaption></figure>
-          <figure class="span-6">{img(d, "3x2", "potongan memanjang bangunan" if L else "longitudinal section", prefix="Gambar placeholder")}<figcaption>{"Potongan A–A" if L else "Section A–A"}</figcaption></figure>
+          <figure class="span-6">{img(d, "3x2", "denah lantai dasar" if L else "ground floor plan", prefix="Gambar placeholder" if L else "Placeholder drawing", lang=lang)}<figcaption>{"Denah lantai dasar" if L else "Ground floor plan"}</figcaption></figure>
+          <figure class="span-6">{img(d, "3x2", "potongan memanjang bangunan" if L else "longitudinal section", prefix="Gambar placeholder" if L else "Placeholder drawing", lang=lang)}<figcaption>{"Potongan A–A" if L else "Section A–A"}</figcaption></figure>
         </div>
       </div>
     </section>
@@ -727,7 +742,7 @@ def service_page(lang, s):
       </div>
     </section>'''
     title = f"{s['h1'][i]} | doing architecture"
-    desc = plain(s["lead"][i])[:155]
+    desc = trim_desc(s["lead"][i], 155)
     svc_ld = {"@context": "https://schema.org", "@type": "Service", "name": plain(s["h1"][i]), "serviceType": plain(s["name"][i]),
               "description": plain(s["lead"][i]), "provider": {"@id": ORG_ID}, "url": SITE + "/" + path, "inLanguage": lang,
               "areaServed": [{"@type": "City", "name": n} for n in ["Jakarta", "Bogor", "Depok", "Tangerang", "Bekasi"]],
@@ -858,7 +873,7 @@ def studio(lang):
     alts = [("potret kepala desain dan riset", "portrait of the head of design and research"), ("potret kepala kontraktor dan bisnis", "portrait of the head of construction and business")]
     names = ["Bonaventura", "Radya Adyatma"]
     team_html = "\n".join(f'''          <article class="team-card">
-            {img(d, "1x1", alts[k][i])}
+            {img(d, "1x1", alts[k][i], lang=lang)}
             <h3>{names[k]}</h3>
             <p class="role">{t[i][0]}</p>
             <p class="team-card__bio">{t[i][1]}</p>
@@ -913,7 +928,7 @@ def studio(lang):
             if L else "About doing architecture: what Do/ing means, how we work, our team and values as a Design &amp; Build studio in South Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Studio", path)]
     about = {"@context": "https://schema.org", "@type": "AboutPage", "url": SITE + "/" + path, "inLanguage": lang, "about": {"@id": ORG_ID}, "name": plain(title)}
-    team_scripts = (f'  <script src="{rel(d, "assets/data/team.js")}?v={V}" defer></script>\n'
+    team_scripts = (f'  <script src="{rel(d, "assets/data/team.js")}" defer></script>\n'
                     f'  <script src="{rel(d, "assets/js/team.js")}?v={V}" defer></script>\n')
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["studio"][1 - i], ld=(breadcrumb_ld(bc), about, org_ld(lang)), extra_scripts=team_scripts))
 
@@ -921,7 +936,7 @@ def studio(lang):
 def art_card(d, lang, a):
     L = lang == "id"; i = 0 if L else 1
     return f'''<article class="card card--article">
-            {img(d, "3x2", a["alt"][i])}
+            {img(d, "3x2", a["alt"][i], lang=lang)}
             <p class="card__meta"><time datetime="{a["date"]}">{fmt_date(a["date"], lang)}</time> · {a["cat"][i]}</p>
             <h2 style="font-size:24px"><a class="card__link" href="{rel(d, art_path(lang, a))}">{a["title"][i]}</a></h2>
             <p>{a["summary"][i]}</p>
@@ -962,7 +977,7 @@ def article(lang, a):
         elif kind == "h2": parts.append(f'          <h2>{txt}</h2>')
         elif kind == "p": parts.append(f'          <p>{txt}</p>')
         elif kind == "quote": parts.append(f'          <blockquote class="pullquote"><p>“{txt}”</p></blockquote>')
-        elif kind == "img": parts.append(f'          <figure>{img(d, "3x2", txt)}<figcaption>{txt[0].upper() + txt[1:]}.</figcaption></figure>')
+        elif kind == "img": parts.append(f'          <figure>{img(d, "3x2", txt, lang=lang)}<figcaption>{txt[0].upper() + txt[1:]}.</figcaption></figure>')
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Jurnal" if L else "Journal", PAIRS["journal"][i]), (a["title"][i], path)]
     art_ld = {"@context": "https://schema.org", "@type": "Article", "headline": plain(a["title"][i]), "datePublished": a["date"], "dateModified": a["date"],
               "author": {"@id": ORG_ID, "@type": "Organization", "name": "doing architecture"}, "publisher": {"@id": ORG_ID},
@@ -977,7 +992,7 @@ def article(lang, a):
           <p class="article-meta"><time datetime="{a["date"]}">{fmt_date(a["date"], lang)}</time><span>{"Oleh" if L else "By"} {a["author"][i]}</span></p>
         </div>
       </header>
-      <div class="container">{img(d, "16x9", a["alt"][i], lazy=False)}</div>
+      <div class="container">{img(d, "16x9", a["alt"][i], lazy=False, lang=lang)}</div>
       <div class="container section--tight">
         <div class="prose">
 {chr(10).join(parts)}
@@ -993,7 +1008,7 @@ def article(lang, a):
       </div>
     </section>'''
     title = f"{a['title'][i]} — doing architecture"
-    desc = plain(a["summary"][i])
+    desc = trim_desc(a["summary"][i], 155)
     alt_lang = "en" if L else "id"
     write(path, page(lang, path, title, desc, body, current=PAIRS["journal"][i], alt_path=art_path(alt_lang, a), og_type="article", ld=(breadcrumb_ld(bc), art_ld)))
 
@@ -1064,7 +1079,7 @@ def thanks(lang):
 
 # ------------------------------------------------------------------ 404
 def notfound():
-    html = '''<!DOCTYPE html>
+    html_404 = f'''<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="utf-8">
@@ -1073,7 +1088,7 @@ def notfound():
   <meta name="description" content="Halaman yang Anda cari tidak ditemukan. Kembali ke beranda atau lihat proyek doing architecture.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/site.css">
+  <link rel="stylesheet" href="/assets/css/site.css?v={V}">
 </head>
 <body>
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -1099,7 +1114,420 @@ def notfound():
 </body>
 </html>
 '''
-    write("404.html", html)
+    write("404.html", html_404)
+
+# ------------------------------------------------------------------ SSG Templates & CMS Data Helpers
+def _ssg_template(lang):
+    t = T[lang]
+    L = lang == "id"
+    i = 0 if L else 1
+    nav = "\n".join(
+        f'        <li><a href="{{{{BASE_PATH}}}}{href}">{label}</a></li>'
+        for label, href in t["nav"])
+    lang_links = (
+        f'<a href="{{{{BASE_PATH}}}}" hreflang="id" lang="id"{AC_TRUE if L else ""}>ID</a>'
+        f'<a href="{{{{BASE_PATH}}}}en/" hreflang="en" lang="en"{AC_TRUE if not L else ""}>EN</a>')
+    footer_nav = "\n".join(f'            <li><a href="{{{{BASE_PATH}}}}{href}">{label}</a></li>' for label, href in t["nav"])
+    footer_svc = "\n".join(f'            <li><a href="{{{{BASE_PATH}}}}{svc_path(lang, s)}">{s["name"][i]}</a></li>' for s in SERVICES)
+    return f'''<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{{{TITLE}}}}</title>
+  <meta name="description" content="{{{{DESCRIPTION}}}}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="doing architecture">
+  <meta name="geo.region" content="ID-JK">
+  <meta name="geo.placename" content="Jakarta Selatan">
+  <link rel="canonical" href="{{{{CANONICAL}}}}">
+{{{{HREFLANG_LINKS}}}}
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:locale" content="{"id_ID" if L else "en_US"}">
+  <meta property="og:locale:alternate" content="{"en_US" if L else "id_ID"}">
+  <meta property="og:title" content="{{{{OG_TITLE}}}}">
+  <meta property="og:description" content="{{{{OG_DESCRIPTION}}}}">
+  <meta property="og:url" content="{{{{OG_URL}}}}">
+  <meta property="og:image" content="{{{{OG_IMAGE}}}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{{{OG_TITLE}}}}">
+  <meta name="twitter:description" content="{{{{OG_DESCRIPTION}}}}">
+  <meta name="twitter:image" content="{{{{TWITTER_IMAGE}}}}">
+  <link rel="icon" href="{{{{BASE_PATH}}}}favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{{{BASE_PATH}}}}assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="{{{{BASE_PATH}}}}site.webmanifest">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="{{{{BASE_PATH}}}}assets/css/site.css?v={V}">
+  <script type="application/ld+json">
+{{{{SCHEMA_JSON}}}}
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#isi">{t["skip"]}</a>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="logo" href="{{{{BASE_PATH}}}}{t["home"]}"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="doing/architecture" width="190" height="26"></a>
+      <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
+        <ul>
+{nav}
+        </ul>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-switch" role="group" aria-label="{t["lang_label"]}">{lang_links}</div>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">{t["menu"]}</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="isi">
+{{{{MAIN_HTML}}}}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="grid">
+        <div class="span-3">
+          <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="doing/architecture" width="190" height="26" loading="lazy"></p>
+          <p>{t["tagline"]}</p>
+        </div>
+        <div class="span-3">
+          <h2>{t["f_contact"]}</h2>
+          <address>
+            {t["address"]}<br><br>
+            <a href="mailto:{EMAIL}">{EMAIL}</a><br>
+            <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
+            WhatsApp: {WA_DISPLAY}
+          </address>
+        </div>
+        <div class="span-2">
+          <h2>{t["f_services"]}</h2>
+          <ul>
+{footer_svc}
+          </ul>
+        </div>
+        <div class="span-2">
+          <h2>{t["f_nav"]}</h2>
+          <ul>
+{footer_nav}
+          </ul>
+        </div>
+        <div class="span-2">
+          <h2>{t["f_social"]}</h2>
+          <ul>
+            <li><a href="#">Instagram</a></li>
+            <li><a href="#">LinkedIn</a></li>
+            <li><a href="#">Google Maps</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
+        <p><a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <a class="wa-float" href="{wa(t["wa_msg"])}" aria-label="{t["wa_float_label"]}">{WA_ICON}<span>{t["wa_float"]}</span></a>
+  <script src="{{{{BASE_PATH}}}}assets/js/site.js?v={V}" defer></script>
+</body>
+</html>
+'''
+
+def _base_sitemap_entries():
+    entries = []
+    for k, (pid, pen) in PAIRS.items():
+        if k == "thanks":
+            continue
+        prio = "1.0" if pid == "" else ("0.9" if k in ("services", "process") else "0.7")
+        entries.append({"id": pid, "en": pen, "lastmod": TODAY, "priority": prio})
+    for p in PROJECTS:
+        if p.get("slug"):
+            entries.append({"id": proj_path("id", p["slug"]), "en": proj_path("en", p["slug"]), "lastmod": TODAY, "priority": "0.7"})
+    for s in SERVICES:
+        entries.append({"id": svc_path("id", s), "en": svc_path("en", s), "lastmod": TODAY, "priority": "0.9"})
+    for a in ARTICLES:
+        d_str = str(a.get("date") or "")
+        lm = d_str if re.match(r"^\d{4}-\d{2}-\d{2}$", d_str) else TODAY
+        entries.append({"id": art_path("id", a), "en": art_path("en", a), "lastmod": lm, "priority": "0.7"})
+    return entries
+
+def export_templates():
+    tdir = os.path.join(OUT, "_templates")
+    os.makedirs(tdir, exist_ok=True)
+    tpls = {}
+    for lang in ("id", "en"):
+        content = _ssg_template(lang)
+        tpls[lang] = content
+        with open(os.path.join(tdir, f"public_{lang}.html"), "w", encoding="utf-8") as f:
+            f.write(content)
+    base_entries = _base_sitemap_entries()
+    with open(os.path.join(tdir, "sitemap_base.json"), "w", encoding="utf-8") as f:
+        json.dump(base_entries, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return tpls, base_entries
+
+def read_js_array(rel_path, var_name):
+    full = os.path.join(OUT, rel_path)
+    if not os.path.exists(full):
+        return []
+    try:
+        txt = open(full, encoding="utf-8").read()
+        m = re.search(rf"window\.{re.escape(var_name)}\s*=\s*", txt)
+        if not m:
+            return []
+        val, _ = json.JSONDecoder().raw_decode(txt, m.end())
+        return val if isinstance(val, list) else []
+    except Exception:
+        return []
+
+def _safe_slug(raw):
+    s = re.sub(r"[^a-z0-9-]+", "-", str(raw or "").lower()).strip("-")
+    return s[:60].strip("-")
+
+def _valid_date(raw, fallback=None):
+    d = str(raw or "")[:10]
+    return d if re.match(r"^\d{4}-\d{2}-\d{2}$", d) else (fallback or TODAY)
+
+def _safe_http_or_rel_img(u):
+    u = str(u or "").strip()
+    if re.match(r"^https?://[^\s\"'<>]+$", u, re.I):
+        return u
+    if re.match(r"^/(?!/)[^\s\"'<>]*$", u):
+        return u
+    if re.match(r"^data:image/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$", u):
+        return u
+    return ""
+
+def _safe_href(u):
+    u = str(u or "").strip()
+    if re.match(r"^https?://[^\s\"'<>]+$", u, re.I):
+        return u
+    return ""
+
+def _render_blocks_html(blocks):
+    parts = []
+    words = 0
+    for b in (blocks or []):
+        if not isinstance(b, dict):
+            continue
+        k = b.get("k")
+        if k == "p":
+            runs_html = []
+            txt_acc = []
+            for r in (b.get("runs") or []):
+                if not isinstance(r, dict) or not isinstance(r.get("x"), str):
+                    continue
+                txt_acc.append(r["x"])
+                segs = r["x"].split("\n")
+                seg_out = []
+                for idx, seg in enumerate(segs):
+                    if idx:
+                        seg_out.append("<br>")
+                    if not seg:
+                        continue
+                    node = html.escape(seg)
+                    if r.get("i"):
+                        node = f"<em>{node}</em>"
+                    if r.get("b"):
+                        node = f"<strong>{node}</strong>"
+                    href = _safe_href(r.get("a"))
+                    if href:
+                        node = f'<a href="{html.escape(href, quote=True)}" rel="noopener noreferrer" target="_blank">{node}</a>'
+                    seg_out.append(node)
+                runs_html.append("".join(seg_out))
+            joined = "".join(txt_acc).strip()
+            if joined:
+                parts.append(f"          <p>{''.join(runs_html)}</p>")
+                words += len(joined.split())
+        elif k == "h":
+            t = str(b.get("text") or "").strip()
+            if t:
+                parts.append(f"          <h2>{html.escape(t)}</h2>")
+                words += len(t.split())
+        elif k == "q":
+            t = str(b.get("text") or "").strip()
+            if t:
+                parts.append(f'          <blockquote class="pullquote">{html.escape(t)}</blockquote>')
+                words += len(t.split())
+        elif k == "ul":
+            items = [str(x).strip() for x in (b.get("items") or []) if isinstance(x, str) and x.strip()]
+            if items:
+                lis = "".join(f"<li>{html.escape(x)}</li>" for x in items)
+                parts.append(f"          <ul>{lis}</ul>")
+                words += sum(len(x.split()) for x in items)
+        elif k == "img":
+            src = _safe_http_or_rel_img(b.get("src"))
+            if src:
+                alt = html.escape(str(b.get("alt") or b.get("cap") or ""), quote=True)
+                attrs = [f'src="{html.escape(src, quote=True)}"', f'alt="{alt}"', 'loading="lazy"', 'decoding="async"']
+                if isinstance(b.get("width"), int) and b["width"] > 0:
+                    attrs.append(f'width="{b["width"]}"')
+                if isinstance(b.get("height"), int) and b["height"] > 0:
+                    attrs.append(f'height="{b["height"]}"')
+                if isinstance(b.get("srcset"), str) and b["srcset"].strip():
+                    attrs.append(f'srcset="{html.escape(b["srcset"].strip(), quote=True)}"')
+                if isinstance(b.get("sizes"), str) and b["sizes"].strip():
+                    attrs.append(f'sizes="{html.escape(b["sizes"].strip(), quote=True)}"')
+                cap = str(b.get("cap") or "").strip()
+                cap_html = f"<figcaption>{html.escape(cap)}</figcaption>" if cap else ""
+                parts.append(f'          <figure class="story__figure"><img {" ".join(attrs)}>{cap_html}</figure>')
+                words += len(cap.split())
+    return "\n".join(parts), max(1, round(words / 200))
+
+def render_cms_pages(tpls):
+    static_proj = {p["slug"] for p in PROJECTS if p.get("slug")}
+    static_art = {a["slug"] for a in ARTICLES}
+
+    def render_one(kind, item, lang, id_path, en_path):
+        L = lang == "id"
+        path = id_path if L else en_path
+        depth = path.count("/")
+        base_path = "../" * depth
+        tmap = item.get("t") if isinstance(item.get("t"), dict) else {}
+        loc_block = tmap.get(lang) if isinstance(tmap.get(lang), dict) and str(tmap[lang].get("title") or "").strip() else (tmap.get("id") or {})
+        title_raw = str(loc_block.get("title") or "").strip()
+        if not title_raw:
+            return
+        sub_raw = str(loc_block.get("sub") or "").strip()
+        sum_raw = str(loc_block.get("summary") or "").strip()
+        desc = trim_desc(sum_raw or sub_raw or title_raw, 155)
+        full_title = html.escape(f"{title_raw} — doing architecture", quote=True)
+        canon = f"{SITE}/{path}"
+        hreflangs = "\n".join([
+            f'  <link rel="alternate" hreflang="id" href="{SITE}/{id_path}">',
+            f'  <link rel="alternate" hreflang="en" href="{SITE}/{en_path}">',
+            f'  <link rel="alternate" hreflang="x-default" href="{SITE}/{id_path}">',
+        ])
+        body_html, mins = _render_blocks_html(loc_block.get("blocks"))
+        date_iso = _valid_date(item.get("publishedAt") or item.get("updated"))
+        date_disp = fmt_date(date_iso, lang) if date_iso else ""
+        cover = _safe_http_or_rel_img(item.get("cover"))
+        og_img = f"{SITE}{cover}" if cover.startswith("/") else (cover if cover.startswith("http") else f"{SITE}/assets/img/og-default.png")
+        cover_html = ""
+        if cover:
+            c_attrs = [f'src="{html.escape(cover, quote=True)}"', f'alt="{html.escape(title_raw, quote=True)}"', 'decoding="async"']
+            if isinstance(item.get("coverWidth"), int) and item["coverWidth"] > 0:
+                c_attrs.append(f'width="{item["coverWidth"]}"')
+            if isinstance(item.get("coverHeight"), int) and item["coverHeight"] > 0:
+                c_attrs.append(f'height="{item["coverHeight"]}"')
+            if isinstance(item.get("coverSrcset"), str) and item["coverSrcset"].strip():
+                c_attrs.append(f'srcset="{html.escape(item["coverSrcset"].strip(), quote=True)}"')
+            if isinstance(item.get("coverSizes"), str) and item["coverSizes"].strip():
+                c_attrs.append(f'sizes="{html.escape(item["coverSizes"].strip(), quote=True)}"')
+            cover_html = f'      <figure class="story__cover"><img {" ".join(c_attrs)}></figure>\n'
+        if kind == "portfolio":
+            home_lbl = "Beranda" if L else "Home"
+            list_lbl = "Proyek" if L else "Projects"
+            list_href = base_path + ("proyek/" if L else "en/projects/")
+            eyebrow = " · ".join([x for x in [TIPE[lang].get(item.get("type", ""), ""), str(item.get("location") or "").strip()] if x])
+            meta_line = " · ".join([x for x in ["doing architecture", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
+            facts = []
+            if str(item.get("location") or "").strip():
+                facts.append(("Lokasi" if L else "Location", str(item["location"]).strip()))
+            if str(item.get("year") or "").strip():
+                facts.append(("Tahun" if L else "Year", str(item["year"]).strip()))
+            area = re.sub(r"\s*m(2|²)?\s*$", "", str(item.get("area") or ""), flags=re.I).strip()
+            if area:
+                facts.append(("Luas" if L else "Area", f"{area} m²"))
+            if TIPE[lang].get(item.get("type", "")):
+                facts.append(("Tipe" if L else "Type", TIPE[lang][item["type"]]))
+            if LINGKUP[lang].get(item.get("scope", "")):
+                facts.append(("Lingkup" if L else "Scope", plain(LINGKUP[lang][item["scope"]])))
+            facts_html = ""
+            if facts:
+                facts_html = "      <dl class=\"story__facts\">\n" + "\n".join(
+                    f"        <div><dt>{html.escape(k)}</dt><dd>{html.escape(v)}</dd></div>" for k, v in facts
+                ) + "\n      </dl>\n"
+            cta_h = "Punya rencana serupa?" if L else "Planning something similar?"
+            cta_p = "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama." if L else "Tell us what you need and we will help from the very first sketch."
+            back_lbl = "← Semua proyek" if L else "← All projects"
+            schema_obj = [
+                breadcrumb_ld([(home_lbl, PAIRS["home"][0 if L else 1]), (list_lbl, PAIRS["projects"][0 if L else 1]), (title_raw, path)]),
+                {"@context": "https://schema.org", "@type": "CreativeWork", "name": title_raw, "url": canon, "inLanguage": lang, "image": og_img, "creator": {"@id": ORG_ID}}
+            ]
+        else:
+            home_lbl = "Beranda" if L else "Home"
+            list_lbl = "Jurnal" if L else "Journal"
+            list_href = base_path + ("jurnal/" if L else "en/journal/")
+            cats = {"id": {"panduan": "Panduan", "lapangan": "Catatan lapangan", "riset": "Riset"},
+                    "en": {"panduan": "Guide", "lapangan": "Site notes", "riset": "Research"}}
+            eyebrow = cats[lang].get(item.get("category", ""), list_lbl)
+            meta_line = " · ".join([x for x in ["Oleh tim doing architecture" if L else "By the doing architecture team", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
+            facts_html = ""
+            cta_h = "Punya rencana membangun?" if L else "Planning to build?"
+            cta_p = "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama." if L else "Tell us what you need and we will help from the very first sketch."
+            back_lbl = "← Semua artikel" if L else "← All articles"
+            schema_obj = [
+                breadcrumb_ld([(home_lbl, PAIRS["home"][0 if L else 1]), (list_lbl, PAIRS["journal"][0 if L else 1]), (title_raw, path)]),
+                {"@context": "https://schema.org", "@type": "Article", "headline": title_raw, "datePublished": date_iso, "dateModified": _valid_date(item.get("updated"), date_iso),
+                 "image": og_img, "inLanguage": lang, "author": {"@id": ORG_ID, "@type": "Organization", "name": "doing architecture"}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": canon}
+            ]
+        cta_btn = "Diskusikan proyek" if L else "Discuss your project"
+        contact_href = base_path + PAIRS["contact"][0 if L else 1]
+        sub_html = f'      <p class="story__sub">{html.escape(sub_raw)}</p>\n' if sub_raw else ""
+        ey_html = f'      <p class="eyebrow">{html.escape(eyebrow)}</p>\n' if eyebrow else ""
+        main_html = (
+            f'    <div class="container"><article class="story">\n'
+            f'      <nav class="breadcrumb" aria-label="{"Jejak navigasi" if L else "Breadcrumb"}"><ol>'
+            f'<li><a href="{base_path}{PAIRS["home"][0 if L else 1]}">{home_lbl}</a></li>'
+            f'<li><a href="{list_href}">{list_lbl}</a></li>'
+            f'<li aria-current="page">{html.escape(title_raw)}</li></ol></nav>\n'
+            f'{ey_html}'
+            f'      <h1 class="story__title">{html.escape(title_raw)}</h1>\n'
+            f'{sub_html}'
+            f'      <p class="story__meta">{html.escape(meta_line)}</p>\n'
+            f'{cover_html}'
+            f'      <div class="story__body">\n{body_html}\n      </div>\n'
+            f'{facts_html}'
+            f'      <aside class="story__cta"><h2>{cta_h}</h2><p>{cta_p}</p><a class="btn btn--primary" href="{contact_href}">{cta_btn}</a></aside>\n'
+            f'      <p class="story__back"><a class="link-arrow" href="{list_href}">{back_lbl}</a></p>\n'
+            f'    </article></div>'
+        )
+        out_html = tpls[lang]
+        repl = {
+            "{{TITLE}}": full_title,
+            "{{DESCRIPTION}}": desc,
+            "{{CANONICAL}}": canon,
+            "{{OG_TITLE}}": full_title,
+            "{{OG_DESCRIPTION}}": desc,
+            "{{OG_IMAGE}}": html.escape(og_img, quote=True),
+            "{{OG_URL}}": canon,
+            "{{TWITTER_IMAGE}}": html.escape(og_img, quote=True),
+            "{{HREFLANG_LINKS}}": hreflangs,
+            "{{SCHEMA_JSON}}": json.dumps(schema_obj, ensure_ascii=False, indent=2),
+            "{{MAIN_HTML}}": main_html,
+            "{{BASE_PATH}}": base_path,
+        }
+        for k, v in repl.items():
+            out_html = out_html.replace(k, v)
+        if not out_html.startswith("<!-- da-ssg-managed -->"):
+            out_html = "<!-- da-ssg-managed -->\n" + out_html
+        write(path, out_html)
+
+    for item in read_js_array("assets/data/portfolio.js", "DA_PORTFOLIO"):
+        if not isinstance(item, dict) or item.get("status") != "tayang":
+            continue
+        slug = _safe_slug(item.get("slug") or item.get("id"))
+        if not slug or slug in static_proj:
+            continue
+        render_one("portfolio", item, "id", proj_path("id", slug), proj_path("en", slug))
+        render_one("portfolio", item, "en", proj_path("id", slug), proj_path("en", slug))
+
+    for item in read_js_array("assets/data/jurnal.js", "DA_JURNAL"):
+        if not isinstance(item, dict) or item.get("status") != "tayang":
+            continue
+        slug_id = _safe_slug(item.get("slug") or item.get("id"))
+        slug_en = _safe_slug(item.get("slugEn") or item.get("slug_en") or slug_id)
+        if not slug_id or slug_id in static_art:
+            continue
+        render_one("journal", item, "id", f"jurnal/{slug_id}/", f"en/journal/{slug_en}/")
+        render_one("journal", item, "en", f"jurnal/{slug_id}/", f"en/journal/{slug_en}/")
 
 # ------------------------------------------------------------------ aset
 def placeholders():
@@ -1139,35 +1567,67 @@ def png(path, w, h, bg, bar):
         f.write(data)
 
 # ------------------------------------------------------------------ file SEO & AI
-def seo_files():
-    urls = [v for k, v in PAIRS.items() if k != "thanks"]
-    urls += [(proj_path("id", p["slug"]), proj_path("en", p["slug"])) for p in PROJECTS if p["slug"]]
-    urls += [(svc_path("id", s), svc_path("en", s)) for s in SERVICES]
-    urls += [(art_path("id", a), art_path("en", a)) for a in ARTICLES]
+def seo_files(base_entries=None):
+    merged = list(base_entries if base_entries is not None else _base_sitemap_entries())
+    by_id = {e["id"]: e for e in merged}
+
+    for item in read_js_array("assets/data/portfolio.js", "DA_PORTFOLIO"):
+        if not isinstance(item, dict) or item.get("status") != "tayang":
+            continue
+        slug = _safe_slug(item.get("slug") or item.get("id"))
+        if not slug:
+            continue
+        pid, pen = proj_path("id", slug), proj_path("en", slug)
+        lm = _valid_date(item.get("updated") or item.get("publishedAt"))
+        if pid in by_id:
+            by_id[pid]["lastmod"] = lm
+        else:
+            ent = {"id": pid, "en": pen, "lastmod": lm, "priority": "0.7"}
+            merged.append(ent)
+            by_id[pid] = ent
+
+    for item in read_js_array("assets/data/jurnal.js", "DA_JURNAL"):
+        if not isinstance(item, dict) or item.get("status") != "tayang":
+            continue
+        slug_id = _safe_slug(item.get("slug") or item.get("id"))
+        if not slug_id:
+            continue
+        slug_en = _safe_slug(item.get("slugEn") or item.get("slug_en") or slug_id)
+        pid, pen = f"jurnal/{slug_id}/", f"en/journal/{slug_en}/"
+        lm = _valid_date(item.get("updated") or item.get("publishedAt"))
+        if pid in by_id:
+            by_id[pid]["lastmod"] = lm
+        else:
+            ent = {"id": pid, "en": pen, "lastmod": lm, "priority": "0.7"}
+            merged.append(ent)
+            by_id[pid] = ent
+
     items = []
-    for pid, pen in urls:
+    for ent in merged:
+        pid, pen = ent["id"], ent["en"]
+        lm = ent.get("lastmod") or TODAY
+        prio = ent.get("priority") or "0.7"
         for loc in (pid, pen):
-            prio = "1.0" if loc in ("", "en/") else ("0.9" if ("layanan" in loc or "services" in loc or "proses" in loc or "process" in loc) else "0.7")
             items.append(f'''  <url>
     <loc>{SITE}/{loc}</loc>
-    <lastmod>{TODAY}</lastmod>
+    <lastmod>{lm}</lastmod>
     <priority>{prio}</priority>
     <xhtml:link rel="alternate" hreflang="id" href="{SITE}/{pid}"/>
     <xhtml:link rel="alternate" hreflang="en" href="{SITE}/{pen}"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/{pid}"/>
   </url>''')
-    with open(os.path.join(OUT, "sitemap.xml"), "w") as f:
+    with open(os.path.join(OUT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
                 + "\n".join(items) + "\n</urlset>\n")
 
-    block = "Allow: /\nDisallow: /portal/\nDisallow: /form/\nDisallow: /terima-kasih/\nDisallow: /en/thank-you/\n"
+    block = "Allow: /\nDisallow: /portal/\nDisallow: /form/\n"
     bots = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "Applebot-Extended", "Google-Extended", "GPTBot", "OAI-SearchBot",
             "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "CCBot"]
     robots = "# doing architecture — robots.txt\n# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.\n\n"
     robots += "User-agent: *\n" + block + "\n"
     robots += "# Mesin pencari & AI yang diizinkan secara eksplisit\n" + "".join(f"User-agent: {b}\n" for b in bots) + block + "\n"
     robots += f"Sitemap: {SITE}/sitemap.xml\n"
-    with open(os.path.join(OUT, "robots.txt"), "w") as f:
+    with open(os.path.join(OUT, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(robots)
 
     # llms.txt (ringkas) & llms-full.txt (lengkap) — profil untuk asisten AI
@@ -1257,5 +1717,7 @@ if __name__ == "__main__":
             article(lang, a)
         contact(lang); thanks(lang)
     notfound()
-    seo_files()
+    tpls, base_entries = export_templates()
+    render_cms_pages(tpls)
+    seo_files(base_entries)
     print("ok")

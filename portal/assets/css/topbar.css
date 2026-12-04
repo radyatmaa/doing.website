@@ -26,19 +26,18 @@
 @media (max-width: 1000px) { .tb-clock, .topbar__user { display: none; } }
 @media (max-width: 700px) {
   .tb-date, .tb-cond, .tb-clock, .tb-sec { display: none; }
-  .tb-wx { flex: 0 0 auto; }
+  .tb-wx { flex: 0 0 auto; position: static; }
   .topbar .role-chip { display: none; }
   .topbar__project { flex: 0 1 auto; }
-  .topbar__project select { max-width: 80px; }
+  .topbar__project select { max-width: 76px; min-height: 44px; }
   .topbar__spacer { flex: 0 0 0; }
   .topbar__brand { font-size: 13px; }
   .topbar .tb-wx { margin-left: auto; }
-  .tb-btn { padding: 3px 7px; gap: 6px; }
+  .tb-btn { min-height: 44px; padding: 4px 7px; gap: 4px; }
   .tb-time { font-size: 12px; }
-  .tb-w { padding-left: 6px; font-size: 12px; }
+  .tb-w { padding-left: 0; border-left: 0; font-size: 12px; }
   .tb-na { font-size: 11px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
-  .tb-wx { position: static; }
   .tb-pop { position: fixed; top: calc(var(--topbar-h) + 4px); right: 8px; }
 }
 @media (max-width: 480px) { .topbar .topbar__add { display: none; } }
-@media print { .tb-wx { display: none !important; } }
+@media print { .tb-wx, .ui-tools, .ui-sync, .ui-acct { display: none !important; } }

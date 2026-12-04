@@ -154,7 +154,7 @@ def d11():
           <button class="btn btn--danger" type="button" id="bk-clear" data-ceo-only>Kosongkan data proyek contoh</button>
         </div>
         <p class="form-msg" id="bk-msg" role="status" hidden></p>
-        <p class="muted small">Cadangan berisi semua data berawalan <code>da_</code> (akun, proyek, dokumen, isian, pengaturan logo) kecuali sesi masuk. <strong>Foto dan file unggahan (IndexedDB) tidak ikut</strong> dan harus disalin terpisah. File cadangan memuat kata sandi akun prototipe secara polos: simpan dengan hati-hati. Pulihkan menimpa data saat ini; Kosongkan menghapus dokumen, data isian proyek, dan penanda contoh (akun dan daftar proyek tetap).</p>
+        <p class="muted small">Cadangan JSON berisi data kerja proyek (daftar proyek, dokumen, isian proyek, dan pengaturan logo) serta mengecualikan sesi masuk, <strong>akun pengguna, hash kata sandi, dan log audit</strong> (yang tetap tersimpan di server). <strong>Foto dan file unggahan (IndexedDB) tidak ikut</strong> dalam ekspor JSON dan harus dicadangkan terpisah. Pulihkan menimpa data kerja saat ini; Kosongkan menghapus dokumen, data isian proyek, dan penanda contoh (akun dan daftar proyek tetap).</p>
       </section>
 
       <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2>
