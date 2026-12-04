@@ -103,10 +103,10 @@
       .filter(function (e) { return e && e.status !== "dihapus"; })
       .sort(function (a, b) {
         if (kd.name === "portofolio") {
-          var fa = a.featured ? 0 : 1, fb = b.featured ? 0 : 1;
-          if (fa !== fb) return fa - fb;
           var oa = parseInt(a.order, 10) || 9999, ob = parseInt(b.order, 10) || 9999;
           if (oa !== ob) return oa - ob;
+          var fa = a.featured ? 0 : 1, fb = b.featured ? 0 : 1;
+          if (fa !== fb) return fa - fb;
         }
         return String(b.updated || "").localeCompare(String(a.updated || ""));
       });
@@ -174,20 +174,119 @@
   }
 
   /* ---------- daftar ---------- */
-  var STATUS = { draf: ["neutral", "Draf"], review: ["warn", "Menunggu terbit"], tayang: ["ok", "Tayang"] };
+  var STATUS = { draf: ["neutral", "Draf"], review: ["warn", "Menunggu terbit"], tayang: ["ok", "Tayang"], arsip: ["neutral", "Arsip"] };
   var CATS = { panduan: "Panduan", lapangan: "Catatan lapangan", riset: "Riset" };
   function canEditEntry(e) { return canEdit() && (canPublish() || e.status !== "tayang"); }
   function canDeleteEntry(e) { return canPublish() || (!e._seed && e.status !== "tayang" && e.authorUser === session().username); }
+
+  function toggleArchiveEntry(e, btnEl) {
+    if (!canPublish() || !e) return;
+    var nextStatus = e.status === "arsip" ? "tayang" : "arsip";
+    var updated = clone(e);
+    delete updated._seed;
+    updated.status = nextStatus;
+    updated.updated = new Date().toISOString();
+    if (nextStatus === "tayang" && !updated.publishedAt) updated.publishedAt = updated.updated;
+    var list = allEntries().map(function (x) {
+      var c = clone(x); delete c._seed;
+      return c.id === updated.id ? updated : c;
+    });
+    save(K.key, list);
+    audit(nextStatus === "arsip" ? "Arsipkan " + K.noun : "Tayangkan " + K.noun, updated.t.id.title || updated.id);
+    renderList();
+    if (btnEl) btnEl.disabled = true;
+    syncAction(K, "upsert_item", { item: updated }).then(function (r) {
+      if (r && r.ok) {
+        if (window.DAUI) DAUI.toast(nextStatus === "arsip" ? "Proyek diarsipkan (tidak tampil di situs publik)." : "Proyek ditayangkan kembali di situs publik.", "ok");
+      } else if (r && r.conflict) {
+        if (window.DAUI) DAUI.toast(r.message || "Versi server lebih baru, daftar dimuat ulang.", "warn");
+      } else if (r && r.offline) {
+        if (window.DAUI) DAUI.toast("Disimpan lokal (offline). Klik Sinkron saat terhubung.", "info");
+      } else if (r && r.message) {
+        if (window.DAUI) DAUI.toast(r.message, "bad");
+      }
+    });
+  }
+
+  function applyDragOrder(fromId, toId) {
+    if (!fromId || !toId || fromId === toId || !canPublish()) return;
+    var list = allEntries().map(function (x) { var c = clone(x); delete c._seed; return c; });
+    var fromIdx = -1, toIdx = -1;
+    list.forEach(function (x, i) { if (x.id === fromId) fromIdx = i; if (x.id === toId) toIdx = i; });
+    if (fromIdx < 0 || toIdx < 0) return;
+    var moved = list.splice(fromIdx, 1)[0];
+    list.splice(toIdx, 0, moved);
+    var nowIso = new Date().toISOString();
+    var orderIds = [];
+    list.forEach(function (x, i) {
+      x.order = i + 1;
+      x.updated = nowIso;
+      orderIds.push(x.id);
+    });
+    save(K.key, list);
+    audit("Urutkan " + K.noun, orderIds.length + " item");
+    renderList();
+    syncAction(K, "reorder", { orderIds: orderIds }).then(function (r) {
+      if (r && r.ok) {
+        if (window.DAUI) DAUI.toast("Urutan proyek diperbarui dan disinkronkan ke situs publik.", "ok");
+      } else if (r && r.conflict) {
+        if (window.DAUI) DAUI.toast(r.message || "Versi server lebih baru, daftar dimuat ulang.", "warn");
+      } else if (r && r.offline) {
+        if (window.DAUI) DAUI.toast("Urutan tersimpan lokal (offline).", "info");
+      } else if (r && r.message) {
+        if (window.DAUI) DAUI.toast(r.message, "bad");
+      }
+    });
+  }
+
+  var dragSrcId = null;
   function renderList() {
     flush();
     $("#pf-editor-view").hidden = true; $("#pf-list-view").hidden = false;
     var box = $("#pf-cards"); box.textContent = "";
     var list = allEntries();
+    var canDrag = K.name === "portofolio" && canPublish() && list.length > 1;
     if (!list.length) box.appendChild(el("p", "pf-empty", "Belum ada " + K.noun + ". Klik “" + $("#pf-new").textContent + "” untuk memulai."));
-    list.forEach(function (e) {
-      var c = el("article", "pf-card");
+    list.forEach(function (e, idxNum) {
+      var c = el("article", "pf-card" + (e.status === "arsip" ? " pf-card--arsip" : "") + (canDrag ? " pf-card--draggable" : ""));
+      c.setAttribute("data-id", e.id);
+      if (canDrag) {
+        c.draggable = true;
+        c.addEventListener("dragstart", function (ev) {
+          dragSrcId = e.id;
+          c.classList.add("pf-card--dragging");
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = "move";
+            try { ev.dataTransfer.setData("text/plain", e.id); } catch (err) {}
+          }
+        });
+        c.addEventListener("dragover", function (ev) {
+          if (!dragSrcId || dragSrcId === e.id) return;
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+          c.classList.add("pf-card--over");
+        });
+        c.addEventListener("dragleave", function () { c.classList.remove("pf-card--over"); });
+        c.addEventListener("drop", function (ev) {
+          ev.preventDefault();
+          c.classList.remove("pf-card--over");
+          var src = dragSrcId || (ev.dataTransfer && ev.dataTransfer.getData("text/plain"));
+          dragSrcId = null;
+          applyDragOrder(src, e.id);
+        });
+        c.addEventListener("dragend", function () {
+          dragSrcId = null;
+          c.classList.remove("pf-card--dragging");
+          $all(".pf-card--over", box).forEach(function (n) { n.classList.remove("pf-card--over"); });
+        });
+      }
       var im = el("div", "pf-card__img");
-      if (e.cover) { var i = document.createElement("img"); i.src = e.cover; i.alt = ""; i.loading = "lazy"; im.appendChild(i); } else im.textContent = "Tanpa sampul";
+      if (canDrag) {
+        var hdl = el("span", "pf-card__drag", "⋮⋮ #" + (idxNum + 1));
+        hdl.title = "Seret untuk mengubah urutan tampil";
+        im.appendChild(hdl);
+      }
+      if (e.cover) { var i = document.createElement("img"); i.src = e.cover; i.alt = ""; i.loading = "lazy"; i.draggable = false; im.appendChild(i); } else im.appendChild(el("span", "", "Tanpa sampul"));
       c.appendChild(im);
       var b = el("div", "pf-card__body");
       var tags = el("div", "pf-card__tags"), st = STATUS[e.status] || STATUS.draf;
@@ -204,6 +303,13 @@
         edit.addEventListener("click", function () { openEditor(e); });
         row.appendChild(edit);
       } else row.appendChild(el("span", "muted small", "Sudah tayang — hanya Head/CEO yang bisa menyunting."));
+      if (K.name === "portofolio" && canPublish()) {
+        var isArc = e.status === "arsip";
+        var arcBtn = btn(isArc ? "Tayangkan" : "Arsipkan", "btn btn--sm");
+        arcBtn.title = isArc ? "Tampilkan kembali proyek ini di situs publik" : "Arsipkan proyek agar tidak tampil di situs publik";
+        arcBtn.addEventListener("click", function () { toggleArchiveEntry(e, arcBtn); });
+        row.appendChild(arcBtn);
+      }
       if (e.status === "tayang") {
         var a = el("a", "btn btn--sm", "Lihat di situs"); a.href = siteRoot() + K.pathId + "?id=" + encodeURIComponent(e.slug || e.id); a.target = "_blank"; a.rel = "noopener"; row.appendChild(a);
       }
@@ -212,8 +318,9 @@
     updateStore();
     var pub = exportListOf(K);
     var homeCnt = K.name === "portofolio" ? pub.filter(function (e) { return e.featured; }).length : 0;
+    var dragHint = canDrag ? " Seret & lepas kartu untuk mengubah urutan." : "";
     $("#pf-exp-info").textContent = pub.length + " " + K.noun + " tayang" + (K.name === "portofolio" ? " (" + homeCnt + " tampil di Beranda)" : "") +
-      (pub.length ? " · ukuran ± " + Math.ceil(exportTextOf(K, pub).length / 1024) + " KB." : ".");
+      (pub.length ? " · ukuran ± " + Math.ceil(exportTextOf(K, pub).length / 1024) + " KB." : ".") + dragHint;
   }
 
   /* ---------- pengaturan halaman Jurnal (disimpan lokal + ikut diekspor di jurnal.js) ---------- */

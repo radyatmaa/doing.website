@@ -109,9 +109,9 @@ def d11():
 
       <section class="panel" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Tanda tangan</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
-        <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash PBKDF2-SHA256. Gunakan Profil di bilah atas untuk mengganti kata sandi Anda sendiri.</p>
+        <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash Argon2id di server. Gunakan menu Akun di bilah atas atau tombol Tanda tangan di daftar pengguna untuk mengelola tanda tangan digital.</p>
       </section>
 
       <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2>{kasta}</section>

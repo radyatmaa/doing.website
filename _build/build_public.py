@@ -218,7 +218,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="{rel(depth, t["home"])}"><img src="{rel(depth, "assets/img/logo.svg")}" alt="doing/architecture" width="190" height="26"></a>
+      <a class="logo" href="{rel(depth, t["home"])}"><img src="{rel(depth, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
         <ul>
 {nav}
@@ -239,7 +239,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}" alt="doing/architecture" width="190" height="26" loading="lazy"></p>
+          <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
@@ -380,7 +380,6 @@ def home(lang):
     path = PAIRS["home"][i]; d = path.count("/")
     steps_html = "\n".join(f'        <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
     cards = "\n".join(card(d, lang, p) for p in PROJECTS[:6])
-    svc = "\n".join(f'''          <article class="service-card"><h3><a class="card__link" href="{rel(d, svc_path(lang, s))}">{s["name"][i]}</a></h3><p class="card__meta">{s["fit"][i]}</p></article>''' for s in SERVICES)
     body = f'''    <section class="hero" aria-labelledby="hero-title">
       <div class="hero__media">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
       <div class="hero__body">
@@ -422,28 +421,6 @@ def home(lang):
     <section class="statement" aria-label="{"Pernyataan studio" if L else "Studio statement"}">
       <div class="container">
         <p>{HOME["statement"][i]}</p>
-      </div>
-    </section>
-
-    <section class="section" aria-labelledby="layanan-ringkas">
-      <div class="container">
-        <div class="section__head">
-          <h2 id="layanan-ringkas">{"Layanan" if L else "Services"}</h2>
-          <a class="link-arrow" href="{rel(d, PAIRS["services"][i])}">{"Semua layanan →" if L else "All services →"}</a>
-        </div>
-        <div class="cards">
-{svc}
-        </div>
-      </div>
-    </section>
-
-    <section class="section section--surface" aria-labelledby="testimoni">
-      <div class="container">
-        <h2 id="testimoni">{"Kata klien" if L else "What clients say"}</h2>
-        <div class="cards cards--2">
-      {testimonial(0, lang)}
-      {testimonial(1, lang)}
-        </div>
       </div>
     </section>
 
@@ -1094,7 +1071,7 @@ def notfound():
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="/"><img src="/assets/img/logo.svg" alt="doing/architecture" width="190" height="26"></a>
+      <a class="logo" href="/"><img src="/assets/img/logo.svg" alt="do/ing architecture" width="190" height="26"></a>
       <nav aria-label="Menu utama"><a href="/proyek/">Proyek</a> · <a href="/kontak/">Kontak</a></nav>
     </div>
   </header>
@@ -1172,7 +1149,7 @@ def _ssg_template(lang):
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="{{{{BASE_PATH}}}}{t["home"]}"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="doing/architecture" width="190" height="26"></a>
+      <a class="logo" href="{{{{BASE_PATH}}}}{t["home"]}"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="do/ing architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
         <ul>
 {nav}
@@ -1193,7 +1170,7 @@ def _ssg_template(lang):
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="doing/architecture" width="190" height="26" loading="lazy"></p>
+          <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
@@ -1547,7 +1524,7 @@ def placeholders():
     with open(os.path.join(OUT, "assets/img/og-default.svg"), "w") as f:
         f.write('''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
 <rect width="1200" height="630" fill="#ffffff"/>
-<text x="80" y="300" fill="#1a1a1a" font-family="Arial, sans-serif" font-size="72" font-weight="700">doing/architecture</text>
+<text x="80" y="300" fill="#1a1a1a" font-family="Arial, sans-serif" font-size="72" font-weight="700">do/ing architecture</text>
 <text x="80" y="380" fill="#555" font-family="Arial, sans-serif" font-size="36">Design &amp; Build · Jakarta</text>
 <rect x="0" y="606" width="1200" height="24" fill="#1a1a1a"/>
 </svg>

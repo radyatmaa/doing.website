@@ -68,6 +68,7 @@
       showOnStudio: typeof u.showOnStudio === "boolean" ? u.showOnStudio : undefined,
       studioRole: String(u.studioRole || ""),
       studioBio: String(u.studioBio || ""),
+      studioPhoto: String(u.studioPhoto || ""),
       createdBy: String(u.createdBy || ""),
       createdAt: String(u.createdAt || "")
     };
@@ -112,6 +113,7 @@
       showOnStudio: typeof user.showOnStudio === "boolean" ? user.showOnStudio : undefined,
       studioRole: String(user.studioRole || ""),
       studioBio: String(user.studioBio || ""),
+      studioPhoto: String(user.studioPhoto || ""),
       issuedAt: user.issuedAt || (sameUser(prev.username, user.username) && prev.issuedAt ? prev.issuedAt : now),
       lastActive: user.lastActive || now,
       exp: user.exp || (sameUser(prev.username, user.username) && prev.exp ? prev.exp : (now + MAX_SESSION_MS))
@@ -745,9 +747,80 @@
         ? "Sebagai CEO, Anda boleh membuat akun CEO (menyerahkan/membagi wewenang setara), Head, Team Leader, dan Staff di semua divisi. Akun langsung aktif."
         : "Sebagai Head " + s.division + ", Anda boleh mengajukan akun Team Leader dan Staff di divisi " + s.division + ". Akun baru aktif setelah disetujui CEO.";
 
+      async function uploadStudioPhoto(file) {
+        if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+          throw new Error("Pilih file gambar JPG, PNG, atau WebP.");
+        }
+        var blob = file, fname = file.name || "foto-tim.webp";
+        if (window.DAImage && DAImage.compress) {
+          var cmp = await DAImage.compress(file, { preset: "tim" });
+          if (cmp && cmp.blob) { blob = cmp.blob; fname = cmp.name || fname; }
+        }
+        var fd = new FormData();
+        fd.append("scope", "public");
+        fd.append("kind", "tim");
+        fd.append("preset", "tim");
+        fd.append("csrf", getCsrf());
+        fd.append("file", blob, fname);
+        var res = await fetch(apiUrl("upload.php"), {
+          method: "POST",
+          credentials: "same-origin",
+          body: fd
+        });
+        var ct = res.headers.get("content-type") || "";
+        if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia.");
+        var d = await res.json();
+        if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah foto 1:1.");
+        return d.url;
+      }
+
+      var newPhoto = "", photoBox = document.createElement("div");
+      photoBox.className = "field field--full";
+      photoBox.innerHTML = '<span class="label-like"><strong>Foto profil 1:1</strong> (untuk Tim Studio di situs publik)</span>' +
+        '<div class="sig-field">' +
+        '<div class="u-photo-prev" id="u-photo-prev"><span class="muted small">1:1</span></div>' +
+        '<div class="btn-row">' +
+        '<button type="button" class="btn btn--sm" id="u-photo-btn">Unggah foto 1:1</button>' +
+        '<button type="button" class="btn btn--sm btn--danger" id="u-photo-clear" hidden>Hapus foto</button>' +
+        '</div>' +
+        '<input type="file" id="u-photo-file" class="sr-only" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">' +
+        '</div>' +
+        '<span class="hint">Otomatis dipotong 1:1 (800×800 WebP/JPG). Jika disetujui CEO/Head dan opsi Tim Studio dicentang, foto otomatis tampil di halaman /studio/.</span>';
+      form.insertBefore(photoBox, msg);
+      var paintPhoto = function () {
+        var prev = $("#u-photo-prev");
+        var clr = $("#u-photo-clear");
+        var btnP = $("#u-photo-btn");
+        if (prev) prev.innerHTML = newPhoto ? '<img src="' + esc(newPhoto) + '" alt="Pratinjau foto profil 1:1">' : '<span class="muted small">1:1</span>';
+        if (clr) clr.hidden = !newPhoto;
+        if (btnP) btnP.textContent = newPhoto ? "Ganti foto 1:1" : "Unggah foto 1:1";
+      };
+      $("#u-photo-btn").addEventListener("click", function () {
+        var inp = $("#u-photo-file");
+        if (inp) { inp.value = ""; inp.click(); }
+      });
+      $("#u-photo-clear").addEventListener("click", function () {
+        newPhoto = ""; paintPhoto();
+      });
+      $("#u-photo-file").addEventListener("change", async function () {
+        var f = this.files && this.files[0];
+        if (!f) return;
+        var btnP = $("#u-photo-btn");
+        if (btnP) { btnP.disabled = true; btnP.textContent = "Mengunggah…"; }
+        try {
+          newPhoto = await uploadStudioPhoto(f);
+          paintPhoto();
+          if (window.DAUI) DAUI.toast("Foto 1:1 siap disimpan bersama akun.", "ok");
+        } catch (err) {
+          show(msg, (err && err.message) || "Gagal mengunggah foto 1:1.", false);
+        } finally {
+          if (btnP) { btnP.disabled = false; paintPhoto(); }
+        }
+      });
+
       var newSig = null, sigBox = document.createElement("div");
       sigBox.className = "field field--full";
-      sigBox.innerHTML = '<span class="label-like"><strong>Tanda tangan</strong> (wajib)</span><div class="sig-field"><div class="esign__img" id="u-sig-prev"><span class="muted small">Belum ada</span></div><button type="button" class="btn btn--sm" id="u-sig-btn">Gambar / unggah tanda tangan</button></div><span class="hint">Dipakai untuk E-Sign dokumen. Pemilik akun bisa menggantinya lewat Profil (klik nama di bilah atas).</span>';
+      sigBox.innerHTML = '<span class="label-like"><strong>Tanda tangan</strong> (wajib)</span><div class="sig-field"><div class="esign__img" id="u-sig-prev"><span class="muted small">Belum ada</span></div><button type="button" class="btn btn--sm" id="u-sig-btn">Gambar / unggah tanda tangan</button></div><span class="hint">Dipakai untuk E-Sign dokumen. Pemilik akun bisa menggantinya lewat Profil atau Daftar pengguna.</span>';
       form.insertBefore(sigBox, msg);
       var paintSig = function () {
         $("#u-sig-prev").innerHTML = newSig ? '<img src="' + esc(newSig) + '" alt="Pratinjau tanda tangan anggota baru">' : '<span class="muted small">Belum ada</span>';
@@ -789,7 +862,8 @@
             tier: tier,
             division: div,
             projects: projects,
-            showOnStudio: showOnStudio
+            showOnStudio: showOnStudio,
+            studioPhoto: newPhoto
           });
           if (!srv || !srv.serverAvailable || !srv.data) {
             show(msg, "Server tidak terjangkau. Gagal membuat akun.", false);
@@ -803,6 +877,7 @@
             try { DASign.set(uname, newSig); } catch (err) { show(msg, err.message, false); }
           }
           newSig = null; paintSig();
+          newPhoto = ""; paintPhoto();
           var label = tier + (div ? " · " + div : "");
           if (isCEO) {
             audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label + (showOnStudio ? " · tampil di Studio" : ""));
@@ -831,6 +906,11 @@
       return s.tier === "Head" && (u.division === s.division || sameUser(u.username, s.username));
     }
 
+    function canEditSign(u) {
+      if (sameUser(u.username, s.username)) return true;
+      return isCEO || canManage(s, u);
+    }
+
     function renderUsers() {
       var list = serverUsers.filter(function (u) { return isCEO || u.division === s.division || sameUser(u.username, s.username); });
       $("#user-count").textContent = list.length + " akun";
@@ -838,13 +918,21 @@
         var st = statusOf(u);
         var status = { active: '<span class="badge badge--ok">Aktif</span>', inactive: '<span class="badge badge--bad">Nonaktif</span>',
           pending: '<span class="badge badge--warn">Menunggu CEO</span>', rejected: '<span class="badge badge--neutral">Ditolak</span>' }[st] || '<span class="badge badge--neutral">' + esc(st) + "</span>";
+        var hasRealSig = !!(window.DASign && DASign.has(u.username) && !DASign.isPlaceholder(u.username));
+        var sigImg = hasRealSig ? DASign.img(u.username) : "";
+        var sigCell = (hasRealSig && sigImg
+            ? '<div class="u-sig-cell"><img class="u-sig-thumb" src="' + esc(sigImg) + '" alt="Tanda tangan ' + esc(u.name) + '"></div>'
+            : '<span class="muted small">Belum ada</span>') +
+          (canEditSign(u)
+            ? '<div style="margin-top:6px"><button type="button" class="btn btn--sm" data-act="sign" data-u="' + esc(u.username) + '">' + (hasRealSig ? "Ganti TTD" : "Tambah TTD") + '</button></div>'
+            : "");
         var shown = st === "active" && isShownOnStudio(u);
         var studioCell = (st === "active")
           ? (shown ? '<span class="badge badge--ok">Tayang</span>' : '<span class="badge badge--neutral">Tersembunyi</span>') +
             (u.studioRole ? '<div class="muted small" style="margin-top:4px">' + esc(u.studioRole) + "</div>" : "") +
             (canToggleStudio(u)
               ? '<div class="btn-row" style="margin-top:6px"><button type="button" class="btn btn--sm" data-act="studio" data-u="' + esc(u.username) + '">' + (shown ? "Sembunyikan" : "Tampilkan") + '</button>' +
-                '<button type="button" class="btn btn--sm" data-act="studio-edit" data-u="' + esc(u.username) + '">Peran &amp; Bio</button>' +
+                '<button type="button" class="btn btn--sm" data-act="studio-edit" data-u="' + esc(u.username) + '">Foto, Peran &amp; Bio</button>' +
                 '<a class="btn btn--sm" href="../jurnal/tim/#akun=' + encodeURIComponent(u.username) + '">Profil</a></div>'
               : "")
           : '<span class="muted small">—</span>';
@@ -854,9 +942,12 @@
             '<button type="button" class="btn btn--sm" data-act="reset" data-u="' + esc(u.username) + '">Reset sandi</button>' +
             (isCEO ? '<button type="button" class="btn btn--sm btn--danger" data-act="delete" data-u="' + esc(u.username) + '">Hapus</button>' : "") + "</div>"
           : '<span class="muted small">—</span>';
-        return "<tr><td><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></td>" +
+        var avatar = u.studioPhoto
+          ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">'
+          : '';
+        return "<tr><td><div class=\"u-name-cell\">" + avatar + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></div></div></td>" +
           "<td>" + esc(u.tier) + "</td><td>" + esc(u.division || "Semua") + "</td><td>" + esc((u.projects || []).join(", ") || "—") + "</td>" +
-          "<td>" + status + "</td><td>" + studioCell + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
+          "<td>" + status + "</td><td>" + sigCell + "</td><td>" + studioCell + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
       }).join("");
     }
 
@@ -867,6 +958,22 @@
       var u = serverUsers.filter(function (x) { return sameUser(x.username, uname); })[0];
       if (!u) return;
       var act = btn.getAttribute("data-act");
+
+      if (act === "sign") {
+        if (!canEditSign(u) || !window.DASign) return;
+        DASign.pad({ title: "Tanda tangan — " + u.name }).then(function (img) {
+          if (!img) return;
+          try {
+            DASign.set(u.username, img);
+            audit(s.username, "Perbarui tanda tangan", u.username);
+            if (window.DAUI) DAUI.toast("Tanda tangan " + u.name + " tersimpan.", "ok");
+            renderUsers();
+          } catch (err) {
+            if (window.DAUI) DAUI.toast((err && err.message) || "Gagal menyimpan tanda tangan.", "bad");
+          }
+        });
+        return;
+      }
 
       if (act === "studio") {
         if (!canToggleStudio(u)) return;
@@ -879,7 +986,8 @@
             username: u.username,
             showOnStudio: next,
             studioRole: u.studioRole || "",
-            studioBio: u.studioBio || ""
+            studioBio: u.studioBio || "",
+            studioPhoto: u.studioPhoto || ""
           });
           if (!srvSt || !srvSt.serverAvailable || !srvSt.data || !srvSt.data.ok) {
             if (window.DAUI) DAUI.toast((srvSt && srvSt.data && srvSt.data.message) || "Gagal memperbarui visibilitas Studio.", "bad");
@@ -897,7 +1005,13 @@
       if (act === "studio-edit") {
         if (!canToggleStudio(u) || !window.DAUI) return;
         var shownNow = isShownOnStudio(u);
+        var modalPhoto = u.studioPhoto || "";
         var mBody = '<div class="field" style="margin-bottom:12px"><label class="check"><input id="st-show" type="checkbox"' + (shownNow ? " checked" : "") + '> Tampilkan di halaman publik /studio/</label></div>' +
+          '<div class="field" style="margin-bottom:12px"><span class="label-like">Foto profil 1:1</span>' +
+          '<div class="sig-field"><div class="u-photo-prev" id="st-photo-prev">' + (modalPhoto ? '<img src="' + esc(modalPhoto) + '" alt="Foto profil 1:1">' : '<span class="muted small">1:1</span>') + '</div>' +
+          '<div class="btn-row"><button type="button" class="btn btn--sm" id="st-photo-btn">' + (modalPhoto ? "Ganti foto 1:1" : "Unggah foto 1:1") + '</button>' +
+          '<button type="button" class="btn btn--sm btn--danger" id="st-photo-clear"' + (modalPhoto ? "" : " hidden") + '>Hapus foto</button></div>' +
+          '<input type="file" id="st-photo-file" class="sr-only" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></div></div>' +
           '<div class="field" style="margin-bottom:12px"><label for="st-role">Peran di Studio</label><input id="st-role" type="text" value="' + esc(u.studioRole || roleLabel(u)) + '" placeholder="mis. Principal Architect / Site Manager"></div>' +
           '<div class="field"><label for="st-bio">Bio singkat</label><textarea id="st-bio" rows="3" placeholder="Ringkasan pengalaman &amp; keahlian">' + esc(u.studioBio || "") + '</textarea></div>' +
           '<p id="st-err" class="form-msg form-msg--bad" role="alert" hidden></p>';
@@ -905,6 +1019,46 @@
           title: "Profil Studio — " + u.name,
           body: mBody,
           dismiss: false,
+          onOpen: function (w) {
+            var pPrev = w.querySelector("#st-photo-prev");
+            var pBtn = w.querySelector("#st-photo-btn");
+            var pClr = w.querySelector("#st-photo-clear");
+            var pFile = w.querySelector("#st-photo-file");
+            var pErr = w.querySelector("#st-err");
+            var drawP = function () {
+              pPrev.innerHTML = modalPhoto ? '<img src="' + esc(modalPhoto) + '" alt="Foto profil 1:1">' : '<span class="muted small">1:1</span>';
+              pClr.hidden = !modalPhoto;
+              pBtn.textContent = modalPhoto ? "Ganti foto 1:1" : "Unggah foto 1:1";
+            };
+            pBtn.addEventListener("click", function () { pFile.value = ""; pFile.click(); });
+            pClr.addEventListener("click", function () { modalPhoto = ""; drawP(); });
+            pFile.addEventListener("change", async function () {
+              var f = this.files && this.files[0];
+              if (!f) return;
+              pErr.hidden = true;
+              pBtn.disabled = true; pBtn.textContent = "Mengunggah…";
+              try {
+                var fd = new FormData();
+                var blob = f, fn = f.name || "foto-tim.webp";
+                if (window.DAImage && DAImage.compress) {
+                  var cmp = await DAImage.compress(f, { preset: "tim" });
+                  if (cmp && cmp.blob) { blob = cmp.blob; fn = cmp.name || fn; }
+                }
+                fd.append("scope", "public"); fd.append("kind", "tim"); fd.append("preset", "tim");
+                fd.append("csrf", getCsrf()); fd.append("file", blob, fn);
+                var up = await fetch(apiUrl("upload.php"), { method: "POST", credentials: "same-origin", body: fd });
+                var ud = await up.json();
+                if (!up.ok || !ud || !ud.ok || !ud.url) throw new Error((ud && ud.message) || "Gagal mengunggah foto.");
+                modalPhoto = ud.url;
+                drawP();
+              } catch (err) {
+                pErr.textContent = (err && err.message) || "Gagal mengunggah foto 1:1.";
+                pErr.hidden = false;
+              } finally {
+                pBtn.disabled = false; drawP();
+              }
+            });
+          },
           buttons: [
             { label: "Batal", value: false },
             {
@@ -925,7 +1079,8 @@
                     username: u.username,
                     showOnStudio: showVal,
                     studioRole: roleVal,
-                    studioBio: bioVal
+                    studioBio: bioVal,
+                    studioPhoto: modalPhoto
                   });
                   if (!resSt || !resSt.serverAvailable || !resSt.data || !resSt.data.ok) {
                     errEl.textContent = (resSt && resSt.data && resSt.data.message) || "Gagal menyimpan profil Studio.";
@@ -1058,7 +1213,9 @@
         var btns = isCEO
           ? '<div class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-approve="1" data-u="' + esc(u.username) + '">Setujui</button><button type="button" class="btn btn--sm btn--danger" data-approve="0" data-u="' + esc(u.username) + '">Tolak</button></div>'
           : '<span class="badge badge--warn">Menunggu CEO</span>';
-        return "<tr><td><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></td><td>" + esc(u.tier) + " · " + esc(u.division) +
+        var av = u.studioPhoto ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">' : '';
+        var studioTag = u.showOnStudio ? '<div style="margin-top:4px"><span class="badge badge--info">Tampil di /studio/ setelah disetujui</span></div>' : '';
+        return "<tr><td><div class=\"u-name-cell\">" + av + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span>" + studioTag + "</div></div></td><td>" + esc(u.tier) + " · " + esc(u.division) +
           "</td><td>" + esc(u.createdBy) + "<br><span class=\"muted small\">" + esc(u.createdAt) + "</span></td><td>" + btns + "</td></tr>";
       }).join("") : '<tr><td colspan="4" class="muted">Tidak ada pengajuan akun.</td></tr>';
     }
