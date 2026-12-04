@@ -95,6 +95,7 @@ def d11():
           <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
           <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
           <fieldset class="field"><legend>Akses proyek</legend>{projects}</fieldset>
+          <div class="field field--full"><label class="check"><input type="checkbox" name="showOnStudio" id="u-studio"> Tampilkan di halaman Studio publik (Tim kami) — bisa diubah kapan saja oleh CEO/Head</label></div>
           <p id="user-msg" class="form-msg" role="status" hidden></p>
           <div class="field--full"><button class="btn btn--primary" type="submit">Buat akun</button></div>
         </form>
@@ -108,7 +109,7 @@ def d11():
 
       <section class="panel" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
         <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash PBKDF2-SHA256. Gunakan Profil di bilah atas untuk mengganti kata sandi Anda sendiri.</p>
       </section>

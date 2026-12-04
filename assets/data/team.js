@@ -3,6 +3,7 @@
 window.DA_TEAM = [
  {
   "id": "tim-1",
+  "accountUsername": "Bonaventura",
   "order": 1,
   "status": "tayang",
   "name": "Bonaventura",
@@ -20,6 +21,7 @@ window.DA_TEAM = [
  },
  {
   "id": "tim-2",
+  "accountUsername": "RadyaAdyatma",
   "order": 2,
   "status": "tayang",
   "name": "Radya Adyatma",
