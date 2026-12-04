@@ -376,6 +376,54 @@
     var form = $("#login-form");
     var msg = $("#login-msg");
     var submitBtn = $("#login-submit");
+    var capBox = $("#captcha-img");
+    var capIn = $("#captcha-input");
+    var capBtn = $("#captcha-refresh");
+
+    // CAPTCHA: pakai PHP server-side (api/captcha.php) di Hostinger, fallback SVG lokal untuk pratinjau
+    var capState = { mode: "local", token: "", expected: "", exp: 0 };
+    function makeLocalCaptcha() {
+      var plus = Math.random() < 0.5;
+      var a = plus ? (4 + Math.floor(Math.random() * 16)) : (12 + Math.floor(Math.random() * 17));
+      var b = plus ? (2 + Math.floor(Math.random() * 14)) : (2 + Math.floor(Math.random() * (a - 3)));
+      var ans = plus ? (a + b) : (a - b);
+      var expr = a + (plus ? " + " : " - ") + b + " = ?";
+      var lines = "";
+      for (var i = 0; i < 5; i++) {
+        lines += '<line x1="' + Math.floor(Math.random() * 180) + '" y1="' + Math.floor(Math.random() * 48) +
+          '" x2="' + Math.floor(Math.random() * 180) + '" y2="' + Math.floor(Math.random() * 48) + '" stroke="#c8c8c8" stroke-width="1.2"/>';
+      }
+      var text = "", x = 14;
+      for (i = 0; i < expr.length; i++) {
+        var ch = expr.charAt(i), y = 28 + Math.floor(Math.random() * 8), rot = -8 + Math.floor(Math.random() * 17);
+        text += '<text x="' + x + '" y="' + y + '" transform="rotate(' + rot + ' ' + x + ' ' + y + ')" font-family="monospace" font-size="22" font-weight="700" fill="#1a1a1a">' + esc(ch) + '</text>';
+        x += ch === " " ? 9 : 14;
+      }
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 48" width="180" height="48" role="img" aria-label="Kode verifikasi hitungan"><rect width="180" height="48" fill="#f4f4f4" rx="4"/>' + lines + text + '</svg>';
+      capState = { mode: "local", token: "", expected: String(ans), exp: Date.now() + 300000 };
+      if (capBox) capBox.innerHTML = svg;
+    }
+    function loadCaptcha() {
+      if (capIn) capIn.value = "";
+      if (!window.fetch) { makeLocalCaptcha(); return; }
+      fetch(base() + "api/captcha.php?t=" + Date.now(), { credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (res) {
+          var ct = res.headers.get("content-type") || "";
+          if (!res.ok || ct.indexOf("application/json") < 0) return null;
+          return res.json();
+        })
+        .then(function (d) {
+          if (d && d.ok && d.svg && d.token) {
+            capState = { mode: "server", token: d.token, expected: "", exp: Date.now() + 300000 };
+            if (capBox) capBox.innerHTML = d.svg;
+          } else {
+            makeLocalCaptcha();
+          }
+        })
+        .catch(makeLocalCaptcha);
+    }
+    if (capBtn) capBtn.addEventListener("click", loadCaptcha);
+    loadCaptcha();
 
     // Tampilkan alasan pengalihan (timeout / expired / logout)
     var q = new URLSearchParams(window.location.search);
@@ -403,30 +451,50 @@
     if (form) form.addEventListener("submit", function (e) {
       e.preventDefault();
       if (lockRemainingMs() > 0) { updateLockUI(); return; }
+      if (form.website && form.website.value.trim()) { show(msg, "Permintaan ditolak.", false); return; }
       var uRaw = form.username.value.trim();
       var uLower = uRaw.toLowerCase();
       var p = form.password.value;
+      var capAns = capIn ? capIn.value.trim() : "";
       if (!uRaw || !p) { show(msg, "Nama pengguna dan kata sandi wajib diisi.", false); return; }
+      if (!capAns) { show(msg, "Isi jawaban verifikasi keamanan (CAPTCHA) terlebih dahulu.", false); if (capIn) capIn.focus(); return; }
+      if (capState.mode === "local") {
+        if (Date.now() > capState.exp) { show(msg, "Kode verifikasi kedaluwarsa. Silakan isi soal baru.", false); loadCaptcha(); return; }
+        if (capAns !== capState.expected) { show(msg, "Jawaban verifikasi (CAPTCHA) salah. Silakan coba lagi.", false); loadCaptcha(); if (capIn) capIn.focus(); return; }
+      }
 
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Memeriksa…"; }
 
       var user = getUsers().filter(function (x) { return x.username.toLowerCase() === uLower; })[0];
       var verifyLocal = user ? verifyPassword(user, p) : Promise.resolve(false);
 
-      Promise.all([verifyLocal, callServerAuth({ action: "login", username: uRaw, password: p })]).then(function (res) {
+      Promise.all([verifyLocal, callServerAuth({
+        action: "login",
+        username: uRaw,
+        password: p,
+        captcha: capAns,
+        captchaToken: capState.token,
+        website: form.website ? form.website.value : ""
+      })]).then(function (res) {
         var localOk = res[0], srv = res[1];
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Masuk"; }
 
-        // Jika server PHP aktif di Hostinger dan mengunci IP
         if (srv && srv.status === 429) {
           show(msg, (srv.data && srv.data.message) || "Terlalu banyak percobaan gagal.", false);
+          loadCaptcha();
           return;
         }
-        // Verifikasi: jika server PHP tersedia dan menolak password untuk akun server, ikuti server
+        if (srv && srv.data && srv.data.captchaError) {
+          show(msg, srv.data.message || "Jawaban verifikasi (CAPTCHA) salah.", false);
+          loadCaptcha();
+          if (capIn) capIn.focus();
+          return;
+        }
         var serverAvailable = !!(srv && srv.data && typeof srv.data.ok === "boolean");
         var ok = serverAvailable ? (srv.data.ok || localOk) : localOk;
 
         if (!user || !ok) {
+          loadCaptcha();
           var locked = recordFail(uRaw);
           if (locked) { updateLockUI(); return; }
           var left = Math.max(0, 5 - (getGuard().fails % 5));
@@ -434,9 +502,9 @@
           return;
         }
         var st = statusOf(user);
-        if (st === "pending") { show(msg, "Akun ini masih menunggu persetujuan CEO.", false); return; }
-        if (st === "rejected") { show(msg, "Pembuatan akun ini ditolak CEO.", false); return; }
-        if (st !== "active") { show(msg, "Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.", false); return; }
+        if (st === "pending") { show(msg, "Akun ini masih menunggu persetujuan CEO.", false); loadCaptcha(); return; }
+        if (st === "rejected") { show(msg, "Pembuatan akun ini ditolak CEO.", false); loadCaptcha(); return; }
+        if (st !== "active") { show(msg, "Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.", false); loadCaptcha(); return; }
 
         resetGuard();
         if (srv && srv.data && srv.data.csrf) setCsrf(srv.data.csrf);
@@ -451,7 +519,7 @@
           lastActive: now,
           exp: now + MAX_SESSION_MS
         });
-        audit(user.username, "Masuk", serverAvailable && srv.data.ok ? "Login berhasil (server + lokal)" : "Login berhasil");
+        audit(user.username, "Masuk", serverAvailable && srv.data.ok ? "Login berhasil (PHP + CAPTCHA)" : "Login berhasil (CAPTCHA)");
         window.location.href = "dashboard/";
       });
     });

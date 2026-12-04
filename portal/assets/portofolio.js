@@ -410,6 +410,9 @@
           var alt = el("input", "pf-alt"); alt.type = "text"; alt.placeholder = "Teks alternatif untuk pembaca layar (opsional)"; alt.value = b.alt || ""; alt.setAttribute("aria-label", "Teks alternatif gambar"); alt.maxLength = 200;
           alt.addEventListener("input", function () { b.alt = alt.value; changed(); });
           fig.appendChild(alt);
+          var res = textarea("pf-cap", "Info singkat / quick resume foto (muncul di pop-up saat foto diklik)", "Quick resume foto", b.resume);
+          res.addEventListener("input", function () { b.resume = res.value; changed(); });
+          fig.appendChild(res);
           var row = el("div", "btn-row"); row.style.marginTop = "6px";
           var ch = btn("Ganti gambar", "btn btn--sm"); ch.addEventListener("click", function () { pickImage("portofolio", function (u, info) { b.src = u; b.info = info; show(); changed(); }); });
           var rm = btn("Hapus gambar", "btn btn--sm btn--danger"); rm.addEventListener("click", function () { removeBlock(b); });
@@ -508,6 +511,9 @@
     var box = $("#pf-cover"); box.textContent = "";
     if (cur.cover) {
       var im = document.createElement("img"); im.src = cur.cover; im.alt = "Gambar sampul"; box.appendChild(im);
+      var cr = textarea("pf-cap", "Info singkat / quick resume foto sampul (muncul di pop-up saat foto diklik)", "Quick resume foto sampul", cur.coverResume);
+      cr.addEventListener("input", function () { cur.coverResume = cr.value; changed(); });
+      box.appendChild(cr); autoH(cr);
       if (cur.coverInfo) box.appendChild(el("p", "pf-hint", "Sampul dikompres otomatis: " + cur.coverInfo));
       var r = el("div", "btn-row");
       var a = btn("Ganti sampul", "btn btn--sm"), u = btn("Pakai URL", "btn btn--sm"), d = btn("Hapus sampul", "btn btn--sm btn--danger");
@@ -740,10 +746,14 @@
   /* ---------- ringkasan & pengaturan situs (D10 › Jurnal & situs) ---------- */
   function initSite() {
     var jr = entriesOf(KINDS.jurnal), pf = entriesOf(KINDS.portofolio);
+    var tmLocal = load("da_team", []), tmMap = {};
+    (Array.isArray(window.DA_TEAM) ? window.DA_TEAM : []).concat(Array.isArray(tmLocal) ? tmLocal : []).forEach(function (x) { if (x && x.id) tmMap[x.id] = x; });
+    var tmLive = Object.keys(tmMap).filter(function (k) { return tmMap[k].status === "tayang"; }).length;
     function n(list, st) { return list.filter(function (e) { return e.status === st; }).length; }
     var stats = $("#st-stats");
-    [["Artikel tayang", n(jr, "tayang")], ["Artikel menunggu terbit", n(jr, "review")], ["Artikel draf", n(jr, "draf")],
-     ["Portofolio tayang", n(pf, "tayang")], ["Tampil di Beranda", pf.filter(function (e) { return e.status === "tayang" && e.featured; }).length]].forEach(function (p) {
+    [["Portofolio tayang", n(pf, "tayang")], ["Tampil di Beranda", pf.filter(function (e) { return e.status === "tayang" && e.featured; }).length],
+     ["Artikel jurnal tayang", n(jr, "tayang")], ["Jurnal menunggu terbit", n(jr, "review")],
+     ["Tim Studio tayang", tmLive]].forEach(function (p) {
       var d = el("div", "stat"); d.appendChild(el("span", "stat__label", p[0])); d.appendChild(el("strong", "stat__value", String(p[1]))); stats.appendChild(d);
     });
     var rv = $("#st-review"), waiting = jr.filter(function (e) { return e.status === "review"; });

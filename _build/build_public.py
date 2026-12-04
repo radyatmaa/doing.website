@@ -856,11 +856,12 @@ def studio(lang):
     path = PAIRS["studio"][i]; d = path.count("/")
     parts_html = "\n".join(f'          <li><h3>{p[i][0]}</h3><p>{p[i][1]}</p></li>' for p in STUDIO["parts"])
     alts = [("potret kepala desain dan riset", "portrait of the head of design and research"), ("potret kepala kontraktor dan bisnis", "portrait of the head of construction and business")]
-    team_html = "\n".join(f'''          <article class="team-card span-6">
-            {img(d, "3x4", alts[k][i])}
-            <h3>Lorem Ipsum</h3>
+    names = ["Bonaventura", "Radya Adyatma"]
+    team_html = "\n".join(f'''          <article class="team-card">
+            {img(d, "1x1", alts[k][i])}
+            <h3>{names[k]}</h3>
             <p class="role">{t[i][0]}</p>
-            <p>{t[i][1]}</p>
+            <p class="team-card__bio">{t[i][1]}</p>
           </article>''' for k, t in enumerate(STUDIO["team"]))
     vals_html = "\n".join(f'          <li><h3>{v[i][0]}</h3><p>{v[i][1]}</p></li>' for v in STUDIO["values"])
     body = f'''    <section class="page-hero">
@@ -887,7 +888,8 @@ def studio(lang):
     <section class="section section--surface" aria-labelledby="tim">
       <div class="container">
         <h2 id="tim">{"Tim kami" if L else "Our team"}</h2>
-        <div class="grid">
+        <p class="muted" style="margin-bottom:var(--s4)">{"Klik foto atau profil anggota tim untuk membaca ringkasan pengalaman." if L else "Click any team member to view their quick resume."}</p>
+        <div class="team-grid" data-team-grid data-root="{"" if d == 0 else "../" * d}">
 {team_html}
         </div>
       </div>
@@ -911,7 +913,9 @@ def studio(lang):
             if L else "About doing architecture: what Do/ing means, how we work, our team and values as a Design &amp; Build studio in South Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Studio", path)]
     about = {"@context": "https://schema.org", "@type": "AboutPage", "url": SITE + "/" + path, "inLanguage": lang, "about": {"@id": ORG_ID}, "name": plain(title)}
-    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["studio"][1 - i], ld=(breadcrumb_ld(bc), about, org_ld(lang))))
+    team_scripts = (f'  <script src="{rel(d, "assets/data/team.js")}?v={V}" defer></script>\n'
+                    f'  <script src="{rel(d, "assets/js/team.js")}?v={V}" defer></script>\n')
+    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["studio"][1 - i], ld=(breadcrumb_ld(bc), about, org_ld(lang)), extra_scripts=team_scripts))
 
 # ------------------------------------------------------------------ JURNAL
 def art_card(d, lang, a):

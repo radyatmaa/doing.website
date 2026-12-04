@@ -7,10 +7,10 @@
   <title>Masuk — Portal doing architecture</title>
   <meta name="description" content="Halaman masuk portal internal doing architecture.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/portal.css?v=202612040846">
-  <script src="assets/store.js?v=202612040846" defer></script>
-  <script src="assets/ui.js?v=202612040846" defer></script>
-  <script src="assets/portal.js?v=202612040846" defer></script>
+  <link rel="stylesheet" href="assets/portal.css?v=202612040932">
+  <script src="assets/store.js?v=202612040932" defer></script>
+  <script src="assets/ui.js?v=202612040932" defer></script>
+  <script src="assets/portal.js?v=202612040932" defer></script>
 </head>
 <body data-page="login" data-base="./">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -26,6 +26,7 @@
         <section class="panel" aria-labelledby="h-login">
           <h2 id="h-login">Masuk dengan akun</h2>
           <form id="login-form" class="form" style="grid-template-columns:1fr" novalidate>
+            <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off"></div>
             <div class="field">
               <label for="username">Nama pengguna</label>
               <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -36,6 +37,14 @@
                 <input id="password" name="password" type="password" autocomplete="current-password" required>
                 <button class="pw-toggle" type="button" data-pw-toggle="password" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
               </div>
+            </div>
+            <div class="field">
+              <label for="captcha-input">Verifikasi keamanan (CAPTCHA)</label>
+              <div class="captcha-row">
+                <div class="captcha-img" id="captcha-img" aria-live="polite">Memuat…</div>
+                <button class="btn btn--sm captcha-refresh" id="captcha-refresh" type="button" aria-label="Muat ulang kode verifikasi" title="Ganti soal">↻</button>
+              </div>
+              <input id="captcha-input" name="captcha" type="text" inputmode="numeric" autocomplete="off" placeholder="Ketik hasil hitungan di atas" required>
             </div>
             <p id="login-msg" class="form-msg" role="alert" hidden></p>
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>

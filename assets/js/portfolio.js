@@ -98,10 +98,27 @@
     if (e.type) a.setAttribute("data-tipe", e.type);
     if (e.scope) a.setAttribute("data-lingkup", e.scope);
     if (v.fb) a.setAttribute("lang", "id");
-    a.appendChild(img(root, e, v.c, 800, 600, true));
+    var href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    var media = h("div", "card__media");
+    var im = img(root, e, v.c, 800, 600, true);
+    media.appendChild(im);
+    var zb = h("button", "card__zoom", LANG === "en" ? "Quick info" : "Info foto");
+    zb.type = "button";
+    zb.setAttribute("data-lightbox", "1");
+    zb.setAttribute("data-lb-src", im.src);
+    zb.setAttribute("data-lb-alt", im.alt);
+    zb.setAttribute("data-lb-eyebrow", SCOPES[LANG][e.scope] || (LANG === "en" ? "Portfolio" : "Portofolio"));
+    zb.setAttribute("data-lb-title", str(v.c.title));
+    zb.setAttribute("data-lb-meta", metaLine(e));
+    zb.setAttribute("data-lb-resume", str(e.coverResume).trim() || str(v.c.sub).trim() || str(v.c.summary).trim());
+    zb.setAttribute("data-lb-href", href);
+    zb.setAttribute("data-lb-href-label", LANG === "en" ? "Open project story →" : "Baca cerita proyek →");
+    zb.setAttribute("aria-label", (LANG === "en" ? "Quick info for " : "Info cepat ") + str(v.c.title));
+    media.appendChild(zb);
+    a.appendChild(media);
     var t = h(headingTag || "h3");
     var l = h("a", "card__link", str(v.c.title));
-    l.href = hrefBase + "?id=" + encodeURIComponent(e.slug || e.id);
+    l.href = href;
     t.appendChild(l); a.appendChild(t);
     a.appendChild(h("p", "card__meta", metaLine(e)));
     var sc = SCOPES[LANG][e.scope];
@@ -134,7 +151,7 @@
     if (b.k === "ul") return (Array.isArray(b.items) ? b.items : []).join(" ");
     return str(b.text) + " " + str(b.cap);
   }
-  function renderBlocks(box, blocks) {
+  function renderBlocks(box, blocks, ctx) {
     var words = 0;
     (Array.isArray(blocks) ? blocks : []).forEach(function (b) {
       if (!b || typeof b !== "object") return;
@@ -150,6 +167,11 @@
           n = h("figure", "story__figure");
           var im = document.createElement("img");
           im.src = b.src; im.alt = str(b.alt) || str(b.cap); im.loading = "lazy"; im.decoding = "async";
+          im.setAttribute("data-lightbox", "1");
+          im.setAttribute("data-lb-group", "story");
+          im.setAttribute("data-lb-title", str(b.cap).trim() || (ctx && ctx.title) || "");
+          im.setAttribute("data-lb-meta", (ctx && ctx.meta) || "");
+          im.setAttribute("data-lb-resume", str(b.resume).trim() || str(b.cap).trim() || str(b.alt).trim());
           n.appendChild(im);
           if (str(b.cap).trim()) n.appendChild(h("figcaption", "", b.cap));
         }
@@ -213,13 +235,19 @@
     var meta = h("p", "story__meta");
     var date = fmtDate(e.publishedAt || e.updated);
     var bodyBox = h("div", "story__body");
-    var words = renderBlocks(bodyBox, c.blocks);
+    var words = renderBlocks(bodyBox, c.blocks, { title: str(c.title), meta: metaLine(e) });
     meta.textContent = [T.by, date, Math.max(1, Math.round(words / 200)) + " " + T.read].filter(Boolean).join(" · ");
     art.appendChild(meta);
     if (safeImg(e.cover)) {
       var fig = h("figure", "story__cover");
       var im = document.createElement("img");
       im.src = e.cover; im.alt = str(c.title); im.decoding = "async";
+      im.setAttribute("data-lightbox", "1");
+      im.setAttribute("data-lb-group", "story");
+      im.setAttribute("data-lb-eyebrow", SCOPES[LANG][e.scope] || "");
+      im.setAttribute("data-lb-title", str(c.title));
+      im.setAttribute("data-lb-meta", metaLine(e));
+      im.setAttribute("data-lb-resume", str(e.coverResume).trim() || str(c.sub).trim() || str(c.summary).trim());
       fig.appendChild(im); art.appendChild(fig);
     }
     art.appendChild(bodyBox);

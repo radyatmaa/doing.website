@@ -168,6 +168,7 @@ def login():
         <section class="panel" aria-labelledby="h-login">
           <h2 id="h-login">Masuk dengan akun</h2>
           <form id="login-form" class="form" style="grid-template-columns:1fr" novalidate>
+            <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off"></div>
             <div class="field">
               <label for="username">Nama pengguna</label>
               <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -178,6 +179,14 @@ def login():
                 <input id="password" name="password" type="password" autocomplete="current-password" required>
                 <button class="pw-toggle" type="button" data-pw-toggle="password" aria-label="Tampilkan kata sandi" aria-pressed="false">{eye_svg}</button>
               </div>
+            </div>
+            <div class="field">
+              <label for="captcha-input">Verifikasi keamanan (CAPTCHA)</label>
+              <div class="captcha-row">
+                <div class="captcha-img" id="captcha-img" aria-live="polite">Memuat…</div>
+                <button class="btn btn--sm captcha-refresh" id="captcha-refresh" type="button" aria-label="Muat ulang kode verifikasi" title="Ganti soal">↻</button>
+              </div>
+              <input id="captcha-input" name="captcha" type="text" inputmode="numeric" autocomplete="off" placeholder="Ketik hasil hitungan di atas" required>
             </div>
             <p id="login-msg" class="form-msg" role="alert" hidden></p>
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>

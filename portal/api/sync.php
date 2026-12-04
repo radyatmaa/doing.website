@@ -62,7 +62,7 @@ if ($csrf === '' || !hash_equals((string)($_SESSION['da_csrf'] ?? ''), $csrf)) {
 
 $kind = (string)($in['kind'] ?? '');
 $items = $in['items'] ?? null;
-if (!in_array($kind, ['portofolio', 'jurnal'], true) || !is_array($items)) {
+if (!in_array($kind, ['portofolio', 'jurnal', 'tim'], true) || !is_array($items)) {
     respond(400, ['ok' => false, 'message' => 'Jenis data atau daftar item tidak valid.']);
 }
 
@@ -76,8 +76,17 @@ function check_img(?string $u): bool {
 }
 
 foreach ($items as $it) {
-    if (!is_array($it) || empty($it['id']) || !is_array($it['t'] ?? null)) {
+    if (!is_array($it) || empty($it['id'])) {
         respond(400, ['ok' => false, 'message' => 'Struktur entri tidak valid.']);
+    }
+    if ($kind === 'tim') {
+        if (!check_img(isset($it['photo']) ? (string)$it['photo'] : '')) {
+            respond(400, ['ok' => false, 'message' => 'Format foto tim tidak diizinkan.']);
+        }
+        continue;
+    }
+    if (!is_array($it['t'] ?? null)) {
+        respond(400, ['ok' => false, 'message' => 'Struktur konten tidak valid.']);
     }
     if (!check_img(isset($it['cover']) ? (string)$it['cover'] : '')) {
         respond(400, ['ok' => false, 'message' => 'Format gambar sampul tidak diizinkan.']);
@@ -99,9 +108,13 @@ if ($siteRoot === false) {
     respond(500, ['ok' => false, 'message' => 'Folder situs tidak ditemukan.']);
 }
 
-$targetRel = $kind === 'portofolio' ? 'assets/data/portfolio.js' : 'assets/data/jurnal.js';
+$map = [
+    'portofolio' => ['assets/data/portfolio.js', 'DA_PORTFOLIO'],
+    'jurnal'     => ['assets/data/jurnal.js',    'DA_JURNAL'],
+    'tim'        => ['assets/data/team.js',      'DA_TEAM'],
+];
+[$targetRel, $seedVar] = $map[$kind];
 $targetPath = $siteRoot . DIRECTORY_SEPARATOR . $targetRel;
-$seedVar = $kind === 'portofolio' ? 'DA_PORTFOLIO' : 'DA_JURNAL';
 $actor = preg_replace('/[^A-Za-z0-9._ -]/', '', (string)$_SESSION['da_user']['username']);
 $date = gmdate('Y-m-d H:i') . ' UTC';
 

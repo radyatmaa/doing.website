@@ -219,6 +219,21 @@ if ($action === 'login') {
         respond(429, ['ok' => false, 'locked' => true, 'retryAfter' => $wait,
             'message' => 'Terlalu banyak percobaan gagal. Coba lagi dalam ' . ceil($wait / 60) . ' menit.']);
     }
+    // Honeypot anti-bot
+    if (trim((string)($in['website'] ?? '')) !== '') {
+        respond(400, ['ok' => false, 'message' => 'Permintaan ditolak.']);
+    }
+    // Verifikasi CAPTCHA server-side (sekali pakai, berlaku 5 menit)
+    $capAns   = trim((string)($in['captcha'] ?? ''));
+    $capTok   = (string)($in['captchaToken'] ?? '');
+    $capStore = $_SESSION['da_captcha'] ?? null;
+    unset($_SESSION['da_captcha']);
+    if (!$capStore || ($capStore['exp'] ?? 0) < time() || !hash_equals((string)($capStore['token'] ?? ''), $capTok)) {
+        respond(400, ['ok' => false, 'captchaError' => true, 'message' => 'Kode verifikasi kedaluwarsa. Muat ulang kode lalu coba lagi.']);
+    }
+    if ($capAns === '' || !hash_equals((string)($capStore['ans'] ?? ''), $capAns)) {
+        respond(400, ['ok' => false, 'captchaError' => true, 'message' => 'Jawaban verifikasi (CAPTCHA) salah. Silakan coba lagi.']);
+    }
     $username = trim((string)($in['username'] ?? ''));
     $password = (string)($in['password'] ?? '');
     if ($username === '' || $password === '') {
