@@ -800,9 +800,10 @@
         var status = isCEO ? "active" : "pending";
         var fullName = form.fullname.value.trim() || uname;
         var rawPw = form.password.value;
+        var showOnStudio = !!(form.showOnStudio && form.showOnStudio.checked);
 
         hashPassword(rawPw).then(function (h) {
-          users.push({
+          var newUser = {
             username: uname,
             passSalt: h.passSalt,
             passHash: h.passHash,
@@ -814,10 +815,13 @@
             projects: projects,
             active: status === "active",
             status: status,
+            showOnStudio: showOnStudio,
             createdBy: s.username,
             createdAt: today()
-          });
+          };
+          users.push(newUser);
           setUsers(users);
+          if (status === "active" && showOnStudio) syncUserToTeam(newUser, true);
           if (window.DASign && newSig) try { DASign.set(uname, newSig); } catch (err) { show(msg, err.message, false); }
           newSig = null; paintSig();
           var label = tier + (div ? " · " + div : "");
@@ -825,7 +829,7 @@
             return { to: u.username, type: "akun", text: s.name + " mengajukan akun " + uname + " (" + label + "), menunggu persetujuan Anda", href: "akses/#persetujuan", project: "_global" };
           }));
           if (isCEO) {
-            audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label);
+            audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label + (showOnStudio ? " · tampil di Studio" : ""));
             show(msg, "Akun " + uname + " (" + label + ") berhasil dibuat dan bisa langsung dipakai masuk.", true);
           } else {
             audit(s.username, "Ajukan akun", uname + " sebagai " + label + " — menunggu persetujuan CEO");
@@ -837,6 +841,79 @@
       });
     }
 
+    // Keterhubungan Akun Karyawan ↔ Tim Studio (da_team + sync Hostinger)
+    function loadTeamLocal() {
+      var a = load("da_team", []);
+      return Array.isArray(a) ? a : [];
+    }
+    function findTeamForUser(u, list) {
+      var un = String(u.username || "").toLowerCase();
+      return list.filter(function (m) {
+        return m && (String(m.accountUsername || "").toLowerCase() === un || m.id === "tim-acc-" + un);
+      })[0] || null;
+    }
+    function isShownOnStudio(u) {
+      var m = findTeamForUser(u, loadTeamLocal());
+      if (m) return m.status === "tayang";
+      if (typeof u.showOnStudio === "boolean") return u.showOnStudio;
+      // 2 akun CEO bawaan (Bonaventura & RadyaAdyatma) tampil bawaan di assets/data/team.js
+      var un = String(u.username || "").toLowerCase();
+      return un === "bonaventura" || un === "radyaadyatma";
+    }
+    function syncUserToTeam(u, showPublic) {
+      var list = loadTeamLocal();
+      var m = findTeamForUser(u, list);
+      var un = String(u.username || "").toLowerCase();
+      if (!m) {
+        // Cocokkan ID bawaan tim-1 / tim-2 untuk CEO awal agar tidak duplikat dengan assets/data/team.js
+        var defId = un === "bonaventura" ? "tim-1" : (un === "radyaadyatma" ? "tim-2" : "tim-acc-" + un);
+        m = {
+          id: defId,
+          accountUsername: u.username,
+          order: un === "bonaventura" ? 1 : (un === "radyaadyatma" ? 2 : (list.length + 3)),
+          status: showPublic ? "tayang" : "draf",
+          name: u.name || u.username,
+          role: roleLabel(u),
+          roleEn: roleLabel(u),
+          photo: "",
+          bio: "",
+          bioEn: "",
+          education: "",
+          experience: "",
+          specialties: "",
+          resume: "",
+          resumeEn: "",
+          updated: new Date().toISOString()
+        };
+        list.push(m);
+      } else {
+        m.status = showPublic ? "tayang" : "draf";
+        m.accountUsername = u.username;
+        if (!m.name) m.name = u.name || u.username;
+        if (!m.role) m.role = roleLabel(u);
+        m.updated = new Date().toISOString();
+      }
+      save("da_team", list);
+      // Coba sinkron langsung ke Hostinger bila PHP aktif
+      if (window.fetch) {
+        var csrf = getCsrf();
+        if (csrf) {
+          fetch(base() + "api/sync.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({ kind: "tim", items: list, csrf: csrf })
+          }).catch(function () {});
+        }
+      }
+    }
+
+    function canToggleStudio(u) {
+      if (statusOf(u) !== "active") return false;
+      if (isCEO) return true;
+      return s.tier === "Head" && (u.division === s.division || u.username.toLowerCase() === s.username.toLowerCase());
+    }
+
     function renderUsers() {
       var users = getUsers().filter(function (u) { return isCEO || u.division === s.division || u.username.toLowerCase() === s.username.toLowerCase(); });
       $("#user-count").textContent = users.length + " akun";
@@ -844,6 +921,14 @@
         var st = statusOf(u);
         var status = { active: '<span class="badge badge--ok">Aktif</span>', inactive: '<span class="badge badge--bad">Nonaktif</span>',
           pending: '<span class="badge badge--warn">Menunggu CEO</span>', rejected: '<span class="badge badge--neutral">Ditolak</span>' }[st];
+        var shown = st === "active" && isShownOnStudio(u);
+        var studioCell = (st === "active")
+          ? (shown ? '<span class="badge badge--ok">Tayang</span>' : '<span class="badge badge--neutral">Tersembunyi</span>') +
+            (canToggleStudio(u)
+              ? '<div class="btn-row" style="margin-top:6px"><button class="btn btn--sm" data-act="studio" data-u="' + esc(u.username) + '">' + (shown ? "Sembunyikan" : "Tampilkan") + '</button>' +
+                '<a class="btn btn--sm" href="../jurnal/tim/#akun=' + encodeURIComponent(u.username) + '">Profil</a></div>'
+              : "")
+          : '<span class="muted small">—</span>';
         var canToggle = st === "active" || st === "inactive";
         var actions = canManage(s, u)
           ? '<div class="btn-row">' + (canToggle ? '<button class="btn btn--sm" data-act="toggle" data-u="' + esc(u.username) + '">' + (st === "active" ? "Nonaktifkan" : "Aktifkan") + '</button>' : "") +
@@ -852,7 +937,7 @@
           : '<span class="muted small">—</span>';
         return "<tr><td><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></td>" +
           "<td>" + esc(u.tier) + "</td><td>" + esc(u.division || "Semua") + "</td><td>" + esc((u.projects || []).join(", ") || "—") + "</td>" +
-          "<td>" + status + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
+          "<td>" + status + "</td><td>" + studioCell + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
       }).join("");
     }
 
@@ -861,11 +946,24 @@
       if (!btn) return;
       var users = getUsers();
       var u = users.filter(function (x) { return x.username === btn.getAttribute("data-u"); })[0];
-      if (!u || !canManage(s, u)) return;
+      if (!u) return;
       var act = btn.getAttribute("data-act");
+      if (act === "studio") {
+        if (!canToggleStudio(u)) return;
+        var next = !isShownOnStudio(u);
+        u.showOnStudio = next;
+        setUsers(users);
+        syncUserToTeam(u, next);
+        audit(s.username, next ? "Tampilkan di Studio" : "Sembunyikan dari Studio", u.username);
+        if (window.DAUI) DAUI.toast(u.name + (next ? " ditampilkan di halaman /studio/." : " disembunyikan dari halaman /studio/."), "ok");
+        renderUsers(); renderAudit();
+        return;
+      }
+      if (!canManage(s, u)) return;
       if (act === "toggle") {
         if (statusOf(u) === "active" && u.tier === "CEO" && activeCEOs(users) <= 1) { window.alert("Harus ada minimal satu CEO aktif."); return; }
         u.active = statusOf(u) !== "active"; u.status = u.active ? "active" : "inactive";
+        if (!u.active) { u.showOnStudio = false; syncUserToTeam(u, false); }
         audit(s.username, u.active ? "Aktifkan akun" : "Nonaktifkan akun", u.username);
         setUsers(users); renderUsers(); renderPending(); renderAudit();
       }
@@ -907,6 +1005,7 @@
       if (act === "delete") {
         if (u.tier === "CEO" && statusOf(u) === "active" && activeCEOs(users) <= 1) { window.alert("Harus ada minimal satu CEO aktif."); return; }
         if (!window.confirm("Hapus akun " + u.username + "?")) return;
+        syncUserToTeam(u, false);
         users = users.filter(function (x) { return x !== u; });
         audit(s.username, "Hapus akun", u.username);
         setUsers(users); renderUsers(); renderPending(); renderAudit();
@@ -935,6 +1034,7 @@
       if (!u) return;
       var ok = b.getAttribute("data-approve") === "1";
       u.status = ok ? "active" : "rejected"; u.active = ok; u.approvedBy = s.username;
+      if (ok && u.showOnStudio) syncUserToTeam(u, true);
       audit(s.username, ok ? "Setujui akun" : "Tolak akun", u.username + " (diajukan " + u.createdBy + ")");
       setUsers(users); renderPending(); renderUsers(); renderAudit();
       if (window.DAStore && DAStore.notif && u.createdBy) DAStore.notif.add({ to: u.createdBy, type: "akun", project: "_global", href: "akses/",

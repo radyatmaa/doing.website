@@ -189,9 +189,20 @@ tim_body = '''      <div id="tm-root">
       </div>
       <div id="tm-app" hidden>
         <div id="tm-list-view">
+          <section class="panel" aria-labelledby="h-tm-acc">
+            <div class="panel__head">
+              <h2 id="h-tm-acc">Akun karyawan (terhubung dari D11 Akses)</h2>
+              <a class="btn btn--sm" href="../../akses/">Kelola akun di D11 →</a>
+            </div>
+            <p class="pf-help">CEO dan Head dapat memilih akun karyawan mana yang ditampilkan di halaman publik <code>/studio/</code>. Klik <strong>Sunting profil</strong> untuk menambahkan foto 1:1 dan Quick Resume.</p>
+            <div class="table-wrap"><table class="table">
+              <thead><tr><th scope="col">Karyawan</th><th scope="col">Peran portal</th><th scope="col">Tampil di /studio/</th><th scope="col">Aksi</th></tr></thead>
+              <tbody id="tm-acc-rows"></tbody>
+            </table></div>
+          </section>
           <section class="panel" aria-labelledby="h-tm-list">
             <div class="panel__head">
-              <h2 id="h-tm-list">Tim Studio (rasio 1:1 · 12+ slot)</h2>
+              <h2 id="h-tm-list">Semua profil &amp; slot Tim Studio (rasio 1:1 · 12+ slot)</h2>
               <div class="btn-row">
                 <button class="btn btn--primary" id="tm-new" type="button">+ Tambah anggota tim</button>
                 <a class="btn" href="../../../studio/" target="_blank" rel="noopener">Lihat halaman Studio</a>

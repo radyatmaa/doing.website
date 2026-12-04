@@ -7,16 +7,16 @@
   <title>D11 Admin pengguna &amp; akses — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture (prototipe): Admin pengguna &amp; akses.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612040932">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612040932">
-  <link rel="stylesheet" href="../assets/css/core.css?v=202612040932">
-  <script src="../assets/store.js?v=202612040932" defer></script>
-  <script src="../assets/ui.js?v=202612040932" defer></script>
-  <script src="../assets/portal.js?v=202612040932" defer></script>
-  <script src="../assets/report.js?v=202612040932" defer></script>
-  <script src="../assets/forms.js?v=202612040932" defer></script>
-  <script src="../assets/topbar.js?v=202612040932" defer></script>
-  <script src="../assets/core-decks.js?v=202612040932" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612041128">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612041128">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612041128">
+  <script src="../assets/store.js?v=202612041128" defer></script>
+  <script src="../assets/ui.js?v=202612041128" defer></script>
+  <script src="../assets/portal.js?v=202612041128" defer></script>
+  <script src="../assets/report.js?v=202612041128" defer></script>
+  <script src="../assets/forms.js?v=202612041128" defer></script>
+  <script src="../assets/topbar.js?v=202612041128" defer></script>
+  <script src="../assets/core-decks.js?v=202612041128" defer></script>
 </head>
 <body data-deck="D11" data-base="../">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -68,6 +68,7 @@
           <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
           <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
           <fieldset class="field"><legend>Akses proyek</legend><label class="check"><input type="checkbox" name="projects" value="DA-LEIS-2608"> DA-LEIS-2608 · Renovasi LEIS</label></fieldset>
+          <div class="field field--full"><label class="check"><input type="checkbox" name="showOnStudio" id="u-studio"> Tampilkan di halaman Studio publik (Tim kami) — bisa diubah kapan saja oleh CEO/Head</label></div>
           <p id="user-msg" class="form-msg" role="status" hidden></p>
           <div class="field--full"><button class="btn btn--primary" type="submit">Buat akun</button></div>
         </form>
@@ -81,7 +82,7 @@
 
       <section class="panel" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
         <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash PBKDF2-SHA256. Gunakan Profil di bilah atas untuk mengganti kata sandi Anda sendiri.</p>
       </section>

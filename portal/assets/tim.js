@@ -156,9 +156,109 @@
     syncToServer().then(function (r) { if (r && r.ok && window.DAUI) DAUI.toast("Dihapus & disinkronkan ke situs publik.", "ok"); });
   }
 
+  function activeAccounts() {
+    var list = window.DAPortal && DAPortal.users ? DAPortal.users() : load("da_users", []);
+    return (Array.isArray(list) ? list : []).filter(function (u) {
+      return u && u.username && (u.status || (u.active ? "active" : "inactive")) === "active";
+    });
+  }
+  function findProfileForAccount(u) {
+    var un = String(u.username || "").toLowerCase();
+    return allEntries().filter(function (m) {
+      return m && (String(m.accountUsername || "").toLowerCase() === un || m.id === "tim-acc-" + un);
+    })[0] || null;
+  }
+  function ensureProfileForAccount(u, status) {
+    var existing = findProfileForAccount(u);
+    if (existing) {
+      var c = clone(existing);
+      delete c._seed;
+      c.accountUsername = u.username;
+      if (status) c.status = status;
+      return c;
+    }
+    var un = String(u.username || "").toLowerCase();
+    var roleText = u.tier + (u.division ? " · " + u.division : "");
+    return {
+      id: un === "bonaventura" ? "tim-1" : (un === "radyaadyatma" ? "tim-2" : "tim-acc-" + un),
+      accountUsername: u.username,
+      order: allEntries().length + 1,
+      status: status || "draf",
+      name: u.name || u.username,
+      role: roleText,
+      roleEn: roleText,
+      photo: "",
+      photoInfo: "",
+      bio: "",
+      bioEn: "",
+      education: "",
+      experience: "",
+      specialties: "",
+      resume: "",
+      resumeEn: "",
+      updated: new Date().toISOString()
+    };
+  }
+  function upsertTeam(item) {
+    var list = localList(), idx = -1;
+    list.forEach(function (x, i) { if (x.id === item.id) idx = i; });
+    if (idx >= 0) list[idx] = clone(item); else list.push(clone(item));
+    return save(KEY, list);
+  }
+  function syncAccountFlag(username, showPublic) {
+    var users = load("da_users", []);
+    if (!Array.isArray(users)) return;
+    var un = String(username || "").toLowerCase(), changed = false;
+    users.forEach(function (u) {
+      if (u && String(u.username || "").toLowerCase() === un) { u.showOnStudio = !!showPublic; changed = true; }
+    });
+    if (changed) save("da_users", users);
+  }
+
+  function renderAccounts() {
+    var tbody = $("#tm-acc-rows");
+    if (!tbody) return;
+    tbody.textContent = "";
+    var accs = activeAccounts();
+    if (!accs.length) {
+      var tr0 = el("tr"); var td0 = el("td", "muted", "Belum ada akun karyawan aktif."); td0.colSpan = 4; tr0.appendChild(td0); tbody.appendChild(tr0); return;
+    }
+    accs.forEach(function (u) {
+      var prof = findProfileForAccount(u);
+      var shown = prof ? prof.status === "tayang" : false;
+      var tr = el("tr");
+      var td1 = el("td"); td1.appendChild(el("strong", "", u.name || u.username)); td1.appendChild(document.createElement("br")); td1.appendChild(el("span", "muted small", u.username));
+      var td2 = el("td", "", u.tier + (u.division ? " · " + u.division : ""));
+      var td3 = el("td"); td3.appendChild(el("span", "badge badge--" + (shown ? "ok" : "neutral"), shown ? "Tayang di /studio/" : "Disembunyikan"));
+      var td4 = el("td");
+      var row = el("div", "btn-row");
+      var tog = el("button", "btn btn--sm" + (shown ? "" : " btn--primary"), shown ? "Sembunyikan" : "Tampilkan di Studio");
+      tog.type = "button";
+      tog.addEventListener("click", function () {
+        var next = !shown;
+        var p = ensureProfileForAccount(u, next ? "tayang" : "draf");
+        p.updated = new Date().toISOString();
+        upsertTeam(p);
+        syncAccountFlag(u.username, next);
+        audit(next ? "Tampilkan karyawan di Studio" : "Sembunyikan karyawan dari Studio", u.username);
+        renderList();
+        syncToServer().then(function (r) {
+          if (window.DAUI) DAUI.toast(u.name + (next ? " ditampilkan di /studio/." : " disembunyikan dari /studio/") + (r && r.ok ? " (Tersinkron)" : ""), "ok");
+        });
+      });
+      var ed = el("button", "btn btn--sm", "Sunting profil");
+      ed.type = "button";
+      ed.addEventListener("click", function () { openEditor(ensureProfileForAccount(u)); });
+      row.appendChild(tog); row.appendChild(ed); td4.appendChild(row);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+      tbody.appendChild(tr);
+    });
+  }
+
   function renderList() {
     $("#tm-editor-view").hidden = true;
     $("#tm-list-view").hidden = false;
+    renderAccounts();
     var box = $("#tm-cards"); box.textContent = "";
     var list = allEntries();
     var pubCnt = list.filter(function (x) { return x.status === "tayang"; }).length;
@@ -176,6 +276,7 @@
       var tags = el("div", "pf-card__tags");
       tags.appendChild(el("span", "badge badge--" + (m.status === "tayang" ? "ok" : "neutral"), m.status === "tayang" ? "Tayang" : "Slot siap diisi"));
       if (m.order) tags.appendChild(el("span", "badge badge--info", "#" + m.order));
+      if (m.accountUsername) tags.appendChild(el("span", "badge badge--neutral", "Akun: " + m.accountUsername));
       b.appendChild(tags);
       b.appendChild(el("h3", "", m.name || "(Tanpa nama)"));
       b.appendChild(el("p", "muted small", m.role || "—"));
@@ -208,8 +309,15 @@
     $("#tm-back").addEventListener("click", function () { cur = null; renderList(); });
     $("#tm-photo-btn").addEventListener("click", pickPhoto);
     $("#tm-photo-rm").addEventListener("click", function () { if (!cur) return; cur.photo = ""; cur.photoInfo = ""; renderPhoto(); });
-    $("#tm-save").addEventListener("click", function () { saveCurrent(true); });
-    $("#tm-delete").addEventListener("click", deleteCurrent);
+    $("#tm-save").addEventListener("click", function () {
+      saveCurrent(true);
+      if (cur && cur.accountUsername) syncAccountFlag(cur.accountUsername, cur.status === "tayang");
+    });
+    $("#tm-delete").addEventListener("click", function () {
+      var acc = cur && cur.accountUsername;
+      deleteCurrent();
+      if (acc) syncAccountFlag(acc, false);
+    });
     $("#tm-export").addEventListener("click", function () {
       var list = exportList();
       download("team.js", exportText(list));
@@ -226,6 +334,13 @@
       });
     });
     renderList();
+    // Buka langsung profil akun bila datang dari D11 Akses (#akun=username)
+    var m = /^#akun=(.+)$/.exec(location.hash || "");
+    if (m) {
+      var uname = decodeURIComponent(m[1]).toLowerCase();
+      var acc = activeAccounts().filter(function (u) { return u.username.toLowerCase() === uname; })[0];
+      if (acc) openEditor(ensureProfileForAccount(acc));
+    }
   }
   document.addEventListener("DOMContentLoaded", init);
 })();

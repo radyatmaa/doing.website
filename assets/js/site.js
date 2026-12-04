@@ -95,6 +95,7 @@
     wrap.setAttribute("aria-modal", "true");
     wrap.setAttribute("aria-label", LANG === "en" ? "Photo details" : "Detail foto");
     wrap.hidden = true;
+    wrap.style.display = "none";
     wrap.innerHTML =
       '<div class="da-lb__back" data-lb-close></div>' +
       '<div class="da-lb__box">' +
@@ -115,9 +116,9 @@
       '</div>';
     document.body.appendChild(wrap);
     wrap.addEventListener("click", function (e) {
-      if (e.target.closest("[data-lb-close]")) lbClose();
-      else if (e.target.closest("[data-lb-prev]")) lbStep(-1);
-      else if (e.target.closest("[data-lb-next]")) lbStep(1);
+      if (e.target.closest("[data-lb-close]")) { e.preventDefault(); e.stopPropagation(); lbClose(); }
+      else if (e.target.closest("[data-lb-prev]")) { e.preventDefault(); e.stopPropagation(); lbStep(-1); }
+      else if (e.target.closest("[data-lb-next]")) { e.preventDefault(); e.stopPropagation(); lbStep(1); }
     });
     document.addEventListener("keydown", function (e) {
       if (!lbEl || lbEl.hidden) return;
@@ -181,6 +182,7 @@
     var box = lbCreate();
     lbPaint();
     box.hidden = false;
+    box.style.display = "grid";
     document.body.classList.add("is-lb-open");
     var cl = box.querySelector(".da-lb__close");
     if (cl) cl.focus();
@@ -193,6 +195,7 @@
   function lbClose() {
     if (!lbEl) return;
     lbEl.hidden = true;
+    lbEl.style.display = "none";
     document.body.classList.remove("is-lb-open");
     if (lbPrevFocus && lbPrevFocus.focus) try { lbPrevFocus.focus(); } catch (e) {}
   }
