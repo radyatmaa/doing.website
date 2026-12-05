@@ -599,16 +599,18 @@
     }
 
     var allowed = allowedDecks(s);
+    function tierOk(min) { return !min || rank(s.tier) <= rank(min); }
     $all(".sidenav [data-deck]").forEach(function (a) {
-      a.parentElement.hidden = allowed.indexOf(a.getAttribute("data-deck")) < 0;
+      a.parentElement.hidden = allowed.indexOf(a.getAttribute("data-deck")) < 0 || !tierOk(a.getAttribute("data-min-tier"));
     });
     var deck = document.body.getAttribute("data-deck");
-    if (deck && allowed.indexOf(deck) < 0) {
+    var minTier = document.body.getAttribute("data-min-tier");
+    if ((deck && allowed.indexOf(deck) < 0) || !tierOk(minTier)) {
       document.body.setAttribute("data-access-denied", "1");
       var main = $("#isi");
       if (main) {
         main.innerHTML = '<section class="panel" style="max-width:560px"><header><h1>Akses ditolak</h1><p>Peran <strong>' + esc(roleLabel(s)) +
-          '</strong> tidak memiliki akses ke deck ini.</p></header><p><a class="btn btn--primary" href="' + esc(base()) + 'dashboard/">Kembali ke Dashboard</a></p></section>';
+          '</strong> tidak memiliki akses ke ' + (tierOk(minTier) ? "deck ini" : "halaman ini (minimal " + esc(minTier) + ")") + '.</p></header><p><a class="btn btn--primary" href="' + esc(base()) + 'dashboard/">Kembali ke Dashboard</a></p></section>';
       }
       return false;
     }

@@ -7,19 +7,19 @@
   <title>D6 Kas kecil proyek — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture: Kas kecil proyek.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612050829">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612050829">
-  <link rel="stylesheet" href="../../assets/css/plus.css?v=202612050829">
-  <script src="../../assets/store.js?v=202612050829" defer></script>
-  <script src="../../assets/ui.js?v=202612050829" defer></script>
-  <script src="../../assets/portal.js?v=202612050829" defer></script>
-  <script src="../../assets/report.js?v=202612050829" defer></script>
-  <script src="../../assets/forms.js?v=202612050829" defer></script>
-  <script src="../../assets/topbar.js?v=202612050829" defer></script>
-  <script src="../../assets/plus-biaya.js?v=202612050829" defer></script>
-  <script src="../../assets/plus-teknik.js?v=202612050829" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612051255">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612051255">
+  <link rel="stylesheet" href="../../assets/css/plus.css?v=202612051255">
+  <script src="../../assets/store.js?v=202612051255" defer></script>
+  <script src="../../assets/ui.js?v=202612051255" defer></script>
+  <script src="../../assets/portal.js?v=202612051255" defer></script>
+  <script src="../../assets/report.js?v=202612051255" defer></script>
+  <script src="../../assets/forms.js?v=202612051255" defer></script>
+  <script src="../../assets/topbar.js?v=202612051255" defer></script>
+  <script src="../../assets/plus-biaya.js?v=202612051255" defer></script>
+  <script src="../../assets/plus-teknik.js?v=202612051255" defer></script>
 </head>
-<body data-deck="D6" data-base="../../">
+<body data-deck="D6" data-base="../../" data-scope="proyek">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
     <a class="topbar__brand" href="../../dashboard/">do<span>/</span>ing <span class="topbar__sub">portal</span></a>
@@ -39,24 +39,33 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Menu deck">
       <ul>
-        <li><a href="../../dashboard/" data-deck="D0"><span class="code">D0</span>Dashboard</a></li>
-        <li><a class="sidenav__sub" href="../../proyek/klien/" data-deck="D0"><span class="code" aria-hidden="true">↳</span>Portal klien</a></li>
-        <li><a href="../../data/" data-deck="D1"><span class="code">D1</span>Master data</a></li>
-        <li><a href="../../crm/" data-deck="D2"><span class="code">D2</span>CRM</a></li>
-        <li><a href="../../perencanaan/" data-deck="D3"><span class="code">D3</span>Perencanaan</a></li>
-        <li><a href="../../konstruksi/" data-deck="D4"><span class="code">D4</span>Konstruksi</a></li>
-        <li><a href="../../pengadaan/" data-deck="D5"><span class="code">D5</span>Pengadaan</a></li>
-        <li><a href="../../finance/" data-deck="D6" aria-current="page"><span class="code">D6</span>Finance</a></li>
-        <li><a href="../../hr/" data-deck="D7"><span class="code">D7</span>HR</a></li>
-        <li><a href="../../administrasi/" data-deck="D8"><span class="code">D8</span>Administrasi</a></li>
-        <li><a href="../../serah-terima/" data-deck="D9"><span class="code">D9</span>Serah terima</a></li>
-        <li><a href="../../jurnal/" data-deck="D10"><span class="code">D10</span>Jurnal &amp; situs</a></li>
-        <li><a href="../../akses/" data-deck="D11"><span class="code">D11</span>Akses &amp; akun</a></li>
+        <li class="sidenav__group" role="presentation">Perusahaan</li>
+        <li><a href="../../dashboard/" data-deck="D0">Dashboard perusahaan</a></li>
+        <li><a href="../../proyek/" data-deck="D0">Daftar proyek</a></li>
+        <li><a href="../../perusahaan/klien/" data-deck="D0" data-min-tier="Team Leader">Klien</a></li>
+        <li><a href="../../crm/" data-deck="D2">CRM</a></li>
+        <li><a href="../../perusahaan/finance/" data-deck="D6">Finance</a></li>
+        <li><a href="../../perusahaan/hr/" data-deck="D7">HR</a></li>
+        <li><a href="../../perusahaan/pengadaan/" data-deck="D5">Pengadaan</a></li>
+        <li><a href="../../perusahaan/administrasi/" data-deck="D8">Administrasi</a></li>
+        <li><a href="../../data/" data-deck="D1">Master data</a></li>
+        <li><a href="../../jurnal/" data-deck="D10">Jurnal &amp; situs</a></li>
+        <li><a href="../../akses/" data-deck="D11">Akses &amp; akun</a></li>
+        <li class="sidenav__group" role="presentation">Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></li>
+        <li><a href="../../proyek/dashboard/" data-deck="D0">Dashboard proyek</a></li>
+        <li><a href="../../perencanaan/" data-deck="D3">Perencanaan</a></li>
+        <li><a href="../../konstruksi/" data-deck="D4">Konstruksi</a></li>
+        <li><a href="../../pengadaan/" data-deck="D5">Pengadaan</a></li>
+        <li><a href="../../finance/" data-deck="D6" aria-current="page">Finance</a></li>
+        <li><a href="../../hr/" data-deck="D7">HR</a></li>
+        <li><a href="../../administrasi/" data-deck="D8">Administrasi</a></li>
+        <li><a href="../../serah-terima/" data-deck="D9">Serah terima</a></li>
+        <li><a href="../../proyek/klien/" data-deck="D0">Portal klien</a></li>
       </ul>
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">D6 · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <p class="muted small"><span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
         <h1>Kas kecil proyek</h1>
         <p>Imprest kas lapangan per periode: pengeluaran berbukti per kategori dan item RAB, saldo, serta permintaan pengisian kembali.</p>
       </header>

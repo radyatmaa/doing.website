@@ -742,3 +742,13 @@ th.sticky { background: var(--surface); z-index: 2; }
 
 /* pintasan sub-menu di sidebar (mis. Portal klien di bawah D0) */
 .sidenav a.sidenav__sub { font-size: 14px; padding-top: 6px; padding-bottom: 6px; }
+/* [NAV-HIERARKI] grup Perusahaan / Proyek di sidebar */
+.sidenav .sidenav__group { padding: 14px var(--s2) 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.sidenav .sidenav__group:first-child { padding-top: 4px; }
+.sidenav__proj { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidenav li + .sidenav__group { margin-top: 6px; border-top: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .sidenav .sidenav__group { display: flex; align-items: center; padding: 6px 10px; border-top: 0; margin: 0; border-left: 1px solid var(--line); writing-mode: horizontal-tb; font-size: 10px; }
+  .sidenav .sidenav__group:first-child { border-left: 0; }
+  .sidenav__proj { display: none; }
+}

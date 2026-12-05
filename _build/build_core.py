@@ -11,7 +11,7 @@ SCRIPTS = ["assets/core-decks.js"]
 STYLES = ["assets/css/core.css"]
 
 def page(code, folder, title, intro, body):
-    bp.shell(code, folder, title, intro, body, scripts=SCRIPTS, styles=STYLES, subnav=bp.SUBNAV.get(code) if folder == "dashboard" else None)
+    bp.shell(code, folder, title, intro, body, scripts=SCRIPTS, styles=STYLES, subnav=bp.SUBNAV.get(code))
 
 # ---------------------------------------------------------------- D0
 def d0():
