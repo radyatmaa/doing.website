@@ -461,7 +461,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . "</head>\n<body>\n"
          . '  <a class="skip-link" href="#isi">' . ($L ? 'Langsung ke isi' : 'Skip to content') . "</a>\n"
          . "  <header class=\"site-header\">\n    <div class=\"container site-header__inner\">\n"
-         . '      <a class="logo" href="' . da_ssg_esc($homeHref) . '"><img src="' . da_ssg_esc($rel . 'assets/img/logo.svg') . "\" alt=\"doing/architecture\" width=\"190\" height=\"26\"></a>\n"
+         . '      <a class="logo" href="' . da_ssg_esc($homeHref) . '"><img src="' . da_ssg_esc($rel . 'assets/img/logo.svg') . "\" alt=\"do/ing architecture\" width=\"190\" height=\"26\"></a>\n"
          . '      <nav class="nav" id="site-nav" aria-label="' . ($L ? 'Menu utama' : 'Main menu') . "\">\n        <ul>\n" . $navHtml . "        </ul>\n      </nav>\n"
          . "      <div class=\"header-tools\">\n"
          . '        <div class="lang-switch" role="group" aria-label="' . ($L ? 'Pilih bahasa' : 'Choose language') . '">'
@@ -471,7 +471,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . "      </div>\n    </div>\n  </header>\n\n"
          . "  <main id=\"isi\">\n" . $articleBody . "  </main>\n\n"
          . "  <footer class=\"site-footer\">\n    <div class=\"container\">\n      <div class=\"grid\">\n"
-         . '        <div class="span-3"><p class="logo"><img src="' . da_ssg_esc($rel . 'assets/img/logo.svg') . "\" alt=\"doing/architecture\" width=\"190\" height=\"26\" loading=\"lazy\"></p>"
+         . '        <div class="span-3"><p class="logo"><img src="' . da_ssg_esc($rel . 'assets/img/logo.svg') . "\" alt=\"do/ing architecture\" width=\"190\" height=\"26\" loading=\"lazy\"></p>"
          . '<p>' . ($L ? 'Studio Design &amp; Build di Jakarta. Satu tim dari sketsa pertama sampai serah terima kunci.' : 'A Design &amp; Build studio in Jakarta. One team from the first sketch to the handover of keys.') . "</p></div>\n"
          . '        <div class="span-3"><h2>' . ($L ? 'Kontak' : 'Contact') . '</h2><address>'
          . ($L ? 'Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, Jakarta Selatan 12000' : 'Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, South Jakarta 12000')
@@ -1046,6 +1046,76 @@ if ($action === 'save_settings') {
     }
     da_audit($db, $user['username'], 'Ubah pengaturan ' . $kind, '');
     da_json(['ok' => true, 'version' => $nextVer, 'settings' => $settings, 'message' => 'Pengaturan tersimpan.']);
+}
+
+if ($action === 'reorder') {
+    if (!$isHead) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang boleh mengatur urutan.'], 403);
+    }
+    $orderIds = $in['orderIds'] ?? null;
+    if (!is_array($orderIds) || empty($orderIds)) {
+        da_json(['ok' => false, 'message' => 'Daftar urutan ID tidak valid.'], 400);
+    }
+
+    $db->beginTransaction();
+    try {
+        $stSel = $db->prepare('SELECT id, data_json FROM cms_items WHERE kind = ? AND id = ?');
+        $stUpd = $db->prepare('UPDATE cms_items SET sort_order = ?, data_json = ?, updated_by = ?, updated_at = ? WHERE kind = ? AND id = ?');
+        $pos = 1;
+        foreach ($orderIds as $rawId) {
+            $id = trim((string)$rawId);
+            if ($id === '') {
+                continue;
+            }
+            $stSel->execute([$kind, $id]);
+            $row = $stSel->fetch();
+            if (!$row) {
+                continue;
+            }
+            $d = json_decode((string)$row['data_json'], true);
+            if (!is_array($d)) {
+                continue;
+            }
+            $d['order'] = $pos;
+            $d['updated'] = $now;
+            $stUpd->execute([
+                $pos,
+                json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $user['username'],
+                $now,
+                $kind,
+                $id,
+            ]);
+            $pos++;
+        }
+        $nextVer = da_bump_cms_version($db, $kind, $user['username']);
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        da_json(['ok' => false, 'message' => 'Gagal menyimpan urutan: ' . $e->getMessage()], 500);
+    }
+
+    $resJs = da_write_cms_js($db, $kind, $user['username']);
+    $stAll = $db->prepare('SELECT data_json FROM cms_items WHERE kind = ? ORDER BY sort_order ASC, updated_at DESC');
+    $stAll->execute([$kind]);
+    $allItems = [];
+    foreach ($stAll->fetchAll() as $r) {
+        $d = json_decode((string)$r['data_json'], true);
+        if (is_array($d)) {
+            $allItems[] = $d;
+        }
+    }
+
+    da_audit($db, $user['username'], 'Urutkan CMS ' . $kind, ($pos - 1) . ' item');
+    da_json([
+        'ok'      => true,
+        'version' => $nextVer,
+        'items'   => $allItems,
+        'count'   => $resJs['count'],
+        'message' => 'Urutan tersimpan dan langsung disinkronkan ke situs publik.',
+    ]);
 }
 
 if ($action === 'publish') {

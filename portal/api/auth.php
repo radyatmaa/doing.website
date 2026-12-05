@@ -252,6 +252,8 @@ if ($action === 'create_user') {
     $showOnStudio = !empty($in['showOnStudio']) ? 1 : 0;
     $studioRole = trim((string)($in['studioRole'] ?? ''));
     $studioBio = trim((string)($in['studioBio'] ?? ''));
+    $rawStudioPhoto = trim((string)($in['studioPhoto'] ?? ''));
+    $studioPhoto = ($rawStudioPhoto !== '' && da_safe_img_url($rawStudioPhoto)) ? $rawStudioPhoto : '';
 
     if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
         da_json(['ok' => false, 'message' => 'Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, garis bawah).'], 400);
@@ -317,7 +319,7 @@ if ($action === 'create_user') {
         $showOnStudio,
         $studioRole,
         $studioBio,
-        '',
+        $studioPhoto,
         $status,
         $me['username'],
         $approved === 1 ? $me['username'] : '',

@@ -1434,7 +1434,7 @@
       var b = DABrand.get();
       return isSafeCustomLogo(b.logo) ? b.logo : (base() + "assets/logo.svg");
     },
-    name: function () { return DABrand.get().name || "doing/architecture"; },
+    name: function () { return DABrand.get().name || "do/ing architecture"; },
     set: function (patch) {
       if (!atLeast("Head")) throw new Error("Hanya CEO dan Head yang bisa mengganti logo.");
       if (patch && patch.logo && !isSafeCustomLogo(patch.logo)) throw new Error("Format logo tidak diizinkan.");

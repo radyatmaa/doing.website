@@ -79,7 +79,7 @@
       var head = document.createElement("header");
       head.className = "report__head";
       head.innerHTML =
-        '<div class="report__brand"><img src="' + esc(logoSrc()) + '" alt="' + esc(window.DABrand ? window.DABrand.name() : "doing/architecture") + '"></div>' +
+        '<div class="report__brand"><img src="' + esc(logoSrc()) + '" alt="' + esc(window.DABrand ? window.DABrand.name() : "do/ing architecture") + '"></div>' +
         '<div class="report__docno"><span>No. dokumen</span><strong>' + esc(no) + '</strong>' + (date ? '<span>' + esc(tgl(date)) + '</span>' : "") + (status ? '<span class="report__status">Status: ' + esc(status) + "</span>" : "") + '</div>' +
         '<h2 class="report__title">' + esc(title) + '</h2>' +
         '<table class="report__meta">' + rows.map(function (r) {
@@ -109,7 +109,7 @@
       foot.className = "report__foot";
       var nowD = new Date(), stamp = nowD.getDate() + " " + BULAN[nowD.getMonth()] + " " + nowD.getFullYear();
       var noProj = el.hasAttribute("data-report-noproject");
-      foot.innerHTML = "<span>" + esc(window.DABrand ? window.DABrand.name() : "doing/architecture") + (noProj ? "" : " · " + esc(p.code)) + " · " + esc(no) + "</span><span>Dicetak " + esc(stamp) + " dari portal internal</span>";
+      foot.innerHTML = "<span>" + esc(window.DABrand ? window.DABrand.name() : "do/ing architecture") + (noProj ? "" : " · " + esc(p.code)) + " · " + esc(no) + "</span><span>Dicetak " + esc(stamp) + " dari portal internal</span>";
       el.appendChild(foot);
       el.setAttribute("data-decorated", "1");
     });

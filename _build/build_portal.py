@@ -82,7 +82,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
 <body data-deck="{code}" data-base="{P}">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
-    <a class="topbar__brand" href="{P}dashboard/">doing<span>/</span><span class="topbar__sub">portal</span></a>
+    <a class="topbar__brand" href="{P}dashboard/">do<span>/</span>ing <span class="topbar__sub">portal</span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
@@ -109,7 +109,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
         <p>{intro}</p>
       </header>
 {sub}{body}
-      <p class="portal-footer">Portal internal doing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
+      <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
     </main>
   </div>
 </body>
@@ -129,8 +129,8 @@ def login():
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <title>Masuk — Portal doing architecture</title>
-  <meta name="description" content="Halaman masuk portal internal doing architecture.">
+  <title>Masuk — Portal do/ing architecture</title>
+  <meta name="description" content="Halaman masuk portal internal do/ing architecture.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/portal.css?v={V}">
   <script src="assets/store.js?v={V}" defer></script>
@@ -142,9 +142,9 @@ def login():
   <main id="isi" class="login-page">
     <div class="login-shell">
       <header class="login-head">
-        <a class="login-brand" href="../">doing<span>/</span>architecture · portal</a>
+        <a class="login-brand" href="../">do<span>/</span>ing architecture · portal</a>
         <h1>Masuk ke portal internal</h1>
-        <p class="muted small">Gunakan akun resmi doing architecture. Sesi otomatis berakhir setelah 30 menit tidak aktif.</p>
+        <p class="muted small">Gunakan akun resmi do/ing architecture. Sesi otomatis berakhir setelah 30 menit tidak aktif.</p>
         <p id="current-session" class="muted small" hidden>Sesi aktif di browser ini: <span></span> · <a href="dashboard/">Lanjutkan ke Dashboard →</a></p>
       </header>
       <div class="login-box login-box--single">

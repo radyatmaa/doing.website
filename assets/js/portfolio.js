@@ -51,10 +51,10 @@
     return order.map(function (id) { return map[id]; })
       .filter(function (e) { return e.status !== "dihapus" && (includeDrafts || e.status === "tayang"); })
       .sort(function (a, b) {
-        var fa = a.featured ? 0 : 1, fb = b.featured ? 0 : 1;
-        if (fa !== fb) return fa - fb;
         var oa = orderNum(a), ob = orderNum(b);
         if (oa !== ob) return oa - ob;
+        var fa = a.featured ? 0 : 1, fb = b.featured ? 0 : 1;
+        if (fa !== fb) return fa - fb;
         return String(b.publishedAt || b.updated || "").localeCompare(String(a.publishedAt || a.updated || ""));
       });
   }
