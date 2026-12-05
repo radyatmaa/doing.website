@@ -391,7 +391,22 @@
 
   /* ---------------- Portal klien (Fase 3) ---------------- */
   var LINKS = { list: null, err: "" };
-  WA.clientPhone = function () { return (S.data("klienwa") || {}).phone || (S.project() || {}).clientPhone || ""; };
+  var KREG = { code: "", phone: "", asked: "" };   // prefill dari registri Klien (clients.php), bila nomor WA belum disimpan
+  WA.clientPhone = function () {
+    var own = (S.data("klienwa") || {}).phone || "";
+    return own || (KREG.code === S.current() ? KREG.phone : "") || (S.project() || {}).clientPhone || "";
+  };
+  WA.fromRegistry = function () { return !((S.data("klienwa") || {}).phone) && KREG.code === S.current() && !!KREG.phone; };
+  function loadKlienReg() {
+    var code = S.current();
+    if (!S.atLeast("Team Leader") || (S.data("klienwa") || {}).phone || KREG.asked === code) return;
+    KREG.asked = code;
+    var cr = { credentials: "same-origin" };
+    fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), cr).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var hit = j && j.ok && (j.items || []).filter(function (x) { return x.hp; })[0];
+      if (hit) { KREG.code = code; KREG.phone = hit.hp; P.render(); }
+    }).catch(function () {});
+  }
   WA.clientLink = function () { var l = (LINKS.list || []).filter(function (x) { return !x.revoked && x.url; })[0]; return l ? l.url : ""; };
   function api(action, body) {
     var csrf = ""; try { csrf = sessionStorage.getItem("da_csrf") || ""; } catch (e) {}
@@ -437,6 +452,7 @@
   PN.klien = function () {
     if (LINKS.list === null) { loadLinks(); return '<div class="panel"><p class="muted">Memuat tautan klien…</p></div>'; }
     var can = S.atLeast("Team Leader"), ph = WA.clientPhone();
+    loadKlienReg();
     var h = '<div class="panel"><div class="panel__head"><h2>Tautan portal klien</h2>' + (can ? '<button type="button" class="btn btn--primary btn--sm" data-plus-act="link-new">Buat tautan baru</button>' : "") + "</div>" +
       '<p class="muted small">Klien membuka halaman baca-saja berisi Kurva S rencana vs realisasi, foto progres, status termin, serta tombol setuju/tolak untuk MAR & CCO. Isi halaman = snapshot saat Anda menekan “Perbarui isi”. Tautan bisa dicabut kapan saja.</p>' +
       (LINKS.err ? '<p class="form-error">' + esc(LINKS.err) + "</p>" : "") +
@@ -457,7 +473,7 @@
       ["Undangan inspeksi", "Undangan inspeksi " + WA.project() + " pada … pukul … untuk tahap …. Mohon konfirmasi kehadiran."]
     ];
     h += '<div class="panel"><div class="panel__head"><h2>WhatsApp ops kit</h2></div>' +
-      '<label class="plus-calc__in">No. WhatsApp klien proyek ini<input type="tel" data-plus-wa value="' + esc(ph) + '" placeholder="08… atau +62…"' + (can ? "" : " disabled") + "></label>" +
+      '<label class="plus-calc__in">No. WhatsApp klien proyek ini<input type="tel" data-plus-wa value="' + esc(ph) + '" placeholder="08… atau +62…"' + (can ? "" : " disabled") + ">" + (WA.fromRegistry() ? '<span class="muted small">dari data Klien</span>' : "") + "</label>" +
       '<div class="plus-wa">' + tpl.map(function (t, i) { return '<div class="plus-wa__item"><strong>' + esc(t[0]) + '</strong><textarea rows="4" data-plus-tpl="' + i + '">' + esc(t[1] + WA.sign()) + '</textarea><button type="button" class="btn btn--sm btn--primary" data-plus-act="wa-send" data-id="' + i + '">Buka di WhatsApp</button></div>'; }).join("") + "</div>" +
       '<p class="muted small">Tombol membuka WhatsApp dengan pesan terisi — pesan baru terkirim setelah Anda menekan Kirim di WhatsApp.</p></div>';
     return h;

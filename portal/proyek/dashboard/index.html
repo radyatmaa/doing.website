@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>D0 Dashboard proyek — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture: Dashboard proyek.">
+  <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612051304">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612051304">
+  <link rel="stylesheet" href="../../assets/css/core.css?v=202612051304">
+  <link rel="stylesheet" href="../../assets/css/proyek-dash.css?v=202612051304">
+  <script src="../../assets/store.js?v=202612051304" defer></script>
+  <script src="../../assets/ui.js?v=202612051304" defer></script>
+  <script src="../../assets/portal.js?v=202612051304" defer></script>
+  <script src="../../assets/report.js?v=202612051304" defer></script>
+  <script src="../../assets/forms.js?v=202612051304" defer></script>
+  <script src="../../assets/topbar.js?v=202612051304" defer></script>
+  <script src="../../assets/plus-biaya.js?v=202612051304" defer></script>
+  <script src="../../assets/plus-teknik.js?v=202612051304" defer></script>
+  <script src="../../assets/proyek-dash.js?v=202612051304" defer></script>
+</head>
+<body data-deck="D0" data-base="../../" data-scope="proyek">
+  <a class="skip-link" href="#isi">Langsung ke isi</a>
+  <header class="topbar">
+    <a class="topbar__brand" href="../../dashboard/">do<span>/</span>ing <span class="topbar__sub">portal</span></a>
+    <div class="topbar__project">
+      <label for="project-select">Proyek aktif</label>
+      <select id="project-select">
+        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+      </select>
+      <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
+    </div>
+    <span class="topbar__spacer"></span>
+    <span class="topbar__sync" id="sync-badge" data-sync-badge aria-live="polite" hidden></span>
+    <span class="topbar__user" data-user-name>—</span>
+    <span class="role-chip" data-role-label>—</span>
+    <button class="btn-logout" id="logout" type="button">Keluar</button>
+  </header>
+  <div class="layout">
+    <nav class="sidenav" aria-label="Menu deck">
+      <ul>
+        <li class="sidenav__group" role="presentation">Perusahaan</li>
+        <li><a href="../../dashboard/" data-deck="D0">Dashboard perusahaan</a></li>
+        <li><a href="../../proyek/" data-deck="D0">Daftar proyek</a></li>
+        <li><a href="../../perusahaan/klien/" data-deck="D0" data-min-tier="Team Leader">Klien</a></li>
+        <li><a href="../../crm/" data-deck="D2">CRM</a></li>
+        <li><a href="../../perusahaan/finance/" data-deck="D6">Finance</a></li>
+        <li><a href="../../perusahaan/hr/" data-deck="D7">HR</a></li>
+        <li><a href="../../perusahaan/pengadaan/" data-deck="D5">Pengadaan</a></li>
+        <li><a href="../../perusahaan/administrasi/" data-deck="D8">Administrasi</a></li>
+        <li><a href="../../data/" data-deck="D1">Master data</a></li>
+        <li><a href="../../jurnal/" data-deck="D10">Jurnal &amp; situs</a></li>
+        <li><a href="../../akses/" data-deck="D11">Akses &amp; akun</a></li>
+        <li class="sidenav__group" role="presentation">Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></li>
+        <li><a href="../../proyek/dashboard/" data-deck="D0" aria-current="page">Dashboard proyek</a></li>
+        <li><a href="../../perencanaan/" data-deck="D3">Perencanaan</a></li>
+        <li><a href="../../konstruksi/" data-deck="D4">Konstruksi</a></li>
+        <li><a href="../../pengadaan/" data-deck="D5">Pengadaan</a></li>
+        <li><a href="../../finance/" data-deck="D6">Finance</a></li>
+        <li><a href="../../hr/" data-deck="D7">HR</a></li>
+        <li><a href="../../administrasi/" data-deck="D8">Administrasi</a></li>
+        <li><a href="../../serah-terima/" data-deck="D9">Serah terima</a></li>
+        <li><a href="../../proyek/klien/" data-deck="D0">Portal klien</a></li>
+      </ul>
+    </nav>
+    <main id="isi" class="content">
+      <header>
+        <p class="muted small"><span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <h1>Dashboard proyek</h1>
+        <p>Kondisi proyek aktif: progres, tagihan, biaya, risiko lapangan, dan dokumen yang perlu tindakan Anda.</p>
+      </header>
+      <div id="pd-app" class="pd">
+        <div id="pd-card"><p class="muted">Memuat proyek aktif…</p></div>
+        <div class="grid grid-4" id="pd-kpi" aria-live="polite"></div>
+        <section class="panel" aria-labelledby="h-pd-links">
+          <h2 id="h-pd-links">Bagian proyek</h2>
+          <div class="grid grid-4" id="pd-links"></div>
+        </section>
+        <section class="panel" aria-labelledby="h-pd-quick">
+          <h2 id="h-pd-quick">Pintasan buat dokumen</h2>
+          <p class="muted small">Membuka formulir baru di proyek aktif.</p>
+          <div class="btn-row" id="pd-quick"></div>
+        </section>
+        <div class="grid grid-2">
+          <section class="panel" aria-labelledby="h-pd-appr">
+            <h2 id="h-pd-appr">Perlu tindakan saya <span class="badge badge--warn" id="pd-approval-count">0 item</span></h2>
+            <ul class="list" id="pd-approval-list"></ul>
+          </section>
+          <section class="panel" aria-labelledby="h-pd-recent">
+            <h2 id="h-pd-recent">Dokumen terbaru</h2>
+            <div id="pd-recent"></div>
+          </section>
+        </div>
+        <section class="panel" aria-labelledby="h-pd-photo">
+          <h2 id="h-pd-photo">Foto lapangan terbaru</h2>
+          <div class="pd-photos" id="pd-photos"><p class="muted">Memuat foto…</p></div>
+        </section>
+      </div>
+      <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
+    </main>
+  </div>
+</body>
+</html>

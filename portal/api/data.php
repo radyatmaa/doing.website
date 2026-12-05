@@ -87,6 +87,8 @@ if ($method === 'GET') {
         'harga'      => null,
         'ahsp:PUPR'  => null,
         'ahsp:DOING' => null,
+        'ahsp:DKI'   => null,
+        'ahsp:RABSENDIRI' => null,
     ];
     $brand = new stdClass();
     $signatures = new stdClass();
@@ -533,7 +535,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 throw new RuntimeException('Peran Anda tidak berwenang mengubah pustaka.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
-            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING'], true) || !array_key_exists('data', $op)) {
+            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI'], true) || !array_key_exists('data', $op)) {
                 throw new RuntimeException('Kunci pustaka atau data tidak valid.', 400);
             }
             $db->prepare('REPLACE INTO library_data (lib_key, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?)')
@@ -547,7 +549,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 throw new RuntimeException('Peran Anda tidak berwenang mereset pustaka.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
-            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING'], true)) {
+            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI'], true)) {
                 throw new RuntimeException('Kunci pustaka tidak valid.', 400);
             }
             $db->prepare('DELETE FROM library_data WHERE lib_key = ?')->execute([$libKey]);

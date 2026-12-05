@@ -196,3 +196,44 @@ akun lain sandi `demo1234`: `head.konstruksi`, `head.desain` (Head), `sm.leis` (
 Setelah mengubah HTML, muat ulang penuh (`location.reload()`), karena ganti hash saja tidak memuat ulang.
 Cek: tidak ada error konsol, setiap tombol mengubah sesuatu, PDF (override `window.print` saat uji) memberi kelas
 `is-printing` pada laporan yang benar, lebar 390 px tanpa scroll samping halaman, proyek baru (tanpa Excel) tidak error.
+
+## 6c. Hierarki menu Perusahaan / Proyek (Des 2026)
+Sidebar dibagi dua grup, didefinisikan di `NAV` pada `_build/build_portal.py`. Pencocokan halaman aktif memakai `nav_match` (prefix terpanjang menang).
+
+- **Perusahaan**: Dashboard perusahaan (`dashboard/`), Daftar proyek (`proyek/`), Klien (`perusahaan/klien/`, minimal Team Leader), CRM (`crm/`), Finance / HR / Pengadaan / Administrasi perusahaan (`perusahaan/finance|hr|pengadaan|administrasi/`), Master data (`data/`, sub: Template AHSP `data/ahsp/`), Jurnal & situs, Akses & akun.
+- **Proyek** (bekerja pada proyek aktif): Dashboard proyek (`proyek/dashboard/`), Perencanaan, Konstruksi, Pengadaan, Finance, HR, Administrasi, Serah terima, Portal klien (`proyek/klien/`).
+
+**Gerbang tingkat.** Entri NAV boleh memakai tier minimum. Nilainya dikirim sebagai `data-min-tier` di body dan menu; `portal.js` `tierOk()` menyembunyikan menu dan menolak halaman yang tidak memenuhi tier.
+
+**Berkas baru**
+
+| Berkas | Fungsi |
+|---|---|
+| `portal/api/summary.php` | Rollup lintas proyek. `?action=company\|finance\|hr\|pengadaan\|administrasi`. Hanya proyek yang boleh diakses pengguna. |
+| `portal/assets/perusahaan.js`, `css/perusahaan.css`, `_build/build_perusahaan.py` | Halaman grup Perusahaan. |
+| Dashboard perusahaan | `initDash` di `core-decks.js`; builder `d0()` di `build_core.py`. |
+| Dashboard proyek | `_build/build_dash.py`, `proyek-dash.js`, `css/proyek-dash.css`. |
+| Registri klien | `portal/api/clients.php`, `_build/build_klien.py`, `klien-reg.js`, `css/klien-reg.css`. |
+| Template AHSP | `_build/build_ahsp_master.py`, `ahsp-master.js`, `css/ahsp-master.css`. |
+
+**Aturan data `summary.php`**
+- `finance` bernilai null tanpa D6; RFI dan hold null tanpa D3/D4; izin null tanpa D8.
+- Daftar tahap IZN disalin di `sm_izn_names()`. Perbarui bila `IZN_JENIS` di `plus-teknik.js` berubah.
+- Definisi "ditagih" = neto (setelah PPh), baik di `summary.php` maupun dashboard proyek. "Dibayar" dibatasi maksimum neto.
+
+**Registri klien**
+- Memakai tabel `clients` sendiri (tidak ikut bootstrap).
+- Akses: tier ≥ Team Leader (diperiksa server). TL hanya melihat klien yang tertaut ke proyeknya atau yang dibuatnya. Hapus hanya Head/CEO.
+- NIK/NPWP disamarkan di daftar. NIK penuh lewat `action=get`, diaudit sebagai `client_view_pii`, dibatasi 40 kali per 10 menit per pengguna.
+- Audit tidak menyimpan NIK, NPWP, maupun nama.
+- Endpoint: `list`, `get`, `by_project` (prefill WA di portal klien), `save`, `delete` (POST JSON + csrf).
+
+**Slot AHSP**
+- `PUPR`: RAB, library `ahsp:PUPR`.
+- `DKI`: RAB, library `ahsp:DKI` (kosong).
+- `RABSENDIRI`: RAB, library `ahsp:RABSENDIRI` (kosong).
+- `DOING`: label "AHSP Pelaksanaan DA", RAP, library `ahsp:DOING`.
+- `PROYEK`: label "AHSP Pelaksanaan analisis sendiri", RAP, data proyek `ahspProyek`.
+- Metadata di `DAStore.AHSP_META`; ringkasan di `DAStore.ahspInfo(set)`.
+- Impor (pengembangan berikutnya): parse ke bentuk `{kode:{name,unit,groups:[{name,rows:[{code,name,unit,koef,price}]}],ohPct,...}}`, lalu simpan dengan `DAStore.setAhsp(KEY, obj)`. Aktifkan tombol "Import" di `ahsp-master.js` `card()`.
+- Format masukan yang direncanakan: CSV/Excel per analisa, kolom kode, uraian, satuan, kelompok (upah/bahan/alat), koefisien, harga.

@@ -1,0 +1,31 @@
+/* Registri Klien (perusahaan/klien) */
+.klien .kl-bar { display: flex; flex-wrap: wrap; gap: var(--s2, 12px); align-items: center; justify-content: space-between; margin-bottom: var(--s2, 12px); }
+.klien .kl-search { flex: 1 1 220px; max-width: 420px; font: inherit; padding: 10px 12px; min-height: 44px; border: 1px solid #b5b5b5; border-radius: var(--radius, 6px); background: #fff; color: var(--ink, #111); }
+.klien .kl-search:focus { outline: 2px solid var(--accent, #2563eb); border-color: var(--accent, #2563eb); }
+.klien .kl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.klien .kl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line, #ddd); border-radius: 999px; font-size: 12px; background: #fff; }
+.klien .kl-chip a { font-weight: 600; }
+.klien .kl-nik { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; white-space: nowrap; }
+.klien .kl-act { display: flex; flex-wrap: wrap; gap: 6px; }
+.klien .kl-note { margin: 0 0 var(--s2, 12px); }
+.klien .kl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.klien .kl-form .field--full, .kl-form .field--full { grid-column: 1 / -1; }
+.klien .kl-projs { max-height: 180px; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.klien .kl-projs label { display: flex; gap: 6px; align-items: flex-start; font-weight: 400; font-size: 13px; }
+.klien .kl-projs input { width: auto; min-height: 0; margin-top: 3px; }
+.klien .kl-err { color: #b3261e; font-size: 13px; margin: 6px 0 0; }
+.ui-modal .kl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.ui-modal .kl-form .field--full { grid-column: 1 / -1; }
+.ui-modal .kl-projs { max-height: 160px; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.ui-modal .kl-projs label { display: flex; gap: 6px; align-items: flex-start; font-weight: 400; font-size: 13px; }
+.ui-modal .kl-projs input { width: auto; min-height: 0; margin-top: 3px; }
+.ui-modal .kl-err { color: #b3261e; font-size: 13px; margin: 6px 0 0; }
+.ui-modal .kl-dl { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin: 0; }
+.ui-modal .kl-dl dt { color: var(--ink-muted, #666); font-size: 13px; }
+.ui-modal .kl-dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .klien .kl-form, .ui-modal .kl-form, .klien .kl-projs, .ui-modal .kl-projs { grid-template-columns: 1fr; }
+  .ui-modal .kl-dl { grid-template-columns: 1fr; gap: 0; }
+  .ui-modal .kl-dl dd { margin-bottom: 8px; }
+  .klien .kl-search { max-width: none; }
+}

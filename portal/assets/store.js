@@ -602,7 +602,7 @@
     var activeCode = currentCode();
 
     if (res.library && typeof res.library === "object") {
-      ["harga", "ahsp:PUPR", "ahsp:DOING"].forEach(function (name) {
+      ["harga", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI"].forEach(function (name) {
         if (Object.prototype.hasOwnProperty.call(res.library, name)) {
           if (res.library[name] != null) save("da_lib:" + name, res.library[name]);
           else del("da_lib:" + name);
@@ -762,7 +762,23 @@
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
   /* ---------------- pustaka global: harga dasar (Bahan/Jasa/Sewa) + AHSP PUPR / DOING ---------------- */
-  var AHSP_SETS = { PUPR: "AHSP PUPR", DOING: "AHSP RAP V1 (doing architecture)", PROYEK: "AHSP analisa sendiri (proyek)" };
+  /* Lima slot template AHSP. Kunci lama tetap (PUPR, DOING, PROYEK) agar data & referensi RAB/RAP tidak putus; hanya label berubah:
+     DOING = "AHSP Pelaksanaan DA" (dulu "RAP V1 doing"), PROYEK = "AHSP Pelaksanaan analisis sendiri" (per proyek, data proyek "ahspProyek").
+     DKI & RABSENDIRI = slot baru (pustaka global, kosong sampai diimpor). */
+  var AHSP_SETS = { PUPR: "AHSP PUPR", DKI: "AHSP Pemprov DKI", RABSENDIRI: "AHSP sendiri (RAB)",
+                    DOING: "AHSP Pelaksanaan DA", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
+  var AHSP_META = {
+    PUPR: { key: "PUPR", label: AHSP_SETS.PUPR, short: "PUPR", purpose: "RAB", scope: "global", lib: "ahsp:PUPR",
+      desc: "Acuan umum penyusunan RAB: harga satuan dengan biaya umum dan keuntungan.", source: "Permen PUPR (pustaka bawaan portal)" },
+    DKI: { key: "DKI", label: AHSP_SETS.DKI, short: "DKI", purpose: "RAB", scope: "global", lib: "ahsp:DKI",
+      desc: "Analisa harga satuan acuan Pemerintah Provinsi DKI Jakarta untuk RAB.", source: "Pemprov DKI Jakarta (diimpor menyusul)" },
+    RABSENDIRI: { key: "RABSENDIRI", label: AHSP_SETS.RABSENDIRI, short: "RAB sendiri", purpose: "RAB", scope: "global", lib: "ahsp:RABSENDIRI",
+      desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh doing architecture (diimpor menyusul)" },
+    DOING: { key: "DOING", label: AHSP_SETS.DOING, short: "Pelaksanaan DA", purpose: "RAP", scope: "global", lib: "ahsp:DOING",
+      desc: "Analisa biaya pelaksanaan doing architecture untuk RAP (tanpa overhead dan keuntungan).", source: "doing architecture (kunci lama: DOING / RAP V1)" },
+    PROYEK: { key: "PROYEK", label: AHSP_SETS.PROYEK, short: "Analisis sendiri", purpose: "RAP", scope: "proyek", lib: null,
+      desc: "Analisa biaya pelaksanaan hasil analisis sendiri, khusus proyek yang sedang aktif.", source: "Dihitung tim proyek (data proyek aktif)" }
+  };
   function libBase(name) {
     var L = window.DA_LIB || {};
     if (name === "harga") return clone(L.harga) || { basis: "", bahan: [], jasa: [], sewa: [] };
@@ -772,6 +788,7 @@
       Object.keys(a).forEach(function (k) { var x = a[k]; x.ohPct = 0; x.ohAmount = 0; x.total = x.subtotal; });
       return a;
     }
+    if (name === "ahsp:DKI" || name === "ahsp:RABSENDIRI") return {};   // slot baru: kosong sampai diimpor
     return null;
   }
   function lib(name) { var o = load("da_lib:" + name, undefined); return o !== undefined ? o : libBase(name); }
@@ -779,6 +796,7 @@
     var prev = load("da_lib:" + name, undefined);
     var ok = save("da_lib:" + name, val);
     if (ok) {
+      save("da_libmeta:" + name, { at: nowIso() });
       audit("Ubah pustaka " + name, "");
       queueMutation("save_lib", { name: name, data: val });
       if (window.DAUndo) DAUndo.push({ label: "Ubah " + libLabel(name),
@@ -798,7 +816,7 @@
   function libKey(name) { return name === "harga" ? "dhsp" : name === "ahsp:PUPR" ? "ahsp" : name; }
   function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa" : AHSP_SETS[name.split(":")[1]] || name; }
   function resetLib(name) {
-    del("da_lib:" + name);
+    del("da_lib:" + name); del("da_libmeta:" + name);
     audit("Kembalikan pustaka " + name, "");
     queueMutation("reset_lib", { name: name });
     emit("lib", { name: name }); emit("data", { key: libKey(name) });
@@ -809,6 +827,13 @@
     set = set || "PUPR";
     if (set === "PROYEK") return data("ahspProyek", code) || {};
     return lib("ahsp:" + set) || {};
+  }
+  /* ringkasan slot AHSP untuk UI: {count, filled, edited, updated (ISO atau "" bila tak tercatat di perangkat ini)} */
+  function ahspInfo(set, code) {
+    var A = ahspOf(set, code) || {}, ks = Object.keys(A), filled = 0;
+    ks.forEach(function (k) { var a = A[k]; if (a && (a.groups || []).some(function (g) { return (g.rows || []).some(function (r) { return +r.koef; }); })) filled++; });
+    var m = set === "PROYEK" ? null : load("da_libmeta:ahsp:" + set, null);
+    return { count: ks.length, filled: filled, edited: set === "PROYEK" ? isEdited("ahspProyek", code) : libEdited("ahsp:" + set), updated: (m && m.at) || "" };
   }
   function setAhsp(set, val, code) { return set === "PROYEK" ? setData("ahspProyek", val, code) : setLib("ahsp:" + set, val); }
 
@@ -1770,7 +1795,7 @@
     sign: signStore,
     // umum
     GLOBAL_TYPES: GLOBAL_TYPES, scopeOf: scopeOf,
-    AHSP_SETS: AHSP_SETS, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
+    AHSP_SETS: AHSP_SETS, AHSP_META: AHSP_META, ahspInfo: ahspInfo, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
     load: load, save: save, del: del, uid: uid, today: todayIso, now: nowIso, base: base, apiUrl: apiUrl,
     on: on, emit: emit, clone: clone, fmt: fmt, sameUser: sameUser,
     session: session, rank: rank, atLeast: atLeast, users: users, TIERS: TIERS, audit: audit,

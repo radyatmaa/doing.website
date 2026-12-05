@@ -1,0 +1,21 @@
+/* Halaman perusahaan (perusahaan.js): roll-up lintas proyek */
+[data-co] { display: grid; gap: var(--gap, 16px); margin-bottom: var(--gap, 16px); }
+[data-co] > .panel { margin: 0; min-width: 0; }
+[data-co] h2 { margin: 0 0 10px; font-size: 18px; }
+.co-note { margin: 0 0 var(--gap, 16px); }
+.co-link { font-weight: 600; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.co-chart { width: 100%; height: auto; display: block; }
+.co-axis { font-size: 11px; fill: var(--ink-muted); font-family: var(--font-body); }
+.co-grid { stroke: var(--line); stroke-width: 1; }
+.co-bar--in { fill: var(--ok); }
+.co-bar--out { fill: var(--bad); }
+.co-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink-muted); margin: 8px 0 0; }
+.co-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.co-legend .co-in { background: var(--ok); }
+.co-legend .co-out { background: var(--bad); }
+.co-bar { display: inline-block; width: 70px; height: 6px; background: var(--line); border-radius: 3px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+.co-bar > span { display: block; height: 100%; background: var(--ink); }
+@media (max-width: 600px) {
+  [data-co] .grid-4, [data-co] .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-co] .kpi .value { font-size: 18px; }
+}

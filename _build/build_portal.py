@@ -22,7 +22,7 @@ DECKS = [  # kode, folder, label menu, judul halaman
 def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
 # sub-halaman per deck (dipakai build_d3_*, build_ops, build_plus, build_portal)
 SUBNAV = {
- "D1": _esc_nav([("Vendor & data pool", "data"), ("Template AHSP", "data/ahsp")]),
+ "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga")]),
  "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB", "perencanaan/rab"), ("RAP", "perencanaan/rap"),
        ("RAP sejati", "perencanaan/btl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
        ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),

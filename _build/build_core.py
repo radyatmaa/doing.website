@@ -17,29 +17,18 @@ def page(code, folder, title, intro, body):
 def d0():
     body = '''      <div id="dash-app" class="core">
         <div class="grid grid-4" id="dash-kpi" aria-live="polite"></div>
-        <div id="dash-card"><p class="muted">Memuat proyek aktif…</p></div>
-        <section class="panel" aria-labelledby="h-quick">
-          <h2 id="h-quick">Pintasan buat dokumen</h2>
-          <p class="muted small">Membuka formulir baru di proyek aktif.</p>
-          <div class="btn-row" id="dash-quick"></div>
+        <section class="panel" aria-labelledby="h-portfolio">
+          <div class="panel__head"><h2 id="h-portfolio">Portofolio proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm btn--primary" href="../proyek/">Semua proyek</a></span></div>
+          <div id="dash-portfolio"><p class="muted">Memuat ringkasan proyek…</p></div>
         </section>
-        <div class="grid grid-2">
-          <section class="panel" aria-labelledby="h-appr">
-            <h2 id="h-appr">Perlu tindakan saya <span class="badge badge--warn" id="approval-count">0 item</span></h2>
-            <ul class="list" id="approval-list"></ul>
-          </section>
-          <section class="panel" aria-labelledby="h-recent">
-            <h2 id="h-recent">Dokumen terbaru</h2>
-            <div id="dash-recent"></div>
-          </section>
-        </div>
-        <section class="panel" aria-labelledby="h-projects">
-          <div class="panel__head"><h2 id="h-projects">Semua proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm" href="../proyek/">Kelola proyek</a></span></div>
-          <div id="dash-projects"></div>
+        <section class="panel" id="dash-appr-panel" aria-labelledby="h-appr">
+          <h2 id="h-appr">Akun menunggu persetujuan <span class="badge badge--ok" id="approval-count">0 item</span></h2>
+          <ul class="list" id="approval-list"></ul>
+          <p class="muted" id="dash-appr-empty">Tidak ada akun yang menunggu persetujuan.</p>
         </section>
       </div>'''
-    page("D0", "dashboard", "Dashboard pusat",
-         "Ringkasan proyek aktif, dokumen yang perlu tindakan Anda, dan seluruh proyek. Semua angka dihitung langsung dari data di browser ini.", body)
+    page("D0", "dashboard", "Dashboard perusahaan",
+         "Ringkasan seluruh proyek yang dapat Anda akses: nilai kontrak, tagihan, biaya, persetujuan, dan kondisi lapangan.", body)
 
 # ---------------------------------------------------------------- D1
 def d1():

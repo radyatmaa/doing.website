@@ -152,102 +152,90 @@
   }
 
   /* =====================================================
-     D0 Dashboard
+     D0 Dashboard perusahaan (semua proyek; ringkasan dari api/summary.php?action=company)
+     Dashboard proyek aktif ada di assets/proyek-dash.js
      ===================================================== */
+  function ageDays(iso) {
+    if (!iso) return null;
+    var a = new Date(String(iso).slice(0, 10) + "T00:00:00"), b = new Date(S.today() + "T00:00:00");
+    return Math.round((b - a) / 86400000);
+  }
+  function ageCell(iso) {
+    var n = ageDays(iso);
+    if (n == null) return badge("neutral", "Belum ada");
+    var t = n <= 0 ? "Hari ini" : n + " hari lalu";
+    return badge(n > 3 ? "warn" : "ok", t);
+  }
+  function openProject(code) { if (!S.projects.get(code)) { DAUI.toast("Proyek tidak ada di daftar Anda.", "warn"); return; } S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.href = "../proyek/dashboard/"; }
+
+  function renderCompany(res) {
+    var ps = res.projects || [], t = res.totals || {};
+    var has = function (k) { return ps.some(function (p) { return p[k] != null; }); };
+    var hasBill = has("billed"), hasCost = has("cost"), hasOver = has("outstanding") || has("overdue");
+    var active = ps.filter(function (p) { return p.status !== "arsip"; }).length;
+    var kpi = [["Proyek aktif", String(active), "dari " + ps.length + " proyek yang bisa Anda akses"], ["Total nilai kontrak", rp(t.value), "gabungan semua proyek"]];
+    if (hasOver) kpi.push(["Piutang berjalan", t.outstanding != null ? rp(t.outstanding) : "—", t.overdue != null ? "jatuh tempo: " + rp(t.overdue) : "tagihan belum dibayar"]);
+    kpi.push(["Perlu persetujuan", String(t.pending || 0), "dokumen menunggu di semua proyek"]);
+    $("#dash-kpi").innerHTML = kpi.map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
+
+    var cur = S.current();
+    var head = ["Proyek", "Tahap", "Progres"].concat(hasBill ? ["Ditagih / dibayar"] : [], hasCost ? ["Biaya"] : [], ["Tunggu", "Catatan", "Laporan harian"]);
+    var rows = ps.map(function (p) {
+      var prog = p.progress == null ? "—" : '<span class="bar__track" style="display:inline-block;width:70px;vertical-align:middle"><span class="bar__fill bar__fill--actual" style="width:' + Math.max(0, Math.min(100, +p.progress)) + '%;display:block"></span></span> ' + esc(F.pct(+p.progress, 1));
+      var fl = [];
+      if (p.rfiOpen) fl.push(badge("warn", p.rfiOpen + " RFI"));
+      if (p.holdActive) fl.push(badge("bad", p.holdActive + " hold"));
+      if (p.permits && p.permits.total) fl.push(badge(p.permits.done >= p.permits.total ? "ok" : "neutral", "Izin " + p.permits.done + "/" + p.permits.total));
+      return '<tr><td><button type="button" class="btn btn--sm" data-open="' + esc(p.code) + '"><strong>' + esc(p.code) + "</strong></button> " + (p.code === cur ? badge("ok", "aktif") : "") +
+        "<br>" + esc(p.name) + '<br><span class="muted small">' + esc(p.location || "") + "</span></td><td>" + badge("info", p.stage || "—") + "</td><td>" + prog + "</td>" +
+        (hasBill ? '<td class="num">' + (p.billed == null ? "—" : esc(rp(p.billed)) + '<br><span class="muted small">' + esc(rp(p.paid)) + " dibayar</span>") + "</td>" : "") +
+        (hasCost ? '<td class="num">' + (p.cost == null ? "—" : esc(rp(p.cost))) + "</td>" : "") +
+        '<td class="num">' + (p.pending ? badge("warn", String(p.pending)) : "0") + "</td><td>" + (fl.join(" ") || '<span class="muted small">—</span>') + "</td><td>" + ageCell(p.lastReport) + "</td></tr>";
+    }).join("");
+    $("#dash-portfolio").innerHTML = ps.length ? '<div class="table-wrap"><table class="table"><thead><tr>' + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      '<p class="muted small">Pilih kode proyek untuk membuka dashboard proyek tersebut. Laporan harian lebih dari 3 hari ditandai kuning.</p>' : '<p class="muted">Belum ada proyek.</p>';
+  }
+  function renderFallback(why) {
+    var s = S.session(), list = S.projects.list().filter(function (x) { return projAllowed(x, s); }), cur = S.current();
+    $("#dash-kpi").innerHTML = "";
+    $("#dash-portfolio").innerHTML = '<p class="muted small">' + esc(why) + " Menampilkan data dasar dari browser ini.</p>" +
+      '<div class="table-wrap"><table class="table"><thead><tr><th>Proyek</th><th>Tahap</th><th class="num">Nilai kontrak</th></tr></thead><tbody>' + list.map(function (x) {
+        return '<tr><td><button type="button" class="btn btn--sm" data-open="' + esc(x.code) + '"><strong>' + esc(x.code) + "</strong></button> " + (x.code === cur ? badge("ok", "aktif") : "") + "<br>" + esc(x.name) + "</td><td>" + badge("info", x.stage || "—") + '</td><td class="num">' + esc(rp(nilaiOf(x).value)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
   function projAllowed(p, s) {
     if (s.tier === "CEO") return true;
     var u = (S.load("da_users", []) || []).filter(function (x) { return x.username === s.username; })[0] || {};
     return !u.projects || !u.projects.length || u.projects.indexOf(p.code) >= 0 || p.createdBy === s.username || p.code === S.current();
   }
-  function kontrakDoc(code) {
-    var arr = (S.load("da_docs:" + code, []) || []).filter(function (d) { return d.type === "KTR"; });
-    return arr.filter(function (d) { return d.status === "disetujui"; })[0] || arr[0] || null;
+  function nilaiOf(p) {
+    var arr = (S.load("da_docs:" + p.code, []) || []).filter(function (d) { return d.type === "KTR"; });
+    var k = arr.filter(function (d) { return d.status === "disetujui"; })[0] || arr[0] || null;
+    return { value: k && +k.data.nilai ? +k.data.nilai : (+p.value || 0), ktr: k };
   }
-  function nilaiOf(p) { var k = kontrakDoc(p.code); return { value: k && +k.data.nilai ? +k.data.nilai : (+p.value || 0), ktr: k }; }
-  function addDays(iso, n) { var d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function signed(x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + F.pct(Math.abs(x), 2); }
-
-  function renderDash() {
-    var s = S.session(), p = S.project(), today = S.today();
-    if (!p) { $("#dash-card").innerHTML = '<p class="muted">Belum ada proyek. <a href="../proyek/">Tambah proyek</a>.</p>'; return; }
-    var nv = nilaiOf(p), weeks = p.weeks || (S.data("weeks") || []).length || 0;
-    var w = DACalc.weekOf(today), end = p.start ? addDays(p.start, weeks * 7 - 1) : "";
-    var hasRab = DACalc.rabTotal() > 0, plan = 0, real = 0;
-    if (hasRab) { plan = DACalc.planCumAt(today); real = DACalc.realisasi().total; }
-    var dev = real - plan, spi = plan > 0 ? real / plan : null;
-    var devBadge = !hasRab ? badge("neutral", "Belum ada RAB") : dev >= 0 ? badge("ok", signed(dev) + " · " + (dev > 0.005 ? "Lebih cepat" : "Sesuai rencana")) : dev > -5 ? badge("warn", signed(dev) + " · Terlambat") : badge("bad", signed(dev) + " · Terlambat berat");
-    var spiBadge = spi == null ? badge("neutral", "—") : badge(spi >= 1 ? "ok" : spi >= 0.9 ? "warn" : "bad", F.num(spi, 2));
-    var wk = !p.start ? "—" : w === 0 ? "Belum mulai" : w > weeks ? "Lewat jadwal (" + weeks + " mgg)" : "Minggu ke-" + w + " / " + weeks;
-    var pending = S.docs.pending();
-    var lh = S.docs.list({ type: "LH" }).length;
-
-    $("#dash-kpi").innerHTML = [
-      ["Nilai kontrak", rp(nv.value), nv.ktr ? "dari kontrak " + nv.ktr.no : "nilai proyek (kontrak belum dibuat)"],
-      ["Jadwal", wk, p.start ? F.date(p.start) + " – " + F.date(end) : "tanggal mulai belum diisi"],
-      ["Rencana / realisasi", hasRab ? F.pct(plan, 2) + " / " + F.pct(real, 2) : "—", hasRab ? "dari Kurva S dan " + lh + " laporan harian" : "isi RAB & jadwal dulu"],
-      ["Perlu tindakan saya", String(pending.length), pending.length ? "dokumen menunggu Anda" : "tidak ada"]
-    ].map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
-
-    var termin = DACalc.termin();
-    var tr = termin.length ? '<details class="core-termin"><summary>Termin pembayaran (' + termin.length + ")</summary><ul class=\"list\">" + termin.map(function (t) {
-      return "<li><span>" + esc(t.no + ". " + (t.label || "")) + '</span><span class="num">' + esc(F.pct(t.pct, 0) + " · " + rp(t.value)) + "</span></li>"; }).join("") + "</ul></details>" : "";
-    $("#dash-card").innerHTML = '<article class="panel project-card">' +
-      '<p class="code">' + esc(p.code + " · " + (p.scope || "") + " · " + (p.type || "")) + "</p><h2>" + esc(p.name) + "</h2>" +
-      '<p class="muted small">' + esc([p.location, p.area ? F.num(p.area, 2) + " m²" : "", p.work].filter(Boolean).join(" · ")) + "</p>" +
-      '<div class="meta-row"><span>Tahap</span>' + badge("info", p.stage || "—") + '<span class="muted small">Klien: ' + esc(p.client || "—") + "</span></div>" +
-      '<div class="meta-row"><span>Nilai kontrak</span><strong>' + esc(rp(nv.value)) + '</strong><span class="muted small">' + (nv.ktr ? "kontrak " + esc(nv.ktr.no) : "belum ada dokumen kontrak") + "</span></div>" +
-      '<div class="meta-row"><span>Jadwal</span><strong>' + esc(wk) + "</strong></div>" +
-      (hasRab ? '<div class="bars" aria-label="Progres ' + esc(p.name) + '">' +
-        '<div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:' + Math.min(100, plan) + '%;display:block"></span></span><span class="num">' + esc(F.pct(plan, 2)) + "</span></div>" +
-        '<div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:' + Math.min(100, real) + '%;display:block"></span></span><span class="num">' + esc(F.pct(real, 2)) + "</span></div></div>" +
-        '<div class="meta-row"><span>Deviasi Kurva S</span>' + devBadge + "<span>SPI</span>" + spiBadge + "</div>"
-        : '<p class="muted small">Rencana dan realisasi muncul setelah RAB dan jadwal proyek ini diisi di <a href="' + (S.href("RAB") || "#") + '">Perencanaan</a>.</p>') +
-      tr +
-      '<p class="btn-row" style="margin-top:12px"><a class="btn btn--sm" href="../perencanaan/">Perencanaan</a><a class="btn btn--sm btn--primary" href="../konstruksi/">Konstruksi</a><a class="btn btn--sm" href="../proyek/">Data proyek</a></p></article>';
-
-    // pintasan
-    $("#dash-quick").innerHTML = [["LH", "Buat laporan harian"], ["MR", "Buat permintaan material"], ["LPI", "Buat inspeksi"], ["NCR", "Buat NCR"], ["OPN", "Buat opname"], ["ABS", "Buat absensi"]]
-      .filter(function (q) { return S.href(q[0]); })
-      .map(function (q) { return '<a class="btn btn--sm" href="' + esc(S.href(q[0]) + ":new") + '">' + esc(q[1]) + "</a>"; }).join("");
-
-    // perlu tindakan (tambahkan setelah item akun dari portal.js)
-    var ul = $("#approval-list");
-    $all("li[data-dash]", ul).forEach(function (n) { n.remove(); });
-    pending.forEach(function (d) {
-      var hr = S.href(d.type, d.id) || "#";
-      var li = document.createElement("li"); li.setAttribute("data-dash", "1");
-      li.innerHTML = '<span><strong><a href="' + esc(hr) + '">' + esc(d.no) + "</a></strong> · " + esc(typeName(d.type)) + "<br>" + statusBadge(d.status) +
-        ' <span class="muted small">' + esc((d.title || "") + " · oleh " + (d.authorName || d.author)) + '</span></span><span class="btn-row"><a class="btn btn--sm" href="' + esc(hr) + '">Tinjau</a></span>';
-      ul.appendChild(li);
-    });
-    $all("li[data-empty]", ul).forEach(function (n) { n.remove(); });
-    if (!ul.children.length) { var e = document.createElement("li"); e.setAttribute("data-empty", "1"); e.innerHTML = '<span class="muted">Tidak ada dokumen yang menunggu tindakan Anda.</span>'; ul.appendChild(e); }
-    var n = ul.querySelectorAll("li:not([data-empty])").length;
-    $("#approval-count").textContent = n + " item"; $("#approval-count").className = "badge badge--" + (n ? "warn" : "ok");
-
-    // dokumen terbaru
-    var rec = S.docs.list({ scope: "project" }).slice(0, 10);
-    $("#dash-recent").innerHTML = rec.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>No.</th><th>Jenis</th><th>Status</th><th>Diperbarui</th></tr></thead><tbody>' + rec.map(function (d) {
-      var hr = S.href(d.type, d.id);
-      return "<tr><td>" + (hr ? '<a href="' + esc(hr) + '"><strong>' + esc(d.no) + "</strong></a>" : "<strong>" + esc(d.no) + "</strong>") + "</td><td>" + esc(typeName(d.type)) + "</td><td>" + statusBadge(d.status) + '</td><td class="small">' + esc(F.time(d.updated)) + "</td></tr>";
-    }).join("") + "</tbody></table></div>" : '<p class="muted">Belum ada dokumen di proyek ini. Gunakan pintasan di atas untuk membuat yang pertama.</p>';
-
-    // semua proyek
-    var cur = S.current();
-    var list = S.projects.list().filter(function (x) { return projAllowed(x, s); });
-    $("#dash-projects").innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Proyek</th><th>Tahap</th><th>Minggu</th><th class="num">Nilai kontrak</th><th>Aksi</th></tr></thead><tbody>' + list.map(function (x) {
-      var wx = x.start ? DACalc.weekOf(today, x.code) : 0, nvx = nilaiOf(x), arsip = x.status === "arsip";
-      var act = x.code === cur ? badge("ok", "Proyek aktif") : arsip ? badge("neutral", "Arsip") : '<button type="button" class="btn btn--sm" data-activate="' + esc(x.code) + '">Jadikan aktif</button>';
-      return "<tr><td><strong>" + esc(x.code) + "</strong></td><td>" + esc(x.name) + '<br><span class="muted small">' + esc(x.client || "") + "</span></td><td>" + badge("info", x.stage || "—") + "</td><td>" +
-        (wx ? esc(wx + " / " + (x.weeks || "—")) : (x.start && x.start > today ? "Belum mulai" : "—")) + '</td><td class="num">' + esc(rp(nvx.value)) + '</td><td><div class="btn-row">' + act + '<a class="btn btn--sm" href="../proyek/">Detail</a></div></td></tr>';
-    }).join("") + "</tbody></table></div>";
+  function syncApprovalEmpty() {
+    var ul = $("#approval-list"), e = $("#dash-appr-empty"), pn = $("#dash-appr-panel"); if (!ul) return;
+    var s = S.session(); if (pn) pn.hidden = !(s && s.tier === "CEO");
+    if (e) e.hidden = ul.children.length > 0;
+    var c = $("#approval-count"); if (c) { var n = ul.children.length; c.textContent = n + " item"; c.className = "badge badge--" + (n ? "warn" : "ok"); }
+  }
+  function loadCompany() {
+    $("#dash-portfolio").innerHTML = '<p class="muted">Memuat ringkasan proyek…</p>';
+    fetch(S.apiUrl("summary.php?action=company"), { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (!j || j.ok !== true) throw new Error("respons tidak valid");
+      renderCompany(j);
+    }).catch(function () { renderFallback("Ringkasan lintas proyek belum tersedia dari server."); });
   }
   function initDash() {
-    $("#dash-projects").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-activate]"); if (!b) return;
-      S.setCurrent(b.getAttribute("data-activate")); S.audit("Ganti proyek aktif", b.getAttribute("data-activate")); location.reload();
+    $("#dash-portfolio").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-open]"); if (b) openProject(b.getAttribute("data-open"));
     });
-    S.ready().then(function () { setTimeout(renderDash, 0); });   // setelah portal.js menyuntik akun menunggu persetujuan
+    var ul = $("#approval-list");
+    if (ul && window.MutationObserver) new MutationObserver(syncApprovalEmpty).observe(ul, { childList: true });
+    S.ready().then(function () { syncApprovalEmpty(); loadCompany(); var lastSync = 0; S.on("sync", function (st) { var now = Date.now(); if ((st && st.state && st.state !== "synced") || now - lastSync < 60000) return; lastSync = now; loadCompany(); }); });
   }
 
   /* =====================================================

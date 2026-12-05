@@ -4,16 +4,29 @@
   var S = window.DAStore, F = S.fmt, esc = F.esc;
   function $(q, r) { return (r || document).querySelector(q); }
 
+  /* Kolom "Klien (registri)": hanya Team Leader+, diambil sekali dari clients.php; galat/403 diabaikan */
+  var KL = { ok: false, byProj: {}, asked: false };
+  function klCell(code) { var n = KL.byProj[code] || []; return n.length ? n.map(esc).join(", ") : '<span class="muted">—</span>'; }
+  function loadKl() {
+    if (KL.asked || !S.atLeast("Team Leader")) return; KL.asked = true;
+    fetch(S.apiUrl("clients.php?action=list"), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.ok) return;
+      (j.items || []).forEach(function (c) { (c.projects || []).forEach(function (code) { (KL.byProj[code] = KL.byProj[code] || []).push(c.nama); }); });
+      KL.ok = true; render();
+    }).catch(function () {});
+  }
+
   function render() {
+    loadKl();
     var root = $("#proyek-app"); if (!root) return;
     var s = S.session(), canEdit = S.atLeast("Head"), cur = S.current();
     var list = S.projects.list();
     var h = '<div class="fx-listhead"><div><h2>Daftar proyek</h2><p class="muted small">Proyek aktif menentukan data dan laporan di semua deck.</p></div>' +
       (canEdit ? '<div class="fx-tools"><button class="btn btn--primary" type="button" data-pj="new">+ Tambah proyek</button></div>' : "") + "</div>";
-    h += '<div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Nama · klien</th><th>Lokasi</th><th>Tipe · lingkup</th><th>Tahap</th><th>Mulai · durasi</th><th class="num">Nilai kontrak</th><th>Data</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
+    h += '<div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Nama · klien</th>' + (KL.ok ? "<th>Klien (registri)</th>" : "") + '<th>Lokasi</th><th>Tipe · lingkup</th><th>Tahap</th><th>Mulai · durasi</th><th class="num">Nilai kontrak</th><th>Data</th><th><span class="sr-only">Aksi</span></th></tr></thead><tbody>';
     list.forEach(function (p) {
       h += "<tr" + (p.status === "arsip" ? ' class="muted"' : "") + "><td><strong>" + esc(p.code) + "</strong>" + (p.code === cur ? ' <span class="badge badge--ok">Aktif</span>' : "") + (p.status === "arsip" ? ' <span class="badge badge--neutral">Arsip</span>' : "") + "</td>" +
-        "<td>" + esc(p.name) + '<br><span class="muted small">' + esc(p.client || "—") + "</span></td><td>" + esc(p.location || "—") + "</td>" +
+        "<td>" + esc(p.name) + '<br><span class="muted small">' + esc(p.client || "—") + "</span></td>" + (KL.ok ? "<td>" + klCell(p.code) + "</td>" : "") + "<td>" + esc(p.location || "—") + "</td>" +
         "<td>" + esc(p.type || "") + '<br><span class="muted small">' + esc(p.scope || "") + "</span></td><td>" + esc(p.stage || "") + "</td>" +
         "<td>" + esc(F.date(p.start)) + '<br><span class="muted small">' + esc(p.weeks || "") + ' minggu</span></td><td class="num">' + esc(F.rp(p.value)) + "</td>" +
         "<td>" + (p.dataFile ? '<span class="badge badge--info">BoQ Excel</span>' : '<span class="badge badge--neutral">Isi di web</span>') + "</td>" +
