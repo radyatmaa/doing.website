@@ -19,6 +19,22 @@ DECKS = [  # kode, folder, label menu, judul halaman
  ("D11", "akses", "Akses &amp; akun", "Admin pengguna &amp; akses"),
 ]
 
+def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
+# sub-halaman per deck (dipakai build_d3_*, build_ops, build_plus, build_portal)
+SUBNAV = {
+ "D0": _esc_nav([("Dashboard", "dashboard"), ("Daftar proyek", "proyek"), ("Portal klien & WhatsApp", "proyek/klien")]),
+ "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB", "perencanaan/rab"), ("RAP", "perencanaan/rap"),
+       ("RAP sejati", "perencanaan/btl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
+       ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
+ "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
+ "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
+       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil")]),
+ "D7": _esc_nav([("Karyawan & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
+ "D8": _esc_nav([("Surat & legal", "administrasi"), ("Perizinan PBG / SIMBG", "administrasi/perizinan")]),
+}
+PLUS_SC = ["assets/plus-biaya.js", "assets/plus-teknik.js"]
+PLUS_ST = ["assets/css/plus.css"]
+
 NUM = ' class="num"'
 AC = ' aria-current="page"'
 
@@ -44,6 +60,12 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     nav = "\n".join(
         f'        <li><a href="{P}{f}/" data-deck="{c}"{AC if c==code else ""}><span class="code">{c}</span>{lbl}</a></li>'
         for c, f, lbl, _ in DECKS)
+    if folder == "proyek/klien":
+        nav = nav.replace(f'data-deck="D0"{AC}>', 'data-deck="D0">', 1)
+    # pintasan di bawah D0: portal klien (bisa dibuka semua peran; membuat tautan butuh Team Leader ke atas)
+    nav = nav.replace('<span class="code">D0</span>Dashboard</a></li>',
+                      '<span class="code">D0</span>Dashboard</a></li>\n'
+                      f'        <li><a class="sidenav__sub" href="{P}proyek/klien/" data-deck="D0"{AC if folder == "proyek/klien" else ""}><span class="code" aria-hidden="true">↳</span>Portal klien</a></li>', 1)
     sub = ""
     if subnav:
         items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
@@ -191,7 +213,7 @@ def login():
 def dproyek():
     body = '<div id="proyek-app" class="fx"><p class="muted">Memuat daftar proyek…</p></div>'
     shell("D0", "proyek", "Proyek", "Daftar semua proyek. CEO dan Head bisa menambah proyek baru; data proyek baru (RAB, AHSP, jadwal, laporan) diisi langsung di web.",
-          body, scripts=["assets/proyek.js"], doc_title="Daftar & tambah proyek")
+          body, scripts=["assets/proyek.js"], doc_title="Daftar & tambah proyek", subnav=SUBNAV["D0"])
 
 if __name__ == "__main__":
     # Deck portal lainnya dibangun oleh generator masing-masing (build_core.py, build_ops.py,

@@ -336,4 +336,82 @@
   });
 
   window.DALightbox = { open: lbOpen, close: lbClose };
+
+  /* 5. Pemilih lingkup (beranda): 3 pertanyaan → rekomendasi layanan + isi brief / WhatsApp */
+  var REC = {
+    id: {
+      db: ["Design & Build", "Satu kontrak dari desain, RAB, izin PBG, sampai konstruksi — paling sedikit koordinasi untuk Anda."],
+      arsitek: ["Jasa arsitek", "Kami mulai dari desain dan gambar kerja; konstruksi bisa menyusul dengan kami atau kontraktor pilihan Anda."],
+      kontraktor: ["Kontraktor rumah", "Gambar sudah ada — kami hitung RAB terbuka per item lalu bangun sesuai gambar."],
+      renovasi: ["Renovasi rumah", "Survei kondisi, desain perubahan, RAB per item, dan izin PBG perubahan bila diperlukan."],
+      interior: ["Desain & build interior", "Desain interior sampai produksi furnitur dan pemasangan oleh satu tim."],
+      steps: { ide: "Langkah berikut: konsultasi & survei lokasi, lalu konsep desain.", lahan: "Langkah berikut: survei lahan/bangunan, ukur, dan konsep desain.", gambar: "Langkah berikut: kirim gambar Anda untuk kami hitung RAB.", izin: "Langkah berikut: kirim gambar & PBG untuk penawaran harga konstruksi." },
+      prio: { satu: "Anda cukup berurusan dengan satu tim.", biaya: "RAB terbuka per item sejak awal, termin mengikuti progres.", desain: "Desain dikembangkan bersama arsitek kami.", cepat: "Jadwal Kurva S disepakati di kontrak; progres bisa Anda pantau di portal klien." },
+      title: "Rekomendasi untuk Anda", more: "Lihat layanan", brief: "Kirim brief", waBtn: "Tanya via WhatsApp", waMsg: "Halo doing architecture, saya tertarik layanan "
+    },
+    en: {
+      db: ["Design & Build", "One contract from design, cost plan and permit to construction — the least coordination for you."],
+      arsitek: ["Architectural design", "We start with design and construction drawings; building can follow with us or your own contractor."],
+      kontraktor: ["House construction", "Your drawings are ready — we price an open, itemised cost plan and build to the drawings."],
+      renovasi: ["House renovation", "Condition survey, alteration design, itemised cost plan and permit amendment where needed."],
+      interior: ["Interior design & build", "Interior design through joinery production and installation by one team."],
+      steps: { ide: "Next: consultation and site visit, then a design concept.", lahan: "Next: site/building survey, measurements and a design concept.", gambar: "Next: send your drawings so we can price them.", izin: "Next: send drawings and permit for a construction quote." },
+      prio: { satu: "You deal with a single team.", biaya: "An itemised cost plan from day one; payments follow progress.", desain: "Design developed with our architects.", cepat: "The S-curve schedule is set in the contract and visible in the client portal." },
+      title: "Our recommendation", more: "See the service", brief: "Send a brief", waBtn: "Ask on WhatsApp", waMsg: "Hello doing architecture, I'm interested in "
+    }
+  };
+  var SVC_KEY = { db: "db", arsitek: "arsitek", kontraktor: "kontraktor", renovasi: "renovasi", interior: "interior" };
+  function scopePick(v) {
+    if (v.tipe === "interior") return "interior";
+    if (v.tipe === "renovasi") return "renovasi";
+    if (v.tahap === "gambar" || v.tahap === "izin") return "kontraktor";
+    if (v.prioritas === "desain" && v.tahap === "ide") return "arsitek";
+    return "db";
+  }
+  document.querySelectorAll("[data-scope]").forEach(function (form) {
+    var lang = form.getAttribute("data-lang") === "en" ? "en" : "id", R = REC[lang], out = form.querySelector(".scope__result");
+    var svc = {}; try { svc = JSON.parse(form.getAttribute("data-svc") || "{}"); } catch (e) {}
+    function esc(t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+    function update() {
+      var v = {};
+      ["tipe", "tahap", "prioritas"].forEach(function (k) { var c = form.querySelector('input[name="sc-' + k + '"]:checked'); v[k] = c ? c.value : ""; });
+      if (!v.tipe || !v.tahap || !v.prioritas) { out.hidden = true; return; }
+      var key = scopePick(v), rec = R[key], s = svc[SVC_KEY[key]] || svc[Object.keys(svc)[0]] || {};
+      var labels = Array.prototype.map.call(form.querySelectorAll("input:checked"), function (c) { return c.nextElementSibling.textContent; });
+      var msg = R.waMsg + rec[0] + ". " + labels.join(" · ") + ".";
+      var wa = "https://wa.me/" + (form.getAttribute("data-wa") || "") + "?text=" + encodeURIComponent(msg);
+      var brief = (form.getAttribute("data-brief-url") || "#") + "?lingkup=" + encodeURIComponent(rec[0]) + "&pesan=" + encodeURIComponent(labels.join(" · ")) + "#brief";
+      out.innerHTML = "<p class=\"eyebrow\">" + esc(R.title) + "</p><h3>" + esc(rec[0]) + "</h3><p>" + esc(rec[1]) + "</p><ul><li>" + esc(R.steps[v.tahap] || "") + "</li><li>" + esc(R.prio[v.prioritas] || "") + "</li></ul>" +
+        '<div class="btn-row"><a class="btn btn--primary" href="' + esc(brief) + '">' + esc(R.brief) + '</a><a class="btn btn--secondary" href="' + esc(wa) + '">' + esc(R.waBtn) + "</a>" +
+        (s.href ? '<a class="link-arrow" href="' + esc(s.href) + '">' + esc(R.more) + " →</a>" : "") + "</div>";
+      out.hidden = false;
+    }
+    form.addEventListener("change", update);
+    form.addEventListener("submit", function (e) { e.preventDefault(); });
+  });
+  // isi form brief dari pemilih lingkup (?lingkup=…&pesan=…)
+  (function () {
+    var q = new URLSearchParams(location.search), l = q.get("lingkup"), m = q.get("pesan");
+    if (!l && !m) return;
+    var ta = document.querySelector("form[data-brief] textarea[name=pesan]");
+    if (ta && !ta.value) ta.value = (l ? l + ". " : "") + (m || "");
+  })();
+
+  /* 6. Slider sebelum/sesudah: .ba (2 figure) → geser untuk membandingkan */
+  document.querySelectorAll(".ba").forEach(function (ba, n) {
+    var figs = ba.querySelectorAll("figure");
+    if (figs.length !== 2 || !figs[0].querySelector("img") || !figs[1].querySelector("img")) return;
+    ba.classList.add("ba--slider");
+    var range = document.createElement("input");
+    range.type = "range"; range.min = "0"; range.max = "100"; range.value = "50"; range.className = "ba__range";
+    range.setAttribute("aria-label", LANG === "en" ? "Drag to compare before and after" : "Geser untuk membandingkan sebelum dan sesudah");
+    var handle = document.createElement("span"); handle.className = "ba__handle"; handle.setAttribute("aria-hidden", "true");
+    ba.appendChild(handle); ba.appendChild(range);
+    function set(v) { ba.style.setProperty("--ba", v + "%"); }
+    range.addEventListener("input", function () { set(range.value); });
+    set(50);
+  });
+
+  /* 7. Tombol cetak / unduh PDF (profil perusahaan) */
+  document.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) { e.preventDefault(); window.print(); } });
 })();

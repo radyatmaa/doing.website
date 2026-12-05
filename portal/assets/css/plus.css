@@ -1,0 +1,65 @@
+/* Fase 2–3: panel pajak, arus kas, stok, teknik, perizinan, portal klien & WA kit (plus-biaya.js / plus-teknik.js) */
+[data-plus] { display: grid; gap: var(--gap, 16px); margin-bottom: var(--gap, 16px); }
+[data-plus]:empty { display: none; }
+[data-plus] > .panel, [data-plus] > details.panel { margin: 0; }
+.kpi--ok { border-top: 3px solid var(--ok); }
+.kpi--warn { border-top: 3px solid var(--warn); }
+.kpi--bad { border-top: 3px solid var(--bad); }
+.kpi .value sub { font-size: .6em; }
+
+/* profil pajak & kalkulator */
+.plus-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
+.plus-form label, .plus-calc__in { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
+.plus-form select, .plus-form input, .plus-calc__in input, .plus-wa textarea { font: inherit; font-weight: 400; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: #fff; min-width: 0; }
+.plus-calc__in { max-width: 360px; margin-bottom: 12px; }
+.plus-dl { display: grid; grid-template-columns: minmax(180px, max-content) 1fr; gap: 6px 16px; margin: 0; }
+.plus-dl dt { color: var(--ink-muted); }
+.plus-dl dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+/* grafik arus kas */
+.plus-chart { width: 100%; height: auto; display: block; }
+.plus-grid { stroke: var(--line); stroke-width: 1; }
+.plus-zero { stroke: var(--ink); stroke-width: 1; }
+.plus-axis { font-size: 11px; fill: var(--ink-muted); font-family: var(--font-body); }
+.plus-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.plus-line--in { stroke: var(--ok); }
+.plus-line--out { stroke: var(--bad); }
+.plus-line--act { stroke-dasharray: 6 4; stroke-width: 2; }
+.plus-bar--pos { fill: color-mix(in srgb, var(--ok) 25%, transparent); }
+.plus-bar--neg { fill: color-mix(in srgb, var(--bad) 28%, transparent); }
+.plus-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--ink-muted); margin: 8px 0 0; }
+.plus-legend .k { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.plus-legend .k--in { background: var(--ok); } .plus-legend .k--out { background: var(--bad); }
+.plus-legend .k--act { background: repeating-linear-gradient(90deg, var(--ink-muted) 0 5px, transparent 5px 8px); }
+.plus-legend .k--neg { height: 10px; width: 10px; background: color-mix(in srgb, var(--bad) 28%, transparent); }
+
+/* perizinan */
+.plus-kanban { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--gap, 16px); }
+.plus-izn h3 { font-size: 15px; margin: 0; }
+.plus-progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 8px 0 12px; }
+.plus-progress span { display: block; height: 100%; background: var(--ok); }
+.plus-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.plus-steps li { padding-left: 22px; position: relative; color: var(--ink-muted); }
+.plus-steps li::before { content: ""; position: absolute; left: 4px; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--line); }
+.plus-steps li.is-done { color: var(--ink); }
+.plus-steps li.is-done::before { background: var(--ok); border-color: var(--ok); }
+.plus-steps li.is-now { color: var(--ink); font-weight: 700; }
+.plus-steps li.is-now::before { border-color: var(--warn); background: var(--warn); }
+
+/* WhatsApp ops kit */
+.plus-wa { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.plus-wa__item { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius, 6px); }
+.plus-wa__item textarea { resize: vertical; font-size: 13px; }
+.plus-wa__item .btn { justify-self: start; }
+
+/* laporan */
+.plus-kuitansi { margin-top: 24px; padding: 16px; border: 1.5px dashed #999; position: relative; break-inside: avoid; }
+.plus-kuitansi h3 { margin: 0 0 8px; letter-spacing: .12em; }
+.plus-meterai { position: absolute; right: 16px; bottom: 16px; width: 110px; height: 70px; border: 1px solid #999; display: grid; place-items: center; text-align: center; font-size: 10px; color: #777; line-height: 1.3; }
+.plus-stamp { border: 3px solid #b3261e; color: #b3261e; font-weight: 800; letter-spacing: .08em; text-align: center; padding: 8px; margin-bottom: 12px; transform: rotate(-1deg); }
+
+@media (max-width: 640px) {
+  .plus-dl { grid-template-columns: 1fr; gap: 2px; }
+  .plus-dl dd { margin-bottom: 8px; }
+  .plus-meterai { position: static; margin-top: 12px; }
+}

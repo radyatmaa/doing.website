@@ -222,18 +222,18 @@ da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 /* ---------------- Helper aturan dokumen & alur persetujuan ---------------- */
 
 function da_doc_policy(string $docType): array {
-    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL'];
+    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL', 'IZN'];
     if (in_array($docType, $noWorkflow, true)) {
-        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => ($docType === 'LGL' ? 'project' : 'global')];
+        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => (in_array($docType, ['LGL', 'IZN'], true) ? 'project' : 'global')];
     }
-    $highApproval = ['KTR', 'JDW', 'RPB', 'LM', 'LB', 'OPN', 'CCO', 'BA'];
+    $highApproval = ['KTR', 'JDW', 'RPB', 'LM', 'LB', 'OPN', 'CCO', 'BA', 'BTL', 'EOT'];
     if (in_array($docType, $highApproval, true)) {
         return ['workflow' => true, 'check' => 'Head', 'approve' => 'CEO', 'scope' => 'project'];
     }
     if ($docType === 'LPB') {
         return ['workflow' => true, 'check' => 'Head', 'approve' => 'Head', 'scope' => 'project'];
     }
-    if ($docType === 'PNR') {
+    if (in_array($docType, ['PNR', 'RFI', 'KSB'], true)) {
         return ['workflow' => true, 'check' => 'Team Leader', 'approve' => 'Team Leader', 'scope' => 'project'];
     }
     $scope = in_array($docType, ['PNW'], true) ? 'global' : 'project';
@@ -244,12 +244,12 @@ function da_doc_deck(string $docType): string {
     return match ($docType) {
         'VND' => 'D1',
         'LEAD', 'PNW' => 'D2',
-        'KTR', 'RAB', 'RAP', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK' => 'D3',
+        'KTR', 'RAB', 'RAP', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK', 'BTL', 'GBR', 'MAR', 'RFI', 'HP', 'EOT' => 'D3',
         'LH', 'ABS', 'LM', 'LB', 'OPN', 'MR', 'LPI', 'NCR', 'CCO', 'BA' => 'D4',
-        'PO', 'PNR' => 'D5',
-        'INV', 'BYR', 'CC' => 'D6',
-        'KRY', 'UPH' => 'D7',
-        'SRT', 'LGL' => 'D8',
+        'PO', 'PNR', 'STK' => 'D5',
+        'INV', 'BYR', 'CC', 'BIL', 'KAS' => 'D6',
+        'KRY', 'UPH', 'MDR', 'KSB', 'LBR' => 'D7',
+        'SRT', 'LGL', 'IZN' => 'D8',
         'PL', 'GRS' => 'D9',
         'ART' => 'D10',
         default => 'D0',
@@ -266,7 +266,7 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
     }
     $map = [
         'Desain'       => ['D0', 'D3', 'D10'],
-        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D9', 'D10'],
+        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
         'Finance'      => ['D0', 'D5', 'D6', 'D10'],
         'HR'           => ['D0', 'D7', 'D10'],
         'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
@@ -402,6 +402,9 @@ function da_doc_page_path(string $type): string {
         'KRY' => 'hr/', 'UPH' => 'hr/', 'PO' => 'pengadaan/', 'PNR' => 'pengadaan/',
         'INV' => 'finance/', 'BYR' => 'finance/', 'CC' => 'finance/', 'SRT' => 'administrasi/',
         'LGL' => 'administrasi/', 'PL' => 'serah-terima/', 'GRS' => 'serah-terima/', 'ART' => 'jurnal/',
+        'BTL' => 'perencanaan/btl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
+        'HP' => 'perencanaan/teknik/', 'EOT' => 'perencanaan/teknik/', 'STK' => 'pengadaan/stok/', 'BIL' => 'finance/billing/',
+        'KAS' => 'finance/kas-kecil/', 'MDR' => 'hr/mandor/', 'KSB' => 'hr/mandor/', 'LBR' => 'hr/mandor/', 'IZN' => 'administrasi/perizinan/',
     ];
     return $pages[$type] ?? 'dashboard/';
 }

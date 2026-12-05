@@ -11,7 +11,7 @@ ST = ["assets/css/ops.css"]
 
 def page(code, folder, title, intro, panel, forms):
     body = (f'      <section data-ops="{panel}" aria-live="polite"></section>\n' if panel else "") + f'      <div data-forms="{forms}"></div>'
-    bp.shell(code, folder, title, intro, body, scripts=SC, styles=ST)
+    bp.shell(code, folder, title, intro, body, scripts=SC, styles=ST, subnav=bp.SUBNAV.get(code))
 
 page("D5", "pengadaan", "Pengadaan &amp; logistik", "Dari permintaan material ke Purchase Order, lalu penerimaan barang di lokasi. Status PO mengikuti penerimaan.", "po-mr", "PO PNR")
 page("D6", "finance", "Finance &amp; cost control", "Tagihan termin, pengeluaran, dan panel biaya live per seksi RAB, termin, dan arus kas.", "fin-cost", "INV BYR CC")
