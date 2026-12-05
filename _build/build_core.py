@@ -11,7 +11,7 @@ SCRIPTS = ["assets/core-decks.js"]
 STYLES = ["assets/css/core.css"]
 
 def page(code, folder, title, intro, body):
-    bp.shell(code, folder, title, intro, body, scripts=SCRIPTS, styles=STYLES)
+    bp.shell(code, folder, title, intro, body, scripts=SCRIPTS, styles=STYLES, subnav=bp.SUBNAV.get(code) if folder == "dashboard" else None)
 
 # ---------------------------------------------------------------- D0
 def d0():
@@ -34,7 +34,7 @@ def d0():
           </section>
         </div>
         <section class="panel" aria-labelledby="h-projects">
-          <div class="panel__head"><h2 id="h-projects">Semua proyek</h2><a class="btn btn--sm" href="../proyek/">Kelola proyek</a></div>
+          <div class="panel__head"><h2 id="h-projects">Semua proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm" href="../proyek/">Kelola proyek</a></span></div>
           <div id="dash-projects"></div>
         </section>
       </div>'''

@@ -58,6 +58,7 @@ PAIRS = {
  "home": ("", "en/"), "projects": ("proyek/", "en/projects/"), "services": ("layanan/", "en/services/"),
  "process": ("proses/", "en/process/"), "studio": ("studio/", "en/studio/"), "journal": ("jurnal/", "en/journal/"),
  "contact": ("kontak/", "en/contact/"), "thanks": ("terima-kasih/", "en/thank-you/"),
+ "profile": ("profil-perusahaan/", "en/company-profile/"),
 }
 
 PROJECTS = [
@@ -274,7 +275,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
-        <p><a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
+        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">{"Profil perusahaan" if lang == "id" else "Company profile"}</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -418,11 +419,14 @@ def home(lang):
       </div>
     </section>
 
+{scope_selector(d, lang)}
+
     <section class="statement" aria-label="{"Pernyataan studio" if L else "Studio statement"}">
       <div class="container">
         <p>{HOME["statement"][i]}</p>
       </div>
     </section>
+{trust_band(d, lang)}
 
     <section class="section" aria-labelledby="cta">
       <div class="container grid">
@@ -1597,7 +1601,7 @@ def seo_files(base_entries=None):
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
                 + "\n".join(items) + "\n</urlset>\n")
 
-    block = "Allow: /\nDisallow: /portal/\nDisallow: /form/\n"
+    block = "Allow: /\nDisallow: /portal/\nDisallow: /form/\nDisallow: /klien/\n"
     bots = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "Applebot-Extended", "Google-Extended", "GPTBot", "OAI-SearchBot",
             "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "CCBot"]
     robots = "# doing architecture — robots.txt\n# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.\n\n"
@@ -1678,6 +1682,134 @@ Fakta singkat:
         f.write(json.dumps({"name": "doing architecture", "short_name": "doing", "start_url": "/", "display": "browser",
                             "background_color": "#ffffff", "theme_color": "#1a1a1a", "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}, {"src": "/assets/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}, indent=2))
 
+
+# ------------------------------------------------------------------ FASE 3: legalitas, pemilih lingkup, profil perusahaan, portal klien
+# Isi LEGAL dengan data resmi sebelum tayang (lihat docs/launch-checklist.md). Semua nilai "X…" adalah placeholder.
+LEGAL = [
+    ("Badan usaha", "Business entity", "PT XXXXX (isi nama resmi)", "PT XXXXX (official name)"),
+    ("NIB (OSS)", "Business ID (NIB)", "XXXXXXXXXXXXX", "XXXXXXXXXXXXX"),
+    ("SBU jasa konstruksi", "Construction licence (SBU)", "XXXX — kualifikasi X", "XXXX — grade X"),
+    ("SBU konsultansi", "Consultancy licence (SBU)", "XXXX", "XXXX"),
+    ("Tenaga ahli bersertifikat", "Certified professionals", "SKK XXXX", "SKK XXXX"),
+    ("Anggota asosiasi", "Association", "XXXX", "XXXX"),
+]
+PROMISES = [
+    ("Kontrak tertulis berpasal baku", "Written contract with standard clauses", "Lingkup, nilai, jadwal, denda, dan masa pemeliharaan tertulis sebelum mulai.", "Scope, price, schedule, penalties and maintenance period agreed in writing before work starts."),
+    ("RAB terbuka per item", "Itemised, open cost plan", "Anda melihat volume dan harga satuan setiap pekerjaan, bukan angka borongan.", "You see the quantity and unit price of every item, not a lump sum."),
+    ("Pembayaran per progres terverifikasi", "Payments tied to verified progress", "Termin ditagih setelah opname progres disetujui; retensi 5% ditahan sampai serah terima.", "Invoices follow approved progress measurements; 5% retention is held until handover."),
+    ("Portal pemantauan proyek", "Online project tracker", "Kurva S, foto progres, dan persetujuan material bisa Anda pantau dari ponsel.", "Follow the S-curve, progress photos and material approvals from your phone."),
+    ("Masa pemeliharaan & garansi", "Maintenance & warranty period", "Perbaikan pasca serah terima dicatat dan dilacak sampai tuntas.", "Post-handover fixes are logged and tracked until closed."),
+]
+
+def _legal_rows(lang):
+    i = 0 if lang == "id" else 1
+    return [(r[i], r[2 + i]) for r in LEGAL]
+
+def trust_band(d, lang):
+    L = lang == "id"; i = 0 if L else 1
+    legal = "\n".join(f'          <div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in _legal_rows(lang))
+    prom = "\n".join(f'          <li><h3>{p[i]}</h3><p>{p[2 + i]}</p></li>' for p in PROMISES)
+    prof = rel(d, "profil-perusahaan/" if L else "en/company-profile/")
+    return f"""
+    <section class="section trust" aria-labelledby="legalitas">
+      <div class="container">
+        <div class="section__head">
+          <div><p class="eyebrow">{"Legalitas &amp; jaminan" if L else "Credentials &amp; guarantees"}</p><h2 id="legalitas">{"Studio berizin, dengan cara kerja yang bisa Anda periksa" if L else "A licensed studio, working in a way you can verify"}</h2></div>
+          <a class="btn btn--secondary" href="{prof}">{"Profil perusahaan (PDF)" if L else "Company profile (PDF)"}</a>
+        </div>
+        <dl class="trust__legal">
+{legal}
+        </dl>
+        <ul class="trust__promises">
+{prom}
+        </ul>
+      </div>
+    </section>"""
+
+SCOPE_Q = [
+    ("tipe", ("Apa yang ingin Anda bangun?", "What would you like to build?"),
+     [("rumah", "Rumah baru", "New house"), ("renovasi", "Renovasi / tambah lantai", "Renovation / extension"), ("interior", "Interior", "Interior"), ("komersial", "Komersial / kantor / kafe", "Commercial / office / café")]),
+    ("tahap", ("Sejauh mana persiapannya?", "How far along are you?"),
+     [("ide", "Baru ide, belum ada gambar", "Just an idea, no drawings"), ("lahan", "Sudah ada lahan / bangunan", "Land or building ready"), ("gambar", "Sudah punya gambar desain", "I already have design drawings"), ("izin", "Gambar &amp; izin (PBG) sudah ada", "Drawings and permit (PBG) ready")]),
+    ("prioritas", ("Apa yang paling penting?", "What matters most?"),
+     [("satu", "Satu tim urus semua", "One team handles everything"), ("biaya", "Biaya terkendali sejak awal", "Cost certainty from the start"), ("desain", "Desain yang khas", "A distinctive design"), ("cepat", "Cepat selesai", "Fast completion")]),
+]
+
+def scope_selector(d, lang):
+    L = lang == "id"; i = 0 if L else 1
+    groups = ""
+    for key, q, opts in SCOPE_Q:
+        chips = "".join(f'<label class="chip-opt"><input type="radio" name="sc-{key}" value="{v}"><span>{(a, b)[i]}</span></label>' for v, a, b in opts)
+        groups += "\n          " + f'<fieldset class="scope__q"><legend>{q[i]}</legend><div class="chip-row">{chips}</div></fieldset>'
+    svc = {s["key"]: {"name": plain(s["name"][i]), "href": rel(d, svc_path(lang, s))} for s in SERVICES}
+    brief = rel(d, "kontak/" if L else "en/contact/")
+    return f"""
+    <section class="section section--surface scope" aria-labelledby="pilih-lingkup">
+      <div class="container">
+        <div class="section__head"><div><p class="eyebrow">{"Pemilih lingkup" if L else "Scope finder"}</p><h2 id="pilih-lingkup">{"Belum yakin butuh layanan apa? Jawab tiga pertanyaan." if L else "Not sure which service you need? Answer three questions."}</h2></div></div>
+        <form class="scope__form" data-scope data-lang="{lang}" data-wa="{WA_NUM}" data-brief-url="{brief}" data-svc="{html.escape(json.dumps(svc, ensure_ascii=False), quote=True)}">{groups}
+          <div class="scope__result" aria-live="polite" hidden></div>
+        </form>
+      </div>
+    </section>"""
+
+def company_profile(lang):
+    L = lang == "id"; i = 0 if L else 1
+    path = "profil-perusahaan/" if L else "en/company-profile/"
+    alt = "en/company-profile/" if L else "profil-perusahaan/"
+    d = path.count("/")
+    svc = "\n".join(f'          <li><h3>{s["name"][i]}</h3><p>{s["lead"][i]}</p></li>' for s in SERVICES)
+    steps = "\n".join(f'          <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
+    legal = "\n".join(f'          <tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in _legal_rows(lang))
+    prom = "\n".join(f'          <li><strong>{p[i]}.</strong> {p[2 + i]}</li>' for p in PROMISES)
+    projs = "\n".join(f'          <li>{p["name"]} — {TIPE[lang][p["tipe"]]}, {p["loc"] if L else p["loc_en"]}, {p["year"]}</li>' for p in PROJECTS[:6])
+    body = f"""    <article class="profile container">
+      <header class="profile__head">
+        <img src="{rel(d, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26">
+        <h1>{"Profil perusahaan" if L else "Company profile"}</h1>
+        <p class="lead">{T[lang]["tagline"]}</p>
+        <p class="profile__actions no-print"><button class="btn btn--primary" type="button" data-print>{"Unduh / cetak PDF" if L else "Download / print PDF"}</button>
+          <a class="btn btn--secondary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a></p>
+      </header>
+      <section><h2>{"Tentang kami" if L else "About us"}</h2><p>{HOME["hero_sub"][i]}</p><p>{HOME["statement"][i]}</p></section>
+      <section><h2>{"Layanan" if L else "Services"}</h2><ul class="profile__grid">
+{svc}
+        </ul></section>
+      <section><h2>{"Cara kerja" if L else "How we work"}</h2><ol class="profile__grid">
+{steps}
+        </ol></section>
+      <section><h2>{"Legalitas" if L else "Credentials"}</h2><table class="profile__table"><tbody>
+{legal}
+        </tbody></table></section>
+      <section><h2>{"Jaminan cara kerja" if L else "Our commitments"}</h2><ul>
+{prom}
+        </ul></section>
+      <section><h2>{"Proyek pilihan" if L else "Selected projects"}</h2><ul>
+{projs}
+        </ul></section>
+      <section class="profile__contact"><h2>{"Kontak" if L else "Contact"}</h2>
+        <p>{T[lang]["address"]}<br>{EMAIL} · {PHONE} · WhatsApp {WA_DISPLAY}<br>{SITE.replace("https://", "")}</p></section>
+    </article>"""
+    title = ("Profil perusahaan doing architecture — Design &amp; Build Jakarta" if L else "doing architecture company profile — Design &amp; Build Jakarta")
+    desc = ("Profil perusahaan doing architecture: layanan, cara kerja, legalitas, dan proyek pilihan. Bisa diunduh sebagai PDF." if L
+            else "doing architecture company profile: services, process, credentials and selected projects. Downloadable as PDF.")
+    write(path, page(lang, path, title, desc, body, alt_path=alt, ld=(org_ld(lang),)))
+
+def client_page():
+    path = "klien/"; d = 1
+    body = """    <section class="section klien" aria-live="polite">
+      <div class="container" id="klien-app" data-api="../portal/api/client.php">
+        <p class="eyebrow">Portal klien</p>
+        <h1>Memuat data proyek…</h1>
+        <noscript><p>Halaman ini membutuhkan JavaScript.</p></noscript>
+      </div>
+    </section>"""
+    html_ = page("id", path, "Portal klien — doing architecture", "Halaman pemantauan proyek untuk klien doing architecture.", body,
+                 robots="noindex, nofollow, noarchive",
+                 extra_head=f'  <meta name="referrer" content="no-referrer">\n  <link rel="stylesheet" href="{rel(d, "assets/css/klien.css")}?v={V}">\n',
+                 extra_scripts=f'  <script src="{rel(d, "assets/js/klien.js")}?v={V}" defer></script>\n')
+    write(path, html_)
+
 # ------------------------------------------------------------------ jalankan
 if __name__ == "__main__":
     placeholders()
@@ -1693,6 +1825,8 @@ if __name__ == "__main__":
         for a in ARTICLES:
             article(lang, a)
         contact(lang); thanks(lang)
+        company_profile(lang)
+    client_page()
     notfound()
     tpls, base_entries = export_templates()
     render_cms_pages(tpls)

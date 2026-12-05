@@ -14,7 +14,7 @@
   var DECKS = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"];
   var DIV_DECKS = {
     "Desain": ["D3", "D10"],
-    "Konstruksi": ["D3", "D4", "D5", "D9"],
+    "Konstruksi": ["D3", "D4", "D5", "D7", "D9"],   // D7: mandor borongan, kasbon & lembur dikelola tim lapangan
     "Finance": ["D5", "D6"],
     "HR": ["D7"],
     "Administrasi": ["D1", "D2", "D8"]

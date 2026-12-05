@@ -136,7 +136,11 @@
         date: d.data.date || "",
         wbsList: (d.data.rows || []).map(function (r) { return String(r.wbs || "").trim(); }).filter(Boolean)
       };
-    });
+    }).concat(S.docs.list({ type: "HP" }).filter(function (d) {   // hold point terencana (perencanaan/teknik): kunci sampai dilepas
+      return d.status !== "dikembalikan" && !(d.status === "disetujui" && d.data && d.data.hasil === "Lolos") && (d.data.wbsList || []).length;
+    }).map(function (d) {
+      return { doc: d, tahap: d.data.tahap || "Hold point", date: d.data.rencana || "", wbsList: d.data.wbsList.slice() };
+    }));
   }
   function holdPointBlocksFor(wbsList) {
     var holds = activeHoldPoints();
@@ -152,7 +156,7 @@
     if (!blocks || !blocks.length) return "";
     return '<div class="d4-hold" role="alert"><strong>Hold-Point Inspeksi Aktif (Tahan):</strong> Pekerjaan terkait tidak dapat diajukan sampai inspeksi lanjutan atau NCR terkait ditutup.<ul>' +
       blocks.map(function (b) {
-        var href = S.href("LPI", b.doc.id) || "#";
+        var href = b.doc.type === "HP" ? S.base() + "perencanaan/teknik/#HP:" + b.doc.id : (S.href("LPI", b.doc.id) || "#");
         return '<li><a href="' + esc(href) + '"><strong>' + esc(b.doc.no) + "</strong></a>" + (b.tahap ? " · " + esc(b.tahap) : "") + (b.wbsList.length ? " (WBS: " + esc(b.wbsList.join(", ")) + ")" : "") + (b.date ? " — " + esc(F.dateShort(b.date)) : "") + "</li>";
       }).join("") + "</ul></div>";
   }

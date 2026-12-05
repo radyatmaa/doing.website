@@ -154,15 +154,35 @@ Jenis baru: tambahkan `page:` di skema dan sebutkan di balasan agar orkestrator 
 
 ## 6. Sub-menu deck (pakai persis)
 
+Sumber tunggal: `SUBNAV` di `_build/build_portal.py` (D0, D3, D5, D6, D7, D8) — builder memakai `bp.SUBNAV["D3"]` dst.
+Jangan menyalin daftar ke builder lain. D4 tetap di `build_d4_*.py`:
+
 ```python
-D3_SUBNAV = [("Ringkasan","perencanaan"),("Kontrak","perencanaan/kontrak"),("RAB","perencanaan/rab"),("RAP","perencanaan/rap"),
-             ("AHSP","perencanaan/ahsp"),("DHSP","perencanaan/dhsp"),("Bahan, Jasa & Sewa","perencanaan/harga"),("Jadwal & Kurva S","perencanaan/jadwal"),
-             ("Pengawasan","perencanaan/pengawasan"),("Dokumen unggah","perencanaan/dokumen")]
 D4_SUBNAV = [("Ringkasan","konstruksi"),("Input lapangan","konstruksi/lapangan"),("Harian","konstruksi/harian"),
              ("Absensi","konstruksi/absensi"),("Mingguan","konstruksi/mingguan"),("Bulanan","konstruksi/bulanan"),
              ("Opname","konstruksi/opname"),("Material","konstruksi/material"),("Inspeksi","konstruksi/inspeksi"),
              ("NCR","konstruksi/ncr"),("Perubahan","konstruksi/perubahan"),("Berita acara","konstruksi/berita-acara")]
 ```
+
+## 6b. Fase 2–3 (plus-biaya.js, plus-teknik.js, build_plus.py)
+
+| Jenis | Halaman | Isi |
+|---|---|---|
+| BIL | finance/billing/ | Paket tagihan: uang muka, progres (potong uang muka pro-rata + retensi), pelepasan retensi, pajak, kuitansi + e-Meterai |
+| — | finance/pajak/ | Profil pajak proyek (`S.data("taxprofile")`), kalkulator, rekap masa dari BIL |
+| — | finance/arus-kas/ | CPI<sub>RAP</sub>, SPI, EAC, margin; Kurva S arus kas rencana vs aktual |
+| KAS | finance/kas-kecil/ | Kas kecil (imprest) |
+| BTL | perencanaan/btl/ | RAP sejati: indeks daerah, overhead, BPJS Jakon, SMKK, kontinjensi, margin setelah PPh |
+| GBR MAR RFI HP EOT | perencanaan/teknik/ | Register gambar (SUPERSEDED otomatis), material approval + mock-up, RFI, hold point (mengunci LH & MDR), EOT |
+| STK | pengadaan/stok/ | Stok opname, waste, material on site |
+| MDR KSB LBR | hr/mandor/ | Opname mandor borongan (potong kasbon otomatis), kasbon, lembur |
+| IZN | administrasi/perizinan/ | Tahapan PBG/SLF SIMBG, izin cluster/lingkungan |
+| — | proyek/klien/ | Tautan portal klien (`api/client.php`) + WhatsApp ops kit |
+
+API bersama: `window.DATax` (calc, profile, pphPct, describe, dueDates), `window.DAWA` (url, open, clientPhone, clientLink),
+`window.DAHold.blocks(wbsList)`, `window.DAPlus` (util + `panels` untuk panel `[data-plus="…"]`).
+Kunci data proyek baru: `taxprofile` (profil pajak), `klienwa` ({phone}).
+Portal klien publik: `/klien/#TOKEN` (token di fragmen URL → tidak terkirim ke log/Referer), data dari `client.php?action=view`.
 
 ## 7. Kepemilikan berkas
 Setiap agen hanya menyunting berkas miliknya (dicantumkan di tugasnya): satu builder `_build/build_*.py`,

@@ -5,6 +5,7 @@ User-agent: *
 Allow: /
 Disallow: /portal/
 Disallow: /form/
+Disallow: /klien/
 
 # Mesin pencari & AI yang diizinkan secara eksplisit
 User-agent: Googlebot
@@ -25,5 +26,6 @@ User-agent: CCBot
 Allow: /
 Disallow: /portal/
 Disallow: /form/
+Disallow: /klien/
 
 Sitemap: https://www.doing-architecture.com/sitemap.xml
