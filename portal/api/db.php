@@ -527,6 +527,14 @@ function da_ensure_schema(PDO $db): void {
             reset_at INTEGER NOT NULL
         );
     ");
+    // Lampiran dokumen global: simpan jenis/ID dokumen agar unduhan bisa dicek per jenis (GAJI, KAR, JU …).
+    $fileCols = array_column($db->query('PRAGMA table_info(files)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('doc_type', $fileCols, true)) {
+        $db->exec("ALTER TABLE files ADD COLUMN doc_type TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('doc_id', $fileCols, true)) {
+        $db->exec("ALTER TABLE files ADD COLUMN doc_id TEXT NOT NULL DEFAULT ''");
+    }
 }
 
 function da_seed_defaults(PDO $db): void {
@@ -564,33 +572,7 @@ function da_seed_defaults(PDO $db): void {
         }
     }
 
-    // 2. Seed proyek awal DA-LEIS-2608 bila tabel projects kosong
-    $projCnt = (int)$db->query('SELECT COUNT(*) FROM projects')->fetchColumn();
-    if ($projCnt === 0) {
-        $leis = [
-            'code'      => 'DA-LEIS-2608',
-            'short'     => 'LEIS',
-            'name'      => 'Renovasi LEIS',
-            'client'    => 'Klien LEIS',
-            'location'  => 'Sukabumi, Jawa Barat',
-            'lat'       => -6.9277,
-            'lon'       => 106.93,
-            'type'      => 'Renovasi',
-            'scope'     => 'Design & Build',
-            'work'      => 'Struktur, Arsitektur, MEP, Interior',
-            'area'      => 398.15,
-            'start'     => '2026-11-30',
-            'weeks'     => 14,
-            'value'     => 575960000,
-            'stage'     => 'Konstruksi',
-            'status'    => 'aktif',
-            'dataFile'  => 'data/leis.js',
-            'createdBy' => 'sistem',
-            'createdAt' => '2026-11-29',
-        ];
-        $db->prepare('INSERT INTO projects (code, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?)')
-           ->execute(['DA-LEIS-2608', json_encode($leis, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'sistem', $now]);
-    }
+    // 2. Tidak ada proyek bawaan (rilis v1.0 dimulai dengan data kosong).
 
     // 3. Seed CMS items dari assets/data/*.js jika masih kosong
     $siteRoot = realpath(__DIR__ . '/../..');
@@ -961,3 +943,157 @@ function da_remove_user_from_studio(PDO $db, string $username, string $actor): v
     }
 }
 
+/* ---------------- Peta dek per jenis dokumen & divisi ---------------- */
+
+function da_doc_deck(string $docType): string {
+    return match ($docType) {
+        'VND' => 'D1',
+        'LEAD', 'PNW' => 'D2',
+        'KTR', 'RAB', 'RAP', 'RPL', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK', 'BTL', 'GBR', 'MAR', 'RFI', 'HP', 'EOT' => 'D3',
+        'LH', 'ABS', 'LM', 'LB', 'OPN', 'MR', 'LPI', 'NCR', 'CCO', 'BA' => 'D4',
+        'PO', 'PNR', 'STK' => 'D5',
+        'INV', 'BYR', 'CC', 'BIL', 'KAS', 'JU', 'COA', 'LKSET' => 'D6',
+        'KRY', 'UPH', 'MDR', 'KSB', 'LBR', 'KAR', 'ABK', 'CUTI', 'GAJI', 'PKJ' => 'D7',
+        'SRT', 'LGL', 'IZN', 'SRP', 'LGP', 'ASET', 'KNP' => 'D8',
+        'PL', 'GRS' => 'D9',
+        'ART' => 'D10',
+        default => 'D0',
+    };
+}
+
+function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
+    if (da_tier_level((string)$u['tier']) >= 5) {
+        return true;
+    }
+    $div = trim((string)($u['division'] ?? ''));
+    if ($div === '') {
+        return true;
+    }
+    $map = [
+        'Desain'       => ['D0', 'D3', 'D10'],
+        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
+        'Finance'      => ['D0', 'D5', 'D6', 'D10'],
+        'HR'           => ['D0', 'D7', 'D10'],
+        'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
+    ];
+    $allowed = $map[$div] ?? ['D0', 'D10'];
+    if (in_array($deck, $allowed, true)) {
+        return true;
+    }
+    // Finance juga terlibat memeriksa KTR / RAP / RAB
+    if (strcasecmp($div, 'Finance') === 0 && in_array($docType, ['KTR', 'RAB', 'RAP'], true)) {
+        return true;
+    }
+    return false;
+}
+
+/* ---------------- Akses dokumen perusahaan (dipakai data.php & upload.php) ---------------- */
+
+/** Field rahasia KAR: hanya untuk pengguna yang lolos da_user_can_payroll. */
+const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening'];
+
+/** Satu aturan penggajian: CEO, tingkat Head ke atas (divisi apa pun), atau divisi HR / Finance. */
+function da_user_can_payroll(array $u): bool {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 4) {
+        return true;
+    }
+    $div = trim((string)($u['division'] ?? ''));
+    return strcasecmp($div, 'HR') === 0 || strcasecmp($div, 'Finance') === 0;
+}
+
+/** Pembukuan perusahaan (JU, COA, LKSET): CEO atau divisi Finance. Divisi kosong TIDAK otomatis lolos. */
+function da_user_is_finance(array $u): bool {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 5) {
+        return true;
+    }
+    return strcasecmp(trim((string)($u['division'] ?? '')), 'Finance') === 0;
+}
+
+/** Hak membuka/mengubah jenis dokumen (tanpa aturan penulis). GAJI dan buku besar memakai aturan khusus. */
+function da_user_can_doc_type(array $u, string $type): bool {
+    $type = strtoupper($type);
+    if ($type === 'GAJI') {
+        return da_user_can_payroll($u);
+    }
+    if (in_array($type, ['JU', 'COA', 'LKSET'], true)) {
+        return da_user_is_finance($u);
+    }
+    return da_user_can_deck($u, da_doc_deck($type), $type);
+}
+
+/** Divisi karyawan pemohon cuti: KAR.divisi (cocok nama), atau divisi akun penulis. */
+function da_cuti_division(array $doc): string {
+    static $kar = null, $users = null;
+    $db = da_db();
+    if ($kar === null) {
+        $kar = [];
+        foreach ($db->query("SELECT data_json FROM docs WHERE project_code = '_global' AND doc_type = 'KAR'")->fetchAll() as $r) {
+            $k = json_decode((string)$r['data_json'], true);
+            $nm = strtolower(trim((string)($k['data']['nama'] ?? '')));
+            if ($nm !== '' && !isset($kar[$nm])) {
+                $kar[$nm] = trim((string)($k['data']['divisi'] ?? ''));
+            }
+        }
+        $users = [];
+        foreach ($db->query('SELECT username, division FROM users')->fetchAll() as $r) {
+            $users[strtolower((string)$r['username'])] = trim((string)($r['division'] ?? ''));
+        }
+    }
+    $nm = strtolower(trim((string)($doc['data']['karyawan'] ?? '')));
+    if ($nm !== '' && ($kar[$nm] ?? '') !== '') {
+        return $kar[$nm];
+    }
+    return $users[strtolower((string)($doc['author'] ?? ''))] ?? '';
+}
+
+/** Boleh memeriksa/menyetujui (dan melihat) cuti: CEO, divisi HR, atau Team Leader/Head sedivisi dengan pemohon. Tingkat minimum tetap dicek di da_doc_perms. */
+function da_user_can_review_cuti(array $u, array $doc): bool {
+    $lv = da_tier_level((string)($u['tier'] ?? ''));
+    if ($lv >= 5) {
+        return true;
+    }
+    $div = trim((string)($u['division'] ?? ''));
+    if (strcasecmp($div, 'HR') === 0) {
+        return true;
+    }
+    if ($lv < 3 || $div === '') {
+        return false;
+    }
+    $empDiv = da_cuti_division($doc);
+    return $empDiv !== '' && strcasecmp($empDiv, $div) === 0;
+}
+
+/** Boleh menerima dokumen global (_global)? Dipakai bootstrap dan unduhan lampiran. */
+function da_user_can_see_global_doc(array $u, array $doc, string $rowType = '', string $createdBy = ''): bool {
+    $type = strtoupper((string)($doc['type'] ?? $rowType));
+    if (in_array($type, ['VND', 'LEAD', 'PNW', 'KRY'], true)) {
+        return true;
+    }
+    $author = (string)($doc['author'] ?? $createdBy);
+    if ($author !== '' && strcasecmp($author, (string)$u['username']) === 0) {
+        return true;
+    }
+    if ($type === 'GAJI' || in_array($type, ['JU', 'COA', 'LKSET'], true)) {
+        return da_user_can_doc_type($u, $type);
+    }
+    if ($type === 'CUTI') {
+        return da_user_can_review_cuti($u, $doc);
+    }
+    // Laporan keuangan (D6) butuh aset tetap untuk penyusutan.
+    if ($type === 'ASET' && da_user_can_deck($u, 'D6', $type)) {
+        return true;
+    }
+    // KAR: semua pemegang dek D7 boleh melihat; field rahasia dibuang lewat da_doc_strip_sensitive.
+    return da_user_can_deck($u, da_doc_deck($type), $type);
+}
+
+/** Buang field rahasia KAR untuk pengguna yang tidak lolos aturan penggajian. */
+function da_doc_strip_sensitive(array $doc, array $u): array {
+    if (strtoupper((string)($doc['type'] ?? '')) !== 'KAR' || da_user_can_payroll($u) || !is_array($doc['data'] ?? null)) {
+        return $doc;
+    }
+    foreach (DA_KAR_SENSITIVE as $k) {
+        unset($doc['data'][$k]);
+    }
+    return $doc;
+}

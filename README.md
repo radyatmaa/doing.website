@@ -1,6 +1,6 @@
 # doing architecture — prototipe website
 
-Situs publik (Indonesia + English) dan portal internal (mock) untuk **doing architecture**.
+Situs publik (Indonesia + English) dan portal internal untuk **doing architecture**. Portal: **v1.0** (data kosong saat rilis, lihat [`CHANGELOG.md`](CHANGELOG.md)).
 HTML + CSS + sedikit JavaScript. Tanpa framework, tanpa build, tanpa CDN.
 Foto masih placeholder. Teks umum (beranda, layanan, proses, studio, jurnal, kontak) sudah berupa draf
 ID + EN; cerita proyek dan testimoni masih lorem ipsum sampai data asli tersedia.
@@ -18,8 +18,7 @@ form/data/            Salinan brief (brief.csv) — terkunci dari publik
 404.html              Halaman tidak ditemukan
 portal/               Portal internal (mock, noindex)
 _build/               Skrip Python pembangun halaman (tidak perlu diunggah)
-portal/data/leis.js   Data proyek DA-LEIS-2608 hasil ekstrak BoQ Excel
-portal/data/lib.js    Pustaka global: harga Bahan/Jasa/Sewa + AHSP PUPR (dari BoQ Excel)
+portal/data/lib.js    Pustaka bawaan, kosong (`window.DA_LIB = {}`); isi lewat impor Excel di Master data
 portal/assets/ui.js      Dialog bergaya, notifikasi (lonceng), urungkan/ulangi (Cmd/Ctrl+Z), tanda tangan & E-Sign
 portal/assets/topbar.js  Jam, tanggal, dan cuaca lokasi proyek di bilah atas (Open-Meteo)
 portal/assets/store.js   Inti data portal: proyek, dokumen + alur persetujuan, file/foto (IndexedDB), kompres foto, logo
@@ -109,7 +108,7 @@ di semua file `.html`, `sitemap.xml`, `robots.txt`, dan `llms.txt`.
 - Warna: situs memakai hitam-putih saja (`--accent` = hitam). Token ada di bagian atas
   `assets/css/site.css` **dan** `portal/assets/portal.css`. Badge status di portal tetap hijau/kuning/merah + teks.
 
-## Portal internal (prototipe)
+## Portal internal (v1.0)
 
 **Fitur bilah atas:** urungkan/ulangi (Cmd/Ctrl+Z, Cmd+Shift+Z / Ctrl+Y), lonceng notifikasi (permintaan tanda tangan
 dikirim ke atasan yang berwenang), profil & tanda tangan (klik nama), jam berjalan + jam analog + cuaca lokasi proyek.
@@ -117,9 +116,9 @@ Cuaca dan pencarian koordinat memakai Open-Meteo (tanpa kunci API) — satu-satu
 **AHSP:** tiga set — PUPR (dipakai RAB), RAP V1 doing (dipakai RAP), dan Analisa sendiri (khusus proyek), semuanya
 memakai satu tabel harga **Bahan, Jasa & Sewa**.
 
-**Satu proyek:** portal kini fokus ke **DA-LEIS-2608 · Renovasi LEIS** (Sukabumi). RAB, AHSP, jadwal, Kurva S,
-kebutuhan tukang/material, daftar gambar, dan temuan CEK KESESUAIAN diambil dari `261130_BoQ - LEIS.xlsx`
-(total Rp575.963.422,87 → dibulatkan Rp575.960.000). Termin, data personel, dan realisasi masih contoh.
+**Data kosong saat rilis (v1.0):** tidak ada proyek, harga, AHSP, klien, vendor, atau dokumen contoh. Buat proyek di
+**Daftar proyek**, lalu impor AHSP/DHSP/harga dari Excel di **Master data**. Halaman grup Proyek menampilkan
+"Belum ada proyek" sampai proyek pertama dibuat.
 Spesifikasi format laporan dan alur datanya: [`docs/konsep-format-laporan.md`](docs/konsep-format-laporan.md).
 
 **Tambah proyek:** tombol **+ Proyek** di bilah atas (hanya CEO & Head) → `portal/proyek/`. Proyek baru
@@ -154,9 +153,7 @@ situs publik di browser yang sama langsung menampilkannya. Untuk tayang sungguha
 unggah `portfolio.js` ke `assets/data/` di Hostinger.
 
 - Alamat: `/portal/`
-- Akun CEO prototipe: **admin157 / admin157**
-- Akun contoh lain (kata sandi `demo1234`): `head.konstruksi`, `head.desain`, `sm.leis` (Team Leader), `staf.finance`,
-  dan `tl.lapangan2` (contoh pengajuan Head yang menunggu persetujuan CEO).
+- Akun awal: dua akun CEO (dibuat otomatis saat basis data kosong). **Ganti kata sandi awal setelah masuk pertama.**
 - CEO bisa membuat akun baru di **D11 Akses & akun**.
 
 **Kasta penambahan akun**

@@ -738,4 +738,25 @@
       ["input", "change", "click"].forEach(function (ev) { el.addEventListener(ev, function () { setTimeout(sync, 0); }); });
     };
   });
+
+  /* HP: ukur tinggi tab bawah dan papan ketik agar bilah aksi lengket tidak tertutup (dipakai semua halaman D4) */
+  function d4Viewport() {
+    if (window.__d4ViewportBound) return; window.__d4ViewportBound = true;
+    var b = document.body, vv = window.visualViewport;
+    function tabH() { var t = document.querySelector(".mtabs"); if (t && t.offsetHeight) b.style.setProperty("--d4l-tab", t.offsetHeight + "px"); }
+    function kb() {
+      if (!vv) return;
+      var h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      b.classList.toggle("d4l-kb", h > 120); b.style.setProperty("--d4l-kb", (h > 120 ? h : 0) + "px");
+    }
+    tabH(); window.addEventListener("resize", tabH);
+    if (vv) { vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); }
+    document.addEventListener("focusout", function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { b.classList.remove("d4l-kb"); kb(); } }, 150); });
+    document.addEventListener("focusin", function (e) {
+      var t = e.target; if (!t.closest || !t.closest(".fx-form, .d4l") || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.type === "file" || t.id === "d4l-q") return;
+      setTimeout(function () { try { t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) { t.scrollIntoView(); } }, 320);
+    });
+  }
+
+  if (document.readyState === "complete") d4Viewport(); else window.addEventListener("load", d4Viewport);
 })();

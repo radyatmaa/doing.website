@@ -4,3 +4,18 @@
 .fx-table td select[data-type="select"] { min-width: 120px; }
 .fx-table td input[type="text"] { min-width: 110px; }
 .report__stamp { font-style: normal; font-size: 11px; position: absolute; left: 50%; right: auto; bottom: 6px; transform: translateX(-50%) rotate(-6deg); max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; text-align: center; }
+
+/* ---------- formulir D4 di HP: bilah aksi satu baris, di atas tab bawah, mengikuti papan ketik ---------- */
+@media (max-width: 860px) {
+  .fx-actions { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 12px calc(-1 * var(--s2, 12px)) 0; padding: 8px var(--s2, 12px); bottom: var(--d4l-tab, calc(57px + env(safe-area-inset-bottom, 0px))); z-index: 44; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .fx-actions::-webkit-scrollbar { display: none; }
+  .fx-actions .btn { flex: 0 0 auto; min-height: 48px; white-space: nowrap; touch-action: manipulation; scroll-snap-align: start; }
+  .fx-actions .fx-spacer { display: none; }
+  .fx-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 0; }
+  .fx-bar .btn { min-height: 44px; white-space: nowrap; }
+  .fx-bar .fx-title { min-width: 0; }
+  .fx-form input, .fx-form select, .fx-form textarea { font-size: 16px; min-height: 44px; scroll-margin: 120px 0 140px; }
+  body.d4l-kb .mtabs { display: none; }
+  body.d4l-kb .fx-actions { bottom: var(--d4l-kb, 0px); }
+  body.d4l-kb .fx-bar { position: static; }
+}

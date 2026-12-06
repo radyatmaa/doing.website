@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""D3 Perencanaan — biaya: DHSP (rekap), Bahan-Jasa-Sewa (harga), AHSP, RAB, RAP (editor web + dokumen persetujuan + PDF).
-Halaman hanya kerangka; isi dirender oleh portal/assets/d3-biaya.js (DAStore.data: dhsp, ahsp, rab)."""
+"""D3 Perencanaan — biaya: DHSP (rekap), Bahan-Jasa-Sewa (harga), AHSP, RAB (kontrak/tender), RAP (pelaksanaan + biaya tidak langsung),
+RAPL (realisasi lapangan). Halaman hanya kerangka; isi dirender oleh portal/assets/d3-biaya.js (DAStore.data: dhsp = harga proyek,
+ahsp = salinan proyek, rab, btl). Ekspor/impor Excel: xlsx.js + master-import.js. BTL & RAPL dihitung di plus-biaya.js."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_portal as bp
@@ -9,11 +10,12 @@ bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 
 D3_SUBNAV = bp.SUBNAV["D3"]
 
-SCRIPTS = ["assets/d3-biaya.js"]
-STYLES = ["assets/css/d3-biaya.css"]
+SCRIPTS = ["assets/xlsx.js", "assets/master-import.js", "assets/d3-biaya.js"]
+STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css"]
+PLUS = ["assets/plus-biaya.js"]   # BTL (RAP) dan RAPL
 
 
-def page(key, folder, title, intro, doc_type):
+def page(key, folder, title, intro, doc_type, extra=()):
     docs = f'''
         <section class="dc-docs" data-dc="docs" aria-label="Dokumen {doc_type} untuk persetujuan dan PDF">
           <div data-forms="{doc_type}"></div>
@@ -22,17 +24,19 @@ def page(key, folder, title, intro, doc_type):
         <div data-dc="editor"><p class="muted">Memuat data proyek…</p></div>{docs}
       </div>
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
-    bp.shell("D3", folder, title, intro, body, scripts=SCRIPTS, styles=STYLES, subnav=D3_SUBNAV, doc_title=title)
+    bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=D3_SUBNAV, doc_title=title)
 
 
 page("rab", "perencanaan/rab", "Rencana Anggaran Biaya (RAB)",
-     "Susun RAB bertingkat seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Simpan sebagai draf, ajukan untuk persetujuan, lalu unduh PDF.", "RAB")
+     "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR, DKI) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB")
 page("rap", "perencanaan/rap", "Rencana Anggaran Pelaksanaan (RAP)",
-     "Biaya pelaksanaan (RAPL) per item dibandingkan dengan RAB; margin dan acuan AHSP. Dokumen internal, bukan untuk klien.", "RAP")
+     "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP", PLUS)
+page("rapl", "perencanaan/rapl", "Realisasi lapangan (RAPL)",
+     "Biaya nyata di lapangan per item dan seksi WBS dari dokumen yang disetujui (pembelian, upah, mandor, lembur, kas kecil, pembayaran) dan realisasi manual, dibandingkan dengan RAB dan RAP.", "RPL", PLUS)
 page("dhsp", "perencanaan/dhsp", "DHSP — Daftar Harga Satuan Pekerjaan",
-     "Rekap harga satuan per item pekerjaan: HS RAB (dari AHSP PUPR) dan HS RAP (dari AHSP doing), selisih, dan kode AHSP. Dihitung otomatis; simpan sebagai dokumen untuk persetujuan dan PDF.", "DHSP")
+     "Rekap harga satuan per item pekerjaan proyek ini, dihitung hanya dari AHSP dan harga yang ada di proyek: HS RAB, HS RAP, selisih, dan kode AHSP. Simpan sebagai dokumen untuk persetujuan dan PDF.", "DHSP")
 page("harga", "perencanaan/harga", "Bahan, Jasa & Sewa (harga satuan dasar)",
-     "Satu daftar harga bahan, jasa (tenaga), dan sewa alat untuk semua set AHSP (PUPR, RAP V1 doing, Analisa sendiri). Perubahan harga langsung dipakai semua analisa.", None)
+     "Daftar harga bahan, jasa (tenaga), dan sewa alat milik proyek ini, dipakai semua analisa AHSP di proyek. Panggil harga dasar kota dari master, lalu sesuaikan untuk proyek.", None)
 page("ahsp", "perencanaan/ahsp", "Analisa Harga Satuan Pekerjaan (AHSP)",
-     "Tiga set analisa: AHSP PUPR (RAB), AHSP RAP V1 doing architecture (RAP), dan Analisa sendiri (khusus proyek ini). Harga mengikuti daftar Bahan, Jasa & Sewa terbaru.", "AHSP")
+     "AHSP proyek: salinan dari master (PUPR, DKI, RAB sendiri, Pelaksanaan DA) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP")
 print("D3 biaya selesai")

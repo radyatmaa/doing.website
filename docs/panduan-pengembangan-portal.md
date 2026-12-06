@@ -23,7 +23,7 @@ Input di web lewat formulir sederhana; tombol **Unduh PDF** menghasilkan format 
 | `_build/build_portal.py` | `shell()` + helper; halaman login & `proyek/` |
 
 Urutan muat di setiap halaman (otomatis oleh `shell()`): store.js → portal.js → report.js → forms.js →
-skrip halaman (`scripts=[...]`). Data Excel proyek (mis. `data/leis.js`) dimuat otomatis oleh
+skrip halaman (`scripts=[...]`). Pustaka (`data/lib.js`, kosong pada v1.0) dimuat otomatis oleh
 `DAStore.ready()` — **jangan** cantumkan di `scripts`. Kode yang butuh data proyek dijalankan dalam
 `DAStore.ready().then(fn)`. `[data-forms]` di-mount otomatis setelah ready.
 
@@ -172,7 +172,7 @@ D4_SUBNAV = [("Ringkasan","konstruksi"),("Input lapangan","konstruksi/lapangan")
 | — | finance/pajak/ | Profil pajak proyek (`S.data("taxprofile")`), kalkulator, rekap masa dari BIL |
 | — | finance/arus-kas/ | CPI<sub>RAP</sub>, SPI, EAC, margin; Kurva S arus kas rencana vs aktual |
 | KAS | finance/kas-kecil/ | Kas kecil (imprest) |
-| BTL | perencanaan/btl/ | RAP sejati: indeks daerah, overhead, BPJS Jakon, SMKK, kontinjensi, margin setelah PPh |
+| RPL | perencanaan/rapl/ | RAPL: realisasi riil lapangan per WBS (dari KAS, PNR, UPH, MDR, dll. + realisasi manual RPL) vs RAB & RAP. BTL (overhead, BPJS Jakon, SMKK, kontinjensi) kini bagian dari RAP |
 | GBR MAR RFI HP EOT | perencanaan/teknik/ | Register gambar (SUPERSEDED otomatis), material approval + mock-up, RFI, hold point (mengunci LH & MDR), EOT |
 | STK | pengadaan/stok/ | Stok opname, waste, material on site |
 | MDR KSB LBR | hr/mandor/ | Opname mandor borongan (potong kasbon otomatis), kasbon, lembur |
@@ -191,8 +191,58 @@ CSS: hanya di berkas CSS milik sendiri (jangan menyunting portal.css). Builder d
 `python3 build_xxx.py ..`. Semua builder lewat `python3 _build/build_all.py`.
 
 ## 8. Uji sebelum selesai
-Server pratinjau: http://localhost:8157 (sudah berjalan, jangan jalankan server lain). Masuk `admin157/admin157` (CEO);
-akun lain sandi `demo1234`: `head.konstruksi`, `head.desain` (Head), `sm.leis` (Team Leader), `staf.finance` (Staff).
+Buat akun uji di D11 Akses & akun pada salinan lokal; jangan menaruh kata sandi di repo.
 Setelah mengubah HTML, muat ulang penuh (`location.reload()`), karena ganti hash saja tidak memuat ulang.
 Cek: tidak ada error konsol, setiap tombol mengubah sesuatu, PDF (override `window.print` saat uji) memberi kelas
 `is-printing` pada laporan yang benar, lebar 390 px tanpa scroll samping halaman, proyek baru (tanpa Excel) tidak error.
+
+## 6c. Hierarki menu Perusahaan / Proyek (Des 2026)
+Sidebar dibagi dua grup, didefinisikan di `NAV` pada `_build/build_portal.py`. Pencocokan halaman aktif memakai `nav_match` (prefix terpanjang menang).
+
+- **Perusahaan**: Dashboard perusahaan (`dashboard/`), Daftar proyek (`proyek/`), Klien (`perusahaan/klien/`, minimal Team Leader), CRM (`crm/`), Finance / HR / Pengadaan / Administrasi perusahaan (`perusahaan/finance|hr|pengadaan|administrasi/`), Master data (`data/`, sub: AHSP master `data/ahsp/`, DHSP master `data/dhsp/`, Harga dasar per kota `data/harga/`), Jurnal & situs, Akses & akun.
+- **Proyek** (bekerja pada proyek aktif): Dashboard proyek (`proyek/dashboard/`), Perencanaan, Konstruksi, Pengadaan, Finance, HR, Administrasi, Serah terima, Portal klien (`proyek/klien/`).
+
+**Gerbang tingkat.** Entri NAV boleh memakai tier minimum. Nilainya dikirim sebagai `data-min-tier` di body dan menu; `portal.js` `tierOk()` menyembunyikan menu dan menolak halaman yang tidak memenuhi tier.
+
+**Berkas baru**
+
+| Berkas | Fungsi |
+|---|---|
+| `portal/api/summary.php` | Rollup lintas proyek. `?action=company\|finance\|hr\|pengadaan\|administrasi`. Hanya proyek yang boleh diakses pengguna. |
+| `portal/assets/perusahaan.js`, `css/perusahaan.css`, `_build/build_perusahaan.py` | Halaman grup Perusahaan. |
+| Dashboard perusahaan | `initDash` di `core-decks.js`; builder `d0()` di `build_core.py`. |
+| Dashboard proyek | `_build/build_dash.py`, `proyek-dash.js`, `css/proyek-dash.css`. |
+| Registri klien | `portal/api/clients.php`, `_build/build_klien.py`, `klien-reg.js`, `css/klien-reg.css`. |
+| Master AHSP/DHSP/harga | `_build/build_ahsp_master.py`, `ahsp-master.js`, `master-data.js`, `master-import.js`, `css/ahsp-master.css`, `css/master-import.css`. |
+
+**Aturan data `summary.php`**
+- `finance` bernilai null tanpa D6; RFI dan hold null tanpa D3/D4; izin null tanpa D8.
+- Daftar tahap IZN disalin di `sm_izn_names()`. Perbarui bila `IZN_JENIS` di `plus-teknik.js` berubah.
+- Definisi "ditagih" = neto (setelah PPh), baik di `summary.php` maupun dashboard proyek. "Dibayar" dibatasi maksimum neto.
+
+**Registri klien**
+- Memakai tabel `clients` sendiri (tidak ikut bootstrap).
+- Akses: tier ≥ Team Leader (diperiksa server). TL hanya melihat klien yang tertaut ke proyeknya atau yang dibuatnya. Hapus hanya Head/CEO.
+- NIK/NPWP disamarkan di daftar. NIK penuh lewat `action=get`, diaudit sebagai `client_view_pii`, dibatasi 40 kali per 10 menit per pengguna.
+- Audit tidak menyimpan NIK, NPWP, maupun nama.
+- Endpoint: `list` (+ ringkasan portal klien per proyek dari `client_links`), `get`, `by_project` (prefill WA, kartu "Klien proyek", saran pajak), `save`, `link` (tautkan/lepas satu proyek), `delete` (POST JSON + csrf).
+- Sumber kebenaran relasi klien-proyek = `projects_json` di registri. Form proyek (`proyek.js`) menautkan lewat `link` dan menyalin nama ke kolom `client` proyek (teks bebas, untuk tampilan/dokumen). Kolom `lead_id` menandai klien dari CRM; lead menyimpan `data.clientId` (tombol "Jadikan klien" membuka `perusahaan/klien/#new?lead=ID`). `#<id>` membuka klien tertentu.
+- `summary.php?action=company` mengisi `client` dari registri (TL+), selain itu dari isian bebas proyek. Snapshot portal publik boleh memuat `clientName` (nama saja).
+
+**AHSP master dan salinan proyek (alur data)**
+- **Master** (pustaka perusahaan, tabel `library_data`, dibaca semua, disunting Team Leader ke atas, dicek server `save_lib`/`reset_lib`): `ahsp:PUPR`, `ahsp:DKI`, `ahsp:RABSENDIRI` (RAB), `ahsp:DOING` ("AHSP Pelaksanaan DA"), `ahsp:ANALISIS` (templat "analisis sendiri", RAP); harga: `harga` (kota bawaan), `harga:<KODE>` per kota (dimuat malas lewat `GET data.php?action=lib&key=`), `harga:index` (daftar kota; bootstrap hanya membawa index + bawaan).
+- **Proyek** (data proyek, mandiri setelah dipanggil): `ahsp:PUPR|DKI|RABSENDIRI|DOING`, `ahspProyek` (salinan ANALISIS; kunci set `PROYEK`), dan `harga`. Tiap analisa hasil panggilan membawa `src {set, at, by}`. Master baru dipakai saat proyek memanggilnya.
+- Halaman master: `data/ahsp/` (kartu + penyunting master, `#SET` atau `#SET:kode`, editor AHSP yang sama dengan mode master), `data/dhsp/` (daftar pekerjaan dari AHSP master, hanya baca), `data/harga/` (daftar kota + harga bawaan). Halaman proyek `perencanaan/ahsp|harga|dhsp|rab|rap` hanya membaca salinan proyek; tombol "Panggil dari master" dan "Panggil harga dasar kota".
+- API `DAStore`: `ahsp(set, code)`/`harga()`/`data("dhsp"|"ahsp")` = salinan proyek; `masterAhsp`, `setMasterAhsp`, `masterAhspInfo`, `masterHarga(kode)`, `loadMasterHarga(kode)` (Promise), `pullAhsp(set, kode[]|"all", {overwrite})`, `pullHarga(kode, {mode:"replace"|"merge"})` (Promise), `ahspSame`.
+- **Migrasi** (`ensureProject` di `store.js`, otomatis dan idempotent): proyek lama tanpa salinan tetapi item RAB/RAP merujuk kode AHSP diberi salinan persis kode yang dirujuk dari pustaka saat ini, dan harga proyek dari harga bawaan (juga bila RAB tidak kosong atau `ahspProyek` terisi). Team Leader ke atas: disimpan; peran lain: hanya di memori. Proyek tanpa rujukan mulai kosong.
+- Set (lihat `DAStore.AHSP_META`): `PUPR`, `DKI`, `RABSENDIRI` untuk RAB; `DOING`, `PROYEK` untuk RAP.
+**Impor / ekspor master (Des 2026)** — hanya Team Leader ke atas; peran lain hanya ekspor. Tanpa pustaka luar: CSV/TSV (pemisah koma, titik koma, tab terdeteksi otomatis; UTF-8 atau Windows-1252), atau tempel sel dari Excel. Berkas `.xlsx` ditolak dengan petunjuk "Simpan Sebagai CSV". Pembantu bersama: `assets/master-import.js` (`DAImport`: `parse`, `num`, `csv`, `download`, `readFile`), gaya `css/master-import.css`. Angka: `1.234.567,89`, `1,234.56`, `Rp 1.000`, `(1.000)`; satu titik dengan tepat tiga digit di belakangnya dibaca ribuan (`1.234` = 1234). Ekspor memakai titik koma, desimal koma, BOM (terbaca Excel Indonesia); sel berawalan `= + @` diberi tanda petik di depan dan dibuang lagi saat impor.
+- **Harga per kota** (`data/harga/`, `master-data.js`): kota dikelola di indeks `harga:index` (tambah, ubah info, hapus; kode `^[A-Z0-9_]{2,32}$`, maks. 500; tanpa kota bawaan, pemilik mengisi sendiri). Per kota ada penyunting tab Bahan / Upah / Sewa (cari, urut, tambah/sunting/hapus baris, 100 baris per halaman), kolom "dasar harga / periode" (`basis`), "Salin dari kota lain", ekspor CSV, dan import. Baris: `{code,name,unit,price,note,src}`. Kolom berkas: `kelompok` (bahan|upah|sewa; alias jasa/alat), `kode`, `uraian`, `satuan`, `harga`, `sumber`, `catatan`; templat hanya baris judul. Alur: pilih kota tujuan, pilih berkas atau tempel, Periksa (pratinjau dengan status baru/diperbarui/sama/galat/duplikat; galat = kelompok tak dikenal, kode/uraian/satuan kosong, harga bukan angka atau negatif), pilih mode Gabung (kode sama diperbarui, sisanya tetap) atau Ganti (kelompok yang ada di berkas diganti seluruhnya, dengan konfirmasi), Terapkan lewat `setMasterHarga`. Baris galat dan duplikat (baris terakhir menang) dilewati. Jumlah baris (`n`) dan `updated` di indeks diperbarui otomatis. Hapus kota memakai `DAStore.resetMasterHarga(kode)`.
+- **AHSP** (`data/ahsp/`, `ahsp-master.js`): per set, tombol Import CSV dan Ekspor CSV di kartu. Kolom: `kode_analisa, uraian_analisa, satuan_analisa, kelompok (upah|bahan|alat), kode_komponen, uraian_komponen, satuan_komponen, koefisien, harga (opsional), overhead_pct (opsional, per analisa)`; satu baris per komponen; baris tanpa data komponen = analisa kosong. Pratinjau dikelompokkan per analisa (jumlah komponen U/B/A, OH, galat). Opsi "lewati analisa yang punya baris galat" (bawaan aktif). Mode Gabung (analisa dengan kode sama diganti utuh) atau Ganti (seluruh set; konfirmasi). Hasil: tiga kelompok tetap `TENAGA KERJA`, `BAHAN`, `PERALATAN`; `harga` kosong = 0 (harga proyek mengikuti harga dasar kota); `overhead_pct` kosong = nilai lama atau 0; subtotal/ohAmount/total dihitung; disimpan lewat `setMasterAhsp`.
+- **Batas server** (`api/data.php`): badan permintaan maks. 12 MB (`da_read_json`), satu pustaka maks. 8 MB (`DA_LIB_MAX_BYTES`), `save_lib` memvalidasi data berupa objek/larik, `harga:index` berisi kota valid (kode unik, maks. 500) dan kelompok harga berupa larik. Antrean sinkronisasi `store.js` dipecah per batch maks. ~3 MB / 100 op. Pastikan `post_max_size` dan `upload_max_filesize` PHP di hosting minimal 12M.
+
+## 9. Data kosong saat rilis (v1.0)
+- Rilis tidak membawa data demo: `SEED_PROJECTS` di `store.js` kosong, `da_seed_defaults` di `api/db.php` hanya membuat dua akun CEO, dan `portal/data/lib.js` berisi `window.DA_LIB = {}`. Pemilik mengisi AHSP/DHSP/harga lewat impor Excel di Master data.
+- Kode wajib tahan keadaan kosong: `DAStore.current()` dan `DAStore.project()` bisa `null`; `harga()` kembali ke `{basis:"", bahan:[], jasa:[], sewa:[]}`; AHSP kembali ke `{}`. Jangan menambah seed contoh di skema dokumen (`seed:`) yang memuat angka, harga, atau nama nyata.
+- Halaman grup Proyek (`data-scope="proyek"`) otomatis memakai keadaan kosong "Belum ada proyek" dari `topbar.js` bila daftar proyek kosong.
+- Label versi: `VERSION` di `topbar.js`, `README.md`, dan `CHANGELOG.md` diubah bersamaan.

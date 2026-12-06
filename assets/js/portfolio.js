@@ -352,6 +352,11 @@
     document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
   }
 
+  /* sembunyikan keadaan kosong ("Proyek segera hadir") bila sudah ada proyek tayang */
+  function hideNone(box) {
+    var sec = box.closest("section") || document;
+    sec.querySelectorAll("[data-pf-none]").forEach(function (n) { n.hidden = true; });
+  }
   function init() {
     var main = document.querySelector("[data-portfolio]");
     if (main) {
@@ -366,6 +371,7 @@
       var list = entries(false).slice(0, limit);
       if (!list.length) return;
       fillCards(box, list, root, box.getAttribute("data-pf-href") || "", "h3");
+      hideNone(box);
     });
     // Halaman /proyek/ & /en/projects/: sinkron seluruh daftar + filter Tipe & Lingkup
     document.querySelectorAll("[data-pf-grid]").forEach(function (box) {
@@ -373,6 +379,8 @@
       var list = entries(false);
       if (!list.length) return;
       fillCards(box, list, root, box.getAttribute("data-pf-href") || "", "h2");
+      hideNone(box);
+      document.querySelectorAll("[data-pf-filters]").forEach(function (f) { f.hidden = false; });
       try { document.dispatchEvent(new CustomEvent("da:portfolio-rendered")); } catch (e) {}
     });
     // Bagian cerita terbaru (bila masih dipakai di halaman lain)

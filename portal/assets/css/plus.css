@@ -8,6 +8,7 @@
 .kpi .value sub { font-size: .6em; }
 
 /* profil pajak & kalkulator */
+.plus-hint { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-left: 3px solid #b26a00; border-radius: var(--radius, 6px); background: #fff8ec; font-size: 13px; }
 .plus-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
 .plus-form label, .plus-calc__in { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink-muted); }
 .plus-form select, .plus-form input, .plus-calc__in input, .plus-wa textarea { font: inherit; font-weight: 400; color: var(--ink); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius, 6px); background: #fff; min-width: 0; }
@@ -43,7 +44,7 @@
 .plus-steps li::before { content: ""; position: absolute; left: 4px; top: 5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--line); }
 .plus-steps li.is-done { color: var(--ink); }
 .plus-steps li.is-done::before { background: var(--ok); border-color: var(--ok); }
-.plus-steps li.is-now { color: var(--ink); font-weight: 700; }
+.plus-steps li.is-now { color: var(--ink); font-weight: 600; }
 .plus-steps li.is-now::before { border-color: var(--warn); background: var(--warn); }
 
 /* WhatsApp ops kit */
@@ -63,3 +64,39 @@
   .plus-dl dd { margin-bottom: 8px; }
   .plus-meterai { position: static; margin-top: 12px; }
 }
+
+/* [RESP] ponsel */
+.plus-kanban { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.plus-wa { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+.plus-form { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.plus-calc__in { max-width: 360px; }
+.plus-dl dt, .plus-dl dd, .plus-izn, .plus-wa__item, .plus-hint, [data-plus] .panel h2, [data-plus] .panel h3 { overflow-wrap: anywhere; min-width: 0; }
+.plus-dl { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+.plus-chart, [data-plus] svg { max-width: 100%; height: auto; }
+@media (max-width: 640px) {
+  .plus-calc__in { max-width: 100%; }
+  [data-plus] .btn, [data-plus] .btn--sm, [data-plus] summary { min-height: 44px; }
+  [data-plus] summary { display: flex; align-items: center; }
+  .plus-form select, .plus-form input, .plus-calc__in input, .plus-wa textarea { min-height: 44px; font-size: 16px; }
+  .plus-wa__item textarea { min-height: 96px; }
+  .plus-wa__item .btn { justify-self: stretch; }
+  [data-plus] .panel { padding: var(--s2, 12px); }
+}
+/* [RESP-2] ponsel ringkas (<= 640px) */
+@media (max-width: 640px) {
+  [data-plus] { gap: 12px; margin-bottom: 12px; }
+  .plus-form { gap: 8px 12px; } .plus-hint { margin-bottom: 8px; padding: 8px 12px; }
+  .plus-wa { gap: 8px; } .plus-wa__item { padding: 8px 12px; }
+  .plus-kanban { gap: 12px; }
+  .plus-axis { font-size: 12px; }
+  .plus-legend { font-size: 13px; }
+  [data-plus] .table td, [data-plus] .table th { font-size: 14px; }
+}
+
+/* WA kit: pesan dilipat di ponsel (info sekunder) */
+.plus-wa__more > summary { cursor: pointer; font-size: 14px; color: var(--ink-muted); display: flex; align-items: center; min-height: 44px; }
+.plus-wa__more[open] > summary { min-height: 32px; }
+.plus-wa__more textarea { width: 100%; }
+
+.plus-legend__i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.plus-legend__i .k { margin-right: 0; flex: none; }

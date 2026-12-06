@@ -22,7 +22,9 @@
   function rp(x) { return "Rp " + num(Math.round(+x || 0)); }
   function date(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || "")); return m ? (+m[3]) + " " + BLN[+m[2] - 1] + " " + m[1] : ""; }
   function photoUrl(id) { return API + "?action=photo&t=" + encodeURIComponent(token) + "&id=" + encodeURIComponent(id); }
-  function fail(msg) { app.textContent = ""; app.appendChild(el("p", { class: "eyebrow", text: "Portal klien" })); app.appendChild(el("h1", { text: "Halaman tidak tersedia" })); app.appendChild(el("p", { class: "lead", text: msg })); }
+  function fail(msg) { app.textContent = ""; app.appendChild(el("p", { class: "eyebrow", text: "Portal klien" })); app.appendChild(el("h1", { text: "Halaman tidak tersedia" })); app.appendChild(el("p", { class: "lead", text: msg }));
+    app.appendChild(el("p", {}, [el("a", { class: "btn btn--secondary", href: "../kontak/", text: "Hubungi tim kami" })])); }
+  window.addEventListener("hashchange", function () { location.reload(); });
 
   if (!/^[a-f0-9]{48}$/.test(token)) { fail("Tautan tidak lengkap. Buka tautan persis seperti yang dikirim tim proyek kami."); return; }
 
@@ -43,8 +45,8 @@
   }
 
   function decideForm(a, onDone) {
-    var name = el("input", { type: "text", maxlength: "80", autocomplete: "name", required: "required" });
-    var note = el("textarea", { rows: "2", maxlength: "600" });
+    var name = el("input", { type: "text", maxlength: "80", autocomplete: "name", autocapitalize: "words", enterkeyhint: "next", required: "required" });
+    var note = el("textarea", { rows: "3", maxlength: "600", enterkeyhint: "enter" });
     var msg = el("p", { class: "form-status", role: "status" });
     function send(decision) {
       if (name.value.trim().length < 2) { msg.textContent = "Isi nama Anda terlebih dahulu."; name.focus(); return; }
@@ -75,6 +77,7 @@
     document.title = (p.name || "Proyek") + " — Portal klien doing architecture";
     app.appendChild(el("p", { class: "eyebrow", text: "Portal klien · " + (p.code || "") }));
     app.appendChild(el("h1", { text: p.name || "Proyek" }));
+    if (s.clientName) app.appendChild(el("p", { class: "lead", text: "Selamat datang, " + s.clientName + "." }));
     app.appendChild(el("p", { class: "lead", text: [p.location, p.start ? "mulai " + date(p.start) : "", p.weeks ? p.weeks + " minggu" : ""].filter(Boolean).join(" · ") }));
     app.appendChild(el("p", { class: "muted small", text: "Data per " + date(j.updated) + ". Tautan berlaku sampai " + date(j.expires) + "." }));
 

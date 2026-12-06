@@ -962,7 +962,7 @@
       if (r1 && r1.ok) return syncToServer(K);
       return r1;
     }).then(function (r) {
-      if (r && r.ok) showMsg(K.Noun + " tayang dan langsung tersinkron ke situs publik (www.doing-architecture.com)!", true);
+      if (r && r.ok) showMsg(K.Noun + " tayang dan langsung tersinkron ke situs publik (www.doing-architecture.com)", true);
       else if (r && !r.offline && r.message) showMsg(K.Noun + " tersimpan di browser ini, tetapi sinkron server gagal: " + r.message, false);
       else showMsg(K.Noun + " tayang di browser ini (pratinjau lokal). Untuk tayang ke semua pengunjung, gunakan portal di hosting atau unduh " + K.file + ".", true);
     });

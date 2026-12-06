@@ -22,11 +22,11 @@ page("konstruksi", "Konstruksi — ringkasan",
      '<div id="d4-home" class="d4-home"><noscript>Halaman ini membutuhkan JavaScript.</noscript></div>')
 
 page("konstruksi/lapangan", "Input lapangan",
-     "Isi laporan harian dari HP: pilih tanggal, cari item pekerjaan, ketuk +/− untuk volume dan tenaga, ambil foto. Tersimpan otomatis sebagai draf dan muncul di Laporan harian.",
+     "Isi laporan harian dari HP. Tersimpan otomatis sebagai draf dan muncul di Laporan harian.",
      '<div id="d4-lapangan" class="d4-lapangan"><noscript>Halaman ini membutuhkan JavaScript.</noscript></div>')
 
 page("konstruksi/harian", "Laporan harian (LH)",
-     "Dibuat pelaksana setiap hari kerja sampai 17.00, diperiksa Site Manager, diketahui Head Konstruksi. Untuk mengisi dari lapangan pakai <a href=\"../lapangan/\">Input lapangan</a>.",
+     "Isi dari HP lewat <a href=\"../lapangan/\">Input lapangan</a>.",
      '<div data-forms="LH"></div>')
 
 page("konstruksi/absensi", "Absensi mingguan (ABS)",

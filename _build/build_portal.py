@@ -22,18 +22,61 @@ DECKS = [  # kode, folder, label menu, judul halaman
 def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
 # sub-halaman per deck (dipakai build_d3_*, build_ops, build_plus, build_portal)
 SUBNAV = {
- "D0": _esc_nav([("Dashboard", "dashboard"), ("Daftar proyek", "proyek"), ("Portal klien & WhatsApp", "proyek/klien")]),
- "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB", "perencanaan/rab"), ("RAP", "perencanaan/rap"),
-       ("RAP sejati", "perencanaan/btl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
+ "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga")]),
+ "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB (kontrak/tender)", "perencanaan/rab"), ("RAP (acuan pelaksanaan)", "perencanaan/rap"),
+       ("RAPL (realisasi lapangan)", "perencanaan/rapl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
        ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
  "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
  "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
-       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil")]),
- "D7": _esc_nav([("Karyawan & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
+       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
+ "D7": _esc_nav([("Pekerja proyek & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
+ # tingkat perusahaan (bukan per proyek)
+ "CO_D6": _esc_nav([("Ringkasan", "perusahaan/finance"), ("Laporan keuangan", "perusahaan/finance/laporan"), ("Jurnal umum & akun", "perusahaan/finance/jurnal")]),
+ "CO_D7": _esc_nav([("Ringkasan", "perusahaan/hr"), ("Karyawan perusahaan", "perusahaan/hr/karyawan"), ("Absensi & cuti", "perusahaan/hr/absensi"), ("Penggajian", "perusahaan/hr/gaji")]),
+ "CO_D8": _esc_nav([("Ringkasan", "perusahaan/administrasi"), ("Surat & arsip", "perusahaan/administrasi/surat"), ("Legalitas & izin usaha", "perusahaan/administrasi/legal"),
+       ("Aset & inventaris", "perusahaan/administrasi/aset"), ("Kontrak & langganan", "perusahaan/administrasi/kontrak")]),
  "D8": _esc_nav([("Surat & legal", "administrasi"), ("Perizinan PBG / SIMBG", "administrasi/perizinan")]),
 }
 PLUS_SC = ["assets/plus-biaya.js", "assets/plus-teknik.js"]
 PLUS_ST = ["assets/css/plus.css"]
+
+# Hierarki menu (sidebar). Kode deck tetap dipakai untuk hak akses divisi; halaman proyek mengikuti proyek aktif.
+# (kode, folder, label, tier minimum opsional)
+NAV = [
+ ("Perusahaan", [
+  ("D0", "dashboard", "Dashboard perusahaan"),
+  ("D0", "proyek", "Daftar proyek"),
+  ("D0", "perusahaan/klien", "Klien", "Team Leader"),
+  ("D2", "crm", "CRM"),
+  ("D6", "perusahaan/finance", "Finance"),
+  ("D7", "perusahaan/hr", "HR"),
+  ("D5", "perusahaan/pengadaan", "Pengadaan"),
+  ("D8", "perusahaan/administrasi", "Administrasi"),
+  ("D1", "data", "Master data"),
+  ("D10", "jurnal", "Jurnal &amp; situs"),
+  ("D11", "akses", "Akses &amp; akun"),
+ ]),
+ ("Proyek", [
+  ("D0", "proyek/dashboard", "Dashboard proyek"),
+  ("D3", "perencanaan", "Perencanaan"),
+  ("D4", "konstruksi", "Konstruksi"),
+  ("D5", "pengadaan", "Pengadaan"),
+  ("D6", "finance", "Finance"),
+  ("D7", "hr", "HR"),
+  ("D8", "administrasi", "Administrasi"),
+  ("D9", "serah-terima", "Serah terima"),
+  ("D0", "proyek/klien", "Portal klien"),
+ ]),
+]
+def nav_match(folder):
+    """Entri NAV dengan prefiks folder terpanjang → (grup, entri) atau (None, None)."""
+    best = (None, None, -1)
+    for g, items in NAV:
+        for it in items:
+            f = it[1]
+            if (folder == f or folder.startswith(f + "/")) and len(f) > best[2]:
+                best = (g, it, len(f))
+    return best[0], best[1]
 
 NUM = ' class="num"'
 AC = ' aria-current="page"'
@@ -47,7 +90,7 @@ def table(headers, rows, caption=None, num_cols=(), foot=None, cls=""):
         tf = "<tfoot><tr>" + "".join(f'<td{NUM if i in num_cols else ""}>{c}</td>' for i, c in enumerate(foot)) + "</tr></tfoot>"
     return f'<div class="table-wrap"><table class="table {cls}">{cap}<thead><tr>{th}</tr></thead><tbody>\n{body}\n</tbody>{tf}</table></div>'
 
-def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=()):
+def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=(), min_tier=None):
     """Kerangka halaman deck portal.
     code    : kode deck, mis. "D3" (menentukan menu aktif & hak akses)
     folder  : folder di bawah portal/, boleh bertingkat, mis. "perencanaan/rab"
@@ -57,15 +100,19 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     subnav  : daftar (label, folder) untuk tab sub-halaman di dalam deck (opsional)
     """
     P = "../" * (folder.count("/") + 1)          # jalur ke folder portal/
-    nav = "\n".join(
-        f'        <li><a href="{P}{f}/" data-deck="{c}"{AC if c==code else ""}><span class="code">{c}</span>{lbl}</a></li>'
-        for c, f, lbl, _ in DECKS)
-    if folder == "proyek/klien":
-        nav = nav.replace(f'data-deck="D0"{AC}>', 'data-deck="D0">', 1)
-    # pintasan di bawah D0: portal klien (bisa dibuka semua peran; membuat tautan butuh Team Leader ke atas)
-    nav = nav.replace('<span class="code">D0</span>Dashboard</a></li>',
-                      '<span class="code">D0</span>Dashboard</a></li>\n'
-                      f'        <li><a class="sidenav__sub" href="{P}proyek/klien/" data-deck="D0"{AC if folder == "proyek/klien" else ""}><span class="code" aria-hidden="true">↳</span>Portal klien</a></li>', 1)
+    grp, cur = nav_match(folder)
+    rows = []
+    for g, items in NAV:
+        head = g if g == "Perusahaan" else 'Proyek <span class="sidenav__proj" data-active-project></span>'
+        rows.append(f'        <li class="sidenav__group" role="presentation" data-navgroup="{g}">{head}</li>')
+        for it in items:
+            c, f, lbl = it[0], it[1], it[2]
+            mt = f' data-min-tier="{it[3]}"' if len(it) > 3 else ""
+            rows.append(f'        <li><a href="{P}{f}/" data-deck="{c}"{mt}{AC if cur is it else ""}>{lbl}</a></li>')
+    nav = "\n".join(rows)
+    if cur is not None and len(cur) > 3 and not min_tier:
+        min_tier = cur[3]
+    scope_label = "Perusahaan" if grp == "Perusahaan" else '<span data-active-project>Proyek</span>'
     sub = ""
     if subnav:
         items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
@@ -73,7 +120,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     core = ["assets/store.js", "assets/ui.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
     extra_lines = []
     for x in scripts:
-        if x in core or x == "data/leis.js":
+        if x in core:
             continue
         if x == "data/lib.js":
             extra_lines.append(f'  <script src="{P}api/data.php?action=seed_asset&amp;file=lib" defer></script>\n')
@@ -87,13 +134,14 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>{code} {doc_title or title} — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture: {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">
+  <link rel="stylesheet" href="{P}assets/css/nav.css?v={V}">
 {css}  <script src="{P}assets/store.js?v={V}" defer></script>
   <script src="{P}assets/ui.js?v={V}" defer></script>
   <script src="{P}assets/portal.js?v={V}" defer></script>
@@ -101,14 +149,14 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <script src="{P}assets/forms.js?v={V}" defer></script>
   <script src="{P}assets/topbar.js?v={V}" defer></script>
 {extra}</head>
-<body data-deck="{code}" data-base="{P}">
+<body data-deck="{code}" data-base="{P}" data-scope="{"perusahaan" if grp == "Perusahaan" else "proyek"}"{f' data-min-tier="{min_tier}"' if min_tier else ""}>
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
     <a class="topbar__brand" href="{P}dashboard/">do<span>/</span>ing <span class="topbar__sub">portal</span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+        <option value="">Memuat proyek…</option>
       </select>
       <a class="topbar__add" href="{P}proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
@@ -126,7 +174,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small">{code} · <span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <p class="muted small">{scope_label}</p>
         <h1>{title}</h1>
         <p>{intro}</p>
       </header>
@@ -149,7 +197,7 @@ def login():
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>Masuk — Portal do/ing architecture</title>
   <meta name="description" content="Halaman masuk portal internal do/ing architecture.">
@@ -213,7 +261,7 @@ def login():
 def dproyek():
     body = '<div id="proyek-app" class="fx"><p class="muted">Memuat daftar proyek…</p></div>'
     shell("D0", "proyek", "Proyek", "Daftar semua proyek. CEO dan Head bisa menambah proyek baru; data proyek baru (RAB, AHSP, jadwal, laporan) diisi langsung di web.",
-          body, scripts=["assets/proyek.js"], doc_title="Daftar & tambah proyek", subnav=SUBNAV["D0"])
+          body, scripts=["assets/proyek.js"], doc_title="Daftar & tambah proyek")
 
 if __name__ == "__main__":
     # Deck portal lainnya dibangun oleh generator masing-masing (build_core.py, build_ops.py,

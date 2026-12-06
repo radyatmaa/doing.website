@@ -235,6 +235,7 @@
     clear(box);
     list.forEach(function (e) { box.appendChild(card(e, root, sec.getAttribute("data-jd-href") || "")); });
     sec.hidden = false;
+    document.querySelectorAll("[data-jd-none]").forEach(function (n) { n.hidden = true; });
   }
 
   /* ---------- halaman baca ---------- */

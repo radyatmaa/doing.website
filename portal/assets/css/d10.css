@@ -17,7 +17,7 @@
 .pf-card__body h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .pf-card__tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .pf-card .btn-row { margin-top: auto; padding-top: var(--s1); }
-.pf-empty { grid-column: 1 / -1; padding: var(--s4); text-align: center; border: 1px dashed #b5b5b5; border-radius: var(--radius); color: var(--ink-muted); }
+.pf-empty { grid-column: 1 / -1; padding: var(--s4); text-align: center; border: 1px dashed #8f8f8f; border-radius: var(--radius); color: var(--ink-muted); }
 .pf-store { font-size: 13px; }
 .pf-store--warn { color: var(--warn); font-weight: 600; }
 .pf-store--bad { color: var(--bad); font-weight: 600; }
@@ -39,7 +39,7 @@
 .pf-title::placeholder, .pf-sub::placeholder, .pf-h::placeholder, .pf-q::placeholder, .pf-cap::placeholder, .pf-ul::placeholder { color: #a8a8a8; }
 .pf-cover { margin: 0 0 var(--s3); }
 .pf-cover img { width: 100%; max-height: 380px; object-fit: cover; display: block; background: var(--surface); }
-.pf-cover__empty { border: 1px dashed #b5b5b5; border-radius: var(--radius); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; color: var(--ink-muted); }
+.pf-cover__empty { border: 1px dashed #8f8f8f; border-radius: var(--radius); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; color: var(--ink-muted); }
 .pf-cover .btn-row { margin-top: var(--s1); }
 .pf-blocks { margin-top: var(--s2); }
 .pf-block { position: relative; margin: 0 0 var(--s2); }
@@ -56,7 +56,7 @@
 .pf-hint { font-size: 12px; color: var(--ink-muted); padding-left: 12px; }
 .pf-fig { margin: 0; }
 .pf-fig img { width: 100%; max-height: 520px; object-fit: contain; display: block; background: var(--surface); }
-.pf-fig__empty { border: 1px dashed #b5b5b5; border-radius: var(--radius); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; color: var(--ink-muted); }
+.pf-fig__empty { border: 1px dashed #8f8f8f; border-radius: var(--radius); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; color: var(--ink-muted); }
 .pf-fig .pf-cap { font-size: 14px; color: var(--ink-muted); text-align: left; margin-top: 6px; }
 .pf-alt { width: 100%; font: inherit; font-size: 13px; padding: 6px 12px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
 .pf-add { margin-top: var(--s3); display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }

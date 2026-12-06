@@ -42,8 +42,8 @@ PROCESS = {
  "price_b": ("Desain sampai serah terima, termasuk material dan tenaga kerja dengan spesifikasi standar.",
              "Design through handover, including materials and labour at a standard specification."),
  "faq": [
-  (("Berapa biaya desain dan membangun?", "Biaya bergantung pada luas, spesifikasi, dan kondisi lahan. Sebagai gambaran, desain mulai Rp X/m² dan Design &amp; Build mulai Rp Y/m². Angka pasti kami berikan dalam RAB setelah desain detail selesai."),
-   ("How much do design and construction cost?", "Cost depends on area, specification and site conditions. As a guide, design starts from Rp X/m² and Design &amp; Build from Rp Y/m². We give the exact figure in the cost plan once the detailed design is complete.")),
+  (("Berapa biaya desain dan membangun?", "Biaya bergantung pada luas, spesifikasi, dan kondisi lahan. Angka pasti kami berikan dalam RAB setelah desain detail selesai."),
+   ("How much do design and construction cost?", "Cost depends on area, specification and site conditions. We give the exact figure in the cost plan once the detailed design is complete.")),
   (("Berapa lama prosesnya?", "Desain rumah tinggal umumnya 2–4 bulan termasuk RAB. Perizinan 1–3 bulan. Konstruksi rumah dua lantai sekitar 6–12 bulan, tergantung luas dan spesifikasi."),
    ("How long does the process take?", "Designing a house usually takes 2–4 months including the cost plan. Permits take 1–3 months. Building a two-storey house takes around 6–12 months, depending on size and specification.")),
   (("Di mana saja area layanan kami?", "Jakarta, Bogor, Depok, Tangerang, dan Bekasi. Untuk lokasi di luar Jabodetabek, hubungi kami untuk dibicarakan."),

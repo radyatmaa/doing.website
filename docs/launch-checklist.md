@@ -37,9 +37,19 @@ Muncul di band "Legalitas & jaminan" beranda dan halaman Profil perusahaan (PDF)
 - [ ] Minta ulasan dari 3–5 klien terakhir (tautan ulasan GBP)
 
 ## 5. Setelah unggah ke Hostinger
-- [ ] `https://www.doing-architecture.com/portal/data/leis.js` → 403
+- [ ] `https://www.doing-architecture.com/portal/api/data/` → 403 (folder basis data terkunci)
 - [ ] `/klien/` tidak terindeks (robots `Disallow: /klien/` + meta noindex)
 - [ ] Buat tautan portal klien dari Proyek → Portal klien & WhatsApp, buka di ponsel
 - [ ] Kirim form brief uji, pastikan masuk ke CRM (D2) dan email
 - [ ] Flush cache CDN Hostinger
 - [ ] Daftarkan sitemap `https://www.doing-architecture.com/sitemap.xml` di Search Console
+
+## 6. Portal v1.0 (data kosong)
+- [ ] Unggah seluruh folder situs ke Hostinger (termasuk `portal/`, tanpa `_build/`)
+- [ ] Atur PHP ke versi **8.3** di hPanel
+- [ ] `post_max_size` ≥ **12M** dan `upload_max_filesize` ≥ 12M (batas impor Excel dan unggah foto)
+- [ ] Izin tulis (PHP) untuk `portal/api/data/` (SQLite dan unggahan dibuat di sini); pastikan `.htaccess` di folder itu aktif
+- [ ] Masuk dengan akun CEO awal, lalu **ganti kata sandi awal** kedua akun CEO di Profil
+- [ ] Impor data AHSP/DHSP/harga bersih dari Excel di Master data (portal kosong sampai ini dilakukan)
+- [ ] Buat proyek pertama di Daftar proyek; pastikan halaman proyek tidak lagi menampilkan "Belum ada proyek"
+- [ ] `robots.txt` memuat `Disallow: /portal/`; semua halaman portal `noindex`

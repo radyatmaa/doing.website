@@ -48,7 +48,7 @@
 .d4-hold ul { margin: 6px 0 0 18px; padding: 0; }
 
 /* ---------- input lapangan (mobile-first) ---------- */
-.d4l { max-width: 720px; margin: 0 auto; padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+.d4l { max-width: 720px; margin: 0 auto; padding-bottom: 150px; }
 .d4l input, .d4l select, .d4l textarea { font: inherit; font-size: 16px; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #8a8a8a; border-radius: 6px; background: #fff; color: var(--ink); }
 .d4l textarea { min-height: 84px; }
 .d4l label > span, .d4l-l > span, .d4l-date label, .d4l-search label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
@@ -63,7 +63,7 @@
 .d4l-sum { position: sticky; top: var(--topbar-h); z-index: 6; display: flex; flex-wrap: wrap; gap: 4px 14px; background: #fff; border: 1px solid var(--ink); border-radius: 6px; padding: 8px 12px; font-size: 13px; margin: 0 0 12px; }
 .d4l-neg strong { color: var(--bad); }
 .d4l-sec { background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; padding: 0 12px 12px; }
-.d4l-sec > summary { cursor: pointer; font-weight: 700; font-size: 16px; padding: 14px 0; min-height: 48px; list-style-position: inside; }
+.d4l-sec > summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 12px 0; min-height: 48px; list-style-position: inside; }
 .d4l-badge { font-weight: 400; font-size: 13px; color: var(--ink-muted); margin-left: 8px; }
 .d4l-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
 .d4l-g--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -74,10 +74,10 @@
 .d4l-tn small { display: block; font-weight: 400; color: var(--ink-muted); font-size: 12px; }
 .d4l-stepper { display: grid; grid-template-columns: 56px 1fr auto 56px; gap: 8px; align-items: center; margin: 8px 0; }
 .d4l-stepper--s { grid-template-columns: 52px 64px 52px; margin: 0; }
-.d4l-stepper button { min-height: 52px; font: inherit; font-size: 26px; font-weight: 700; border: 1px solid var(--ink); border-radius: 8px; background: #fff; cursor: pointer; touch-action: manipulation; }
+.d4l-stepper button { min-height: 52px; font: inherit; font-size: 26px; font-weight: 600; border: 1px solid var(--ink); border-radius: 8px; background: #fff; cursor: pointer; touch-action: manipulation; }
 .d4l-stepper button:active { background: var(--ink); color: #fff; }
 .d4l-stepper button:disabled { opacity: .4; }
-.d4l-stepper input { text-align: center; font-size: 20px; font-weight: 700; min-height: 52px; }
+.d4l-stepper input { text-align: center; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 52px; }
 .d4l-unit { font-size: 14px; min-width: 32px; }
 .d4l-card { border: 1px solid #b5b5b5; border-radius: 8px; padding: 10px 12px; margin: 10px 0; background: #fafafa; }
 .d4l-card header { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; font-size: 14px; }
@@ -99,13 +99,29 @@
 .d4l-photos figure { margin: 0; display: grid; gap: 4px; align-content: start; }
 .d4l-photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface); border-radius: 6px; }
 .d4l-photos figcaption { font-size: 11px; color: var(--ink-muted); }
-.d4l-bar { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px calc(10px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px)); background: #fff; border-top: 2px solid var(--ink); }
-.d4l-bar .btn { min-height: 46px; flex: 1 1 0; min-width: 0; padding: 6px 8px; font-size: 14px; touch-action: manipulation; }
-.d4l-saved { flex: 1 1 100%; font-size: 11px; line-height: 1.2; color: var(--ink-muted); }
-@media (min-width: 861px) { .d4l-bar { left: var(--side-w); bottom: 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); } .d4l-bar .btn { flex: 0 0 auto; } .d4l-saved { flex: 1 1 auto; } }
+.d4l-bar { position: fixed; left: 0; right: 0; bottom: var(--d4l-tab, calc(57px + env(safe-area-inset-bottom, 0px))); z-index: 44; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px)); background: #fff; border-top: 2px solid var(--ink); }
+.d4l-bar .btn { min-height: 48px; flex: 1 1 0; min-width: 0; padding: 6px 10px; font-size: 15px; white-space: nowrap; touch-action: manipulation; }
+.d4l-bar .d4l-save { flex: 1.3 1 0; }
+.d4l-saved { flex: 1 1 100%; font-size: 12px; line-height: 1.2; color: var(--ink-muted); }
+.d4l-more { display: none; }
+.d4l-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.d4l-foot .btn { min-height: 48px; }
+.d4l-net { margin: 0 0 10px; padding: 10px 12px; border: 1.5px solid var(--ink); border-left-width: 6px; border-radius: 6px; background: #fff; font-size: 14px; line-height: 1.4; }
+.d4l-net[hidden] { display: none; }
+.d4l input#d4l-q { scroll-margin-top: 150px; }
+.d4l-res { max-height: min(50vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+.d4l input, .d4l select, .d4l textarea { scroll-margin: 96px 0 160px; }
+body.d4l-kb .mtabs { display: none; }
+body.d4l-kb .d4l-bar { bottom: var(--d4l-kb, 0px); padding-bottom: 6px; }
+body.d4l-kb .d4l-saved { display: none; }
+@media (min-width: 861px) { .d4l-bar { left: var(--side-w); bottom: 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); } .d4l-bar .btn { flex: 0 0 auto; } .d4l-saved { flex: 1 1 auto; } .d4l-more { display: contents; } .d4l-foot { display: none; } }
 @media (max-width: 1100px) { .d4-grid { grid-template-columns: 1fr; } }
 @media (max-width: 560px) {
   .d4l-g--3 { grid-template-columns: 1fr; }
+  .d4l-sum { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2px 8px; padding: 6px 10px; font-size: 12px; line-height: 1.25; }
+  .d4l-sum span { display: grid; }
+  .d4l-sum strong { font-size: 14px; }
+  .d4l-head { grid-template-columns: 1fr auto; }
   .d4l-cams { grid-template-columns: 1fr; }
   .d4l-photos { grid-template-columns: 1fr; }
   .d4-flow { flex-direction: column; gap: 26px; }
@@ -115,3 +131,67 @@
 
 /* sr-only di header tabel formulir lolos dari kotak gulir → paksa jadi konteks posisi */
 .fx-table th { position: relative; }
+
+/* ---------- formulir D4 di HP: bilah aksi satu baris, di atas tab bawah, mengikuti papan ketik ---------- */
+@media (max-width: 860px) {
+  .fx-actions { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin: 12px calc(-1 * var(--s2, 12px)) 0; padding: 8px var(--s2, 12px); bottom: var(--d4l-tab, calc(57px + env(safe-area-inset-bottom, 0px))); z-index: 44; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .fx-actions::-webkit-scrollbar { display: none; }
+  .fx-actions .btn { flex: 0 0 auto; min-height: 48px; white-space: nowrap; touch-action: manipulation; scroll-snap-align: start; }
+  .fx-actions .fx-spacer { display: none; }
+  .fx-bar { flex-wrap: nowrap; gap: 8px; padding: 6px 0; }
+  .fx-bar .btn { min-height: 44px; white-space: nowrap; }
+  .fx-bar .fx-title { min-width: 0; }
+  .fx-form input, .fx-form select, .fx-form textarea { font-size: 16px; min-height: 44px; scroll-margin: 120px 0 140px; }
+  body.d4l-kb .mtabs { display: none; }
+  body.d4l-kb .fx-actions { bottom: var(--d4l-kb, 0px); }
+  body.d4l-kb .fx-bar { position: static; }
+}
+
+/* ---------- ringkas di HP (kelipatan 4px; target tetap 44px+, input 16px) ---------- */
+.d4l-s1, .d4-hd > summary { color: var(--ink-muted); }
+.d4l-s1 { display: none; }
+.d4l-hd > summary, .d4-hd > summary { cursor: pointer; font-size: 13px; min-height: 44px; display: flex; align-items: center; }
+.d4l-hd { margin: 0; }
+.d4l-hd .d4l-info { margin: 0 0 8px; }
+.d4-moreb { margin-top: 8px; min-height: 44px; }
+@media (max-width: 560px) {
+  .d4l-sec { margin-bottom: 8px; padding: 0 12px 8px; }
+  .d4l-sec > summary { display: grid; grid-template-columns: 1fr; padding: 8px 0; min-height: 56px; align-content: center; }
+  .d4l-sec[open] > summary { min-height: 48px; }
+  .d4l-sec:not([open]) .d4l-s1 { display: block; font-weight: 400; font-size: 13px; line-height: 1.3; margin: 2px 0 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d4l-sec > summary .d4l-badge { display: none; }
+  .d4l-head { margin-bottom: 4px; }
+  .d4l-chips { padding-bottom: 4px; }
+  .d4l-meta { margin: 4px 0 8px; font-size: 13px; }
+  .d4l-sum { margin-bottom: 8px; }
+  .d4l-g { gap: 8px; margin-bottom: 8px; }
+  .d4l-l { margin-bottom: 8px; }
+  .d4l-card { padding: 8px; margin: 8px 0; }
+  .d4l-stepper { margin: 4px 0; }
+  .d4l-search { margin: 0 0 8px; }
+  .d4l-cams { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .d4l-cams .btn { font-size: 14px; padding: 4px 8px; }
+  .d4l-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .d4l-photos figcaption { display: none; }
+  .d4l-photos input.d4l-in { padding: 4px 6px; font-size: 16px; }
+  .d4l textarea { min-height: 72px; }
+  .d4-grid { gap: 8px; margin-bottom: 8px; }
+  .d4-card.panel, .d4-wide.panel { padding: 12px; }
+  .d4-card h2, .d4-wide h2 { font-size: 16px; margin-bottom: 8px; }
+  .d4-wide { margin-bottom: 8px; }
+  .d4-bar { margin: 4px 0; }
+  .d4-list.is-short li:nth-child(n+4) { display: none; }
+  .d4-flow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .d4-flow li { flex: none; }
+  .d4-flow li + li::before { display: none; }
+  .d4-flow a { min-height: 56px; padding: 8px; }
+  .d4-hold { padding: 8px 12px; margin-bottom: 8px; }
+}
+.d4-tbl > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; list-style-position: inside; }
+.d4-tbl > summary h2 { display: inline; margin: 0; }
+.d4-tbl[open] > summary { margin-bottom: 8px; }
+@media (min-width: 341px) and (max-width: 560px) {
+  .d4l-g--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .d4l-g--3 select { padding: 8px 2px 8px 6px; text-overflow: ellipsis; }
+}
+.d4l-sec { scroll-margin-top: 136px; }

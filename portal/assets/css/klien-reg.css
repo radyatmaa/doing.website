@@ -1,0 +1,45 @@
+/* Registri Klien (perusahaan/klien) */
+.klien .kl-bar { display: flex; flex-wrap: wrap; gap: var(--s2, 12px); align-items: center; justify-content: space-between; margin-bottom: var(--s2, 12px); }
+.klien .kl-search { flex: 1 1 220px; max-width: 420px; font: inherit; padding: 8px 12px; min-height: 44px; border: 1px solid #8f8f8f; border-radius: var(--radius, 6px); background: #fff; color: var(--ink, #111); }
+.klien .kl-search:focus { outline: 2px solid var(--accent, #2563eb); border-color: var(--accent, #2563eb); }
+.klien .kl-chips { display: flex; flex-direction: column; gap: 4px; }
+.klien .kl-chip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; border: 1px solid var(--line, #ddd); border-radius: 8px; font-size: 12px; background: #fff; }
+.klien .kl-chip a { font-weight: 600; }
+.klien .kl-nik { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .02em; white-space: nowrap; }
+.klien .kl-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.klien .kl-note { margin: 0 0 var(--s2, 12px); }
+.klien .kl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.klien .kl-form .field--full, .kl-form .field--full { grid-column: 1 / -1; }
+.klien .kl-projs { max-height: 180px; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.klien .kl-projs label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 13px; }
+.klien .kl-projs input { width: auto; min-height: 0; margin-top: 4px; }
+.klien .kl-err { color: var(--bad, #b23a3a); font-size: 13px; margin: 8px 0 0; }
+.ui-modal .kl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.ui-modal .kl-form .field--full { grid-column: 1 / -1; }
+.ui-modal .kl-projs { max-height: 160px; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.ui-modal .kl-projs label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: 13px; }
+.ui-modal .kl-projs input { width: auto; min-height: 0; margin-top: 4px; }
+.ui-modal .kl-err { color: var(--bad, #b23a3a); font-size: 13px; margin: 8px 0 0; }
+.ui-modal .kl-dl { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 0; }
+.ui-modal .kl-dl dt { color: var(--ink-muted, #666); font-size: 13px; }
+.ui-modal .kl-dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .klien .kl-form, .ui-modal .kl-form, .klien .kl-projs, .ui-modal .kl-projs { grid-template-columns: 1fr; }
+  .ui-modal .kl-dl { grid-template-columns: 1fr; gap: 0; }
+  .ui-modal .kl-dl dd { margin-bottom: 8px; }
+  .klien .kl-search { max-width: none; }
+}
+/* [RESP] ponsel */
+.klien .kl-chip, .klien .table td:first-child { overflow-wrap: anywhere; }
+.klien .kl-projs label { min-height: 32px; }
+@media (max-width: 600px) {
+  .klien .kl-bar > .btn, .klien .kl-bar .btn-row { width: 100%; }
+  .klien .kl-bar .btn { flex: 1 1 auto; }
+  .klien .kl-act .btn, .klien .btn--sm, .ui-modal .btn--sm { min-height: 40px; }
+  .klien .kl-projs input, .ui-modal .kl-projs input { width: 20px; height: 20px; }
+  .klien .kl-projs label, .ui-modal .kl-projs label { min-height: 40px; align-items: center; }
+  .ui-modal .kl-form input, .ui-modal .kl-form select, .ui-modal .kl-form textarea { min-height: 44px; font-size: 16px; }
+  .ui-modal .kl-projs { max-height: 30vh; }
+}
+/* [MOBILE-2] */
+@media (max-width: 860px) { .klien .kl-search { font-size: 16px; } }

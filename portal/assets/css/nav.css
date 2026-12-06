@@ -1,0 +1,125 @@
+/* doing architecture portal — menu samping (desktop) + laci & bilah tab (ponsel).
+   Satu kolom chevron di kanan, baris 36px di grid 4px, label grup sentence case,
+   "tampilkan lainnya" berupa baris menu biasa. Monokrom sesuai CLAUDE.md §10. */
+
+/* ---------- Pohon menu (berlaku di desktop dan di dalam laci ponsel) ---------- */
+.sidenav { padding: 12px 8px 24px; }
+.sidenav a,
+.sidenav .navproj__head,
+.sidenav .navmore__btn {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px;
+  border-left: 0; border-radius: 8px; font-size: 14px; line-height: 1.25; color: var(--ink);
+  text-decoration: none; transition: background-color .12s ease, color .12s ease;
+}
+.sidenav li + li { margin-top: 2px; }
+.sidenav a:hover,
+.sidenav .navproj__head:hover,
+.sidenav .navmore__btn:hover { background: var(--surface); }
+.sidenav a[aria-current="page"] { background: var(--surface); box-shadow: inset 2px 0 0 var(--ink); font-weight: 500; }
+.sidenav a.sidenav__sub { font-size: 14px; padding-top: 0; padding-bottom: 0; }
+
+/* Judul grup: tombol lipat, chevron sebaris di kanan */
+.sidenav .sidenav__group { padding: 0; margin: 0; border: 0; font: inherit; text-transform: none; letter-spacing: 0; color: var(--ink-muted); }
+.sidenav li + .sidenav__group { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sidenav .navgrp__btn {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+  font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-muted);
+}
+.sidenav .navgrp__btn:hover { color: var(--ink); background: var(--surface); }
+.sidenav .navgrp__btn .sidenav__proj { display: none; }   /* nama proyek aktif sudah tampil di baris proyek */
+.sidenav .sidenav__proj { display: none; }
+
+/* Chevron: satu bentuk, satu kolom (selalu elemen terakhir di baris, margin-left:auto) */
+.sidenav .navchev,
+.sidenav .navmore__btn::after {
+  content: ""; flex: none; margin-left: auto; width: 6px; height: 6px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  color: var(--ink-muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s ease;
+  position: static;
+}
+.sidenav [aria-expanded="false"] > .navchev { transform: rotate(-45deg); }
+.sidenav .navmore__btn[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+
+/* Baris proyek */
+.sidenav .navprojects, .sidenav .navproj { display: block; }
+.sidenav .navprojects[hidden], .sidenav .navproj__secs[hidden] { display: none; }
+.sidenav .navproj__head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.sidenav .navproj__code { flex: none; min-width: 56px; font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sidenav .navproj__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidenav .navproj.is-active > .navproj__head { font-weight: 500; }
+.sidenav .navproj__tag { flex: none; border: 0; padding: 0; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--ink-muted); }
+.sidenav .navproj.is-active .navproj__tag { display: none; }   /* aktif sudah ditandai tebal + terbuka */
+.sidenav .navproj.is-arsip .navproj__name { color: var(--ink-muted); }
+.sidenav .navproj__secs { margin: 2px 0 8px 18px; padding-left: 8px; border-left: 1px solid var(--line); }
+.sidenav .navproj__secs a { padding-left: 12px; font-size: 14px; }
+
+/* "Tampilkan lainnya / lebih sedikit": baris biasa, teks redup, chevron di kolom yang sama */
+.sidenav .navmore__btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--ink-muted); text-decoration: none; }
+.sidenav .navmore__btn:hover { color: var(--ink); }
+.sidenav .navmore__btn[hidden] { display: none; }
+.sidenav .navprojects__ctl { margin-top: 2px; }
+.sidenav .navprojects__filter { display: block; box-sizing: border-box; width: calc(100% - 8px); height: 32px; margin: 4px 4px 8px; padding: 0 10px; font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.sidenav .navprojects__empty { padding: 8px 12px; font-size: 13px; color: var(--ink-muted); }
+
+.sidenav a:focus-visible, .sidenav .navgrp__btn:focus-visible, .sidenav .navproj__head:focus-visible,
+.sidenav .navmore__btn:focus-visible, .sidenav .navprojects__filter:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Tombol menu & bilah tab hanya untuk ponsel */
+.navtoggle, .mtabs, .navscrim { display: none; }
+
+/* ---------- Ponsel / tablet kecil: laci + bilah tab bawah ---------- */
+@media (max-width: 860px) {
+  .navtoggle {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+    min-width: 44px; height: 40px; padding: 0 10px; margin-left: -4px; border: 1px solid rgba(255,255,255,.25);
+    border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .navtoggle__bars, .navtoggle__bars::before, .navtoggle__bars::after { display: block; width: 16px; height: 1.5px; background: currentColor; content: ""; position: relative; }
+  .navtoggle__bars::before { position: absolute; top: -5px; }
+  .navtoggle__bars::after { position: absolute; top: 5px; }
+
+  .sidenav {
+    position: fixed; z-index: 70; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); height: auto;
+    padding: calc(12px + env(safe-area-inset-top)) 8px calc(24px + env(safe-area-inset-bottom));
+    background: var(--bg); border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s;
+  }
+  body.nav-open .sidenav { transform: none; visibility: visible; transition: transform .2s ease; box-shadow: 0 8px 32px rgba(0,0,0,.16); }
+  .sidenav ul { display: block; overflow: visible; }
+  .sidenav li { flex: initial; }
+  .sidenav a, .sidenav .navproj__head, .sidenav .navmore__btn { min-height: 44px; font-size: 15px; }
+  .sidenav .navgrp__btn { min-height: 40px; font-size: 13px; }
+  .sidenav__drawerhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 12px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 500; }
+  .sidenav__close { min-width: 44px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 22px; line-height: 1; color: var(--ink); cursor: pointer; }
+  .sidenav__close:hover { background: var(--surface); }
+  body.nav-open .navscrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.32); }
+  body.nav-open { overflow: hidden; }
+
+  .mtabs {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; z-index: 45; left: 0; right: 0; bottom: 0;
+    padding: 0 4px env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line);
+  }
+  .mtabs a, .mtabs button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; padding: 6px 4px;
+    border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 1.2; color: var(--ink-muted); text-decoration: none; cursor: pointer; text-align: center;
+  }
+  .mtabs a[aria-current="page"] { color: var(--ink); font-weight: 500; box-shadow: inset 0 2px 0 var(--ink); }
+  .mtabs__ico { width: 18px; height: 18px; flex: none; }
+  .mtabs__ico path, .mtabs__ico rect, .mtabs__ico circle { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  body[data-access-denied] .mtabs { display: grid; }
+}
+@media (min-width: 861px) { .sidenav__drawerhead { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sidenav, .sidenav .navchev, .sidenav .navmore__btn::after { transition: none; } }
+@media print { .navtoggle, .mtabs, .navscrim { display: none !important; } }
+
+/* Bilah atas di ponsel: muat tanpa geser ke samping (urungkan/ulangi tetap ada di desktop & Ctrl+Z) */
+@media (max-width: 480px) {
+  .topbar { gap: 6px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); overflow: hidden; }
+  .topbar #ui-undo, .topbar #ui-redo { display: none; }
+  .topbar .tb-wx { display: none; }   /* jam & lokasi: tetap ada di desktop */
+  .topbar__brand .topbar__sub { display: none; }
+  .topbar__project { flex: 1 1 auto; min-width: 0; }
+  .topbar__project select { width: 100%; max-width: none; min-width: 0; }
+}

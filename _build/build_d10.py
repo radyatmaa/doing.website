@@ -153,6 +153,20 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         </div>
         <p class="pf-store" id="pf-store" role="status"></p>
       </section>
+      <section class="panel" aria-labelledby="h-sf" id="sf-root">
+        <h2 id="h-sf">Company profile (PDF)</h2>
+        <div id="sf-denied" class="pf-denied" hidden><p>Hanya CEO dan Head yang bisa mengelola company profile.</p></div>
+        <div id="sf-app" hidden>
+          <p class="pf-help">PDF ini dipakai tombol <strong>Unduh company profile</strong> di Beranda, Studio, halaman Profil perusahaan, dan footer situs publik. Hanya PDF, maks. 20 MB. Bila belum ada PDF, tombol membuka halaman profil HTML.</p>
+          <p id="sf-current" class="muted small" role="status">Memuat…</p>
+          <p class="form-msg" id="sf-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="sf-pick" type="button">Pilih PDF…</button>
+            <button class="btn btn--danger" id="sf-del" type="button" hidden>Hapus PDF</button>
+          </div>
+          <input id="sf-file" type="file" accept="application/pdf,.pdf" hidden>
+        </div>
+      </section>
       <section class="panel" aria-labelledby="h-rv">
         <h2 id="h-rv">Artikel menunggu terbit</h2>
         <ul class="st-review" id="st-review"></ul>
@@ -268,7 +282,7 @@ tim_body = '''      <div id="tm-root">
       </div>'''
 
 bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, pengaturan halaman Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
-         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js"], styles=CSS, subnav=SUB)
+         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js", "assets/site-files.js"], styles=CSS, subnav=SUB)
 bp.shell("D10", "jurnal/artikel", "Jurnal &amp; situs", "Tulis dan terbitkan artikel jurnal untuk situs publik.", editor_body("jurnal"),
          scripts=["../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Jurnal (artikel)")
 bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs", "Tulis dan terbitkan cerita proyek untuk Beranda dan halaman Proyek di situs publik.", editor_body("portofolio"),
@@ -343,7 +357,7 @@ def public_page(lang):
 <html lang="{html_lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
   <meta name="robots" content="noindex, follow">
@@ -465,7 +479,7 @@ def jurnal_read(lang):
 <html lang="{lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
   <meta name="robots" content="noindex, follow">

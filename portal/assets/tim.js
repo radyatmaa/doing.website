@@ -239,7 +239,7 @@
     }).then(function (r) {
       if (r && r.ok) {
         showMsg(sync
-          ? "Profil tersimpan dan langsung tayang di halaman /studio/ (www.doing-architecture.com)!"
+          ? "Profil tersimpan dan langsung tayang di halaman /studio/ (www.doing-architecture.com)"
           : "Profil tersimpan di database portal.", true);
       } else if (r && !r.offline && r.message) {
         showMsg("Tersimpan lokal, sinkron server gagal: " + r.message, false);

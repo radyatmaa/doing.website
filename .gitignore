@@ -12,3 +12,7 @@ assets/uploads/*
 _build/leis_in/
 *.bak
 __pycache__/
+
+assets/files/*
+!assets/files/.gitkeep
+assets/data/site-files.json

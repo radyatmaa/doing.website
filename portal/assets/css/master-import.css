@@ -1,0 +1,60 @@
+/* Import / ekspor master data (harga per kota, AHSP). Berdampingan dengan d3-biaya.css dan ahsp-master.css. */
+.mi-imp h2, [data-master="harga"] .panel h2 { margin-top: 0; }
+.mi-imp code { white-space: normal; overflow-wrap: anywhere; }
+.mi-src { display: grid; gap: 10px; margin: 0 0 12px; min-width: 0; }
+.mi-filebox { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mi-pick { position: relative; display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; overflow: hidden; }
+.mi-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.mi-file:focus-visible + * , .mi-pick:focus-within { outline: 2px solid #111; outline-offset: 2px; }
+.mi-fname { overflow-wrap: anywhere; min-width: 0; }
+.mi-lbl { display: grid; gap: 4px; font-size: 13px; min-width: 0; margin: 0 0 12px; }
+.mi-ta { width: 100%; min-height: 110px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; resize: vertical; box-sizing: border-box; }
+.mi-inl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
+.mi-mode { border: 1px solid var(--line, #ddd); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; display: grid; gap: 6px; min-width: 0; }
+.mi-mode legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.mi-mode label, .mi-chk { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; align-items: center; font-size: 14px; }
+.mi-mode input, .mi-chk input { width: 20px; height: 20px; flex: none; }
+.mi-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.mi-btns .btn, .mi-ops .btn, .mi-imp .btn, .mi-sort { min-height: 44px; }
+.mi-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.mi-err { color: #111; font-weight: 600; font-size: 13px; margin: 6px 0; padding-left: 8px; border-left: 3px solid #111; overflow-wrap: anywhere; }
+.mi-prev { max-height: 420px; overflow: auto; }
+.mi-table .mi-ops, .mi-ops { white-space: nowrap; }
+.mi-sort { font: inherit; font-weight: 600; background: none; border: 0; cursor: pointer; padding: 0 2px; color: inherit; text-align: left; white-space: nowrap; }
+.mi-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end; margin-top: 8px; }
+.mi-form label, .dc-addgrid label { display: grid; gap: 4px; font-size: 13px; min-width: 0; }
+.mi-form .mi-wide { grid-column: span 2; }
+.mi-basis { width: 100%; }
+.mi-an { display: grid; gap: 6px; margin: 8px 0; }
+.mi-a { border: 1px solid var(--line, #ddd); border-radius: 6px; background: #fff; padding: 0 10px; min-width: 0; }
+.mi-a > summary { cursor: pointer; padding: 10px 0; min-height: 24px; overflow-wrap: anywhere; }
+.mi-a[open] > summary { border-bottom: 1px solid var(--line, #ddd); margin-bottom: 8px; }
+.badge--bad { background: #fde8e8; color: #9b1c1c; }
+.badge--warn { background: #fff3c4; color: #6b4e00; }
+[data-master="harga"] .dc-in, .mi-imp .dc-in { min-height: 44px; font-size: 16px; }
+[data-master="harga"] .dc-tabs button { min-height: 44px; }
+@media (max-width: 600px) {
+  .mi-form .mi-wide { grid-column: auto; }
+  .mi-btns .btn { flex: 1 1 100%; }
+  .mi-pick { flex: 1 1 100%; justify-content: center; }
+  .mi-inl { display: flex; width: 100%; }
+  .mi-inl select { flex: 1; }
+}
+
+/* target sentuh tombol urut kolom */
+.mi-sort { min-width: 44px; min-height: 44px; }
+
+/* tombol ekspor / impor / templat (Excel + CSV) */
+.mi-io { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mi-io .btn { min-height: 44px; }
+.btn--ghost { background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.btn--ghost:hover, .btn--ghost:focus-visible { border-color: #111; text-decoration: none; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.mi-pastebox { margin: 0 0 12px; }
+.mi-pastebox > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; }
+[data-dc="imp"]:empty { display: none; }
+[data-dc="imp"] { margin: 0 0 16px; }
+@media (max-width: 600px) {
+  .mi-io { width: 100%; }
+  .mi-io .btn { flex: 1 1 calc(50% - 6px); }
+}

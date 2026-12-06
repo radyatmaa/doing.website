@@ -3,13 +3,13 @@
    - DATax      : mesin pajak jasa konstruksi (PPh Final 4(2) PP 9/2022 + PPN 12% DPP nilai lain 11/12 PMK 131/2024 + e-Meterai)
    - Skema DAForms:
        BIL  Paket tagihan termin (uang muka pro-rata, retensi 5%, pajak, kuitansi + e-Meterai)   finance/billing/
-       BTL  Biaya tidak langsung & RAP sejati (indeks harga daerah, overhead, BPJS Jakon, SMKK)    perencanaan/btl/
        KAS  Kas kecil proyek (imprest + bukti)                                                    finance/kas-kecil/
        MDR  Kontrak & opname mandor borongan (potong kasbon, retensi mandor)                      hr/mandor/
        KSB  Kasbon tukang / mandor                                                                hr/mandor/
        LBR  Lembur (Kepmenaker 102/2004)                                                          hr/mandor/
        STK  Stok opname material + waste + MOS                                                    pengadaan/stok/
-   - Panel live [data-plus="..."]: pajak, arus-kas (Earned RAP + Kurva S arus kas), stok, btl, mandor
+   - Panel live [data-plus="..."]: pajak, arus-kas (Earned RAP + Kurva S arus kas), stok, mandor
+   - DAPlus.btlCalc: biaya tidak langsung bagian RAP (data proyek "btl"); DAPlus.rapl: RAPL = realisasi biaya dari dokumen lapangan
    - window.DAPlus: util bersama (dipakai plus-teknik.js) + DAWA (WhatsApp ops kit)
    Angka pajak/tarif adalah acuan umum; semua bisa diubah di profil pajak proyek.
    ========================================================= */
@@ -306,12 +306,13 @@
   });
 
   /* =========================================================
-     BTL — Biaya tidak langsung & RAP sejati
+     Biaya tidak langsung (BTL) — bagian dari RAP (data proyek "btl", disunting di halaman RAP)
+     RAP = RAP langsung (per item RAB) + BTL (overhead, BPJS Jakon, SMKK, kontinjensi).
      ========================================================= */
   var OH_PRESET = [
-    ["Site manager / pelaksana", "bln", 1], ["Logistik & administrasi lapangan", "bln", 1], ["Direksi keet, gudang & sewa lahan", "ls", 1],
-    ["Listrik & air kerja", "bln", 1], ["Transport, mobilisasi & demobilisasi", "ls", 1], ["Keamanan lingkungan / iuran pengelola", "bln", 1],
-    ["Dokumentasi, ATK & cetak", "ls", 1], ["Pembersihan akhir & buang puing", "ls", 1]
+    ["Site manager / pelaksana", "bln"], ["Logistik & administrasi lapangan", "bln"], ["Direksi keet, gudang & sewa lahan", "ls"],
+    ["Listrik & air kerja", "bln"], ["Transport, mobilisasi & demobilisasi", "ls"], ["Keamanan lingkungan / iuran pengelola", "bln"],
+    ["Dokumentasi, ATK & cetak", "ls"], ["Pembersihan akhir & buang puing", "ls"]
   ];
   var SMKK_PRESET = [   // Permen PUPR 10/2021 — rincian biaya penerapan SMKK
     "Penyiapan RKK (Rencana Keselamatan Konstruksi)", "Sosialisasi, promosi & pelatihan", "Alat pelindung kerja & alat pelindung diri",
@@ -329,96 +330,99 @@
     var rap = sum(it, function (i) { return i.jmlRAP; }), mat = sum(it, function (i) { return num(i.hsMaterial) * num(i.vol); }), jasa = sum(it, function (i) { return num(i.hsJasa) * num(i.vol); });
     return { rap: round(rap), mat: round(mat), jasa: round(jasa), rab: round(sum(it, function (i) { return i.jml; })) };
   }
-  function btlDoc() { return S.docs.list({ type: "BTL", status: ["disetujui"] })[0] || S.docs.list({ type: "BTL", where: live })[0] || null; }
-  DF.define({
-    type: "BTL", title: "Biaya Tidak Langsung & RAP Sejati", tabLabel: "RAP sejati (BTL)", reportTitle: "BIAYA TIDAK LANGSUNG & RAP SEJATI", page: "perencanaan/btl/", no: "BTL-{S}-{nn}",
-    orientation: "portrait", create: "Team Leader", approve: { check: "Head", approve: "CEO" },
-    sign: [["Disusun oleh", "Estimator"], ["Diperiksa oleh", "Project Manager"], ["Disetujui oleh", "Direktur"]],
-    intro: "Lengkapi RAP langsung dengan indeks harga daerah, overhead proyek, BPJS Ketenagakerjaan jasa konstruksi, biaya SMKK, dan kontinjensi — lalu lihat margin bersih setelah PPh Final.",
-    newLabel: "Susun RAP sejati",
-    list: [
-      { label: "Indeks daerah", num: true, get: function (d) { return F.num(d.data.indeks, 2); } },
-      { label: "RAP sejati", num: true, get: function (d) { return F.rp(d.data.rapSejati); } },
-      { label: "Margin bersih", num: true, get: function (d) { return F.rp(d.data.laba) + " (" + F.pct(d.data.labaPct, 1) + ")"; } }
-    ],
-    summary: function (d) { return "RAP sejati " + F.rp(d.data.rapSejati); },
-    fields: [
-      { type: "section", label: "Harga satuan daerah (HSD)" },
-      { key: "wilayah", label: "Kabupaten / kota", type: "text", help: "Lokasi proyek untuk indeks kemahalan." },
-      { key: "indeks", label: "Indeks harga daerah terhadap basis DHSP", type: "number", decimals: 3, help: "1,000 = sama dengan basis DHSP. Isi dari Indeks Kemahalan Konstruksi (IKK) BPS: IKK lokasi ÷ IKK basis harga." },
-      { key: "indeksUpah", label: "Indeks upah daerah (opsional)", type: "number", decimals: 3, help: "Kosongkan untuk memakai indeks yang sama dengan bahan." },
-      { key: "rapLangsung", label: "RAP langsung (dari RAB)", type: "computed", format: "money" },
-      { key: "rapDaerah", label: "RAP langsung setelah indeks daerah", type: "computed", format: "money" },
-      { type: "section", label: "Overhead proyek" },
-      { key: "oh", label: "Biaya overhead", type: "table", totals: ["jumlah"], addLabel: "Tambah biaya", seedLabel: "Isi daftar standar",
-        seed: function (d) { var w = num((S.project() || {}).weeks) || weeks().length || 14, bln = Math.max(1, Math.ceil(w / 4.345)); return OH_PRESET.map(function (r) { return { uraian: r[0], sat: r[1], vol: r[1] === "bln" ? bln : 1, harga: 0, jumlah: 0 }; }); },
-        columns: [
-          { key: "uraian", label: "Uraian", type: "text", width: "38%" }, { key: "sat", label: "Sat.", type: "text", width: "8%" },
-          { key: "vol", label: "Volume", type: "number" }, { key: "harga", label: "Harga satuan", type: "money" },
-          { key: "jumlah", label: "Jumlah", type: "computed", format: "money", calc: function (r) { return round(num(r.vol) * num(r.harga)); } }
-        ] },
-      { type: "section", label: "BPJS Ketenagakerjaan jasa konstruksi" },
-      { key: "jakonHitung", label: "Iuran JKK + JKM (perhitungan progresif)", type: "computed", format: "money" },
-      { key: "jakonManual", label: "Iuran sesuai tagihan BPJS (bila ada)", type: "money", help: "Isi bila nilai dari kantor BPJS berbeda; nilai ini yang dipakai." },
-      { type: "section", label: "Biaya penerapan SMKK" },
-      { key: "smkk", label: "Rincian SMKK (Permen PUPR 10/2021)", type: "table", totals: ["jumlah"], fixedRows: false, seedLabel: "Isi 9 komponen SMKK",
-        seed: function () { return SMKK_PRESET.map(function (u) { return { uraian: u, jumlah: 0 }; }); },
-        columns: [{ key: "uraian", label: "Komponen", type: "text", width: "62%" }, { key: "jumlah", label: "Biaya", type: "money" }] },
-      { type: "section", label: "Ringkasan" },
-      { key: "kontinjensiPct", label: "Kontinjensi (% RAP langsung)", type: "percent" },
-      { key: "nilaiKontrak", label: "Nilai kontrak tanpa PPN", type: "money" },
-      { key: "totOh", label: "Total overhead", type: "computed", format: "money" },
-      { key: "jakon", label: "BPJS Jakon dipakai", type: "computed", format: "money" },
-      { key: "totSmkk", label: "Total SMKK", type: "computed", format: "money" },
-      { key: "kontinjensi", label: "Kontinjensi", type: "computed", format: "money" },
-      { key: "rapSejati", label: "RAP sejati", type: "computed", format: "money" },
-      { key: "pphFinal", label: "PPh Final 4(2) atas kontrak", type: "computed", format: "money" },
-      { key: "laba", label: "Margin bersih (kontrak − PPh − RAP sejati)", type: "computed", format: "money" },
-      { key: "labaPct", label: "Margin bersih (%)", type: "computed", format: "percent" },
-      { key: "catatan", label: "Catatan asumsi", type: "textarea" }
-    ],
-    init: function (d) {
-      var p = S.project() || {}, x = d.data;
-      x.wilayah = (p.location || "").split(",")[0].trim(); x.indeks = 1; x.kontinjensiPct = 3; x.nilaiKontrak = kontrakNilai();
-      x.oh = OH_PRESET.map(function (r) { return { uraian: r[0], sat: r[1], vol: 1, harga: 0, jumlah: 0 }; });
-      x.smkk = SMKK_PRESET.map(function (u) { return { uraian: u, jumlah: 0 }; });
-    },
-    compute: function (d) {
-      var x = d.data, r = rapDirect();
-      if (!x.indeks) x.indeks = 1;
-      if (!x.nilaiKontrak) x.nilaiKontrak = kontrakNilai() || r.rab;
-      var iu = num(x.indeksUpah) || num(x.indeks);
-      x.rapLangsung = r.rap;
-      x.rapDaerah = (r.mat || r.jasa) ? round(r.mat * num(x.indeks) + r.jasa * iu + Math.max(0, r.rap - r.mat - r.jasa) * num(x.indeks)) : round(r.rap * num(x.indeks));
-      x.totOh = sum(x.oh, function (o) { return o.jumlah; });
-      x.jakonHitung = jakon(x.nilaiKontrak);
-      x.jakon = num(x.jakonManual) || x.jakonHitung;
-      x.totSmkk = sum(x.smkk, function (o) { return o.jumlah; });
-      x.kontinjensi = round(x.rapDaerah * num(x.kontinjensiPct) / 100);
-      x.rapSejati = x.rapDaerah + x.totOh + x.jakon + x.totSmkk + x.kontinjensi;
-      x.pphFinal = round(num(x.nilaiKontrak) * DATax.pphPct() / 100);
-      x.laba = num(x.nilaiKontrak) - x.pphFinal - x.rapSejati;
-      x.labaPct = num(x.nilaiKontrak) ? x.laba / num(x.nilaiKontrak) * 100 : 0;
-    },
-    afterRender: function (el, d, c, m) { MOUNTS.BTL = m; },
-    report: function (d) {
-      var x = d.data;
-      var oh = (x.oh || []).filter(function (o) { return num(o.jumlah); }).map(function (o, i) { return [String(i + 1), esc(o.uraian), esc(o.sat), F.num(o.vol, 2), F.num(o.harga), F.num(o.jumlah)]; });
-      var sm = (x.smkk || []).map(function (o, i) { return [String(i + 1), esc(o.uraian), F.num(o.jumlah)]; });
-      var rek = [["A", "RAP langsung (basis DHSP)", F.num(x.rapLangsung)], ["B", "RAP langsung × indeks daerah " + F.num(x.indeks, 3), F.num(x.rapDaerah)], ["C", "Overhead proyek", F.num(x.totOh)],
-        ["D", "BPJS Ketenagakerjaan jasa konstruksi (JKK + JKM)", F.num(x.jakon)], ["E", "Biaya penerapan SMKK", F.num(x.totSmkk)], ["F", "Kontinjensi " + F.num(x.kontinjensiPct, 2) + "% × B", F.num(x.kontinjensi)]];
-      return kv([["Wilayah", x.wilayah], ["Nilai kontrak (tanpa PPN)", F.rp(x.nilaiKontrak)], ["Profil pajak", DATax.describe()]]) +
-        rtable([{ l: "No", w: "6%", c: "ctr" }, { l: "Uraian" }, { l: "Sat.", w: "8%", c: "ctr" }, { l: "Vol", w: "8%", c: "num" }, { l: "Harga (Rp)", w: "16%", c: "num" }, { l: "Jumlah (Rp)", w: "18%", c: "num" }], oh,
-          [[{ s: 5, h: "TOTAL OVERHEAD", c: "num" }, { h: F.num(x.totOh), c: "num" }]], "1. Overhead proyek") +
-        rtable([{ l: "No", w: "6%", c: "ctr" }, { l: "Komponen SMKK" }, { l: "Biaya (Rp)", w: "20%", c: "num" }], sm, [[{ s: 2, h: "TOTAL SMKK", c: "num" }, { h: F.num(x.totSmkk), c: "num" }]], "2. Biaya penerapan SMKK") +
-        rtable([{ l: "", w: "6%", c: "ctr" }, { l: "Rekapitulasi" }, { l: "Jumlah (Rp)", w: "22%", c: "num" }], rek,
-          [[{ s: 2, h: "RAP SEJATI (B s.d. F)", c: "num" }, { h: F.num(x.rapSejati), c: "num" }],
-           [{ s: 2, h: "PPh Final 4(2) " + F.num(DATax.pphPct(), 2) + "% atas nilai kontrak", c: "num" }, { h: F.num(x.pphFinal), c: "num" }],
-           [{ s: 2, h: "MARGIN BERSIH (" + F.num(x.labaPct, 1) + "%)", c: "num" }, { h: F.num(x.laba), c: "num" }]], "3. Rekapitulasi") +
-        '<p class="report__note">Iuran BPJS dihitung progresif per lapisan nilai kontrak (0,21% s.d. Rp100 juta; 0,17%; 0,13%; 0,11%; 0,09%; 0,06% di atas Rp10 miliar) — cocokkan dengan penetapan kantor BPJS setempat.</p>' +
-        textBlock("Catatan asumsi", x.catatan);
+  function btlData(code) {
+    var b = S.data("btl", code); b = b && typeof b === "object" && !Array.isArray(b) ? b : {};
+    if (!Array.isArray(b.oh)) b.oh = []; if (!Array.isArray(b.smkk)) b.smkk = [];
+    return b;
+  }
+  /* ringkasan RAP lengkap: langsung + tidak langsung, margin setelah PPh Final (pratinjau) */
+  function btlCalc(b, rapL) {
+    b = b || btlData(); var d = rapDirect(); rapL = rapL == null ? d.rap : num(rapL);
+    var K = num(b.nilaiKontrak) || kontrakNilai() || d.rab, oh = round(sum(b.oh, function (o) { return num(o.vol) * num(o.harga); }));
+    var jh = jakon(K), jk = b.jakonManual !== "" && b.jakonManual != null && num(b.jakonManual) > 0 ? num(b.jakonManual) : (b.jakonOff ? 0 : jh);
+    var sm = round(sum(b.smkk, function (o) { return o.jumlah; })), kp = num(b.kontinjensiPct), kt = round(rapL * kp / 100), btl = oh + jk + sm + kt;
+    var pp = window.DATax ? DATax.pphPct() : 0, pph = round(K * pp / 100), tot = rapL + btl, laba = K - pph - tot;
+    return { K: K, kontrakDariKtr: !num(b.nilaiKontrak) && !!kontrakNilai(), rapL: rapL, oh: oh, jakonHitung: jh, jakon: jk, smkk: sm, kontPct: kp, kont: kt, btl: btl, rapTotal: tot,
+      pphPct: pp, pph: pph, laba: laba, labaPct: K ? laba / K * 100 : 0, margin: K - tot };
+  }
+
+  /* =========================================================
+     RAPL — realisasi biaya lapangan dari dokumen sumber yang disetujui
+     Basis biaya terjadi (bukan hanya kas keluar):
+       Material  PO disetujui: maks(nilai diterima PNR × harga PO, dibayar BYR ber-ref PO), dialokasikan per item PO (WBS)
+       Upah      UPH disetujui: maks(total UPH, BYR ber-ref UPH) → seksi; ABS disetujui tanpa UPH → belum dialokasikan
+       Mandor    MDR disetujui: nilai periode ini per baris (WBS)
+       Lembur    LBR disetujui (WBS)
+       Kas kecil KAS disetujui: per baris (WBS, kategori)
+       BYR lain  BYR disetujui tanpa ref PO/UPH: per kategori → seksi
+       Manual    RPL (Realisasi manual) — biaya tanpa dokumen sumber
+     Kasbon (KSB) adalah uang muka yang dipotong di MDR, jadi tidak dihitung. Waste (STK) sudah termasuk material diterima.
+     ========================================================= */
+  var RPL_KAT = { bahan: "Bahan", upah: "Upah", alat: "Alat", subkon: "Subkon", btl: "BTL", lain: "Lain-lain" };
+  var KAS_MAP = { "Material kecil": "bahan", "Alat kerja kecil": "alat", "Upah harian lepas": "upah" };
+  var BYR_MAP = { Material: "bahan", Upah: "upah", Alat: "alat", Subkon: "subkon", Umum: "btl" };
+  function rapl(upTo) {
+    var items = window.DACalc ? DACalc.rabItems() : [], byW = {}, secs = {};
+    items.forEach(function (it) { byW[it.wbs] = it; secs[it.sec] = 1; });
+    var rows = [], ok = function (d) { return d.status === "disetujui"; }, inT = function (dt) { return !upTo || !dt || String(dt).slice(0, 10) <= upTo; };
+    function add(src, d, dt, wbs, sec, kat, ur, v) {
+      v = num(v); if (!v || !inT(dt)) return;
+      if (wbs && !byW[wbs]) wbs = "";
+      if (wbs) sec = byW[wbs].sec; else if (sec && !secs[sec]) sec = "";
+      rows.push({ src: src, id: d ? d.id : "", no: d ? d.no : "", type: d ? d.type : "", date: dt || "", wbs: wbs || "", sec: sec || "", kat: RPL_KAT[kat] ? kat : "lain", uraian: ur || "", nilai: v });
     }
-  });
+    var byrs = S.docs.list({ type: "BYR", where: ok });
+    /* material: PO */
+    S.docs.list({ type: "PO", where: ok }).forEach(function (po) {
+      var x = po.data || {}, its = x.items || [], sub = sum(its, function (r) { return r.jumlah; }), fac = sub ? num(x.total) / sub : 1, price = {};
+      its.forEach(function (r) { price[norm(r.nama)] = r; });
+      var rec = {}, recTot = 0, lastRec = "";
+      S.docs.list({ type: "PNR", where: function (p) { return ok(p) && p.data.po === po.id && inT(p.data.date); } }).forEach(function (p) {
+        if (String(p.data.date || "") > lastRec) lastRec = String(p.data.date || "");
+        (p.data.items || []).forEach(function (r) { var k = norm(r.nama), pr = price[k]; if (!pr) return; var v = num(r.volTerima) * num(pr.harga) * fac; rec[k] = (rec[k] || 0) + v; recTot += v; });
+      });
+      var paid = 0, lastPaid = ""; byrs.forEach(function (b) { if (b.data.po === po.id && inT(b.data.date)) { paid += num(b.data.nilai); if (String(b.data.date || "") > lastPaid) lastPaid = String(b.data.date || ""); } });
+      var v = Math.max(recTot, paid); if (!v) return;
+      var useRec = recTot >= paid && recTot > 0, wsum = useRec ? recTot : sub, dt = useRec ? lastRec : lastPaid;
+      if (!wsum) { add("PO", po, dt, "", "", "bahan", (x.vendor || "") + " (PO " + po.no + ")", v); return; }
+      its.forEach(function (r) { var w = useRec ? (rec[norm(r.nama)] || 0) : num(r.jumlah); if (w) add("PO", po, dt, r.wbs, "", "bahan", r.nama + " — " + (x.vendor || ""), v * w / wsum); });
+    });
+    /* upah: UPH (+ BYR ber-ref UPH), ABS tanpa UPH */
+    var uphs = S.docs.list({ type: "UPH", where: ok }), absUsed = {};
+    uphs.forEach(function (u) {
+      if (u.data.abs) absUsed[u.data.abs] = 1;
+      var paid = 0; byrs.forEach(function (b) { if (b.data.uph === u.id && inT(b.data.date)) paid += num(b.data.nilai); });
+      add("UPH", u, u.data.date, "", u.data.seksi, "upah", "Upah minggu " + (u.data.week || ""), Math.max(num(u.data.total), paid));
+    });
+    S.docs.list({ type: "UPH", where: function (u) { return !ok(u); } }).forEach(function (u) { if (u.data.abs) absUsed[u.data.abs] = 1; });
+    S.docs.list({ type: "ABS", where: ok }).forEach(function (a) { if (!absUsed[a.id]) add("ABS", a, a.data.date, "", "", "upah", "Absensi minggu " + (a.data.week || "") + " (belum dibuat UPH)", a.data.totalUpah); });
+    /* BYR lain */
+    byrs.forEach(function (b) {
+      var x = b.data || {}; if (x.po || x.uph) return;
+      add("BYR", b, x.date, "", x.seksi, BYR_MAP[x.kategori] || "lain", (x.penerima ? x.penerima + " — " : "") + (x.ket || x.kategori || ""), x.nilai);
+    });
+    /* kas kecil */
+    S.docs.list({ type: "KAS", where: ok }).forEach(function (k) {
+      (k.data.rows || []).forEach(function (r) { add("KAS", k, r.tgl || k.data.sampai, r.wbs, "", KAS_MAP[r.kategori] || "btl", (r.kategori ? r.kategori + ": " : "") + (r.uraian || ""), r.nilai); });
+    });
+    /* mandor borongan & lembur */
+    S.docs.list({ type: "MDR", where: ok }).forEach(function (m) {
+      (m.data.rows || []).forEach(function (r) { add("MDR", m, m.data.date, r.wbs, "", "upah", (m.data.mandor || "Mandor") + ": " + (r.uraian || ""), (num(r.volKum) - num(r.volLalu)) * num(r.harga)); });
+    });
+    S.docs.list({ type: "LBR", where: ok }).forEach(function (l) { add("LBR", l, l.data.date, l.data.wbs, "", "upah", "Lembur: " + (l.data.pekerjaan || ""), l.data.total); });
+    /* realisasi manual */
+    S.docs.list({ type: "RPL", where: live }).forEach(function (r) { add("RPL", r, r.data.tanggal, r.data.wbs, r.data.seksi, r.data.kategori, r.data.uraian, r.data.nilai); });
+
+    var out = { rows: rows, byWbs: {}, bySec: {}, un: { total: 0, kat: {} }, total: 0, byKat: {}, bySrc: {} };
+    rows.forEach(function (r) {
+      var t = r.wbs ? (out.byWbs[r.wbs] = out.byWbs[r.wbs] || { total: 0, kat: {} }) : r.sec ? (out.bySec[r.sec] = out.bySec[r.sec] || { total: 0, kat: {} }) : out.un;
+      t.total += r.nilai; t.kat[r.kat] = (t.kat[r.kat] || 0) + r.nilai;
+      out.total += r.nilai; out.byKat[r.kat] = (out.byKat[r.kat] || 0) + r.nilai; out.bySrc[r.src] = (out.bySrc[r.src] || 0) + r.nilai;
+    });
+    var stk = S.docs.list({ type: "STK", where: live }).sort(function (a, b) { return (b.seq || 0) - (a.seq || 0); })[0];
+    out.mos = stk ? num(stk.data.mos) : 0; out.stk = stk || null;
+    return out;
+  }
 
   /* =========================================================
      KAS — Kas kecil proyek (imprest)
@@ -491,6 +495,7 @@
      ========================================================= */
   function mandorNames() {
     var a = S.docs.list({ type: "MDR" }).map(function (d) { return d.data.mandor; });
+    a = a.concat(S.docs.list({ type: "PKJ" }).filter(function (d) { return /mandor/i.test(d.data.jenis || ""); }).map(function (d) { return d.data.nama; }));   // PKJ = pekerja proyek; KRY global = dokumen lama
     try { a = a.concat(S.docs.list({ type: "KRY", scope: "global" }).filter(function (d) { return /mandor/i.test(d.data.jabatan || d.data.peran || ""); }).map(function (d) { return d.data.nama; })); } catch (e) {}
     return a.filter(function (v, i, s) { return v && s.indexOf(v) === i; });
   }
@@ -755,20 +760,44 @@
 
   /* ---- Pajak: profil + kalkulator + rekap masa ---- */
   function opt(list, v) { return list.map(function (o) { return '<option value="' + esc(o.value) + '"' + (o.value === v ? " selected" : "") + ">" + esc(o.label) + "</option>"; }).join(""); }
+  /* Jenis klien dari registri (clients.php, Team Leader+) → saran "Pemberi tugas" di profil pajak. Hanya jenis & nama, tanpa NIK/NPWP. */
+  var TAXREG = { asked: "", code: "", jenis: "", nama: "" };
+  function loadTaxReg() {
+    var code = S.current();
+    if (!S.atLeast("Team Leader") || TAXREG.asked === code) return; TAXREG.asked = code;
+    fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var c = j && j.ok && (j.items || [])[0];
+      if (c) { TAXREG.code = code; TAXREG.jenis = c.jenis || ""; TAXREG.nama = c.nama || ""; renderPanels(); }
+    }).catch(function () {});
+  }
+  function taxHint(p) {
+    if (!S.atLeast("Team Leader") || TAXREG.code !== S.current()) return "";
+    var want = TAXREG.jenis === "Badan usaha" ? "badan" : TAXREG.jenis === "Orang pribadi" ? "op" : "";
+    if (!want || want === p.pengguna) return "";
+    return '<p class="plus-hint" role="status">Data klien (' + esc(TAXREG.nama) + ") tercatat <strong>" + esc(TAXREG.jenis) + "</strong>, sedangkan profil pajak memakai “" + (p.pengguna === "badan" ? "Badan / instansi" : "Orang pribadi") +
+      '”. <button type="button" class="btn btn--sm" data-plus-tax-sync="' + want + '">Samakan dengan data klien</button></p>';
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-plus-tax-sync]"); if (!b) return;
+    DATax.setProfile({ pengguna: b.getAttribute("data-plus-tax-sync") === "badan" ? "badan" : "op" });
+    if (window.DAUI && DAUI.toast) DAUI.toast("Profil pajak disamakan dengan data klien.", "ok");
+    renderPanels();
+  });
   PANELS.pajak = function () {
     var p = DATax.profile(), can = S.atLeast("Team Leader");
+    loadTaxReg();
     var h = '<div class="panel plus-tax"><div class="panel__head"><h2>Profil pajak proyek</h2><span class="muted small">' + esc(DATax.describe(p)) + "</span></div>" +
-      '<form class="plus-form" data-plus-form="tax">' +
+      taxHint(p) + '<form class="plus-form" data-plus-form="tax">' +
       '<label>Jenis layanan<select name="layanan"' + (can ? "" : " disabled") + ">" + opt(LAYANAN, p.layanan) + "</select></label>" +
       '<label>Sertifikasi / kualifikasi penyedia<select name="kualifikasi"' + (can ? "" : " disabled") + ">" + opt(KUALIFIKASI, p.kualifikasi) + "</select></label>" +
       '<label>Pemberi tugas<select name="pengguna"' + (can ? "" : " disabled") + ">" + opt([{ value: "op", label: "Orang pribadi — PPh disetor sendiri penyedia" }, { value: "badan", label: "Badan / instansi — PPh dipotong pemberi tugas" }], p.pengguna) + "</select></label>" +
       '<label>Status PPN penyedia<select name="pkp"' + (can ? "" : " disabled") + ">" + opt([{ value: "1", label: "PKP — pungut PPN" }, { value: "0", label: "Non-PKP — tanpa PPN" }], p.pkp ? "1" : "0") + "</select></label>" +
       '<label>Skema PPN<select name="dppNilaiLain"' + (can ? "" : " disabled") + ">" + opt([{ value: "1", label: "12% × DPP nilai lain 11/12 (PMK 131/2024, kode 04)" }, { value: "0", label: "Tarif penuh × harga (kode 01)" }], p.dppNilaiLain ? "1" : "0") + "</select></label>" +
-      '<label>Tarif PPh manual (%)<input name="override" type="number" step="0.01" min="0" max="10" placeholder="otomatis ' + F.num(DATax.pphPct(Object.assign({}, p, { override: "" })), 2) + '" value="' + esc(p.override) + '"' + (can ? "" : " disabled") + "></label>" +
+      '<label>Tarif PPh manual (%)<input name="override" type="number" inputmode="decimal" step="0.01" min="0" max="10" placeholder="otomatis ' + F.num(DATax.pphPct(Object.assign({}, p, { override: "" })), 2) + '" value="' + esc(p.override) + '"' + (can ? "" : " disabled") + "></label>" +
       "</form>" + (can ? "" : '<p class="muted small">Hanya Team Leader ke atas yang dapat mengubah profil pajak.</p>') + "</div>";
     var nilai = num(sessionStorage.getItem("da_taxcalc") || 100000000), t = DATax.calc(nilai, p);
     h += '<div class="panel plus-calc"><div class="panel__head"><h2>Kalkulator cepat</h2></div>' +
-      '<label class="plus-calc__in">Nilai jasa tanpa PPN (Rp)<input type="number" min="0" step="1000" data-plus-calc value="' + nilai + '"></label>' +
+      '<label class="plus-calc__in">Nilai jasa tanpa PPN (Rp)<input type="number" inputmode="decimal" min="0" step="1000" data-plus-calc value="' + nilai + '"></label>' +
       '<dl class="plus-dl">' +
       "<dt>DPP nilai lain PPN</dt><dd>" + F.rp(t.ppnBase) + "</dd><dt>PPN " + F.num(t.ppnTarif, 0) + "%</dt><dd>" + F.rp(t.ppn) + " <span class=\"muted small\">(efektif " + F.num(t.ppnEff, 2) + "%)</span></dd>" +
       "<dt>Jumlah tagihan</dt><dd><strong>" + F.rp(t.tagihan) + "</strong></dd>" +
@@ -803,8 +832,8 @@
     return { byr: byr, kas: kas, mdr: mdr, lbr: lbr, total: byr + kas + mdr + lbr };
   }
   function cashPlan() {
-    var ks = window.DACalc ? DACalc.kurvaS() : [], wk = weeks(), K = kontrakNilai() || rapDirect().rab, btl = btlDoc();
-    var bac = btl ? num(btl.data.rapSejati) : rapDirect().rap, terms = terminList(), lagIn = 2, lagOut = 1, n = Math.max(ks.length, wk.length) + lagIn + 1;
+    var ks = window.DACalc ? DACalc.kurvaS() : [], wk = weeks(), K = kontrakNilai() || rapDirect().rab, bc = btlCalc();
+    var bac = bc.rapTotal, terms = terminList(), lagIn = 2, lagOut = 1, n = Math.max(ks.length, wk.length) + lagIn + 1;
     var inW = [], outW = [];
     for (var i = 0; i < n; i++) { inW.push(0); outW.push(0); }
     ks.forEach(function (k, i) { var j = Math.min(n - 1, i + lagOut); outW[j] += bac * num(k.plan) / 100; });
@@ -817,7 +846,7 @@
     var ci = 0, co = 0, rows = [];
     for (var w2 = 0; w2 < n; w2++) { ci += inW[w2]; co += outW[w2]; rows.push({ w: w2 + 1, inn: inW[w2], out: outW[w2], cin: ci, cout: co, net: ci - co, plan: (ks[w2] || ks[ks.length - 1] || { cum: 0 }).cum }); }
     var peak = rows.reduce(function (m, r) { return Math.min(m, r.net); }, 0);
-    return { rows: rows, bac: bac, K: K, peak: peak, terms: terms };
+    return { rows: rows, bac: bac, btl: bc.btl, K: K, peak: peak, terms: terms };
   }
   function actualCash(wk) {   // kumulatif aktual per minggu: masuk (BIL/INV dibayar) & keluar (biaya aktual)
     return wk.map(function (w) {
@@ -830,40 +859,42 @@
     });
   }
   function svgCash(plan, act) {
-    var W = 860, H = 300, L = 70, R = 16, T = 16, B = 34, rows = plan.rows, n = rows.length;
+    var ph = window.innerWidth <= 640, W = ph ? Math.max(270, Math.min(330, window.innerWidth - 56)) : 860, H = ph ? 260 : 300, L = ph ? 44 : 70, R = ph ? 8 : 16, T = 16, B = 34, rows = plan.rows, n = rows.length;   // ponsel: kanvas ~lebar layar → label tetap ≥ 11px
     var max = Math.max(1, plan.K * 1.05, rows.length ? rows[n - 1].cout : 0), min = Math.min(0, plan.peak * 1.1);
     function x(i) { return L + (W - L - R) * (i + 0.5) / n; }
     function y(v) { return T + (H - T - B) * (max - v) / (max - min || 1); }
     function path(arr, key) { return arr.map(function (r, i) { return (i ? "L" : "M") + x(i).toFixed(1) + "," + y(r[key]).toFixed(1); }).join(""); }
     var g = "", ticks = 5;
     for (var t = 0; t <= ticks; t++) { var v = min + (max - min) * t / ticks; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '" class="plus-grid"/><text x="' + (L - 6) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end" class="plus-axis">' + F.num(v / 1e6, 0) + "</text>"; }
-    rows.forEach(function (r, i) { if (i % Math.ceil(n / 14) === 0) g += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="plus-axis">M' + r.w + "</text>"; });
-    var bars = rows.map(function (r, i) { var y0 = y(0), y1 = y(r.net); return '<rect class="' + (r.net < 0 ? "plus-bar--neg" : "plus-bar--pos") + '" x="' + (x(i) - 6).toFixed(1) + '" width="12" y="' + Math.min(y0, y1).toFixed(1) + '" height="' + Math.abs(y1 - y0).toFixed(1) + '"/>'; }).join("");
+    rows.forEach(function (r, i) { if (i % Math.ceil(n / (ph ? 6 : 14)) === 0) g += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="plus-axis">M' + r.w + "</text>"; });
+    var bw = ph ? Math.max(3, Math.min(12, Math.round((W - L - R) / n * 0.6))) : 12;
+    var bars = rows.map(function (r, i) { var y0 = y(0), y1 = y(r.net); return '<rect class="' + (r.net < 0 ? "plus-bar--neg" : "plus-bar--pos") + '" x="' + (x(i) - bw / 2).toFixed(1) + '" width="' + bw + '" y="' + Math.min(y0, y1).toFixed(1) + '" height="' + Math.abs(y1 - y0).toFixed(1) + '"/>'; }).join("");
     var a = act.filter(function (r) { return r.cin || r.cout; });
     return '<svg class="plus-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Kurva S arus kas rencana dan aktual (juta rupiah)">' + g +
       '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '" class="plus-zero"/>' + bars +
       '<path d="' + path(rows, "cin") + '" class="plus-line plus-line--in"/><path d="' + path(rows, "cout") + '" class="plus-line plus-line--out"/>' +
       (a.length ? '<path d="' + path(act, "cin") + '" class="plus-line plus-line--in plus-line--act"/><path d="' + path(act, "cout") + '" class="plus-line plus-line--out plus-line--act"/>' : "") + "</svg>" +
-      '<p class="plus-legend"><span class="k k--in"></span>Kas masuk rencana <span class="k k--out"></span>Kas keluar rencana <span class="k k--act"></span>garis putus = aktual <span class="k k--neg"></span>posisi kas bersih (juta Rp)</p>';
+      '<p class="plus-legend"><span class="plus-legend__i"><span class="k k--in"></span>Kas masuk rencana</span><span class="plus-legend__i"><span class="k k--out"></span>Kas keluar rencana</span><span class="plus-legend__i"><span class="k k--act"></span>garis putus = aktual</span><span class="plus-legend__i"><span class="k k--neg"></span>posisi kas bersih (juta Rp)</span></p>';
   }
   PANELS["arus-kas"] = function () {
     var plan = cashPlan(), wk = weeks(), act = actualCash(wk), t = today();
-    var prog = window.DACalc ? num(DACalc.realisasi({}).total) : 0, planNow = window.DACalc ? num(DACalc.planCumAt(t)) : 0, ac = actualCost(t);
+    var prog = window.DACalc ? num(DACalc.realisasi({}).total) : 0, planNow = window.DACalc ? num(DACalc.planCumAt(t)) : 0, ac = actualCost(t), rl = rapl(t);
     var ev = plan.bac * prog / 100, pv = plan.bac * planNow / 100;
-    var cpi = ac.total ? ev / ac.total : 0, spi = pv ? ev / pv : 0, eac = cpi ? plan.bac / cpi : plan.bac, margin = plan.K - eac - plan.K * DATax.pphPct() / 100;
+    var cpi = rl.total ? ev / rl.total : 0, spi = pv ? ev / pv : 0, eac = cpi ? plan.bac / cpi : plan.bac, margin = plan.K - eac - plan.K * DATax.pphPct() / 100;
     function k(label, val, sub, kind) { return '<section class="panel kpi' + (kind ? " kpi--" + kind : "") + '"><span class="label">' + label + '</span><span class="value">' + val + '</span><span class="muted small">' + sub + "</span></section>"; }
     var h = '<div class="grid grid-4">' +
-      k("CPI<sub>RAP</sub>", ac.total ? F.num(cpi, 2) : "—", "EV " + F.rp(ev) + " ÷ AC " + F.rp(ac.total), ac.total ? (cpi >= 1 ? "ok" : cpi >= 0.95 ? "warn" : "bad") : "") +
+      k("CPI<sub>RAP</sub>", rl.total ? F.num(cpi, 2) : "—", "EV " + F.rp(ev) + " ÷ RAPL " + F.rp(rl.total), rl.total ? (cpi >= 1 ? "ok" : cpi >= 0.95 ? "warn" : "bad") : "") +
       k("SPI", pv ? F.num(spi, 2) : "—", "progres " + F.pct(prog) + " vs rencana " + F.pct(planNow), pv ? (spi >= 1 ? "ok" : spi >= 0.9 ? "warn" : "bad") : "") +
-      k("Perkiraan biaya akhir (EAC)", F.rp(eac), "BAC RAP " + (btlDoc() ? "sejati" : "langsung") + " " + F.rp(plan.bac)) +
+      k("Perkiraan biaya akhir (EAC)", F.rp(eac), "BAC = RAP " + F.rp(plan.bac) + (plan.btl ? " (termasuk BTL " + F.rp(plan.btl) + ")" : "")) +
       k("Proyeksi margin bersih", F.rp(margin), plan.K ? F.pct(margin / plan.K * 100, 1) + " dari kontrak, setelah PPh Final" : "", margin >= 0 ? "ok" : "bad") + "</div>";
     h += '<div class="panel"><div class="panel__head"><h2>Kurva S arus kas</h2><span class="muted small">Kebutuhan modal kerja puncak: <strong>' + F.rp(-plan.peak) + "</strong></span></div>" + svgCash(plan, act) +
       '<p class="muted small">Kas keluar rencana = BAC × bobot rencana Kurva S (bayar +1 minggu). Kas masuk rencana = termin kontrak saat progres rencana mencapai syarat (cair +2 minggu). Aktual: tagihan dibayar (BIL/INV) & biaya disetujui (BYR, kas kecil, mandor, lembur).</p></div>';
     var rows = plan.rows.map(function (r, i) { var a = act[i] || {}; return ["M" + r.w, F.pct(r.plan, 1), F.rp(r.inn), F.rp(r.out), F.rp(r.net), a.cin != null ? F.rp(a.cin) : "", a.cout != null ? F.rp(a.cout) : ""]; });
     h += '<details class="panel"><summary><strong>Tabel arus kas mingguan</strong></summary>' + ptable(["Minggu", "Rencana kum.", "Masuk", "Keluar", "Kas bersih kum.", "Masuk aktual kum.", "Keluar aktual kum."], rows, null, [1, 2, 3, 4, 5, 6]) + "</details>";
-    h += '<div class="panel"><div class="panel__head"><h2>Biaya aktual (AC) per sumber</h2></div>' +
-      ptable(["Sumber", "Nilai"], [["Pembayaran (BYR)", F.rp(ac.byr)], ["Kas kecil (KAS)", F.rp(ac.kas)], ["Opname mandor (MDR, bruto)", F.rp(ac.mdr)], ["Lembur (LBR)", F.rp(ac.lbr)]], ["Total", F.rp(ac.total)], [1]) +
-      '<p class="muted small">Jangan mencatat biaya yang sama dua kali (mis. pembayaran mandor juga sebagai BYR).</p></div>';
+    var SRC = { PO: "Material (PO/PNR)", UPH: "Upah mingguan (UPH)", ABS: "Absensi tanpa UPH", BYR: "Pengeluaran lain (BYR)", KAS: "Kas kecil (KAS)", MDR: "Opname mandor (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
+    h += '<div class="panel"><div class="panel__head"><h2>RAPL — realisasi biaya per sumber</h2><a class="btn btn--sm" href="' + "../../perencanaan/rapl/" + '">Buka RAPL per item</a></div>' +
+      ptable(["Sumber", "Nilai"], Object.keys(SRC).filter(function (k) { return rl.bySrc[k]; }).map(function (k) { return [SRC[k], F.rp(rl.bySrc[k])]; }), ["Total RAPL", F.rp(rl.total)], [1]) +
+      '<p class="muted small">Kas keluar aktual (grafik) memakai pembayaran: BYR ' + F.rp(ac.byr) + ", kas kecil " + F.rp(ac.kas) + ", mandor " + F.rp(ac.mdr) + ", lembur " + F.rp(ac.lbr) + '. Jangan mencatat biaya yang sama dua kali (mis. pembayaran mandor juga sebagai BYR tanpa ref).</p></div>';
     return h;
   };
 
@@ -892,16 +923,6 @@
       }), null, [1, 2, 3, 4]) + "</div>";
   };
 
-  /* ---- RAP sejati ringkas (di halaman BTL) ---- */
-  PANELS.btl = function () {
-    var r = rapDirect(), b = btlDoc(), K = kontrakNilai() || r.rab;
-    return '<div class="grid grid-4">' +
-      '<section class="panel kpi"><span class="label">Nilai RAB / kontrak</span><span class="value">' + F.rp(K) + '</span><span class="muted small">tanpa PPN</span></section>' +
-      '<section class="panel kpi"><span class="label">RAP langsung</span><span class="value">' + F.rp(r.rap) + '</span><span class="muted small">material ' + F.rp(r.mat) + " · jasa " + F.rp(r.jasa) + "</span></section>" +
-      '<section class="panel kpi"><span class="label">RAP sejati</span><span class="value">' + (b ? F.rp(b.data.rapSejati) : "—") + '</span><span class="muted small">' + (b ? docLink(b) + " " + stBadge(b) : "belum disusun") + "</span></section>" +
-      '<section class="panel kpi' + (b ? (num(b.data.laba) < 0 ? " kpi--bad" : " kpi--ok") : "") + '"><span class="label">Margin bersih</span><span class="value">' + (b ? F.pct(b.data.labaPct, 1) : "—") + '</span><span class="muted small">' + (b ? F.rp(b.data.laba) + " setelah PPh Final" : "") + "</span></section></div>";
-  };
-
   /* ---------------- render ---------------- */
   function renderPanels() {
     document.querySelectorAll("[data-plus]").forEach(function (el) {
@@ -913,7 +934,8 @@
     vis();
   }
   function vis() {
-    var editing = /^[A-Z]+:/.test(decodeURIComponent(location.hash.slice(1)));
+    var h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { h = ""; }
+    var editing = /^[A-Z]+:/.test(h);
     document.querySelectorAll("[data-plus]").forEach(function (el) { el.hidden = editing && !el.hasAttribute("data-plus-keep"); });
   }
   document.addEventListener("change", function (e) {
@@ -932,6 +954,10 @@
   window.addEventListener("hashchange", vis);
   var tmr = null;
   function schedule() { clearTimeout(tmr); tmr = setTimeout(renderPanels, 150); }
+  try {   // grafik arus kas berukuran beda di ponsel: bangun ulang saat lebar melewati 640px (putar layar / ubah ukuran)
+    var mqPh = window.matchMedia && window.matchMedia("(max-width:640px)");
+    if (mqPh) { if (mqPh.addEventListener) mqPh.addEventListener("change", schedule); else if (mqPh.addListener) mqPh.addListener(schedule); }
+  } catch (e) {}
   document.addEventListener("DOMContentLoaded", function () {
     S.ready().then(function () { setTimeout(renderPanels, 30); });
     S.on("docs", schedule); S.on("data", schedule);
@@ -942,7 +968,8 @@
   window.DAPlus = {
     num: num, round: round, today: today, addDays: addDays, diffDays: diffDays, sum: sum, badge: badge, norm: norm, live: live,
     kv: kv, rtable: rtable, ptable: ptable, link: link, docLink: docLink, stBadge: stBadge, textBlock: textBlock, terbilangLine: terbilangLine,
-    ktrDoc: ktrDoc, kontrakNilai: kontrakNilai, terminList: terminList, cashPlan: cashPlan, actualCost: actualCost, btlDoc: btlDoc, rapDirect: rapDirect, jakon: jakon,
+    ktrDoc: ktrDoc, kontrakNilai: kontrakNilai, terminList: terminList, cashPlan: cashPlan, actualCost: actualCost, rapDirect: rapDirect, jakon: jakon,
+    btlData: btlData, btlCalc: btlCalc, OH_PRESET: OH_PRESET, SMKK_PRESET: SMKK_PRESET, rapl: rapl, RPL_KAT: RPL_KAT,
     panels: {}, render: renderPanels, mounts: MOUNTS, later: later
   };
 })();

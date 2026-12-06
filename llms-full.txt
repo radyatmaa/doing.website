@@ -1,6 +1,6 @@
 # doing architecture — profil lengkap
 
-(Sumber: https://www.doing-architecture.com/ · diperbarui 2026-12-05. Catatan: situs masih prototipe; foto dan data proyek masih contoh.)
+(Sumber: https://www.doing-architecture.com/ · diperbarui 2026-12-06. Catatan: portofolio dan artikel akan ditambahkan; alamat dan nomor kontak di bawah masih contoh.)
 
 ## Tentang
 
@@ -28,7 +28,6 @@ Dengan Design & Build, Anda cukup berurusan dengan satu tim untuk desain, biaya,
 
 - Opsi A, desain saja: Untuk Anda yang sudah punya kontraktor, atau ingin memegang desain lengkap lebih dulu. 5 titik termin.
 - Opsi B, Design & Build: Desain dan pembangunan oleh tim yang sama. 2 termin desain + 6 termin konstruksi sesuai progres.
-- Kisaran biaya: desain mulai Rp X/m², Design & Build mulai Rp Y/m² (angka menyusul).
 
 ## Jasa Design & Build rumah di Jakarta
 
@@ -132,7 +131,7 @@ Halaman: https://www.doing-architecture.com/layanan/desain-interior/
 
 ## Pertanyaan umum
 
-**Berapa biaya desain dan membangun?** Biaya bergantung pada luas, spesifikasi, dan kondisi lahan. Sebagai gambaran, desain mulai Rp X/m² dan Design & Build mulai Rp Y/m². Angka pasti kami berikan dalam RAB setelah desain detail selesai.
+**Berapa biaya desain dan membangun?** Biaya bergantung pada luas, spesifikasi, dan kondisi lahan. Angka pasti kami berikan dalam RAB setelah desain detail selesai.
 
 **Berapa lama prosesnya?** Desain rumah tinggal umumnya 2–4 bulan termasuk RAB. Perizinan 1–3 bulan. Konstruksi rumah dua lantai sekitar 6–12 bulan, tergantung luas dan spesifikasi.
 

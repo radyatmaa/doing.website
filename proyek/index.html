@@ -33,7 +33,7 @@
   <link rel="manifest" href="../site.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="../assets/css/site.css?v=202612050829">
+  <link rel="stylesheet" href="../assets/css/site.css?v=202612060818">
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -88,7 +88,7 @@
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="Daftar proyek">
       <div class="container">
-        <div class="filters">
+        <div class="filters" data-pf-filters hidden>
           <div class="filter-group" role="group" aria-labelledby="f-tipe">
             <span class="filter-group__label" id="f-tipe">Tipe</span>
             <button class="chip" type="button" data-filter-group="tipe" data-value="semua" aria-pressed="true">Semua</button>
@@ -104,64 +104,10 @@
             <button class="chip" type="button" data-filter-group="lingkup" data-value="build" aria-pressed="false">Build</button>
             <button class="chip" type="button" data-filter-group="lingkup" data-value="db" aria-pressed="false">Design &amp; Build</button>
           </div>
-          <p class="filter-count" aria-live="polite" data-filter-count data-template="Menampilkan {n} proyek">Menampilkan 9 proyek</p>
+          <p class="filter-count" aria-live="polite" data-filter-count data-template="Menampilkan {n} proyek">Menampilkan 0 proyek</p>
         </div>
-        <div class="cards" data-filter-grid data-pf-grid data-root="../" data-pf-href="kabar/">
-<article class="card" data-tipe="rumah" data-lingkup="db">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: fasad rumah tampak depan" loading="lazy" decoding="async">
-  <h2><a class="card__link" href="../proyek/rumah-lorem/">Rumah Lorem</a></h2>
-  <p class="card__meta">Jakarta Selatan · 2025 · Rumah</p>
-  <span class="tag tag--db">Design &amp; Build</span>
-</article>
-<article class="card" data-tipe="interior" data-lingkup="desain">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: ruang tamu flat dengan jendela besar" loading="lazy" decoding="async">
-  <h2><a class="card__link" href="../proyek/flat-ipsum/">Flat Ipsum</a></h2>
-  <p class="card__meta">Jakarta Pusat · 2024 · Interior</p>
-  <span class="tag">Desain</span>
-</article>
-<article class="card" data-tipe="komersial" data-lingkup="build">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: muka toko dua lantai" loading="lazy" decoding="async">
-  <h2><a class="card__link" href="../proyek/komersial-dolor/">Komersial Dolor</a></h2>
-  <p class="card__meta">Tangerang Selatan · 2025 · Komersial</p>
-  <span class="tag">Build</span>
-</article>
-<article class="card" data-tipe="rumah" data-lingkup="desain">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: rumah tropis dengan atap miring" loading="lazy" decoding="async">
-  <h2>Rumah Sit Amet</h2>
-  <p class="card__meta">Depok · 2024 · Rumah</p>
-  <span class="tag">Desain</span>
-</article>
-<article class="card" data-tipe="renovasi" data-lingkup="db">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: rumah lama setelah renovasi" loading="lazy" decoding="async">
-  <h2><a class="card__link" href="../proyek/renovasi-consectetur/">Renovasi Consectetur</a></h2>
-  <p class="card__meta">Bekasi · 2023 · Renovasi</p>
-  <span class="tag tag--db">Design &amp; Build</span>
-</article>
-<article class="card" data-tipe="komersial" data-lingkup="db">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: interior kafe dengan meja kayu" loading="lazy" decoding="async">
-  <h2>Kafe Adipiscing</h2>
-  <p class="card__meta">Jakarta Barat · 2023 · Komersial</p>
-  <span class="tag tag--db">Design &amp; Build</span>
-</article>
-<article class="card" data-tipe="interior" data-lingkup="build">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: dapur dengan kabinet terang" loading="lazy" decoding="async">
-  <h2>Interior Elit</h2>
-  <p class="card__meta">Jakarta Utara · 2022 · Interior</p>
-  <span class="tag">Build</span>
-</article>
-<article class="card" data-tipe="renovasi" data-lingkup="build">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: teras belakang rumah renovasi" loading="lazy" decoding="async">
-  <h2>Renovasi Sed Do</h2>
-  <p class="card__meta">Bogor · 2022 · Renovasi</p>
-  <span class="tag">Build</span>
-</article>
-<article class="card" data-tipe="rumah" data-lingkup="db">
-  <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="Foto placeholder: rumah dengan taman depan" loading="lazy" decoding="async">
-  <h2>Rumah Tempor</h2>
-  <p class="card__meta">Jakarta Timur · 2021 · Rumah</p>
-  <span class="tag tag--db">Design &amp; Build</span>
-</article>
-        </div>
+        <div class="cards" data-filter-grid data-pf-grid data-root="../" data-pf-href="kabar/"></div>
+        <div class="empty-state" data-pf-none><h3>Proyek segera hadir</h3><p>Dokumentasi proyek kami sedang disiapkan. Sementara itu, ceritakan rencana Anda kepada kami.</p><a class="btn btn--primary" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek.">Diskusikan proyek</a> <a class="btn" href="../kontak/">Isi brief proyek</a></div>
         <p data-filter-empty hidden>Belum ada proyek untuk kombinasi filter ini.</p>
       </div>
     </section>
@@ -175,54 +121,62 @@
           <p>Studio Design &amp; Build di Jakarta. Satu tim dari sketsa pertama sampai serah terima kunci.</p>
         </div>
         <div class="span-3">
-          <h2>Kontak</h2>
-          <address>
-            Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, Jakarta Selatan 12000<br><br>
-            <a href="mailto:halo@doing-architecture.com">halo@doing-architecture.com</a><br>
-            <a href="tel:+622100000000">+62 21 0000 0000</a><br>
-            WhatsApp: +62 8XX XXXX XXXX
-          </address>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>Kontak</h2></summary>
+            <address>
+              Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, Jakarta Selatan 12000<br><br>
+              <a href="mailto:halo@doing-architecture.com">halo@doing-architecture.com</a><br>
+              <a href="tel:+622100000000">+62 21 0000 0000</a><br>
+              WhatsApp: +62 8XX XXXX XXXX
+            </address>
+          </details>
         </div>
         <div class="span-2">
-          <h2>Layanan</h2>
-          <ul>
-            <li><a href="../layanan/jasa-design-and-build/">Design &amp; Build</a></li>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>Layanan</h2></summary>
+            <ul>
+              <li><a href="../layanan/jasa-design-and-build/">Design &amp; Build</a></li>
             <li><a href="../layanan/jasa-arsitek/">Jasa arsitek</a></li>
             <li><a href="../layanan/kontraktor-rumah/">Kontraktor rumah</a></li>
             <li><a href="../layanan/renovasi-rumah/">Renovasi rumah</a></li>
             <li><a href="../layanan/desain-interior/">Desain &amp; build interior</a></li>
-          </ul>
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>Navigasi</h2>
-          <ul>
-            <li><a href="../proyek/">Proyek</a></li>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>Navigasi</h2></summary>
+            <ul>
+              <li><a href="../proyek/">Proyek</a></li>
             <li><a href="../layanan/">Layanan</a></li>
             <li><a href="../proses/">Proses</a></li>
             <li><a href="../studio/">Studio</a></li>
             <li><a href="../jurnal/">Jurnal</a></li>
             <li><a href="../kontak/">Kontak</a></li>
-          </ul>
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>Media sosial</h2>
-          <ul>
-            <li><a href="#">Instagram</a></li>
-            <li><a href="#">LinkedIn</a></li>
-            <li><a href="#">Google Maps</a></li>
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>Media sosial</h2></summary>
+            <ul>
+              <li><a href="#">Instagram</a></li>
+              <li><a href="#">LinkedIn</a></li>
+              <li><a href="#">Google Maps</a></li>
+            </ul>
+          </details>
         </div>
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). Hak cipta dilindungi.</p>
-        <p><a href="../profil-perusahaan/">Profil perusahaan</a> · <a href="../portal/">Masuk</a></p>
+        <p><a href="../profil-perusahaan/" data-profile-dl>Unduh company profile (PDF)</a> · <a href="../portal/">Masuk</a></p>
       </div>
     </div>
   </footer>
 
   <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek." aria-label="Chat WhatsApp dengan doing architecture"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg><span>WhatsApp</span></a>
-  <script src="../assets/js/site.js?v=202612050829" defer></script>
+  <script src="../assets/js/site.js?v=202612060818" defer></script>
   <script src="../assets/data/portfolio.js" defer></script>
-  <script src="../assets/js/portfolio.js?v=202612050829" defer></script>
+  <script src="../assets/js/portfolio.js?v=202612060818" defer></script>
 </body>
 </html>
