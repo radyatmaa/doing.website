@@ -1,0 +1,207 @@
+# Tentang proyek: website & portal doing architecture
+
+Versi: **1.0** · Desember 2026
+
+## 1. Latar belakang
+
+doing architecture adalah studio **Design & Build** kecil di Jakarta. Satu tim mengerjakan desain dan pembangunannya. Proyek ini punya dua tujuan:
+
+1. **Mencari klien.** Situs publik yang cepat, jelas, dan mudah ditemukan Google maupun asisten AI. Pembeda utamanya, layanan Design & Build satu pintu, dijelaskan di halaman Proses.
+2. **Menjalankan usaha.** Portal internal untuk mengelola proyek dari penawaran sampai serah terima, sekaligus administrasi perusahaan: keuangan, karyawan, legalitas, dan aset.
+
+Pemilik bukan programmer. Karena itu kode dibuat sederhana: file statis yang bisa diunggah langsung ke Hostinger, ditambah sedikit PHP untuk login dan penyimpanan data.
+
+## 2. Situs publik
+
+| Halaman | Isi |
+|---|---|
+| Beranda | Hero, tombol lihat proyek / diskusi / unduh company profile, proyek pilihan, ringkasan proses, form brief |
+| Proyek | Daftar portofolio dengan filter tipe dan lingkup; halaman detail dibuat dari portal |
+| Layanan | Design & Build, jasa arsitek, kontraktor rumah, renovasi, desain interior (halaman SEO) |
+| Proses | Tahapan Design & Build, termin pembayaran, FAQ |
+| Studio | Arti nama, pendekatan kerja, tim, nilai studio, unduh company profile |
+| Jurnal | Artikel, ditulis dan diterbitkan dari portal |
+| Kontak | WhatsApp, email, alamat, form brief proyek |
+| Profil perusahaan | Ringkasan studio yang bisa dicetak atau diunduh sebagai PDF |
+
+**Bahasa dan SEO:**
+- Semua halaman tersedia dalam ID dan EN, dengan hreflang.
+- JSON-LD, `sitemap.xml`, `robots.txt` yang ramah bot AI, `llms.txt`, dan `llms-full.txt`.
+
+**Form brief:**
+- Dikirim ke `form/brief.php`, yang mengirim email dan menyimpan salinan CSV yang terkunci.
+- Ada perlindungan anti-spam.
+
+**Konten dinamis:**
+- Portofolio, jurnal, tim, dan company profile dikelola di portal (**Jurnal & situs**).
+- Server menulis ulang `assets/data/*.js`, `assets/files/company-profile.pdf`, serta halaman detail proyek dan artikel.
+
+**Tampilan:**
+- Hitam-putih, dirancang untuk desktop 1440 px dan ponsel 390 px.
+- Di ponsel, daftar panjang menjadi carousel geser dan footer bisa dilipat.
+
+## 3. Portal internal
+
+Menu dibagi dua: **Perusahaan** (lintas proyek) dan **Proyek** (mengikuti proyek aktif). Di ponsel, menu samping menjadi laci, ditambah bilah tab bawah: Perusahaan, Proyek, Lapangan, Menu.
+
+### 3.1 Tingkat perusahaan
+
+| Menu | Fitur |
+|---|---|
+| Dashboard perusahaan | Ringkasan semua proyek: tahap, progres, tagihan, biaya, dokumen menunggu, laporan harian terakhir |
+| Daftar proyek | Membuat, mengubah, dan mengarsipkan proyek |
+| Klien | Registri klien dan tautan ke proyek (Team Leader ke atas) |
+| CRM | Pipeline lead dan penawaran |
+| Finance | Ringkasan keuangan lintas proyek · **Laporan keuangan** standar SAK EMKM (IAI) · **Jurnal umum & bagan akun** |
+| HR | Ringkasan · **Karyawan perusahaan** (Admin, Designer, Drafter, Site Manager, PM, Estimator, Finance, dll.) · **Absensi & cuti** · **Penggajian** dengan slip gaji |
+| Pengadaan | Ringkasan PO dan penerimaan lintas proyek |
+| Administrasi | Ringkasan · **Surat & arsip** (nomor otomatis) · **Legalitas & izin usaha** · **Aset & inventaris** · **Kontrak & langganan** |
+| Master data | Vendor · **AHSP master** · **DHSP master** · **Harga dasar per kota** (Bahan, Upah, Sewa) |
+| Jurnal & situs | Portofolio, artikel, tim, **company profile (PDF)** |
+| Akses & akun | Pengguna, peran, persetujuan akun, identitas & logo, cadangan data |
+
+**Laporan keuangan perusahaan:**
+- Laporan posisi keuangan (neraca), laba rugi, arus kas (metode tidak langsung, opsional langsung), perubahan ekuitas, dan catatan atas laporan keuangan.
+- Periode bulan, kuartal, tahun, atau rentang tanggal, dengan pembanding periode sebelumnya.
+- Cek keseimbangan neraca, cetak A4, ekspor CSV dan Excel.
+- Angka diambil dari jurnal umum yang disetujui, ditambah posting otomatis dari dokumen proyek (tagihan, pembayaran, penerimaan material, upah, kas kecil), penggajian, dan penyusutan aset.
+- Kebijakan pengakuan pendapatan bisa dipilih: per tagihan progres yang disetujui (bawaan), persentase penyelesaian, atau kontrak selesai.
+- Tab "Sumber data & asumsi" menjelaskan setiap pemetaan.
+
+### 3.2 Tingkat proyek
+
+| Menu | Fitur |
+|---|---|
+| Dashboard proyek | Progres, Kurva S, biaya, dokumen menunggu |
+| Perencanaan | Kontrak · **RAB** · **RAP** · **RAPL** · AHSP · DHSP · Bahan, Jasa & Sewa · Jadwal & Kurva S · Teknik (gambar, MAR, RFI, EOT) · Pengawasan · Dokumen unggah |
+| Konstruksi | Laporan harian (dirancang untuk HP di lapangan), absensi, mingguan, bulanan, opname, permintaan material, inspeksi, NCR, perubahan (CCO), berita acara |
+| Pengadaan | PO & penerimaan, stok, waste & material on site |
+| Finance | Tagihan & cost control, paket tagihan termin, pajak, arus kas & earned value, kas kecil, **laporan keuangan proyek** |
+| HR | **Pekerja proyek** (tukang, mandor, laden; skema harian/borongan) & upah, mandor, kasbon & lembur |
+| Administrasi | Surat & legal proyek, perizinan PBG/SIMBG |
+| Serah terima | Punch list, BAST, masa pemeliharaan, retensi |
+| Portal klien | Tautan pantau proyek dan kit pesan WhatsApp |
+
+**Tiga anggaran biaya:**
+
+| Anggaran | Untuk | Sumber harga satuan |
+|---|---|---|
+| **RAB** | Kontrak / tender dengan klien | AHSP resmi (PUPR, DKI) atau RAB sendiri |
+| **RAP** | Acuan pelaksanaan internal, termasuk biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi) | AHSP sendiri (analisis doing) |
+| **RAPL** | Realisasi riil di lapangan | Pengeluaran nyata: pembelian, upah, mandor, kas kecil, dan realisasi manual |
+
+RAPL menampilkan RAB, RAP, realisasi, selisih, dan persen terserap per item WBS, lalu margin terhadap nilai kontrak.
+
+**Excel:**
+- RAB, AHSP, DHSP, Bahan, Upah, dan Sewa bisa diekspor dan diimpor dalam `.xlsx` (atau CSV/tempel), lengkap dengan template.
+- Impor selalu melewati pratinjau, lalu pilihan *gabung* atau *ganti* (dengan konfirmasi).
+
+### 3.3 Master data dan data proyek
+
+- **Master data** adalah pustaka acuan: AHSP, daftar pekerjaan (DHSP), dan harga dasar per kota. Isinya baru dipakai ketika proyek memanggilnya.
+- Saat dipanggil, proyek menyimpan **salinannya sendiri**, yang boleh diubah tanpa memengaruhi master. DHSP proyek hanya berasal dari AHSP proyek tersebut.
+
+### 3.4 Dokumen dan persetujuan
+
+- Hampir semua laporan adalah dokumen dengan alur **Draf → Diajukan → Diperiksa → Disetujui**, atau Dikembalikan dengan alasan.
+- Penggajian menambah tahap **Dibayar**.
+- Ada tanda tangan elektronik, revisi bernomor (rev.1, rev.2…), notifikasi ke pemeriksa, dan cetak PDF A4 dengan kop seragam.
+- Dokumen saling terhubung, misalnya:
+  - laporan harian → Kurva S → opname → tagihan termin;
+  - permintaan material → PO → penerimaan → biaya;
+  - absensi → upah → pembayaran → RAPL & laporan keuangan.
+
+## 4. Hak akses
+
+**Tingkat:** CEO (5) · Head (4) · Team Leader (3) · Staff (2).
+
+**Akses deck per divisi** (kode deck D0–D11):
+
+| Divisi | Deck |
+|---|---|
+| Desain | Dashboard, Perencanaan, Jurnal & situs |
+| Konstruksi | Dashboard, Perencanaan, Konstruksi, Pengadaan, HR, Serah terima, Jurnal & situs |
+| Finance | Dashboard, Pengadaan, Finance, Jurnal & situs (dan memeriksa Kontrak/RAB/RAP) |
+| HR | Dashboard, HR, Jurnal & situs |
+| Administrasi | Dashboard, Master data, CRM, Administrasi, Jurnal & situs |
+
+**Aturan khusus (dijaga di server):**
+- **Gaji, NPWP, BPJS, dan rekening karyawan** hanya terlihat oleh CEO, Head, serta divisi HR dan Finance. Untuk pengguna lain, kolom tersebut dihapus sebelum data dikirim.
+- **Jurnal umum, bagan akun, dan pengaturan laporan keuangan:** CEO dan divisi Finance.
+- **Cuti:** diperiksa atasan di divisi yang sama, divisi HR, atau CEO.
+- Penggajian dan jurnal yang sudah disetujui atau dibayar **tidak bisa diubah lagi**.
+- Lampiran dokumen perusahaan mengikuti hak lihat dokumennya.
+
+**Pembuatan akun:**
+- CEO boleh membuat semua tingkat, termasuk CEO lain.
+- Head membuat Team Leader/Staff di divisinya, dan akunnya menunggu persetujuan CEO.
+
+## 5. Arsitektur
+
+```
+Browser ── HTML statis (hasil _build/*.py)
+   │        └─ JS modul: store.js (data + antrean sinkron), forms.js (mesin dokumen),
+   │           ui.js, d3-*.js, d4-*.js, ops-decks.js, plus-*.js, lapkeu.js, co-hr.js,
+   │           co-adm.js, master-*.js, xlsx.js
+   │        └─ localStorage + IndexedDB: salinan kerja & foto (bisa luring)
+   ▼
+portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
+   auth.php      login, sesi, CSRF, captcha
+   data.php      bootstrap, dokumen, data proyek, pustaka master
+   sync.php      antrean perubahan, CMS (portofolio/jurnal/tim → assets/data/*.js)
+   summary.php   ringkasan lintas proyek & data laporan keuangan
+   upload.php    foto & berkas
+   site-files.php company profile (PDF)
+   clients.php / client.php  registri klien & portal klien
+```
+
+**Membangun halaman:**
+- Halaman dibuat oleh skrip Python di `_build/` (`python3 _build/build_all.py`).
+- `build_portal.py` berisi kerangka halaman portal, menu samping (`NAV`), dan sub-menu (`SUBNAV`).
+
+**Kerja luring:**
+- Perubahan disimpan dulu di browser, lalu dikirim lewat antrean saat tersambung.
+- Penolakan dari server ditampilkan sebagai pesan dan salinan lokal dikembalikan ke versi server.
+
+**Keamanan:**
+- Kata sandi disimpan dengan PBKDF2.
+- Sesi memakai cookie httpOnly dan token CSRF.
+- Batas percobaan login, header keamanan, dan CSP `script-src 'self'` (tanpa skrip inline).
+- Folder data diblokir dari publik.
+
+**Excel:**
+- `xlsx.js` membaca dan menulis `.xlsx` tanpa pustaka luar (ZIP + OOXML).
+- Ada batas ukuran 20 MB dan perlindungan zip bomb.
+
+**Satu-satunya permintaan ke luar:** cuaca lokasi proyek di bilah atas portal (Open-Meteo, tanpa kunci API).
+
+## 6. Prinsip desain
+
+- Hitam-putih. Badge status memakai warna **plus teks**.
+- Portal dirancang mobile-first untuk dipakai di lapangan:
+  - target sentuh 44 px dan input 16 px;
+  - tabel menjadi kartu di ponsel;
+  - bagian panjang bisa dilipat.
+- Bahasa antarmuka Indonesia yang pendek dan lugas.
+- Tidak ada angka karangan. Harga, AHSP, tarif pajak/BPJS, dan data legal diisi pemilik. Selama kosong, halaman menampilkan keadaan kosong.
+
+## 7. Status v1.0 dan rencana berikutnya
+
+**Sudah ada:** semua fitur di atas, dirilis tanpa data contoh.
+
+**Perlu diisi pemilik sebelum tayang:**
+- alamat, nomor telepon, dan WhatsApp;
+- foto;
+- data AHSP dan harga;
+- akun tim;
+- company profile PDF.
+
+**Perlu dicek:**
+- tarif BPJS Jakon di RAP (bertingkat atau satu tarif untuk seluruh nilai kontrak);
+- buka file Excel hasil ekspor di Excel sungguhan;
+- uji cetak PDF di printer.
+
+**Ide berikutnya:**
+- dokumen setoran pajak dan BPJS agar tidak lewat jurnal manual;
+- integrasi profil Google Business dan media sosial (`sameAs`);
+- portal di subdomain `portal.doing-architecture.com`.
