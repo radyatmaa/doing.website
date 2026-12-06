@@ -2,24 +2,26 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>D10 Jurnal &amp; situs — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture: Jurnal &amp; situs.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612051304">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612051304">
-  <link rel="stylesheet" href="../assets/css/d10.css?v=202612051304">
-  <script src="../assets/store.js?v=202612051304" defer></script>
-  <script src="../assets/ui.js?v=202612051304" defer></script>
-  <script src="../assets/portal.js?v=202612051304" defer></script>
-  <script src="../assets/report.js?v=202612051304" defer></script>
-  <script src="../assets/forms.js?v=202612051304" defer></script>
-  <script src="../assets/topbar.js?v=202612051304" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612060818">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612060818">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612060818">
+  <link rel="stylesheet" href="../assets/css/d10.css?v=202612060818">
+  <script src="../assets/store.js?v=202612060818" defer></script>
+  <script src="../assets/ui.js?v=202612060818" defer></script>
+  <script src="../assets/portal.js?v=202612060818" defer></script>
+  <script src="../assets/report.js?v=202612060818" defer></script>
+  <script src="../assets/forms.js?v=202612060818" defer></script>
+  <script src="../assets/topbar.js?v=202612060818" defer></script>
   <script src="../../assets/data/portfolio.js" defer></script>
   <script src="../../assets/data/jurnal.js" defer></script>
   <script src="../../assets/data/team.js" defer></script>
-  <script src="../assets/portofolio.js?v=202612051304" defer></script>
+  <script src="../assets/portofolio.js?v=202612060818" defer></script>
+  <script src="../assets/site-files.js?v=202612060818" defer></script>
 </head>
 <body data-deck="D10" data-base="../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -28,7 +30,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+        <option value="">Memuat proyek…</option>
       </select>
       <a class="topbar__add" href="../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
@@ -41,7 +43,7 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Menu deck">
       <ul>
-        <li class="sidenav__group" role="presentation">Perusahaan</li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Perusahaan">Perusahaan</li>
         <li><a href="../dashboard/" data-deck="D0">Dashboard perusahaan</a></li>
         <li><a href="../proyek/" data-deck="D0">Daftar proyek</a></li>
         <li><a href="../perusahaan/klien/" data-deck="D0" data-min-tier="Team Leader">Klien</a></li>
@@ -53,7 +55,7 @@
         <li><a href="../data/" data-deck="D1">Master data</a></li>
         <li><a href="../jurnal/" data-deck="D10" aria-current="page">Jurnal &amp; situs</a></li>
         <li><a href="../akses/" data-deck="D11">Akses &amp; akun</a></li>
-        <li class="sidenav__group" role="presentation">Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Proyek">Proyek <span class="sidenav__proj" data-active-project></span></li>
         <li><a href="../proyek/dashboard/" data-deck="D0">Dashboard proyek</a></li>
         <li><a href="../perencanaan/" data-deck="D3">Perencanaan</a></li>
         <li><a href="../konstruksi/" data-deck="D4">Konstruksi</a></li>
@@ -86,6 +88,20 @@
           <a class="btn" href="../../studio/" target="_blank" rel="noopener">Halaman Studio</a>
         </div>
         <p class="pf-store" id="pf-store" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="h-sf" id="sf-root">
+        <h2 id="h-sf">Company profile (PDF)</h2>
+        <div id="sf-denied" class="pf-denied" hidden><p>Hanya CEO dan Head yang bisa mengelola company profile.</p></div>
+        <div id="sf-app" hidden>
+          <p class="pf-help">PDF ini dipakai tombol <strong>Unduh company profile</strong> di Beranda, Studio, halaman Profil perusahaan, dan footer situs publik. Hanya PDF, maks. 20 MB. Bila belum ada PDF, tombol membuka halaman profil HTML.</p>
+          <p id="sf-current" class="muted small" role="status">Memuat…</p>
+          <p class="form-msg" id="sf-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="sf-pick" type="button">Pilih PDF…</button>
+            <button class="btn btn--danger" id="sf-del" type="button" hidden>Hapus PDF</button>
+          </div>
+          <input id="sf-file" type="file" accept="application/pdf,.pdf" hidden>
+        </div>
       </section>
       <section class="panel" aria-labelledby="h-rv">
         <h2 id="h-rv">Artikel menunggu terbit</h2>

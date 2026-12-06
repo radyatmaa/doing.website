@@ -21,21 +21,13 @@ Fakta singkat:
 
 ## Halaman utama
 - [Beranda](https://www.doing-architecture.com/): ringkasan studio, proyek pilihan, kontak cepat
-- [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
+- [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, FAQ
 - [Proyek](https://www.doing-architecture.com/proyek/): portofolio rumah, komersial, interior, renovasi
 - [Studio](https://www.doing-architecture.com/studio/): profil, tim, pendekatan, nilai
+- [Profil perusahaan](https://www.doing-architecture.com/profil-perusahaan/): ringkasan studio, layanan, dan cara kerja
 - [Jurnal](https://www.doing-architecture.com/jurnal/): panduan membangun dan catatan lapangan
 - [Kontak](https://www.doing-architecture.com/kontak/): WhatsApp, email, alamat, form brief proyek
 
-## Proyek
-- [Rumah Lorem](https://www.doing-architecture.com/proyek/rumah-lorem/): Rumah, Design & Build, Jakarta Selatan, 2025
-- [Flat Ipsum](https://www.doing-architecture.com/proyek/flat-ipsum/): Interior, Desain, Jakarta Pusat, 2024
-- [Komersial Dolor](https://www.doing-architecture.com/proyek/komersial-dolor/): Komersial, Build, Tangerang Selatan, 2025
-- [Renovasi Consectetur](https://www.doing-architecture.com/proyek/renovasi-consectetur/): Renovasi, Design & Build, Bekasi, 2023
-
-## Jurnal
-- [Lima hal yang perlu disiapkan sebelum membangun rumah](https://www.doing-architecture.com/jurnal/lima-hal-sebelum-membangun-rumah/): Dokumen lahan, daftar kebutuhan, anggaran, waktu, dan siapa yang bertanggung jawab — lima hal yang menghemat biaya bila disiapkan dari awal.
-- [Catatan lapangan: kenapa kami memotret proyek setiap hari](https://www.doing-architecture.com/jurnal/kenapa-kami-memotret-lapangan/): Foto harian menjadi bukti progres untuk klien, catatan pekerjaan yang akan tertutup, dan bahan belajar tim.
 
 ## English
 - [Home](https://www.doing-architecture.com/en/)

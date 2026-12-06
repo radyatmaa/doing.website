@@ -7,6 +7,7 @@
  *   POST {action:create, project, label, days}       → tautan baru (token acak 192-bit)
  *   POST {action:publish, id, snapshot}               → simpan isi baca-saja (snapshot JSON dari portal)
  *   POST {action:revoke, id}
+ *   (snapshot boleh memuat clientName: nama klien untuk sapaan, dari registri klien)
  * Publik (hanya token, tanpa sesi):
  *   GET  ?action=view&t=TOKEN                → snapshot + keputusan klien terbaru
  *   GET  ?action=photo&t=TOKEN&id=FILEID     → foto yang tercantum di snapshot saja
@@ -321,6 +322,8 @@ switch ($action) {
         if (!is_array($snap)) {
             da_json(['ok' => false, 'message' => 'Isi snapshot tidak valid.'], 400);
         }
+        // sapaan di portal publik: hanya nama klien (tanpa data pribadi lain)
+        if (isset($snap['clientName'])) $snap['clientName'] = cl_clean_text($snap['clientName'], 80);
         $json = json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false || strlen($json) > 524288) {
             da_json(['ok' => false, 'message' => 'Isi snapshot terlalu besar (maks. 512 KB).'], 413);

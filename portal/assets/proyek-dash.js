@@ -56,7 +56,7 @@
     var tr = termTotal.length ? '<details class="pd-termin"><summary>Termin pembayaran kontrak (' + termTotal.length + ")</summary><ul class=\"list\">" + termTotal.map(function (t) {
       return "<li><span>" + esc(t.no + ". " + (t.label || "")) + '</span><span class="num">' + esc(F.pct(t.pct, 0) + " · " + rp(t.value)) + "</span></li>"; }).join("") + "</ul></details>" : "";
     $("#pd-card").innerHTML = '<article class="panel project-card">' +
-      '<p class="code">' + esc(p.code + " · " + (p.scope || "") + " · " + (p.type || "")) + "</p><h2>" + esc(p.name) + "</h2>" +
+      '<p class="code">' + esc([p.code, p.scope, p.type].filter(Boolean).join(" · ")) + "</p><h2>" + esc(p.name) + "</h2>" +
       '<p class="muted small">' + esc([p.location, p.area ? F.num(p.area, 2) + " m²" : "", p.work].filter(Boolean).join(" · ")) + "</p>" +
       '<div class="meta-row"><span>Tahap</span>' + badge("info", p.stage || "—") + '<span class="muted small">Klien: ' + esc(p.client || "—") + "</span></div>" +
       '<div class="meta-row"><span>Nilai kontrak</span><strong>' + esc(rp(value)) + '</strong><span class="muted small">' + (kt.doc ? "kontrak " + esc(kt.doc.no) : "belum ada dokumen kontrak") + "</span></div>" +

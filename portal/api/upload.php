@@ -146,6 +146,29 @@ if ($method === 'GET') {
     if (!da_user_has_project($user, (string)$row['project_code'])) {
         da_json(['ok' => false, 'message' => 'Anda tidak memiliki akses ke berkas proyek ini.'], 403);
     }
+    // Lampiran dokumen global (GAJI, KAR, JU, CUTI …): ikut hak lihat dokumennya. Berkas lama tanpa doc_type tetap seperti dulu.
+    $fDocType = strtoupper((string)($row['doc_type'] ?? ''));
+    if ((string)$row['project_code'] === '_global' && $fDocType !== '' && strcasecmp((string)$row['uploaded_by'], (string)$user['username']) !== 0) {
+        $okFile = false;
+        $fDoc = null;
+        $fDocId = (string)($row['doc_id'] ?? '');
+        if ($fDocId !== '') {
+            $stD = $db->prepare("SELECT data_json, doc_type, created_by FROM docs WHERE id = ? AND project_code = '_global' LIMIT 1");
+            $stD->execute([$fDocId]);
+            $fDoc = $stD->fetch() ?: null;
+        }
+        if (in_array($fDocType, ['GAJI', 'KAR'], true)) {
+            $okFile = da_user_can_payroll($user);
+        } elseif ($fDoc) {
+            $dd = json_decode((string)$fDoc['data_json'], true);
+            $okFile = is_array($dd) && da_user_can_see_global_doc($user, $dd, (string)$fDoc['doc_type'], (string)$fDoc['created_by']);
+        } else {
+            $okFile = da_user_can_doc_type($user, $fDocType);
+        }
+        if (!$okFile) {
+            da_json(['ok' => false, 'message' => 'Anda tidak memiliki akses ke lampiran dokumen ini.'], 403);
+        }
+    }
 
     $siteRoot = realpath(__DIR__ . '/../..');
     $privRoot = realpath(__DIR__ . '/data/uploads');
@@ -392,6 +415,21 @@ $projectCode = trim((string)($_POST['project'] ?? ''));
 if ($projectCode !== '' && !da_user_has_project($user, $projectCode)) {
     da_json(['ok' => false, 'message' => 'Anda tidak memiliki akses unggah ke proyek ' . $projectCode . '.'], 403);
 }
+// Lampiran dokumen global: tandai jenis (dan ID) dokumennya agar unduhan dicek per jenis.
+$docType = strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['doc_type'] ?? '')) ?? '');
+$docId = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($_POST['doc_id'] ?? '')) ?? '';
+$docType = substr($docType, 0, 16);
+$docId = substr($docId, 0, 64);
+if ($docType !== '' && $projectCode === '') {
+    $projectCode = '_global';
+}
+if ($projectCode !== '_global') {
+    $docType = '';
+    $docId = '';
+}
+if (in_array($docType, ['GAJI', 'JU', 'COA', 'LKSET'], true) && !da_user_can_doc_type($user, $docType)) {
+    da_json(['ok' => false, 'message' => 'Anda tidak berwenang melampirkan berkas ke dokumen ini.'], 403);
+}
 
 $privDir = __DIR__ . '/data/uploads';
 if (!is_dir($privDir) && !@mkdir($privDir, 0750, true)) {
@@ -433,8 +471,8 @@ if ($isRaster) {
     $displayName = pathinfo($origName, PATHINFO_FILENAME) . '.' . $outExt;
 
     $db->prepare('
-        INSERT INTO files (id, scope, project_code, orig_name, mime, size, width, height, rel_path, uploaded_by, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO files (id, scope, project_code, orig_name, mime, size, width, height, rel_path, uploaded_by, created_at, doc_type, doc_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ')->execute([
         $fileId,
         'portal',
@@ -447,6 +485,8 @@ if ($isRaster) {
         'data/uploads/' . $storeName,
         $user['username'],
         $now,
+        $docType,
+        $docId,
     ]);
 
     da_audit($db, $user['username'], 'Unggah foto portal', $displayName, ['project' => $projectCode, 'size' => $size]);
@@ -507,8 +547,8 @@ if (!$moved || !is_file($destPath)) {
 
 $size = (int)filesize($destPath);
 $db->prepare('
-    INSERT INTO files (id, scope, project_code, orig_name, mime, size, width, height, rel_path, uploaded_by, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)
+    INSERT INTO files (id, scope, project_code, orig_name, mime, size, width, height, rel_path, uploaded_by, created_at, doc_type, doc_id)
+    VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)
 ')->execute([
     $fileId,
     'portal',
@@ -519,6 +559,8 @@ $db->prepare('
     'data/uploads/' . $storeName,
     $user['username'],
     $now,
+    $docType,
+    $docId,
 ]);
 
 da_audit($db, $user['username'], 'Unggah berkas portal', $origName, ['project' => $projectCode, 'size' => $size]);

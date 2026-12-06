@@ -14,7 +14,7 @@ Python 3 standar, tanpa paket tambahan. Jalankan dari folder `_build/`, argumen 
 | `build_d4_mutu.py` | D4 Material, Inspeksi, NCR, Perubahan, Berita acara |
 | `build_d10.py` | D10 Jurnal + editor portofolio + halaman cerita publik (jalankan **setelah** build_public.py) |
 | `build_all.py` | Menjalankan semuanya dengan urutan yang benar |
-| `tools/extract_leis.py` | `portal/data/leis.js` dari BoQ Excel |
+| `tools/extract_leis.py` | Alat lama (tidak dipakai v1.0, tidak ada di build_all): ekstrak BoQ Excel |
 
 Cukup: `python3 build_all.py ..` (dari `_build/`) atau `python3 _build/build_all.py` (dari folder situs).
 Setiap build memberi nomor versi baru (`?v=`) pada file portal supaya browser tidak memakai versi lama.

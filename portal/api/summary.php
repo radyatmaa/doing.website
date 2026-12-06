@@ -1,7 +1,7 @@
 <?php
 /**
  * doing architecture — Ringkasan lintas proyek (roll-up perusahaan), hanya-baca.
- * GET ?action=company|finance|hr|pengadaan|administrasi
+ * GET ?action=company|finance|hr|pengadaan|administrasi|lapkeu
  */
 declare(strict_types=1);
 
@@ -206,6 +206,23 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
     }
     $cost = $fin ? sm_cost_by_project($docs['BYR'], $docs['KAS'], $docs['MDR'], $docs['LBR']) : [];
 
+    // klien: nama dari registri (hanya Team Leader ke atas), selain itu isian bebas proyek
+    $regName = [];
+    if (da_tier_level((string)($user['tier'] ?? '')) >= 3) {
+        try {
+            $has = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clients'")->fetchColumn();
+            if ($has) {
+                foreach ($db->query('SELECT nama, projects_json FROM clients ORDER BY nama COLLATE NOCASE')->fetchAll() as $c) {
+                    $cp = json_decode((string)$c['projects_json'], true);
+                    foreach (is_array($cp) ? $cp : [] as $pc) {
+                        $pc = (string)$pc;
+                        if (isset($projects[$pc])) { $regName[$pc][] = (string)$c['nama']; }
+                    }
+                }
+            }
+        } catch (Throwable $e) { $regName = []; }
+    }
+
     $list = [];
     $tot = ['projects' => 0, 'value' => 0.0, 'billed' => 0.0, 'paid' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'cost' => 0.0, 'pending' => 0];
     foreach ($projects as $code => $p) {
@@ -224,6 +241,7 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
         }
         $ba = $billAgg[$code] ?? [];
         $row = $m + [
+            'client' => isset($regName[$code]) ? implode(', ', array_slice($regName[$code], 0, 3)) : sm_str($p['client'] ?? ''),
             'progress' => $opn ? $opn['p'] : null,
             'lastOpn' => $opn && $opn['date'] !== '' ? $opn['date'] : null,
             'billed' => $fin ? (float)($ba['billed'] ?? 0) : null,
@@ -250,6 +268,7 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
         $tot['value'] += $row['value'];
         foreach (['billed', 'paid', 'outstanding', 'overdue', 'cost'] as $k) { $tot[$k] += (float)($row[$k] ?? 0); }
     }
+    if (!$fin) { foreach (['billed', 'paid', 'outstanding', 'overdue', 'cost'] as $k) { $tot[$k] = null; } }   // tanpa D6: jangan tampilkan 0 palsu
     return ['ok' => true, 'generated' => da_now(), 'projects' => $list, 'totals' => $tot];
 }
 
@@ -301,8 +320,10 @@ function sm_action_finance(PDO $db, array $user, array $projects): array {
 }
 
 function sm_action_hr(PDO $db, array $user, array $projects): array {
-    $docs = sm_docs($db, ['KRY', 'UPH', 'MDR', 'KSB', 'LBR'], array_keys($projects));
-    $kry = array_filter($docs['KRY'], 'sm_live');
+    $docs = sm_docs($db, ['KRY', 'PKJ', 'UPH', 'MDR', 'KSB', 'LBR'], array_keys($projects));
+    // PKJ = pekerja proyek (per proyek, sudah difilter akses); KRY = registri global lama
+    $pkj = array_values(array_filter($docs['PKJ'], fn($d) => sm_live($d) && $d['project'] !== '_global'));
+    $kry = array_merge(array_values(array_filter($docs['KRY'], 'sm_live')), $pkj);
     $aktif = 0;
     $byJenis = [];
     foreach ($kry as $d) {
@@ -318,7 +339,10 @@ function sm_action_hr(PDO $db, array $user, array $projects): array {
     }
     $per = [];
     foreach ($projects as $code => $p) {
-        $per[$code] = sm_proj_meta($code, $p) + ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0];
+        $per[$code] = sm_proj_meta($code, $p) + ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
+    }
+    foreach ($pkj as $d) {
+        if (isset($per[$d['project']]) && (sm_str($d['data']['statusKerja'] ?? '') ?: 'Aktif') === 'Aktif') { $per[$d['project']]['workers']++; }
     }
     foreach ($docs['UPH'] as $d) { if (sm_approved($d) && isset($per[$d['project']])) { $per[$d['project']]['uph'] += sm_num($d['data']['total'] ?? ($d['data']['totalUpah'] ?? 0)); } }
     foreach ($docs['MDR'] as $d) { if (sm_approved($d) && isset($per[$d['project']])) { $per[$d['project']]['mandorBayar'] += sm_num($d['data']['bayar'] ?? 0); } }
@@ -329,7 +353,7 @@ function sm_action_hr(PDO $db, array $user, array $projects): array {
             $per[$d['project']]['kasbonOpen'] += sm_num($d['data']['nilai'] ?? 0);
         }
     }
-    $tot = ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0];
+    $tot = ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
     foreach ($per as $r) { foreach ($tot as $k => $_) { $tot[$k] += $r[$k]; } }
     return ['ok' => true, 'generated' => da_now(),
             'employees' => ['total' => count($kry), 'active' => $aktif, 'byJenis' => (object)$byJenis],
@@ -419,13 +443,82 @@ function sm_action_administrasi(PDO $db, array $user, array $projects): array {
     return ['ok' => true, 'generated' => da_now(), 'legal' => $lgl, 'projects' => array_values($per), 'totals' => $tot];
 }
 
+/**
+ * Laporan keuangan (lapkeu.js): dokumen sumber per proyek yang sudah disetujui, dalam bentuk ringkas
+ * (hanya field yang dipakai untuk jurnal otomatis). Pemetaan ke akun dilakukan di lapkeu.js supaya laporan
+ * perusahaan dan laporan proyek memakai satu aturan yang sama. Dokumen bertanggal setelah `to` tidak dikirim
+ * (PO dan KTR tetap dikirim: tanpa tanggal posting sendiri, dipakai sebagai acuan harga/nilai kontrak).
+ * GET ?action=lapkeu&from=YYYY-MM-DD&to=YYYY-MM-DD   (from hanya dikembalikan untuk label; saldo neraca butuh data sejak awal)
+ */
+function sm_lk_pick(array $x, array $keys): array {
+    $o = [];
+    foreach ($keys as $k) {
+        if (array_key_exists($k, $x)) { $o[$k] = $x[$k]; }
+    }
+    return $o;
+}
+
+function sm_lk_rows(mixed $rows, array $keys): array {
+    $out = [];
+    foreach (is_array($rows) ? $rows : [] as $r) {
+        if (is_array($r)) { $out[] = sm_lk_pick($r, $keys); }
+    }
+    return $out;
+}
+
+function sm_action_lapkeu(PDO $db, array $user, array $projects): array {
+    $to = sm_date($_GET['to'] ?? '') ?: da_today();
+    $from = sm_date($_GET['from'] ?? '');
+    $spec = [   // jenis => [field yang dikirim, field tanggal posting ('' = tanpa filter tanggal)]
+        'INV' => [['date', 'nilai', 'ppnPct', 'pphPct', 'statusBayar', 'diterima', 'tglBayar'], 'date'],
+        'BIL' => [['mode', 'date', 'bruto', 'potDp', 'potRet', 'dpp', 'ppn', 'tagihan', 'pph', 'neto', 'statusBayar', 'diterima', 'tglBayar', 'tax'], 'date'],
+        'BYR' => [['date', 'kategori', 'po', 'uph', 'nilai'], 'date'],
+        'KAS' => [['dari', 'sampai', 'isi', 'rows'], 'dari'],
+        'MDR' => [['date', 'bruto', 'ret', 'kasbon', 'bayar'], 'date'],
+        'LBR' => [['date', 'total'], 'date'],
+        'KSB' => [['date', 'nilai'], 'date'],
+        'UPH' => [['date', 'week', 'total'], 'date'],
+        'PO'  => [['date', 'subtotal', 'total', 'items'], ''],
+        'PNR' => [['date', 'po', 'items'], 'date'],
+        'KTR' => [['nilai', 'tanggal'], ''],
+        'CCO' => [['date', 'total'], 'date'],
+        'OPN' => [['date', 'progress'], 'date'],
+        'BA'  => [['date', 'jenis'], 'date'],
+    ];
+    $docs = sm_docs($db, array_keys($spec), array_keys($projects));
+    $per = [];
+    foreach ($projects as $code => $p) {
+        $per[$code] = sm_proj_meta($code, $p) + ['scope' => sm_str($p['scope'] ?? ''), 'docs' => (object)[]];
+    }
+    $count = 0;
+    foreach ($spec as $type => [$keys, $dateKey]) {
+        foreach ($docs[$type] as $d) {
+            if (!isset($per[$d['project']]) || !sm_approved($d)) { continue; }
+            $x = $d['data'];
+            if ($dateKey !== '') {
+                $dt = sm_date($x[$dateKey] ?? '');
+                if ($dt !== '' && $dt > $to) { continue; }
+            }
+            $o = sm_lk_pick($x, $keys);
+            if (isset($o['rows'])) { $o['rows'] = sm_lk_rows($o['rows'], ['tgl', 'kategori', 'nilai']); }
+            if (isset($o['items'])) { $o['items'] = sm_lk_rows($o['items'], ['nama', 'vol', 'harga', 'jumlah', 'volTerima']); }
+            if (isset($o['tax'])) { $o['tax'] = is_array($o['tax']) ? sm_lk_pick($o['tax'], ['pengguna']) : []; }
+            $bucket = (array)$per[$d['project']]['docs'];
+            $bucket[$type][] = ['id' => $d['id'], 'no' => $d['no'], 'type' => $type, 'status' => $d['status'], 'data' => $o];
+            $per[$d['project']]['docs'] = (object)$bucket;
+            $count++;
+        }
+    }
+    return ['ok' => true, 'generated' => da_now(), 'from' => $from ?: null, 'to' => $to, 'docCount' => $count, 'projects' => array_values($per)];
+}
+
 /* ---------------- entry ---------------- */
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     da_json(['ok' => false, 'message' => 'Metode tidak didukung.'], 405);
 }
 $user = da_require_auth();
 $action = (string)($_GET['action'] ?? 'company');
-$decks = ['company' => 'D0', 'finance' => 'D6', 'hr' => 'D7', 'pengadaan' => 'D5', 'administrasi' => 'D8'];
+$decks = ['company' => 'D0', 'finance' => 'D6', 'hr' => 'D7', 'pengadaan' => 'D5', 'administrasi' => 'D8', 'lapkeu' => 'D6'];
 if (!isset($decks[$action])) {
     da_json(['ok' => false, 'message' => 'Aksi tidak dikenal.'], 400);
 }

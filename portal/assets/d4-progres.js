@@ -295,7 +295,8 @@
      ABS — Absensi mingguan
      ========================================================= */
   function kryList() {
-    return S.docs.list({ type: "KRY", scope: "global" }).filter(function (k) { return !/non|keluar|berhenti|resign/i.test(String((k.data || {}).statusKerja || "")); })
+    var all = S.docs.list({ type: "PKJ" }); try { all = all.concat(S.docs.list({ type: "KRY", scope: "global" })); } catch (e) {}   // PKJ = pekerja proyek; KRY = dokumen lama
+    return all.filter(function (k) { return !/non|keluar|berhenti|resign/i.test(String((k.data || {}).statusKerja || "")) && (k.data || {}).skema !== "Borongan"; })
       .map(function (k) { return k.data; }).filter(function (k) { return k && k.nama; });
   }
   function upahList() { return ((S.data("dhsp") || {}).upah || []); }
@@ -951,7 +952,8 @@
      Input lapangan (mobile) — menulis dokumen LH yang sama
      ========================================================= */
   function initLapangan(root) {
-    var st = { doc: null, isNew: false, dirty: false, timer: null, q: "", msg: "" };
+    var PH = window.matchMedia("(max-width: 560px)");
+    var st = { allRecent: false, doc: null, isNew: false, dirty: false, timer: null, q: "", msg: "" };
     var sch = DF.schema("LH");
     function ro() { return !S.docs.perms(st.doc).edit; }
     function newDoc(date) {
@@ -1001,7 +1003,17 @@
       root.querySelectorAll("[data-info]").forEach(function (el) { var r = (d.pekerjaan || [])[+el.getAttribute("data-info")]; if (r) el.innerHTML = infoHtml(r); });
       var s = root.querySelector("#d4l-sum"); if (s) s.innerHTML = sumHtml();
       var t = root.querySelector("#d4l-tot"); if (t) t.textContent = F.num(sum((d.tenaga || []).map(function (x) { return x.jumlah; }))) + " orang";
+      secSums(d);
       var hb = root.querySelector("#d4l-hold"); if (hb) hb.innerHTML = holdBoxHtml();
+    }
+    function secSums(d) {
+      var n = function (a) { return (a || []).length; }, ph = (d.pekerjaan || []), kv = String(d.kendala || "").trim();
+      var v = [d.cuacaPagi + " / " + d.cuacaSiang + " / " + d.cuacaSore + " · " + (d.jamEfektif !== "" && d.jamEfektif != null ? d.jamEfektif + " jam efektif" : "jam efektif –"),
+        F.num(sum((d.tenaga || []).map(function (x) { return x.jumlah; }))) + " orang",
+        n(ph) ? n(ph) + " item · progres " + F.pct(d.progresHari, 2) : "belum ada item",
+        n(d.material) ? n(d.material) + " material" : "tidak ada", n(d.alat) ? n(d.alat) + " alat" : "tidak ada",
+        kv ? (kv.length > 36 ? kv.slice(0, 36) + "…" : kv) : "tidak ada kendala", n(d.foto) ? n(d.foto) + " foto" : "belum ada foto"];
+      root.querySelectorAll("[data-sum]").forEach(function (e) { e.textContent = v[+e.getAttribute("data-sum") - 1] || ""; });
     }
     function sumHtml() {
       var d = st.doc.data;
@@ -1011,7 +1023,7 @@
 
     function itemCard(r, i, dis) {
       return '<article class="d4l-card"><header><div><strong>' + esc(r.wbs) + "</strong> " + esc(r.uraian) + '</div><button type="button" class="d4l-x" data-act="del" data-sec="pekerjaan" data-i="' + i + '" aria-label="Hapus item ' + esc(r.wbs) + '"' + dis + ">×</button></header>" +
-        '<p class="d4l-info" data-info="' + i + '">' + infoHtml(r) + "</p>" +
+        '<details class="d4l-hd"><summary>Info kontrak dan kumulatif</summary><p class="d4l-info" data-info="' + i + '">' + infoHtml(r) + "</p></details>" +
         '<div class="d4l-stepper"><button type="button" data-act="step" data-sec="pekerjaan" data-k="vol" data-i="' + i + '" data-dir="-1" aria-label="Kurangi volume"' + dis + '>−</button>' +
         '<label class="sr-only" for="d4l-vol-' + i + '">Volume terpasang hari ini</label><input id="d4l-vol-' + i + '" type="number" inputmode="decimal" step="any" min="0" data-f="pekerjaan.' + i + '.vol" value="' + esc(r.vol) + '"' + dis + ">" +
         '<span class="d4l-unit">' + esc(r.sat || "") + '</span><button type="button" data-act="step" data-sec="pekerjaan" data-k="vol" data-i="' + i + '" data-dir="1" aria-label="Tambah volume"' + dis + ">+</button></div>" +
@@ -1040,8 +1052,8 @@
     var MAT_FIELDS = [{ k: "ref", l: "No. MR / PO", w: "w1" }, { k: "nama", l: "Material", w: "w2" }, { k: "sat", l: "Sat" }, { k: "vol", l: "Jumlah", t: "number" }, { k: "ket", l: "Kondisi" }];
     var ALAT_FIELDS = [{ k: "nama", l: "Alat", w: "w2" }, { k: "jumlah", l: "Jumlah", t: "number" }, { k: "jam", l: "Jam pakai", t: "number" }, { k: "ket", l: "Kondisi" }];
     function recents() {
-      var l = S.docs.list({ type: "LH" }).sort(function (a, b) { return (b.data.date || "").localeCompare(a.data.date || ""); }).slice(0, 6);
-      return l.map(function (d) { return '<button type="button" class="d4l-chip' + (st.doc && d.id === st.doc.id ? " is-on" : "") + '" data-act="open" data-date="' + esc(d.data.date) + '" data-id="' + esc(d.id) + '">' + esc(F.dateShort(d.data.date)) + ' <small>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</small></button>"; }).join("");
+      var l = S.docs.list({ type: "LH" }).sort(function (a, b) { return (b.data.date || "").localeCompare(a.data.date || ""); }).slice(0, PH.matches && !st.allRecent ? 3 : 8), more = PH.matches && !st.allRecent && S.docs.list({ type: "LH" }).length > 3;
+      return l.map(function (d) { return '<button type="button" class="d4l-chip' + (st.doc && d.id === st.doc.id ? " is-on" : "") + '" data-act="open" data-date="' + esc(d.data.date) + '" data-id="' + esc(d.id) + '">' + esc(F.dateShort(d.data.date)) + ' <small>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</small></button>"; }).join("") + (more ? '<button type="button" class="d4l-chip" data-act="allrecent">Tampilkan semua</button>' : "");
     }
     function render() {
       var openState = Array.prototype.map.call(root.querySelectorAll("details.d4l-sec"), function (x) { return x.open; });
@@ -1050,38 +1062,42 @@
       h += '<div class="d4l-head"><div class="d4l-date"><label for="d4l-date">Tanggal laporan</label><input type="date" id="d4l-date" value="' + esc(dd.date) + '"></div>' +
         '<button type="button" class="btn" data-act="today">Hari ini</button></div>';
       h += '<div class="d4l-chips" role="group" aria-label="Laporan terakhir">' + recents() + "</div>";
+      h += '<p class="d4l-net" id="d4l-net" role="status" hidden>Tidak ada sinyal. Isian dan foto tetap tersimpan di perangkat ini. Ajukan setelah sinyal kembali.</p>';
       h += '<p class="d4l-meta" id="d4l-meta"></p>';
       if (dis) h += '<p class="fx-lock">LH ini berstatus <strong>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</strong> atau milik pengguna lain — hanya baca. " + (P.revise ? "Buat revisi dari halaman Harian. " : "") + '<a href="' + esc(S.href("LH", d.id) || "#") + '">Buka di Laporan harian</a></p>';
       h += '<p class="d4l-sum" id="d4l-sum" aria-live="polite">' + sumHtml() + "</p>";
       h += '<div id="d4l-hold">' + holdBoxHtml() + "</div>";
-      h += '<details class="d4l-sec" open><summary>1. Cuaca dan jam kerja</summary><div class="d4l-g d4l-g--3">';
+      h += '<details class="d4l-sec" open><summary>1. Cuaca dan jam kerja<span class="d4l-s1" data-sum="1"></span></summary><div class="d4l-g d4l-g--3">';
       [["cuacaPagi", "Pagi"], ["cuacaSiang", "Siang"], ["cuacaSore", "Sore"]].forEach(function (x) {
         h += '<label><span>' + x[1] + '</span><select data-f="' + x[0] + '"' + dis + ">" + CUACA.map(function (o) { return "<option" + (o === dd[x[0]] ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>";
       });
       h += '</div><div class="d4l-g"><label><span>Jam kerja</span><input type="text" data-f="jamKerja" value="' + esc(dd.jamKerja) + '"' + dis + '></label><label><span>Jam efektif</span><input type="number" inputmode="decimal" min="0" max="24" data-f="jamEfektif" value="' + esc(dd.jamEfektif) + '"' + dis + "></label></div></details>";
-      h += '<details class="d4l-sec" open><summary>2. Tenaga kerja <span id="d4l-tot" class="d4l-badge"></span></summary><div id="d4l-ten">' + (dd.tenaga || []).map(function (t, i) { return tenagaRow(t, i, dis); }).join("") + "</div>";
+      h += '<details class="d4l-sec" open><summary>2. Tenaga kerja <span id="d4l-tot" class="d4l-badge"></span><span class="d4l-s1" data-sum="2"></span></summary><div id="d4l-ten">' + (dd.tenaga || []).map(function (t, i) { return tenagaRow(t, i, dis); }).join("") + "</div>";
       var have = (dd.tenaga || []).map(function (t) { return t.jenis; });
       if (!dis) h += '<div class="d4l-add"><label class="sr-only" for="d4l-tadd">Tambah jenis tenaga</label><select id="d4l-tadd"><option value="">+ jenis tenaga lain…</option>' + tenagaJenis().filter(function (j) { return have.indexOf(j) < 0; }).map(function (j) { return "<option>" + esc(j) + "</option>"; }).join("") + '</select><button type="button" class="btn" data-act="addten">Tambah</button></div>';
       h += "</details>";
-      h += '<details class="d4l-sec" open><summary>3. Pekerjaan hari ini</summary>';
+      h += '<details class="d4l-sec" open><summary>3. Pekerjaan hari ini<span class="d4l-s1" data-sum="3"></span></summary>';
       if (!hasRab) h += '<p class="fx-lock">Proyek ini belum punya RAB, jadi item pekerjaan belum bisa dipilih. Isi RAB di <a href="' + esc(S.href("RAB")) + '">Perencanaan → RAB</a>. Bagian lain tetap bisa diisi.</p>';
       else if (!dis) h += '<div class="d4l-search"><label for="d4l-q">Cari item RAB (kode atau nama)</label><input type="search" id="d4l-q" placeholder="mis. bekisting, 3.03, plester" autocomplete="off" value="' + esc(st.q) + '"><div id="d4l-res" class="d4l-res"></div></div>' +
         '<button type="button" class="btn btn--block d4l-big" data-act="fillplan">Isi item rencana minggu ini</button>';
       h += '<div id="d4l-items">' + ((dd.pekerjaan || []).length ? dd.pekerjaan.map(function (r, i) { return itemCard(r, i, dis); }).join("") : '<p class="muted small">Belum ada item. Cari item di atas atau isi dari rencana minggu ini.</p>') + "</div></details>";
-      h += '<details class="d4l-sec"><summary>4. Material masuk</summary><div id="d4l-mat">' + listHtml("material", MAT_FIELDS, dis) + "</div>" +
+      h += '<details class="d4l-sec"><summary>4. Material masuk<span class="d4l-s1" data-sum="4"></span></summary><div id="d4l-mat">' + listHtml("material", MAT_FIELDS, dis) + "</div>" +
         (dis ? "" : '<button type="button" class="btn btn--block" data-act="addrow" data-sec="material">+ Tambah material masuk</button>') + "</details>";
-      h += '<details class="d4l-sec"><summary>5. Alat</summary><div id="d4l-alat">' + listHtml("alat", ALAT_FIELDS, dis) + "</div>" +
+      h += '<details class="d4l-sec"><summary>5. Alat<span class="d4l-s1" data-sum="5"></span></summary><div id="d4l-alat">' + listHtml("alat", ALAT_FIELDS, dis) + "</div>" +
         (dis ? "" : '<button type="button" class="btn btn--block" data-act="addrow" data-sec="alat">+ Tambah alat</button>') + "</details>";
-      h += '<details class="d4l-sec" open><summary>6. Kendala dan tindakan</summary><label class="d4l-l"><span>Kendala</span><textarea data-f="kendala" rows="3"' + dis + ">" + esc(dd.kendala) + '</textarea></label><label class="d4l-l"><span>Tindakan / usulan</span><textarea data-f="tindakan" rows="3"' + dis + ">" + esc(dd.tindakan) + "</textarea></label>" +
+      h += '<details class="d4l-sec" open><summary>6. Kendala dan tindakan<span class="d4l-s1" data-sum="6"></span></summary><label class="d4l-l"><span>Kendala</span><textarea data-f="kendala" rows="3"' + dis + ">" + esc(dd.kendala) + '</textarea></label><label class="d4l-l"><span>Tindakan / usulan</span><textarea data-f="tindakan" rows="3"' + dis + ">" + esc(dd.tindakan) + "</textarea></label>" +
         '<div class="d4l-g"><label><span>Toolbox meeting</span><select data-f="toolbox"' + dis + "><option" + (dd.toolbox === "Ya" ? " selected" : "") + ">Ya</option><option" + (dd.toolbox === "Tidak" ? " selected" : "") + '>Tidak</option></select></label><label><span>Insiden / nyaris celaka</span><input type="text" data-f="insiden" value="' + esc(dd.insiden) + '"' + dis + "></label></div></details>";
-      h += '<details class="d4l-sec" open><summary>7. Foto progres</summary>' + (dis ? "" : '<div class="d4l-cams"><label class="btn btn--primary d4l-big">Ambil foto<input type="file" accept="image/*" capture="environment" class="sr-only" id="d4l-cam"></label><label class="btn d4l-big">Pilih dari galeri<input type="file" accept="image/*" multiple class="sr-only" id="d4l-gal"></label></div><p class="small muted" id="d4l-fmsg">Foto dikompres otomatis agar ringan.</p>') +
+      h += '<details class="d4l-sec" open><summary>7. Foto progres<span class="d4l-s1" data-sum="7"></span></summary>' + (dis ? "" : '<div class="d4l-cams"><label class="btn btn--primary d4l-big">Ambil foto<input type="file" accept="image/*" capture="environment" class="sr-only" id="d4l-cam"></label><label class="btn d4l-big">Pilih dari galeri<input type="file" accept="image/*" multiple class="sr-only" id="d4l-gal"></label></div><p class="small muted" id="d4l-fmsg">Foto dikompres otomatis agar ringan.</p>') +
         '<div id="d4l-fotos">' + photosHtml(dis) + "</div></details>";
+      var more = '<button type="button" class="btn" data-act="pdf">PDF</button><button type="button" class="btn" data-act="view">Laporan</button>';
+      h += '<div class="d4l-foot" aria-label="Lainnya">' + more + "</div>";
       h += '<div class="d4l-bar" role="group" aria-label="Aksi laporan"><span id="d4l-saved" class="d4l-saved" aria-live="polite">' + (st.isNew ? (st.dirty ? "Belum disimpan" : "Draf baru — belum ada perubahan") : "Tersimpan " + esc(F.time(d.updated))) + "</span>" +
-        (dis ? "" : '<button type="button" class="btn" data-act="save">Simpan draf</button>') + (P.submit ? '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan</button>' : "") +
-        '<button type="button" class="btn" data-act="pdf">PDF</button><button type="button" class="btn" data-act="view">Laporan</button></div>';
+        (dis ? "" : '<button type="button" class="btn d4l-save" data-act="save">Simpan draf</button>') + (P.submit ? '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan</button>' : "") +
+        '<span class="d4l-more">' + more + "</span></div>";
       root.innerHTML = h + "</section>";
       if (openState.length) root.querySelectorAll("details.d4l-sec").forEach(function (x, i) { if (openState[i] !== undefined) x.open = openState[i]; });
-      metaLine(); live(); DF.loadImages(root);
+      if (PH.matches) { var op = root.querySelectorAll("details.d4l-sec[open]"); for (var oi = (openState.length ? 1 : 1); oi < op.length; oi++) op[oi].open = false; if (!op.length && !openState.length) root.querySelector("details.d4l-sec").open = true; }
+      metaLine(); live(); DF.loadImages(root); netState();
       if (st.q) searchRes();
     }
     function searchRes() {
@@ -1108,6 +1124,19 @@
       else if (sec === "tenaga") { var te = root.querySelector("#d4l-ten"); if (te) te.innerHTML = (st.doc.data.tenaga || []).map(function (t, i) { return tenagaRow(t, i, dis); }).join(""); }
       live();
     }
+    /* HP: satu langkah terbuka; yang lain tinggal ringkasan satu baris */
+    var userTgl = false, userTglT = 0;   // toggle dari render() tidak boleh menggulir; hanya yang dipicu ketukan/papan ketik pada summary
+    function markUser(e) {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      if (e.target.closest && e.target.closest("details.d4l-sec > summary")) { userTgl = true; clearTimeout(userTglT); userTglT = setTimeout(function () { userTgl = false; }, 600); }
+    }
+    root.addEventListener("click", markUser, true); root.addEventListener("keydown", markUser, true);
+    root.addEventListener("toggle", function (e) {
+      var t = e.target; if (!PH.matches || !t.open || !t.classList || !t.classList.contains("d4l-sec")) return;
+      root.querySelectorAll("details.d4l-sec[open]").forEach(function (x) { if (x !== t) x.open = false; });
+      if (!userTgl) return;
+      setTimeout(function () { try { t.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (x) {} }, 60);
+    }, true);
     function setPath(path, val) { DF.setP(st.doc.data, path, val); }
 
     root.addEventListener("input", function (e) {
@@ -1128,6 +1157,7 @@
       var act = b.getAttribute("data-act"), d = st.doc && st.doc.data, sec = b.getAttribute("data-sec"), i = +b.getAttribute("data-i");
       switch (act) {
         case "today": open(S.today()); break;
+        case "allrecent": st.allRecent = true; root.querySelector(".d4l-chips").innerHTML = recents(); break;
         case "open": open(b.getAttribute("data-date"), b.getAttribute("data-id")); break;
         case "step": {
           var k = b.getAttribute("data-k"), row = d[sec][i], dir = +b.getAttribute("data-dir"), stp = sec === "tenaga" ? 1 : volStep(row.volRab);
@@ -1206,6 +1236,13 @@
           break;
       }
     });
+    /* sinyal, tinggi tab bawah, dan papan ketik (bilah aksi tidak boleh tertutup) */
+    function netState() { var n = root.querySelector("#d4l-net"); if (n) n.hidden = navigator.onLine !== false; }
+    window.addEventListener("online", netState); window.addEventListener("offline", netState);
+    root.addEventListener("focusin", function (e) {
+      var t = e.target; if (t.id !== "d4l-q") return;
+      setTimeout(function () { try { t.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (x) { t.scrollIntoView(); } }, 320);
+    });
     function addPhotos(input) {
       var files = Array.prototype.slice.call(input.files || []); if (!files.length || ro()) return;
       var msg = root.querySelector("#d4l-fmsg"), before = 0, after = 0;
@@ -1249,29 +1286,50 @@
     h += "</section>";
     var pend = S.docs.pending().filter(function (d) { return D4TYPES.indexOf(d.type) >= 0; });
     h += '<section class="panel d4-card"><h2>Perlu tindakan saya <span class="badge badge--' + (pend.length ? "warn" : "neutral") + '">' + pend.length + "</span></h2>";
-    h += pend.length ? '<ul class="d4-list">' + pend.slice(0, 8).map(function (d) { return '<li><a href="' + esc(S.href(d.type, d.id)) + '"><strong>' + esc(d.no) + "</strong></a> " + DF.statusBadge(d.status) + ' <span class="small muted">' + esc(D4NAMES[d.type] || d.type) + (d.data && d.data.date ? " · " + F.dateShort(d.data.date) : "") + "</span></li>"; }).join("") + "</ul>" : '<p class="muted">Tidak ada dokumen D4 yang menunggu pemeriksaan atau persetujuan Anda.</p>';
+    h += pend.length ? '<ul class="d4-list is-short">' + pend.slice(0, 8).map(function (d) { return '<li><a href="' + esc(S.href(d.type, d.id)) + '"><strong>' + esc(d.no) + "</strong></a> " + DF.statusBadge(d.status) + ' <span class="small muted">' + esc(D4NAMES[d.type] || d.type) + (d.data && d.data.date ? " · " + F.dateShort(d.data.date) : "") + "</span></li>"; }).join("") + "</ul>" + (pend.length > 3 ? '<button type="button" class="btn d4-moreb" data-more>Tampilkan semua (' + pend.length + ")</button>" : "") : '<p class="muted">Tidak ada dokumen D4 yang menunggu pemeriksaan atau persetujuan Anda.</p>';
     h += "</section></div>";
 
     var cnt = {}; D4TYPES.forEach(function (t) { cnt[t] = S.docs.list({ type: t }); });
     var STs = ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"];
-    h += '<section class="panel d4-wide"><h2>Dokumen D4 per jenis dan status</h2><div class="table-wrap"><table class="table"><thead><tr><th>Jenis</th>' + STs.map(function (s) { return '<th class="num">' + S.STATUS[s][1] + "</th>"; }).join("") + '<th class="num">Total</th></tr></thead><tbody>';
+    h += '<section class="panel d4-wide"><details class="d4-tbl"' + (window.matchMedia("(max-width: 560px)").matches ? "" : " open") + '><summary><h2>Dokumen D4 per jenis dan status</h2></summary><div class="table-wrap"><table class="table"><thead><tr><th>Jenis</th>' + STs.map(function (s) { return '<th class="num">' + S.STATUS[s][1] + "</th>"; }).join("") + '<th class="num">Total</th></tr></thead><tbody>';
     D4TYPES.forEach(function (t) {
       h += '<tr><td><a href="' + esc(S.href(t)) + '"><strong>' + t + "</strong> · " + esc(D4NAMES[t]) + "</a></td>" + STs.map(function (s) { return '<td class="num">' + cnt[t].filter(function (d) { return d.status === s; }).length + "</td>"; }).join("") + '<td class="num"><strong>' + cnt[t].length + "</strong></td></tr>";
     });
-    h += "</tbody></table></div></section>";
+    h += "</tbody></table></div></details></section>";
 
     var ts = CA.termin(), inv = S.docs.list({ type: "INV" });
     var flow = [["RAB", items.length + " item", hasRab ? F.rp(CA.rabTotal()) : "belum ada", S.href("RAB")], ["LH", cnt.LH.length + " laporan", cnt.LH.filter(function (d) { return d.status === "disetujui"; }).length + " disetujui", S.href("LH")],
       ["LM", cnt.LM.length + " laporan", "rencana vs realisasi", S.href("LM")], ["OPN", cnt.OPN.length + " opname", cnt.OPN.filter(function (d) { return d.status === "disetujui"; }).length + " disetujui", S.href("OPN")], ["Termin", inv.length + " tagihan", ts.length ? "dari " + ts.length + " termin" : "kontrak belum ada", S.href("INV")]];
     h += '<section class="panel d4-wide"><h2>Alur progres ke penagihan</h2><ol class="d4-flow">' + flow.map(function (f) { return '<li><a href="' + esc(f[3]) + '"><strong>' + esc(f[0]) + "</strong><span>" + esc(f[1]) + "</span><small>" + esc(f[2]) + "</small></a></li>"; }).join("") + "</ol>" +
-      '<p class="small muted">RAB menjadi dasar bobot → LH mencatat volume harian → LM/LB merangkum terhadap Kurva S → OPN memeriksa volume bersama → tagihan termin (D6) dibuat dari opname yang disetujui.</p></section>';
+      '<details class="d4-hd"><summary>Cara kerja alur ini</summary><p class="small muted">RAB menjadi dasar bobot → LH mencatat volume harian → LM/LB merangkum terhadap Kurva S → OPN memeriksa volume bersama → tagihan termin (D6) dibuat dari opname yang disetujui.</p></details></section>';
     root.innerHTML = h;
+    var mb = root.querySelector("[data-more]"); if (mb) mb.onclick = function () { root.querySelector(".d4-list").classList.remove("is-short"); mb.remove(); };
     var nb = root.querySelector("#d4-newlh");
     if (nb) nb.onclick = function () { var d = createLhToday(); location.href = S.base() + "konstruksi/lapangan/#LH:" + d.id; };
   }
 
+  /* HP: ukur tinggi tab bawah dan papan ketik agar bilah aksi lengket tidak tertutup (dipakai semua halaman D4) */
+  function d4Viewport() {
+    if (window.__d4ViewportBound) return; window.__d4ViewportBound = true;
+    var b = document.body, vv = window.visualViewport;
+    function tabH() { var t = document.querySelector(".mtabs"); if (t && t.offsetHeight) b.style.setProperty("--d4l-tab", t.offsetHeight + "px"); }
+    function kb() {
+      if (!vv) return;
+      var h = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      b.classList.toggle("d4l-kb", h > 120); b.style.setProperty("--d4l-kb", (h > 120 ? h : 0) + "px");
+    }
+    tabH(); window.addEventListener("resize", tabH);
+    if (vv) { vv.addEventListener("resize", kb); vv.addEventListener("scroll", kb); }
+    document.addEventListener("focusout", function () { setTimeout(function () { var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { b.classList.remove("d4l-kb"); kb(); } }, 150); });
+    document.addEventListener("focusin", function (e) {
+      var t = e.target; if (!t.closest || !t.closest(".fx-form, .d4l") || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.type === "file" || t.id === "d4l-q") return;
+      setTimeout(function () { try { t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) { t.scrollIntoView(); } }, 320);
+    });
+  }
+
   /* ---------------- mulai ---------------- */
   S.ready().then(function () {
+    d4Viewport();
     var l = document.getElementById("d4-lapangan"); if (l) initLapangan(l);
     var hm = document.getElementById("d4-home"); if (hm) initHome(hm);
   });

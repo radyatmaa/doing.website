@@ -82,10 +82,10 @@
     },
     hr: function (r) {
       var e = r.employees || {}, t = r.totals || {}, jenis = e.byJenis || {};
-      var h = '<div class="grid grid-4">' + kpi("Karyawan terdaftar", F.num(e.total || 0), F.num(e.active || 0) + " aktif") + kpi("Upah (UPH)", rp(t.uph), "daftar upah disetujui") +
+      var h = '<div class="grid grid-4">' + kpi("Pekerja terdaftar", F.num(e.total || 0), F.num(e.active || 0) + " aktif") + kpi("Upah (UPH)", rp(t.uph), "daftar upah disetujui") +
         kpi("Mandor dibayar", rp(t.mandorBayar), "opname mandor disetujui") + kpi("Kasbon belum dipotong", rp(t.kasbonOpen), F.num(t.kasbonOpenCount || 0) + " kasbon", num(t.kasbonOpen) ? "warn" : "") + "</div>";
       var jk = Object.keys(jenis);
-      if (jk.length) h += panel("Tenaga aktif per jenis", table(["Jenis", "Orang"], jk.map(function (k) { return [esc(k), F.num(jenis[k])]; }), null, [1]));
+      if (jk.length) h += panel("Pekerja aktif per jenis", table(["Jenis", "Orang"], jk.map(function (k) { return [esc(k), F.num(jenis[k])]; }), null, [1]));
       var pr = r.projects || [];
       h += panel("Biaya tenaga kerja per proyek", table(["Proyek", "Upah (UPH)", "Mandor dibayar", "Lembur", "Kasbon terbuka", "Total biaya"], pr.map(function (p) {
         return [projLink(p.code, p.name), rp(p.uph), rp(p.mandorBayar), rp(p.lembur), rp(p.kasbonOpen) + ' <span class="muted small">(' + F.num(p.kasbonOpenCount) + ")</span>", rp(num(p.uph) + num(p.mandorBayar) + num(p.lembur))];

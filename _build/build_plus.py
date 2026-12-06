@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fase 2–3: halaman tambahan portal (pajak, paket tagihan, arus kas, kas kecil, stok, mandor, RAP sejati, teknik, perizinan, portal klien).
+"""Fase 2–3: halaman tambahan portal (pajak, paket tagihan, arus kas, kas kecil, stok, mandor, teknik, perizinan, portal klien).
+Biaya tidak langsung (BTL) kini bagian halaman RAP; realisasi lapangan di perencanaan/rapl (build_d3_biaya.py).
 Jalankan lewat build_all.py. Logika: portal/assets/plus-biaya.js + plus-teknik.js, gaya: portal/assets/css/plus.css."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +17,6 @@ def page(code, folder, title, intro, panel=None, forms=None):
     bp.shell(code, folder, title, intro, body, scripts=bp.PLUS_SC, styles=bp.PLUS_ST, subnav=bp.SUBNAV.get(code), doc_title=title)
 
 # D3 Perencanaan
-page("D3", "perencanaan/btl", "RAP sejati", "RAP langsung ditambah indeks harga daerah, overhead proyek, BPJS Ketenagakerjaan jasa konstruksi, biaya SMKK, dan kontinjensi — margin bersih setelah PPh Final.", "btl", "BTL")
 page("D3", "perencanaan/teknik", "Teknik: gambar, MAR, RFI, hold point &amp; EOT",
      "Register gambar dengan status SUPERSEDED otomatis, persetujuan material &amp; mock-up, RFI berbatas waktu, hold point yang mengunci pekerjaan, dan perpanjangan waktu.", "teknik", "GBR MAR RFI HP EOT")
 # D5 Pengadaan
@@ -24,7 +24,7 @@ page("D5", "pengadaan/stok", "Stok, waste &amp; MOS", "Rekonsiliasi material dar
 # D6 Finance
 page("D6", "finance/billing", "Paket tagihan termin", "Uang muka, tagihan progres dengan pengembalian uang muka pro-rata dan retensi 5%, pelepasan retensi — lengkap dengan pajak, kuitansi, dan penanda e-Meterai.", None, "BIL")
 page("D6", "finance/pajak", "Pajak jasa konstruksi", "Profil pajak proyek (PPh Final 4(2) PP 9/2022, PPN 12% DPP nilai lain 11/12 PMK 131/2024), kalkulator cepat, dan rekap setor/lapor per masa.", "pajak")
-page("D6", "finance/arus-kas", "Arus kas &amp; Earned RAP", "Kinerja biaya terhadap RAP (CPI<sub>RAP</sub>, SPI, EAC), proyeksi margin, dan Kurva S arus kas rencana vs aktual dengan kebutuhan modal kerja puncak.", "arus-kas")
+page("D6", "finance/arus-kas", "Arus kas &amp; Earned RAP", "Kinerja biaya: RAP (anggaran) terhadap RAPL (realisasi) — CPI, SPI, EAC, proyeksi margin, dan Kurva S arus kas rencana vs aktual dengan kebutuhan modal kerja puncak.", "arus-kas")
 page("D6", "finance/kas-kecil", "Kas kecil proyek", "Imprest kas lapangan per periode: pengeluaran berbukti per kategori dan item RAB, saldo, serta permintaan pengisian kembali.", None, "KAS")
 # D7 HR
 page("D7", "hr/mandor", "Mandor, kasbon &amp; lembur", "Opname mandor borongan dengan potongan kasbon otomatis dan retensi mandor, catatan kasbon, serta rekap lembur sesuai Kepmenaker 102/2004.", "mandor", "MDR KSB LBR")

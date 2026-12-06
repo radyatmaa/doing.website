@@ -686,7 +686,7 @@
 
   ready(function () {
     // Auto-scroll item aktif di sidenav dan subnav agar terlihat pada rute dalam
-    [".sidenav a[aria-current='page']", ".subnav a[aria-current='page']"].forEach(function (sel) {
+    [".sidenav li:not([hidden]):not([data-navtpl]) a[aria-current='page']", ".subnav a[aria-current='page']"].forEach(function (sel) {
       var active = document.querySelector(sel);
       if (active && typeof active.scrollIntoView === "function") {
         try { active.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
@@ -733,6 +733,70 @@
     }
     window.addEventListener("resize", fitPapers);
     fitPapers();
+  });
+
+  /* Petunjuk geser: pudar di tepi strip/tabel yang masih bisa digulir (sh-l / sh-r) */
+  var HINT_SEL = ".subnav, .tabs [role='tablist'], .fx-tabs, .table-wrap, .rtable-wrap, .fx-twrap, .tb-scroll";
+  function hintOne(el) {
+    var max = el.scrollWidth - el.clientWidth;
+    var l = max > 4 && el.scrollLeft > 4, r = max > 4 && el.scrollLeft < max - 4;
+    el.classList.toggle("sh-l", l); el.classList.toggle("sh-r", r);
+  }
+  function hintAll() {
+    Array.prototype.forEach.call(document.querySelectorAll(HINT_SEL), function (el) {
+      if (!el._daSh) { el._daSh = true; el.addEventListener("scroll", function () { hintOne(el); }, { passive: true }); }
+      hintOne(el);
+    });
+  }
+  /* [COMPACT] ponsel (<= 640px): panel sekunder dilipat (tabel panjang & teks pengantar ditangani forms.js). Semua isi tetap ada. */
+  var mqC = window.matchMedia ? window.matchMedia("(max-width: 640px)") : null;
+  var FOLD_SEL = "#dash-appr-panel, .panel.am-note, [data-fold]";
+  function compact() { return !!(mqC && mqC.matches); }
+  function qsa(q) { return Array.prototype.slice.call(document.querySelectorAll(q)); }
+  function foldPanels() {
+    var on = compact();
+    qsa(FOLD_SEL).forEach(function (p) {
+      var h = p.querySelector("h2, h3"); if (!h) return;
+      if (!on) {
+        if (p._daFold) { p.classList.remove("fold", "is-folded"); h.removeAttribute("role"); h.removeAttribute("tabindex"); h.removeAttribute("aria-expanded"); p._daFold = 0; }
+        return;
+      }
+      p._daFold = 1; p.classList.add("fold");
+      if (!p._daUser) p.classList.toggle("is-folded", !(p.id === "dash-appr-panel" && p.querySelector("#approval-list li")));
+      h.setAttribute("role", "button"); h.setAttribute("tabindex", "0");
+      h.setAttribute("aria-expanded", p.classList.contains("is-folded") ? "false" : "true");
+    });
+  }
+  function toggleFold(h) {
+    var p = h.parentElement; if (!p || !p.classList.contains("fold")) return;
+    p._daUser = 1; p.classList.toggle("is-folded");
+    h.setAttribute("aria-expanded", p.classList.contains("is-folded") ? "false" : "true");
+  }
+  function kpiTitles() {
+    qsa(".kpi > :nth-child(n+3)").forEach(function (e) { var t = e.textContent.trim(); if (e.title !== t) e.title = t; });
+  }
+  function passAll() { hintAll(); foldPanels(); kpiTitles(); }
+  var hintQ = 0;
+  function hintSoon() { if (hintQ) return; hintQ = setTimeout(function () { hintQ = 0; passAll(); }, 60); }
+  ready(function () {
+    passAll();
+    window.addEventListener("resize", hintSoon);
+    window.addEventListener("load", hintSoon);
+    if (mqC && mqC.addEventListener) mqC.addEventListener("change", hintSoon);
+    if (window.MutationObserver) new MutationObserver(hintSoon).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", function (e) {
+      var h = compact() && e.target.closest && e.target.closest(".fold > h2, .fold > h3");
+      if (h && !e.target.closest("a, button, input, select")) toggleFold(h);
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".fold > h2, .fold > h3")) { e.preventDefault(); toggleFold(e.target); }
+    });
+    /* papan ketik layar sentuh: bidang yang fokus tidak boleh tertutup */
+    document.addEventListener("focusin", function (e) {
+      var t = e.target;
+      if (!t || !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !window.matchMedia || !matchMedia("(pointer: coarse)").matches) return;
+      setTimeout(function () { try { if (document.activeElement === t) t.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) {} }, 320);
+    });
   });
 
   window.DAUI = {

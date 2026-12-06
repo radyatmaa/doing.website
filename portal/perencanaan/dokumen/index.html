@@ -2,21 +2,22 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>D3 Dokumen unggah — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture: Dokumen unggah.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612051304">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612051304">
-  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612051304">
-  <script src="../../assets/store.js?v=202612051304" defer></script>
-  <script src="../../assets/ui.js?v=202612051304" defer></script>
-  <script src="../../assets/portal.js?v=202612051304" defer></script>
-  <script src="../../assets/report.js?v=202612051304" defer></script>
-  <script src="../../assets/forms.js?v=202612051304" defer></script>
-  <script src="../../assets/topbar.js?v=202612051304" defer></script>
-  <script src="../../assets/d3-umum.js?v=202612051304" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/d3-umum.css?v=202612060818">
+  <script src="../../assets/store.js?v=202612060818" defer></script>
+  <script src="../../assets/ui.js?v=202612060818" defer></script>
+  <script src="../../assets/portal.js?v=202612060818" defer></script>
+  <script src="../../assets/report.js?v=202612060818" defer></script>
+  <script src="../../assets/forms.js?v=202612060818" defer></script>
+  <script src="../../assets/topbar.js?v=202612060818" defer></script>
+  <script src="../../assets/d3-umum.js?v=202612060818" defer></script>
 </head>
 <body data-deck="D3" data-base="../../" data-scope="proyek">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -25,7 +26,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+        <option value="">Memuat proyek…</option>
       </select>
       <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
@@ -38,7 +39,7 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Menu deck">
       <ul>
-        <li class="sidenav__group" role="presentation">Perusahaan</li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Perusahaan">Perusahaan</li>
         <li><a href="../../dashboard/" data-deck="D0">Dashboard perusahaan</a></li>
         <li><a href="../../proyek/" data-deck="D0">Daftar proyek</a></li>
         <li><a href="../../perusahaan/klien/" data-deck="D0" data-min-tier="Team Leader">Klien</a></li>
@@ -50,7 +51,7 @@
         <li><a href="../../data/" data-deck="D1">Master data</a></li>
         <li><a href="../../jurnal/" data-deck="D10">Jurnal &amp; situs</a></li>
         <li><a href="../../akses/" data-deck="D11">Akses &amp; akun</a></li>
-        <li class="sidenav__group" role="presentation">Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Proyek">Proyek <span class="sidenav__proj" data-active-project></span></li>
         <li><a href="../../proyek/dashboard/" data-deck="D0">Dashboard proyek</a></li>
         <li><a href="../../perencanaan/" data-deck="D3" aria-current="page">Perencanaan</a></li>
         <li><a href="../../konstruksi/" data-deck="D4">Konstruksi</a></li>
@@ -64,11 +65,11 @@
     </nav>
     <main id="isi" class="content">
       <header>
-        <p class="muted small"><span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></p>
+        <p class="muted small"><span data-active-project>Proyek</span></p>
         <h1>Dokumen unggah</h1>
         <p>Gambar, RKS, RKK, Justek, RMPK, dan laporan awal/menengah/akhir. Hanya diunggah dan diunduh; versi naik otomatis.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Dokumen unggah"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB</a></li><li><a href="../../perencanaan/rap/">RAP</a></li><li><a href="../../perencanaan/btl/">RAP sejati</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/teknik/">Teknik: gambar, MAR, RFI, EOT</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen unggah</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Dokumen unggah"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB (kontrak/tender)</a></li><li><a href="../../perencanaan/rap/">RAP (acuan pelaksanaan)</a></li><li><a href="../../perencanaan/rapl/">RAPL (realisasi lapangan)</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/teknik/">Teknik: gambar, MAR, RFI, EOT</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/" aria-current="page">Dokumen unggah</a></li></ul></nav>
 <div data-d3="dok"></div>
       <section class="panel"><div data-forms="DOK"></div></section>
       <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>

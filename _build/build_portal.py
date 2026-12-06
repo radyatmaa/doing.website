@@ -23,13 +23,18 @@ def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
 # sub-halaman per deck (dipakai build_d3_*, build_ops, build_plus, build_portal)
 SUBNAV = {
  "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga")]),
- "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB", "perencanaan/rab"), ("RAP", "perencanaan/rap"),
-       ("RAP sejati", "perencanaan/btl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
+ "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB (kontrak/tender)", "perencanaan/rab"), ("RAP (acuan pelaksanaan)", "perencanaan/rap"),
+       ("RAPL (realisasi lapangan)", "perencanaan/rapl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
        ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
  "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
  "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
-       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil")]),
- "D7": _esc_nav([("Karyawan & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
+       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
+ "D7": _esc_nav([("Pekerja proyek & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
+ # tingkat perusahaan (bukan per proyek)
+ "CO_D6": _esc_nav([("Ringkasan", "perusahaan/finance"), ("Laporan keuangan", "perusahaan/finance/laporan"), ("Jurnal umum & akun", "perusahaan/finance/jurnal")]),
+ "CO_D7": _esc_nav([("Ringkasan", "perusahaan/hr"), ("Karyawan perusahaan", "perusahaan/hr/karyawan"), ("Absensi & cuti", "perusahaan/hr/absensi"), ("Penggajian", "perusahaan/hr/gaji")]),
+ "CO_D8": _esc_nav([("Ringkasan", "perusahaan/administrasi"), ("Surat & arsip", "perusahaan/administrasi/surat"), ("Legalitas & izin usaha", "perusahaan/administrasi/legal"),
+       ("Aset & inventaris", "perusahaan/administrasi/aset"), ("Kontrak & langganan", "perusahaan/administrasi/kontrak")]),
  "D8": _esc_nav([("Surat & legal", "administrasi"), ("Perizinan PBG / SIMBG", "administrasi/perizinan")]),
 }
 PLUS_SC = ["assets/plus-biaya.js", "assets/plus-teknik.js"]
@@ -98,8 +103,8 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     grp, cur = nav_match(folder)
     rows = []
     for g, items in NAV:
-        head = g if g == "Perusahaan" else 'Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span>'
-        rows.append(f'        <li class="sidenav__group" role="presentation">{head}</li>')
+        head = g if g == "Perusahaan" else 'Proyek <span class="sidenav__proj" data-active-project></span>'
+        rows.append(f'        <li class="sidenav__group" role="presentation" data-navgroup="{g}">{head}</li>')
         for it in items:
             c, f, lbl = it[0], it[1], it[2]
             mt = f' data-min-tier="{it[3]}"' if len(it) > 3 else ""
@@ -107,7 +112,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     nav = "\n".join(rows)
     if cur is not None and len(cur) > 3 and not min_tier:
         min_tier = cur[3]
-    scope_label = "Perusahaan" if grp == "Perusahaan" else '<span data-active-project>DA-LEIS-2608 · Renovasi LEIS</span>'
+    scope_label = "Perusahaan" if grp == "Perusahaan" else '<span data-active-project>Proyek</span>'
     sub = ""
     if subnav:
         items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
@@ -115,7 +120,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     core = ["assets/store.js", "assets/ui.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
     extra_lines = []
     for x in scripts:
-        if x in core or x == "data/leis.js":
+        if x in core:
             continue
         if x == "data/lib.js":
             extra_lines.append(f'  <script src="{P}api/data.php?action=seed_asset&amp;file=lib" defer></script>\n')
@@ -129,13 +134,14 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>{code} {doc_title or title} — Portal doing architecture</title>
   <meta name="description" content="Portal internal doing architecture: {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">
+  <link rel="stylesheet" href="{P}assets/css/nav.css?v={V}">
 {css}  <script src="{P}assets/store.js?v={V}" defer></script>
   <script src="{P}assets/ui.js?v={V}" defer></script>
   <script src="{P}assets/portal.js?v={V}" defer></script>
@@ -150,7 +156,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+        <option value="">Memuat proyek…</option>
       </select>
       <a class="topbar__add" href="{P}proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
@@ -191,7 +197,7 @@ def login():
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <title>Masuk — Portal do/ing architecture</title>
   <meta name="description" content="Halaman masuk portal internal do/ing architecture.">

@@ -4,34 +4,55 @@
   "use strict";
   var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
 
-  /* 1. Menu mobile */
+  /* 1. Menu mobile: buka/tutup, Esc, fokus terjebak di header saat terbuka, kunci gulir (dipulihkan saat tutup) */
   var toggle = document.querySelector(".menu-toggle");
   var nav = document.getElementById("site-nav");
+  var header = document.querySelector(".site-header");
   if (toggle && nav) {
-    var closeNav = function (restoreFocus) {
-      if (!nav.classList.contains("is-open")) return;
-      nav.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-      if (restoreFocus && toggle.focus) try { toggle.focus(); } catch (e) {}
-    };
-    toggle.addEventListener("click", function () {
-      var open = nav.classList.toggle("is-open");
+    var wide = window.matchMedia ? window.matchMedia("(min-width: 861px)") : null;
+    var setOpen = function (open, restoreFocus) {
+      nav.classList.toggle("is-open", open);
+      document.body.classList.toggle("is-nav-open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && restoreFocus && toggle.focus) try { toggle.focus(); } catch (e) {}
+    };
+    var isOpen = function () { return nav.classList.contains("is-open"); };
+    toggle.addEventListener("click", function (e) {
+      var open = !isOpen();
+      setOpen(open, false);
+      if (open && e.detail === 0) { var first = nav.querySelector("a"); if (first) first.focus(); }   // papan ketik: fokus masuk ke menu
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && nav.classList.contains("is-open")) {
-        e.preventDefault();
-        closeNav(true);
+      if (!isOpen()) return;
+      if (e.key === "Escape") { e.preventDefault(); setOpen(false, true); return; }
+      if (e.key === "Tab" && header) {
+        var f = Array.prototype.filter.call(header.querySelectorAll("a[href], button:not([disabled])"), function (el) { return el.offsetParent !== null; });
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !header.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (document.activeElement === last || !header.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
       }
     });
     document.addEventListener("click", function (e) {
-      if (!nav.classList.contains("is-open")) return;
-      if (!nav.contains(e.target) && !toggle.contains(e.target)) closeNav(false);
+      if (isOpen() && !nav.contains(e.target) && !toggle.contains(e.target)) setOpen(false, false);
     });
     nav.querySelectorAll("a").forEach(function (a) {
-      a.addEventListener("click", function () { closeNav(false); });
+      a.addEventListener("click", function () { setOpen(false, false); });
     });
+    // putar layar / lebarkan jendela / tombol Kembali (bfcache): jangan tinggalkan gulir terkunci
+    if (wide) { var onWide = function () { if (wide.matches) setOpen(false, false); }; if (wide.addEventListener) wide.addEventListener("change", onWide); else if (wide.addListener) wide.addListener(onWide); }
+    window.addEventListener("pageshow", function () { setOpen(false, false); });
   }
+
+  /* 1b. Ringkas di ponsel: <details data-m-collapse> tertutup di ≤640 px, terbuka di layar lebar (tanpa JS tetap terbuka) */
+  (function () {
+    var items = document.querySelectorAll("details[data-m-collapse]");
+    if (!items.length || !window.matchMedia) return;
+    var mq = window.matchMedia("(max-width: 640px)");
+    var sync = function () { items.forEach(function (d) { d.open = !mq.matches; }); };
+    sync();
+    if (mq.addEventListener) mq.addEventListener("change", sync); else if (mq.addListener) mq.addListener(sync);
+  })();
 
   /* 2. Filter proyek: tombol [data-filter-group][data-value], kartu [data-tipe][data-lingkup] */
   var grid = document.querySelector("[data-filter-grid]");
@@ -49,7 +70,7 @@
         if (ok) shown++;
       });
       if (count) count.textContent = count.dataset.template.replace("{n}", shown);
-      if (empty) empty.hidden = shown !== 0;
+      if (empty) empty.hidden = shown !== 0 || !grid.querySelector(".card");
     };
     chips.forEach(function (chip) {
       chip.addEventListener("click", function () {
@@ -63,6 +84,28 @@
     });
     document.addEventListener("da:portfolio-rendered", apply);
     apply();
+  }
+
+  /* 2b. Tombol "Unduh company profile (PDF)": tautan bawaan ke halaman profil HTML;
+         bila PDF sudah diunggah dari portal (assets/data/site-files.json), tautan diganti ke PDF. */
+  var dl = document.querySelectorAll("[data-profile-dl]");
+  if (dl.length && window.fetch) {
+    var cssLink = document.querySelector('link[rel="stylesheet"][href*="assets/css/site.css"]');
+    var rootPath = cssLink ? cssLink.getAttribute("href").split("assets/css/")[0] : "/";
+    fetch(rootPath + "assets/data/site-files.json", { credentials: "same-origin", cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        var f = j && j.companyProfile;
+        var url = f && typeof f.url === "string" && /^assets\/files\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";
+        dl.forEach(function (a) {
+          if (!url) return;
+          a.href = rootPath + url + (f.updated ? "?v=" + encodeURIComponent(String(f.updated).replace(/\D/g, "")) : "");
+          a.setAttribute("download", "doing-architecture-company-profile.pdf");
+          a.removeAttribute("target");
+          if (a.hasAttribute("data-profile-dl-only")) a.hidden = false;
+        });
+      })
+      .catch(function () {});
   }
 
   /* 3. Tahun berjalan di footer */
@@ -119,9 +162,22 @@
       if (!status) return;
       status.textContent = text;
       status.classList.toggle("form-status--error", !!isError);
+      status.setAttribute("role", isError ? "alert" : "status");
       status.hidden = false;
       if (status.focus) status.focus();
+      if (status.scrollIntoView) status.scrollIntoView({ block: "center" });
     };
+    // papan ketik layar sentuh menutupi kolom yang sedang diisi: gulirkan ke area yang masih terlihat
+    if (window.visualViewport && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+      form.addEventListener("focusin", function (e) {
+        var t = e.target;
+        if (!t.matches || !t.matches("input, select, textarea")) return;
+        setTimeout(function () {
+          var vv = window.visualViewport, r = t.getBoundingClientRect();
+          if (r.bottom > vv.height - 16 || r.top < 72) t.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 300);
+      });
+    }
     form.addEventListener("submit", function (e) {
       seedBriefMeta(form);
       if (!window.fetch || !window.FormData) return;   // browser lama: kirim biasa
@@ -224,6 +280,18 @@
         }
       }
     });
+    // geser horizontal di foto = sebelumnya / berikutnya (ambang 48 px, dominan horizontal)
+    var tx = null, ty = null, media = wrap.querySelector(".da-lb__media");
+    media.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1) { tx = null; return; }
+      tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+    }, { passive: true });
+    media.addEventListener("touchend", function (e) {
+      if (tx === null || lbItems.length < 2) { tx = null; return; }
+      var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+      tx = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) lbStep(dx < 0 ? 1 : -1);
+    }, { passive: true });
     lbEl = wrap;
     return wrap;
   }
@@ -309,7 +377,7 @@
       src: el.getAttribute("data-lb-src") || (im ? im.currentSrc || im.src : ""),
       alt: el.getAttribute("data-lb-alt") || (im ? im.alt : ""),
       eyebrow: el.getAttribute("data-lb-eyebrow") || "",
-      title: el.getAttribute("data-lb-title") || cap || (im ? im.alt : ""),
+      title: el.getAttribute("data-lb-title") || el.getAttribute("data-lb-caption") || cap || (im ? im.alt : ""),
       meta: el.getAttribute("data-lb-meta") || "",
       resume: el.getAttribute("data-lb-resume") || cap || "",
       href: el.getAttribute("data-lb-href") || "",
@@ -405,12 +473,28 @@
     var range = document.createElement("input");
     range.type = "range"; range.min = "0"; range.max = "100"; range.value = "50"; range.className = "ba__range";
     range.setAttribute("aria-label", LANG === "en" ? "Drag to compare before and after" : "Geser untuk membandingkan sebelum dan sesudah");
+    range.step = "1";
     var handle = document.createElement("span"); handle.className = "ba__handle"; handle.setAttribute("aria-hidden", "true");
     ba.appendChild(handle); ba.appendChild(range);
-    function set(v) { ba.style.setProperty("--ba", v + "%"); }
+    function set(v) {
+      ba.style.setProperty("--ba", v + "%");
+      range.setAttribute("aria-valuetext", LANG === "en" ? v + "% before, " + (100 - v) + "% after" : v + "% sebelum, " + (100 - v) + "% sesudah");
+    }
     range.addEventListener("input", function () { set(range.value); });
     set(50);
   });
+
+  /* 8. WhatsApp melayang: menyingkir selama tombol WhatsApp lain, form brief, atau pemilih lingkup terlihat (tidak menutupi CTA / kolom isian) */
+  (function () {
+    var fab = document.querySelector(".wa-float");
+    if (!fab || !("IntersectionObserver" in window)) return;
+    var seen = new Set();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) seen.add(en.target); else seen.delete(en.target); });
+      fab.classList.toggle("is-away", seen.size > 0);
+    });
+    document.querySelectorAll('a[href*="wa.me"]:not(.wa-float), form[data-brief], .scope__result').forEach(function (n) { io.observe(n); });
+  })();
 
   /* 7. Tombol cetak / unduh PDF (profil perusahaan) */
   document.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) { e.preventDefault(); window.print(); } });

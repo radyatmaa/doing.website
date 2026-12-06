@@ -6,7 +6,8 @@ from urllib.parse import quote
 import time
 V = time.strftime("%Y%m%d%H%M")   # versi aset → browser memuat CSS/JS terbaru setelah unggah
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from copy_text import HOME, PROJECTS_LEAD, PROCESS, STUDIO, CONTACT, ARTICLES, SERVICES
+from copy_text import HOME, PROJECTS_LEAD, PROCESS, STUDIO, CONTACT, SERVICES
+ARTICLES = []   # V1.0: tanpa artikel contoh; artikel datang dari portal D10 (assets/data/jurnal.js)
 
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SITE = "https://www.doing-architecture.com"   # domain sementara
@@ -61,21 +62,7 @@ PAIRS = {
  "profile": ("profil-perusahaan/", "en/company-profile/"),
 }
 
-PROJECTS = [
- dict(slug="rumah-lorem", name="Rumah Lorem", loc="Jakarta Selatan", loc_en="South Jakarta", year=2025, tipe="rumah", lingkup="db",
-      alt=("fasad rumah tampak depan", "front facade of the house"), area="320 m²", dur=("14 bulan", "14 months"), team=("6 orang", "6 people")),
- dict(slug="flat-ipsum", name="Flat Ipsum", loc="Jakarta Pusat", loc_en="Central Jakarta", year=2024, tipe="interior", lingkup="desain",
-      alt=("ruang tamu flat dengan jendela besar", "flat living room with large window"), area="96 m²", dur=("5 bulan", "5 months"), team=("3 orang", "3 people")),
- dict(slug="komersial-dolor", name="Komersial Dolor", loc="Tangerang Selatan", loc_en="South Tangerang", year=2025, tipe="komersial", lingkup="build",
-      alt=("muka toko dua lantai", "two-storey shopfront"), area="540 m²", dur=("10 bulan", "10 months"), team=("9 orang", "9 people")),
- dict(slug=None, name="Rumah Sit Amet", loc="Depok", loc_en="Depok", year=2024, tipe="rumah", lingkup="desain", alt=("rumah tropis dengan atap miring", "tropical house with pitched roof")),
- dict(slug="renovasi-consectetur", name="Renovasi Consectetur", loc="Bekasi", loc_en="Bekasi", year=2023, tipe="renovasi", lingkup="db",
-      alt=("rumah lama setelah renovasi", "old house after renovation"), area="180 m²", dur=("7 bulan", "7 months"), team=("5 orang", "5 people"), ba=True),
- dict(slug=None, name="Kafe Adipiscing", loc="Jakarta Barat", loc_en="West Jakarta", year=2023, tipe="komersial", lingkup="db", alt=("interior kafe dengan meja kayu", "café interior with timber tables")),
- dict(slug=None, name="Interior Elit", loc="Jakarta Utara", loc_en="North Jakarta", year=2022, tipe="interior", lingkup="build", alt=("dapur dengan kabinet terang", "kitchen with light cabinets")),
- dict(slug=None, name="Renovasi Sed Do", loc="Bogor", loc_en="Bogor", year=2022, tipe="renovasi", lingkup="build", alt=("teras belakang rumah renovasi", "rear terrace of a renovated house")),
- dict(slug=None, name="Rumah Tempor", loc="Jakarta Timur", loc_en="East Jakarta", year=2021, tipe="rumah", lingkup="db", alt=("rumah dengan taman depan", "house with front garden")),
-]
+PROJECTS = []   # V1.0: tanpa proyek contoh; proyek datang dari portal D10 (assets/data/portfolio.js)
 TIPE = {"id": {"rumah": "Rumah", "komersial": "Komersial", "interior": "Interior", "renovasi": "Renovasi"},
         "en": {"rumah": "House", "komersial": "Commercial", "interior": "Interior", "renovasi": "Renovation"}}
 LINGKUP = {"id": {"desain": "Desain", "build": "Build", "db": "Design &amp; Build"},
@@ -244,38 +231,46 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
-          <h2>{t["f_contact"]}</h2>
-          <address>
-            {t["address"]}<br><br>
-            <a href="mailto:{EMAIL}">{EMAIL}</a><br>
-            <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
-            WhatsApp: {WA_DISPLAY}
-          </address>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_contact"]}</h2></summary>
+            <address>
+              {t["address"]}<br><br>
+              <a href="mailto:{EMAIL}">{EMAIL}</a><br>
+              <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
+              WhatsApp: {WA_DISPLAY}
+            </address>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_services"]}</h2>
-          <ul>
-{footer_svc}
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_services"]}</h2></summary>
+            <ul>
+  {footer_svc}
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_nav"]}</h2>
-          <ul>
-{footer_nav}
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_nav"]}</h2></summary>
+            <ul>
+  {footer_nav}
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_social"]}</h2>
-          <ul>
-            <li><a href="#">Instagram</a></li>
-            <li><a href="#">LinkedIn</a></li>
-            <li><a href="#">Google Maps</a></li>
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_social"]}</h2></summary>
+            <ul>
+              <li><a href="#">Instagram</a></li>
+              <li><a href="#">LinkedIn</a></li>
+              <li><a href="#">Google Maps</a></li>
+            </ul>
+          </details>
         </div>
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
-        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">{"Profil perusahaan" if lang == "id" else "Company profile"}</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
+        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if lang == "id" else "Download company profile (PDF)"}</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -291,15 +286,6 @@ def write(path, html):
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w", encoding="utf-8") as f:
         f.write(html)
-
-def testimonial(i, lang):
-    names = [("Ibu Lorem", "Klien Rumah Lorem, Jakarta Selatan", "Client, Rumah Lorem, South Jakarta"),
-             ("Bapak Ipsum", "Klien Komersial Dolor, Tangerang Selatan", "Client, Komersial Dolor, South Tangerang")]
-    n = names[i % 2]
-    return f'''<figure class="testimonial">
-        <blockquote><p>“{LOREM[i % 4][:150]}.”</p></blockquote>
-        <figcaption><strong>{n[0]}</strong>{n[1] if lang == "id" else n[2]}</figcaption>
-      </figure>'''
 
 def brief_form(depth, lang, full=False):
     L = lang == "id"
@@ -326,7 +312,7 @@ def brief_form(depth, lang, full=False):
             {sel("b-budget", "budget", "Kisaran budget" if L else "Budget range", budget)}
             {sel("b-mulai", "mulai", "Rencana mulai" if L else "Planned start", mulai)}'''
     return f'''<form class="form" action="{action}" method="post" data-brief
-            data-ok="{"Terima kasih! Brief Anda sudah kami terima." if L else "Thank you! We have received your brief."}"
+            data-ok="{"Terima kasih. Brief Anda sudah kami terima." if L else "Thank you. We have received your brief."}"
             data-fail="{"Maaf, brief gagal terkirim. Silakan hubungi kami lewat WhatsApp." if L else "Sorry, your brief could not be sent. Please contact us on WhatsApp."}"
             data-local="{"Pratinjau lokal: pengiriman form hanya berfungsi setelah diunggah ke Hostinger (PHP)." if L else "Local preview: the form only sends once uploaded to Hostinger (PHP)."}">
             <input type="hidden" name="lang" value="{lang}">
@@ -351,7 +337,6 @@ def org_ld(lang):
         "@id": ORG_ID,
         "name": "doing architecture",
         "alternateName": NAMES[1:],
-        "legalName": "doing architecture",
         "slogan": "Desain dan bangun, satu tim." if L else "Design and build, one team.",
         "description": ("Studio Design & Build di Jakarta: desain arsitektur, desain interior, RAB, perizinan PBG, konstruksi, dan renovasi rumah dalam satu tim."
                         if L else "Design & Build studio in Jakarta: architecture, interior design, cost planning, building permits, construction and house renovation by one team."),
@@ -362,7 +347,6 @@ def org_ld(lang):
         "geo": {"@type": "GeoCoordinates", "latitude": -6.2440, "longitude": 106.8000},
         "areaServed": [{"@type": "City", "name": n} for n in ["Jakarta", "Bogor", "Depok", "Tangerang", "Tangerang Selatan", "Bekasi"]],
         "openingHoursSpecification": [{"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "09:00", "closes": "17:00"}],
-        "priceRange": "Rp",
         "currenciesAccepted": "IDR",
         "knowsLanguage": ["id", "en"],
         "knowsAbout": ["Design & Build", "Arsitektur", "Desain rumah", "Kontraktor rumah", "Renovasi rumah", "Desain interior", "RAB", "PBG", "Konstruksi"],
@@ -375,12 +359,31 @@ def website_ld():
     return {"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + "/#situs", "url": SITE + "/",
             "name": "doing architecture", "alternateName": NAMES[1:], "inLanguage": ["id", "en"], "publisher": {"@id": ORG_ID}}
 
+def empty_state(kind, lang, d):
+    """Keadaan kosong rapi; disembunyikan JS saat konten dari portal tersedia (data-pf-none / data-jd-none)."""
+    L = lang == "id"
+    if kind == "proyek":
+        attr = "data-pf-none"
+        h = "Proyek segera hadir" if L else "Projects coming soon"
+        p = ("Dokumentasi proyek kami sedang disiapkan. Sementara itu, ceritakan rencana Anda kepada kami."
+             if L else "We are preparing our project documentation. In the meantime, tell us about your plans.")
+    else:
+        attr = "data-jd-none"
+        h = "Artikel segera hadir" if L else "Articles coming soon"
+        p = ("Kami sedang menyiapkan tulisan pertama kami. Sementara itu, ceritakan rencana Anda kepada kami."
+             if L else "We are preparing our first articles. In the meantime, tell us about your plans.")
+    return (f'<div class="empty-state" {attr}><h3>{h}</h3><p>{p}</p>'
+            f'<a class="btn btn--primary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>'
+            f' <a class="btn" href="{rel(d, PAIRS["contact"][0 if L else 1])}">{"Isi brief proyek" if L else "Send a project brief"}</a></div>')
+
+def empty_projects(d, lang):
+    return empty_state("proyek", lang, d)
+
 # ------------------------------------------------------------------ BERANDA
 def home(lang):
     L = lang == "id"; i = 0 if L else 1
     path = PAIRS["home"][i]; d = path.count("/")
     steps_html = "\n".join(f'        <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
-    cards = "\n".join(card(d, lang, p) for p in PROJECTS[:6])
     body = f'''    <section class="hero" aria-labelledby="hero-title">
       <div class="hero__media">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
       <div class="hero__body">
@@ -390,6 +393,7 @@ def home(lang):
           <div class="btn-row">
             <a class="btn btn--light" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
             <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
+            <a class="btn btn--light" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
           </div>
         </div>
       </div>
@@ -401,9 +405,8 @@ def home(lang):
           <div><p class="eyebrow">{"Portofolio" if L else "Portfolio"}</p><h2 id="pilihan">{"Proyek pilihan" if L else "Selected projects"}</h2><p class="lead">{HOME["projects_lead"][i]}</p></div>
           <a class="btn btn--secondary" href="{rel(d, PAIRS["projects"][i])}">{"Semua proyek" if L else "All projects"}</a>
         </div>
-        <div class="cards" data-pf-home data-root="{"" if d == 0 else "../" * d}" data-pf-href="{rel(d, "proyek/kabar/" if L else "en/projects/stories/")}" data-limit="6">
-{cards}
-        </div>
+        <div class="cards" data-pf-home data-root="{"" if d == 0 else "../" * d}" data-pf-href="{rel(d, "proyek/kabar/" if L else "en/projects/stories/")}" data-limit="6"></div>
+        {empty_projects(d, lang)}
       </div>
     </section>
 
@@ -426,7 +429,6 @@ def home(lang):
         <p>{HOME["statement"][i]}</p>
       </div>
     </section>
-{trust_band(d, lang)}
 
     <section class="section" aria-labelledby="cta">
       <div class="container grid">
@@ -461,7 +463,6 @@ def projects_index(lang):
     lk_opts = [("semua", "Semua" if L else "All")] + list(LINGKUP[lang].items())
     def chips(group, opts):
         return "\n".join(f'            <button class="chip" type="button" data-filter-group="{group}" data-value="{v}" aria-pressed="{"true" if v=="semua" else "false"}">{lbl}</button>' for v, lbl in opts)
-    cards = "\n".join(card(d, lang, p, h="h2") for p in PROJECTS)
     body = f'''    <section class="page-hero">
       <div class="container">
         <p class="eyebrow">{"Portofolio" if L else "Portfolio"}</p>
@@ -471,7 +472,7 @@ def projects_index(lang):
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar proyek" if L else "Project list"}">
       <div class="container">
-        <div class="filters">
+        <div class="filters" data-pf-filters hidden>
           <div class="filter-group" role="group" aria-labelledby="f-tipe">
             <span class="filter-group__label" id="f-tipe">{"Tipe" if L else "Type"}</span>
 {chips("tipe", tipe_opts)}
@@ -480,11 +481,10 @@ def projects_index(lang):
             <span class="filter-group__label" id="f-lingkup">{"Lingkup" if L else "Scope"}</span>
 {chips("lingkup", lk_opts)}
           </div>
-          <p class="filter-count" aria-live="polite" data-filter-count data-template="{"Menampilkan {n} proyek" if L else "Showing {n} projects"}">{"Menampilkan 9 proyek" if L else "Showing 9 projects"}</p>
+          <p class="filter-count" aria-live="polite" data-filter-count data-template="{"Menampilkan {n} proyek" if L else "Showing {n} projects"}">{"Menampilkan 0 proyek" if L else "Showing 0 projects"}</p>
         </div>
-        <div class="cards" data-filter-grid data-pf-grid data-root="{"" if d == 0 else "../" * d}" data-pf-href="{"kabar/" if L else "stories/"}">
-{cards}
-        </div>
+        <div class="cards" data-filter-grid data-pf-grid data-root="{"" if d == 0 else "../" * d}" data-pf-href="{"kabar/" if L else "stories/"}"></div>
+        {empty_projects(d, lang)}
         <p data-filter-empty hidden>{"Belum ada proyek untuk kombinasi filter ini." if L else "No projects match this filter yet."}</p>
       </div>
     </section>'''
@@ -495,142 +495,6 @@ def projects_index(lang):
     pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}" defer></script>\n'
                   f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["projects"][1 - i], ld=(breadcrumb_ld(bc),), extra_scripts=pf_scripts))
-
-def project_detail(lang, p):
-    L = lang == "id"; i = 0 if L else 1
-    path = proj_path(lang, p["slug"]); d = path.count("/")
-    loc = p["loc"] if L else p["loc_en"]
-    facts = [("Tahun", "Year", p["year"]), ("Lokasi", "Location", loc), ("Luas", "Area", p["area"]),
-             ("Tipe", "Type", TIPE[lang][p["tipe"]]), ("Lingkup", "Scope", LINGKUP[lang][p["lingkup"]]),
-             ("Durasi", "Duration", p["dur"][i]), ("Tim", "Team", p["team"][i])]
-    facts_html = "\n".join(f'          <div><dt>{f[i]}</dt><dd>{f[2]}</dd></div>' for f in facts)
-    story = [("Kebutuhan", "Brief"), ("Tantangan", "Challenge"), ("Solusi", "Solution")]
-    story_html = "\n".join(f'''          <div class="span-4"><h3>{s[i]}</h3><p>{LOREM[k]}</p></div>''' for k, s in enumerate(story))
-    G = [("ruang keluarga dengan void", "family room with double-height void"), ("tangga beton dan cahaya alami", "concrete stair and daylight"),
-         ("detail kusen kayu", "timber frame detail"), ("kamar tidur utama", "master bedroom"), ("kamar mandi dengan skylight", "bathroom with skylight"),
-         ("taman belakang", "back garden")]
-    gallery = f'''          <figure class="g-wide">{img(d, "16x9", G[0][i], lang=lang)}</figure>
-          <figure class="g-half">{img(d, "4x3", G[1][i], lang=lang)}</figure>
-          <figure class="g-half">{img(d, "4x3", G[2][i], lang=lang)}</figure>
-          <figure class="g-third">{img(d, "1x1", G[3][i], lang=lang)}</figure>
-          <figure class="g-third">{img(d, "1x1", G[4][i], lang=lang)}</figure>
-          <figure class="g-third">{img(d, "1x1", G[5][i], lang=lang)}</figure>'''
-    ba_html = ""
-    if p.get("ba"):
-        pairs = [("Fasad", "Facade", "fasad rumah", "house facade"), ("Ruang keluarga", "Family room", "ruang keluarga", "family room"),
-                 ("Dapur", "Kitchen", "dapur", "kitchen")]
-        rows = "\n".join(f'''        <h3 class="ba-title">{a[i]}</h3>
-        <div class="ba">
-          <figure>{img(d, "4x3", (a[2] + " sebelum renovasi") if L else (a[3] + " before renovation"), lang=lang)}<span class="ba-label">{"Sebelum" if L else "Before"}</span></figure>
-          <figure>{img(d, "4x3", (a[2] + " sesudah renovasi") if L else (a[3] + " after renovation"), lang=lang)}<span class="ba-label">{"Sesudah" if L else "After"}</span></figure>
-        </div>''' for a in pairs)
-        ba_html = f'''
-    <section class="section--tight" aria-labelledby="sebelum-sesudah">
-      <div class="container">
-        <p class="eyebrow">{"Studi kasus renovasi" if L else "Renovation case study"}</p>
-        <h2 id="sebelum-sesudah">{"Sebelum &amp; sesudah" if L else "Before &amp; after"}</h2>
-        <p class="lead">{"Kondisi rumah sebelum dan sesudah renovasi, difoto dari sudut yang sama." if L else "The house before and after the renovation, photographed from the same angle."}</p>
-{rows}
-      </div>
-    </section>'''
-    stages = [("Tahap 1 · Pondasi", "Stage 1 · Foundation", "galian dan pembesian pondasi", "foundation excavation and rebar"),
-              ("Tahap 2 · Struktur", "Stage 2 · Structure", "pengecoran kolom dan balok", "casting columns and beams"),
-              ("Tahap 3 · Atap &amp; MEP", "Stage 3 · Roof &amp; MEP", "rangka atap dan instalasi listrik", "roof frame and electrical works"),
-              ("Tahap 4 · Finishing", "Stage 4 · Finishing", "pengecatan dan pemasangan lantai", "painting and floor finishes")]
-    stages_html = "\n".join(f'''          <figure class="span-3">{img(d, "4x3", s[2] if L else s[3], lang=lang)}<figcaption><span class="stage-label">{s[i]}</span></figcaption></figure>''' for s in stages)
-    similar = [q for q in PROJECTS if q["tipe"] == p["tipe"] and q["slug"] != p["slug"]][:2]
-    if len(similar) < 2:
-        similar += [q for q in PROJECTS if q not in similar and q["slug"] != p["slug"]][:2 - len(similar)]
-    sim_html = "\n".join(card(d, lang, q) for q in similar)
-    wa_msg = (f"Halo doing architecture, saya tertarik dengan proyek serupa {p['name']}." if L
-              else f"Hello doing architecture, I'm interested in a project similar to {p['name']}.")
-    bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proyek" if L else "Projects", PAIRS["projects"][i]), (p["name"], path)]
-    body = f'''    <article>
-    <header class="page-hero">
-      <div class="container">
-        {crumbs_html(d, lang, bc)}
-        <p class="eyebrow">{TIPE[lang][p["tipe"]]} · {loc}</p>
-        <h1>{p["name"]}</h1>
-      </div>
-    </header>
-    <div class="container">
-      {img(d, "16x9", p["alt"][i], lazy=False, lang=lang)}
-    </div>
-
-    <section class="section--tight" aria-label="{"Fakta proyek" if L else "Project facts"}">
-      <div class="container">
-        <dl class="facts">
-{facts_html}
-        </dl>
-      </div>
-    </section>
-
-    <section class="section--tight" aria-labelledby="cerita">
-      <div class="container">
-        <h2 id="cerita">{"Cerita proyek" if L else "Project story"}</h2>
-        <div class="grid">
-{story_html}
-        </div>
-      </div>
-    </section>
-{ba_html}
-    <section class="section--tight" aria-labelledby="galeri">
-      <div class="container">
-        <h2 id="galeri">{"Galeri" if L else "Gallery"}</h2>
-        <div class="gallery">
-{gallery}
-        </div>
-      </div>
-    </section>
-
-    <section class="section--tight" aria-labelledby="gambar-kerja">
-      <div class="container">
-        <h2 id="gambar-kerja">{"Gambar kerja" if L else "Drawings"}</h2>
-        <div class="grid">
-          <figure class="span-6">{img(d, "3x2", "denah lantai dasar" if L else "ground floor plan", prefix="Gambar placeholder" if L else "Placeholder drawing", lang=lang)}<figcaption>{"Denah lantai dasar" if L else "Ground floor plan"}</figcaption></figure>
-          <figure class="span-6">{img(d, "3x2", "potongan memanjang bangunan" if L else "longitudinal section", prefix="Gambar placeholder" if L else "Placeholder drawing", lang=lang)}<figcaption>{"Potongan A–A" if L else "Section A–A"}</figcaption></figure>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section--surface" aria-labelledby="konstruksi">
-      <div class="container">
-        <p class="eyebrow">Build</p>
-        <h2 id="konstruksi">{"Proses konstruksi" if L else "Construction process"}</h2>
-        <p class="lead">{"Foto dari laporan harian tim lapangan kami di setiap tahap pembangunan." if L else "Photos from our site team’s daily reports at each stage of construction."}</p>
-        <div class="grid">
-{stages_html}
-        </div>
-      </div>
-    </section>
-
-    <section class="section--tight" aria-label="{"Testimoni klien" if L else "Client testimonial"}">
-      <div class="container">
-        {testimonial(0, lang)}
-      </div>
-    </section>
-    </article>
-
-    <section class="section" aria-labelledby="serupa">
-      <div class="container">
-        <div class="section__head">
-          <h2 id="serupa">{"Proyek serupa" if L else "Similar projects"}</h2>
-          <a class="btn btn--primary" href="{wa(wa_msg)}">{"Diskusikan proyek serupa" if L else "Discuss a similar project"}</a>
-        </div>
-        <div class="cards cards--2">
-{sim_html}
-        </div>
-      </div>
-    </section>'''
-    title = (f"{p['name']} — {TIPE[lang][p['tipe']].lower()} di {loc} | doing architecture" if L
-             else f"{p['name']} — {TIPE[lang][p['tipe']].lower()} in {loc} | doing architecture")
-    desc = (f"{p['name']}: proyek {TIPE[lang][p['tipe']].lower()} ({plain(LINGKUP[lang][p['lingkup']])}) seluas {p['area']} di {loc}, {p['year']}, oleh doing architecture."
-            if L else f"{p['name']}: a {TIPE[lang][p['tipe']].lower()} project ({plain(LINGKUP[lang][p['lingkup']])}) of {p['area']} in {loc}, {p['year']}, by doing architecture.")
-    proj_ld = {"@context": "https://schema.org", "@type": "CreativeWork", "name": p["name"], "dateCreated": str(p["year"]),
-               "locationCreated": {"@type": "Place", "name": loc}, "creator": {"@id": ORG_ID}, "inLanguage": lang,
-               "url": SITE + "/" + path, "genre": TIPE[lang][p["tipe"]]}
-    write(path, page(lang, path, title, desc, body, current=PAIRS["projects"][i], alt_path=proj_path("en" if L else "id", p["slug"]),
-                     og_type="article", ld=(breadcrumb_ld(bc), proj_ld)))
 
 # ------------------------------------------------------------------ LAYANAN
 def services_index(lang):
@@ -670,6 +534,15 @@ def service_page(lang, s):
             <summary>{q[i][0]}</summary>
             <p>{q[i][1]}</p>
           </details>''' for q in s["faq"])
+    examples_html = f'''    <section class="section section--surface" aria-labelledby="contoh">
+      <div class="container">
+        <h2 id="contoh">{"Contoh proyek" if L else "Example projects"}</h2>
+        <div class="cards">
+{cards}
+        </div>
+      </div>
+    </section>
+''' if rel_projects else ""
     others = "\n".join(f'<li><a href="{rel(d, svc_path(lang, o))}">{o["h1"][i]}</a></li>' for o in SERVICES if o is not s)
     wa_msg = (f"Halo doing architecture, saya ingin konsultasi {plain(s['name'][0]).lower()}." if L
               else f"Hello doing architecture, I'd like to ask about {plain(s['name'][1]).lower()}.")
@@ -699,14 +572,7 @@ def service_page(lang, s):
           <p><a class="link-arrow" href="{rel(d, PAIRS["process"][i])}">{"Lihat tahapan dan termin pembayaran →" if L else "See stages and payment schedule →"}</a></p></div>
       </div>
     </section>
-    <section class="section section--surface" aria-labelledby="contoh">
-      <div class="container">
-        <h2 id="contoh">{"Contoh proyek" if L else "Example projects"}</h2>
-        <div class="cards">
-{cards}
-        </div>
-      </div>
-    </section>
+{examples_html}
     <section class="section" aria-labelledby="faq-layanan">
       <div class="container grid">
         <div class="span-4"><h2 id="faq-layanan">{"Pertanyaan umum" if L else "Common questions"}</h2></div>
@@ -767,8 +633,11 @@ def process(lang):
             ("Serah terima &amp; pemeliharaan", "Handover &amp; maintenance", "BAST, gambar terbangun, garansi pemeliharaan", "Handover certificate, as-built drawings, maintenance warranty", "3–6 bulan", "3–6 months")]
     road_html = "\n".join(f'''          <li>
             <h3>{r[i]}</h3>
-            <p><span class="label">{"Yang Anda dapat" if L else "What you get"}</span>{r[2 + i]}</p>
-            <p><span class="label">{"Perkiraan durasi" if L else "Estimated duration"}</span>{r[4 + i]}</p>
+            <details class="m-more" data-m-collapse open>
+              <summary>{"Selengkapnya" if L else "Read more"}</summary>
+              <p><span class="label">{"Yang Anda dapat" if L else "What you get"}</span>{r[2 + i]}</p>
+              <p><span class="label">{"Perkiraan durasi" if L else "Estimated duration"}</span>{r[4 + i]}</p>
+            </details>
           </li>''' for r in road)
     faq_html = "\n".join(f'''          <details>
             <summary>{q[i][0]}</summary>
@@ -795,17 +664,23 @@ def process(lang):
             <p class="eyebrow">{"Opsi A" if L else "Option A"}</p>
             <h3>{"Desain saja" if L else "Design only"}</h3>
             <p>{PROCESS["opt_a"][i]}</p>
-            <ol class="timeline">
+            <details class="m-more" data-m-collapse open>
+              <summary>{"Lihat tahapan" if L else "View stages"}</summary>
+              <ol class="timeline">
 {tl(A)}
-            </ol>
+              </ol>
+            </details>
           </article>
           <article class="service service--featured">
             <p class="eyebrow">{"Opsi B · Disarankan" if L else "Option B · Recommended"}</p>
             <h3>Design &amp; Build</h3>
             <p>{PROCESS["opt_b"][i]}</p>
-            <ol class="timeline">
+            <details class="m-more" data-m-collapse open>
+              <summary>{"Lihat tahapan" if L else "View stages"}</summary>
+              <ol class="timeline">
 {tl(B)}
-            </ol>
+              </ol>
+            </details>
           </article>
         </div>
         <p class="legend"><span>{"Tahap kerja" if L else "Work stage"}</span><span class="legend-pay">{"Titik pembayaran (termin)" if L else "Payment point"}</span></p>
@@ -821,16 +696,6 @@ def process(lang):
       </div>
     </section>
 
-    <section class="section section--surface" aria-labelledby="biaya">
-      <div class="container">
-        <h2 id="biaya">{"Kisaran biaya" if L else "Indicative fees"}</h2>
-        <div class="grid">
-          <div class="price span-6"><span>{"Desain" if L else "Design"}</span><strong>{"mulai Rp X/m²" if L else "from Rp X/m²"}</strong><p>{PROCESS["price_a"][i]}</p></div>
-          <div class="price span-6"><span>Design &amp; Build</span><strong>{"mulai Rp Y/m²" if L else "from Rp Y/m²"}</strong><p>{PROCESS["price_b"][i]}</p></div>
-        </div>
-      </div>
-    </section>
-
     <section class="section" aria-labelledby="faq">
       <div class="container">
         <h2 id="faq">{"Pertanyaan yang sering diajukan" if L else "Frequently asked questions"}</h2>
@@ -840,9 +705,9 @@ def process(lang):
         <p style="margin-top:var(--s4)"><a class="btn btn--primary" href="{rel(d, PAIRS["contact"][i])}">{"Mulai brief proyek" if L else "Start a project brief"}</a></p>
       </div>
     </section>'''
-    title = "Proses Design &amp; Build satu pintu: tahapan, termin, biaya — doing architecture" if L else "Design &amp; Build process: stages, payments, fees — doing architecture"
-    desc = ("Cara kerja Design &amp; Build satu pintu di doing architecture: tahapan, termin pembayaran, durasi, kisaran biaya per m², dan FAQ."
-            if L else "How Design &amp; Build works at doing architecture: stages, payment schedule, durations, fees per m² and FAQ.")
+    title = "Proses Design &amp; Build satu pintu: tahapan dan termin — doing architecture" if L else "Design &amp; Build process: stages and payments — doing architecture"
+    desc = ("Cara kerja Design &amp; Build satu pintu di doing architecture: tahapan, termin pembayaran, durasi, dan FAQ."
+            if L else "How Design &amp; Build works at doing architecture: stages, payment schedule, durations and FAQ.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proses" if L else "Process", path)]
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["process"][1 - i], ld=(breadcrumb_ld(bc), faq_ld, howto)))
 
@@ -898,10 +763,11 @@ def studio(lang):
         </ul>
       </div>
     </section>
-    <section class="section--tight" aria-labelledby="liputan" style="padding-bottom:var(--s12)">
+    <section class="section--tight" aria-labelledby="profil" style="padding-bottom:var(--s12)">
       <div class="container">
-        <h2 id="liputan">{"Pernah diliput di" if L else "As featured in"}</h2>
-        <ul class="press"><li>Media Lorem</li><li>Ipsum Daily</li><li>Dolor Magazine</li><li>Amet TV</li></ul>
+        <h2 id="profil">Company profile</h2>
+        <p class="lead">{"Ringkasan studio, layanan, dan cara kerja kami dalam satu berkas." if L else "A summary of our studio, services and way of working in one file."}</p>
+        <p><a class="btn btn--primary" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a></p>
       </div>
     </section>'''
     title = "Tentang doing architecture (Do/ing Architecture) — studio Design &amp; Build Jakarta" if L else "About doing architecture (Do/ing Architecture) — Design &amp; Build studio, Jakarta"
@@ -926,7 +792,6 @@ def art_card(d, lang, a):
 def journal(lang):
     L = lang == "id"; i = 0 if L else 1
     path = PAIRS["journal"][i]; d = path.count("/")
-    cards = "\n".join(art_card(d, lang, a) for a in ARTICLES)
     body = f'''    <section class="page-hero">
       <div class="container">
         <p class="eyebrow">{"Jurnal" if L else "Journal"}</p>
@@ -936,9 +801,7 @@ def journal(lang):
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar artikel" if L else "Articles"}">
       <div class="container">
-        <div class="cards cards--2">
-          {cards}
-        </div>
+        {empty_state("jurnal", lang, d)}
       </div>
     </section>'''
     title = "Jurnal: panduan membangun &amp; catatan lapangan — doing architecture" if L else "Journal: building guides &amp; site notes — doing architecture"
@@ -946,52 +809,6 @@ def journal(lang):
             if L else "House-building guides, site notes and design research from doing architecture.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Jurnal" if L else "Journal", path)]
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["journal"][1 - i], ld=(breadcrumb_ld(bc),)))
-
-def article(lang, a):
-    L = lang == "id"; i = 0 if L else 1
-    path = art_path(lang, a); d = path.count("/")
-    other = [x for x in ARTICLES if x is not a]
-    parts = []
-    for blk in a["body"]:
-        kind = blk[0]; txt = blk[1 + i]
-        if kind == "lead": parts.append(f'          <p class="lead">{txt}</p>')
-        elif kind == "h2": parts.append(f'          <h2>{txt}</h2>')
-        elif kind == "p": parts.append(f'          <p>{txt}</p>')
-        elif kind == "quote": parts.append(f'          <blockquote class="pullquote"><p>“{txt}”</p></blockquote>')
-        elif kind == "img": parts.append(f'          <figure>{img(d, "3x2", txt, lang=lang)}<figcaption>{txt[0].upper() + txt[1:]}.</figcaption></figure>')
-    bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Jurnal" if L else "Journal", PAIRS["journal"][i]), (a["title"][i], path)]
-    art_ld = {"@context": "https://schema.org", "@type": "Article", "headline": plain(a["title"][i]), "datePublished": a["date"], "dateModified": a["date"],
-              "author": {"@id": ORG_ID, "@type": "Organization", "name": "doing architecture"}, "publisher": {"@id": ORG_ID},
-              "image": SITE + "/assets/img/og-default.png", "inLanguage": lang, "articleSection": plain(a["cat"][i]),
-              "description": plain(a["summary"][i]), "mainEntityOfPage": SITE + "/" + path}
-    body = f'''    <article>
-      <header class="page-hero" style="padding-bottom:var(--s3)">
-        <div class="container prose">
-          {crumbs_html(d, lang, bc)}
-          <p class="eyebrow">{a["cat"][i]}</p>
-          <h1 style="font-size:clamp(32px,4vw,52px)">{a["title"][i]}</h1>
-          <p class="article-meta"><time datetime="{a["date"]}">{fmt_date(a["date"], lang)}</time><span>{"Oleh" if L else "By"} {a["author"][i]}</span></p>
-        </div>
-      </header>
-      <div class="container">{img(d, "16x9", a["alt"][i], lazy=False, lang=lang)}</div>
-      <div class="container section--tight">
-        <div class="prose">
-{chr(10).join(parts)}
-        </div>
-      </div>
-    </article>
-    <section class="section section--surface" aria-labelledby="lain">
-      <div class="container">
-        <h2 id="lain">{"Artikel lain" if L else "More articles"}</h2>
-        <div class="cards cards--2">
-          {"".join(art_card(d, lang, x) for x in other)}
-        </div>
-      </div>
-    </section>'''
-    title = f"{a['title'][i]} — doing architecture"
-    desc = trim_desc(a["summary"][i], 155)
-    alt_lang = "en" if L else "id"
-    write(path, page(lang, path, title, desc, body, current=PAIRS["journal"][i], alt_path=art_path(alt_lang, a), og_type="article", ld=(breadcrumb_ld(bc), art_ld)))
 
 # ------------------------------------------------------------------ KONTAK
 def contact(lang):
@@ -1178,38 +995,46 @@ def _ssg_template(lang):
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
-          <h2>{t["f_contact"]}</h2>
-          <address>
-            {t["address"]}<br><br>
-            <a href="mailto:{EMAIL}">{EMAIL}</a><br>
-            <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
-            WhatsApp: {WA_DISPLAY}
-          </address>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_contact"]}</h2></summary>
+            <address>
+              {t["address"]}<br><br>
+              <a href="mailto:{EMAIL}">{EMAIL}</a><br>
+              <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
+              WhatsApp: {WA_DISPLAY}
+            </address>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_services"]}</h2>
-          <ul>
-{footer_svc}
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_services"]}</h2></summary>
+            <ul>
+  {footer_svc}
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_nav"]}</h2>
-          <ul>
-{footer_nav}
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_nav"]}</h2></summary>
+            <ul>
+  {footer_nav}
+            </ul>
+          </details>
         </div>
         <div class="span-2">
-          <h2>{t["f_social"]}</h2>
-          <ul>
-            <li><a href="#">Instagram</a></li>
-            <li><a href="#">LinkedIn</a></li>
-            <li><a href="#">Google Maps</a></li>
-          </ul>
+          <details class="fcol" data-m-collapse open>
+            <summary><h2>{t["f_social"]}</h2></summary>
+            <ul>
+              <li><a href="#">Instagram</a></li>
+              <li><a href="#">LinkedIn</a></li>
+              <li><a href="#">Google Maps</a></li>
+            </ul>
+          </details>
         </div>
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
-        <p><a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
+        <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -1613,8 +1438,15 @@ def seo_files(base_entries=None):
 
     # llms.txt (ringkas) & llms-full.txt (lengkap) — profil untuk asisten AI
     svc_lines = "\n".join(f"- [{plain(s['h1'][0])}]({SITE}/{svc_path('id', s)}): {plain(s['lead'][0])}" for s in SERVICES)
-    proj_lines = "\n".join(f"- [{p['name']}]({SITE}/{proj_path('id', p['slug'])}): {TIPE['id'][p['tipe']]}, {plain(LINGKUP['id'][p['lingkup']])}, {p['loc']}, {p['year']}" for p in PROJECTS if p["slug"])
-    art_lines = "\n".join(f"- [{plain(a['title'][0])}]({SITE}/{art_path('id', a)}): {plain(a['summary'][0])}" for a in ARTICLES)
+    cms_p = [i for i in read_js_array("assets/data/portfolio.js", "DA_PORTFOLIO") if isinstance(i, dict) and i.get("status") == "tayang" and _safe_slug(i.get("slug") or i.get("id"))]
+    cms_j = [i for i in read_js_array("assets/data/jurnal.js", "DA_JURNAL") if isinstance(i, dict) and i.get("status") == "tayang" and _safe_slug(i.get("slug") or i.get("id"))]
+    def _t(i):
+        b = (i.get("t") or {}).get("id") or {}
+        return str(b.get("title") or "").strip(), str(b.get("summary") or b.get("sub") or "").strip()
+    proj_lines = "\n".join(f"- [{_t(i)[0]}]({SITE}/{proj_path('id', _safe_slug(i.get('slug') or i.get('id')))}): {_t(i)[1]}" for i in cms_p if _t(i)[0])
+    art_lines = "\n".join(f"- [{_t(i)[0]}]({SITE}/jurnal/{_safe_slug(i.get('slug') or i.get('id'))}/): {_t(i)[1]}" for i in cms_j if _t(i)[0])
+    proj_sec = f"\n## Proyek\n{proj_lines}\n" if proj_lines else ""
+    art_sec = f"\n## Jurnal\n{art_lines}\n" if art_lines else ""
     en_svc = "\n".join(f"- [{plain(s['h1'][1])}]({SITE}/{svc_path('en', s)})" for s in SERVICES)
     llms = f"""# doing architecture
 
@@ -1635,18 +1467,14 @@ Fakta singkat:
 
 ## Halaman utama
 - [Beranda]({SITE}/): ringkasan studio, proyek pilihan, kontak cepat
-- [Proses Design & Build]({SITE}/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
+- [Proses Design & Build]({SITE}/proses/): tahapan, termin pembayaran, FAQ
 - [Proyek]({SITE}/proyek/): portofolio rumah, komersial, interior, renovasi
 - [Studio]({SITE}/studio/): profil, tim, pendekatan, nilai
+- [Profil perusahaan]({SITE}/profil-perusahaan/): ringkasan studio, layanan, dan cara kerja
 - [Jurnal]({SITE}/jurnal/): panduan membangun dan catatan lapangan
 - [Kontak]({SITE}/kontak/): WhatsApp, email, alamat, form brief proyek
 
-## Proyek
-{proj_lines}
-
-## Jurnal
-{art_lines}
-
+{proj_sec}{art_sec}
 ## English
 - [Home]({SITE}/en/)
 - [Process]({SITE}/en/process/)
@@ -1661,11 +1489,11 @@ Fakta singkat:
     with open(os.path.join(OUT, "llms.txt"), "w") as f:
         f.write(llms)
 
-    full = [f"# doing architecture — profil lengkap\n\n(Sumber: {SITE}/ · diperbarui {TODAY}. Catatan: situs masih prototipe; foto dan data proyek masih contoh.)\n"]
+    full = [f"# doing architecture — profil lengkap\n\n(Sumber: {SITE}/ · diperbarui {TODAY}. Catatan: portofolio dan artikel akan ditambahkan; alamat dan nomor kontak di bawah masih contoh.)\n"]
     full.append("## Tentang\n\n" + plain(STUDIO["lead"][0]) + "\n\n" + "\n\n".join(plain(a[0]) for a in STUDIO["approach"]) + "\n")
     full.append("### Arti nama Do/ing\n\n" + "\n".join(f"- {plain(p[0][0])}: {plain(p[0][1])}" for p in STUDIO["parts"]) + "\n")
     full.append("### Nilai\n\n" + "\n".join(f"- {plain(v[0][0])}: {plain(v[0][1])}" for v in STUDIO["values"]) + "\n")
-    full.append("## Design & Build satu pintu\n\n" + plain(PROCESS["intro"][0]) + "\n\n- Opsi A, desain saja: " + plain(PROCESS["opt_a"][0]) + "\n- Opsi B, Design & Build: " + plain(PROCESS["opt_b"][0]) + "\n- Kisaran biaya: desain mulai Rp X/m², Design & Build mulai Rp Y/m² (angka menyusul).\n")
+    full.append("## Design & Build satu pintu\n\n" + plain(PROCESS["intro"][0]) + "\n\n- Opsi A, desain saja: " + plain(PROCESS["opt_a"][0]) + "\n- Opsi B, Design & Build: " + plain(PROCESS["opt_b"][0]) + "\n")
     for s in SERVICES:
         full.append(f"## {plain(s['h1'][0])}\n\n{plain(s['lead'][0])}\n\nTermasuk:\n" + "\n".join(f"- {x}" for x in s["inc"][0])
                     + f"\n\nCocok untuk: {plain(s['fit'][0])}\n\n" + "\n".join(f"**{plain(q[0][0])}** {plain(q[0][1])}" for q in s["faq"]) + f"\n\nHalaman: {SITE}/{svc_path('id', s)}\n")
@@ -1684,15 +1512,7 @@ Fakta singkat:
 
 
 # ------------------------------------------------------------------ FASE 3: legalitas, pemilih lingkup, profil perusahaan, portal klien
-# Isi LEGAL dengan data resmi sebelum tayang (lihat docs/launch-checklist.md). Semua nilai "X…" adalah placeholder.
-LEGAL = [
-    ("Badan usaha", "Business entity", "PT XXXXX (isi nama resmi)", "PT XXXXX (official name)"),
-    ("NIB (OSS)", "Business ID (NIB)", "XXXXXXXXXXXXX", "XXXXXXXXXXXXX"),
-    ("SBU jasa konstruksi", "Construction licence (SBU)", "XXXX — kualifikasi X", "XXXX — grade X"),
-    ("SBU konsultansi", "Consultancy licence (SBU)", "XXXX", "XXXX"),
-    ("Tenaga ahli bersertifikat", "Certified professionals", "SKK XXXX", "SKK XXXX"),
-    ("Anggota asosiasi", "Association", "XXXX", "XXXX"),
-]
+# Legalitas dihapus (V1.0): firma belum berbadan hukum. Jangan tampilkan nomor/izin sampai ada data resmi.
 PROMISES = [
     ("Kontrak tertulis berpasal baku", "Written contract with standard clauses", "Lingkup, nilai, jadwal, denda, dan masa pemeliharaan tertulis sebelum mulai.", "Scope, price, schedule, penalties and maintenance period agreed in writing before work starts."),
     ("RAB terbuka per item", "Itemised, open cost plan", "Anda melihat volume dan harga satuan setiap pekerjaan, bukan angka borongan.", "You see the quantity and unit price of every item, not a lump sum."),
@@ -1700,31 +1520,6 @@ PROMISES = [
     ("Portal pemantauan proyek", "Online project tracker", "Kurva S, foto progres, dan persetujuan material bisa Anda pantau dari ponsel.", "Follow the S-curve, progress photos and material approvals from your phone."),
     ("Masa pemeliharaan & garansi", "Maintenance & warranty period", "Perbaikan pasca serah terima dicatat dan dilacak sampai tuntas.", "Post-handover fixes are logged and tracked until closed."),
 ]
-
-def _legal_rows(lang):
-    i = 0 if lang == "id" else 1
-    return [(r[i], r[2 + i]) for r in LEGAL]
-
-def trust_band(d, lang):
-    L = lang == "id"; i = 0 if L else 1
-    legal = "\n".join(f'          <div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in _legal_rows(lang))
-    prom = "\n".join(f'          <li><h3>{p[i]}</h3><p>{p[2 + i]}</p></li>' for p in PROMISES)
-    prof = rel(d, "profil-perusahaan/" if L else "en/company-profile/")
-    return f"""
-    <section class="section trust" aria-labelledby="legalitas">
-      <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">{"Legalitas &amp; jaminan" if L else "Credentials &amp; guarantees"}</p><h2 id="legalitas">{"Studio berizin, dengan cara kerja yang bisa Anda periksa" if L else "A licensed studio, working in a way you can verify"}</h2></div>
-          <a class="btn btn--secondary" href="{prof}">{"Profil perusahaan (PDF)" if L else "Company profile (PDF)"}</a>
-        </div>
-        <dl class="trust__legal">
-{legal}
-        </dl>
-        <ul class="trust__promises">
-{prom}
-        </ul>
-      </div>
-    </section>"""
 
 SCOPE_Q = [
     ("tipe", ("Apa yang ingin Anda bangun?", "What would you like to build?"),
@@ -1760,15 +1555,14 @@ def company_profile(lang):
     d = path.count("/")
     svc = "\n".join(f'          <li><h3>{s["name"][i]}</h3><p>{s["lead"][i]}</p></li>' for s in SERVICES)
     steps = "\n".join(f'          <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
-    legal = "\n".join(f'          <tr><th scope="row">{k}</th><td>{v}</td></tr>' for k, v in _legal_rows(lang))
     prom = "\n".join(f'          <li><strong>{p[i]}.</strong> {p[2 + i]}</li>' for p in PROMISES)
-    projs = "\n".join(f'          <li>{p["name"]} — {TIPE[lang][p["tipe"]]}, {p["loc"] if L else p["loc_en"]}, {p["year"]}</li>' for p in PROJECTS[:6])
     body = f"""    <article class="profile container">
       <header class="profile__head">
         <img src="{rel(d, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26">
         <h1>{"Profil perusahaan" if L else "Company profile"}</h1>
         <p class="lead">{T[lang]["tagline"]}</p>
-        <p class="profile__actions no-print"><button class="btn btn--primary" type="button" data-print>{"Unduh / cetak PDF" if L else "Download / print PDF"}</button>
+        <p class="profile__actions no-print"><a class="btn btn--primary" href="{rel(d, path)}" data-profile-dl data-profile-dl-only hidden>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
+          <button class="btn btn--secondary" type="button" data-print>{"Cetak halaman ini / simpan PDF" if L else "Print this page / save as PDF"}</button>
           <a class="btn btn--secondary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a></p>
       </header>
       <section><h2>{"Tentang kami" if L else "About us"}</h2><p>{HOME["hero_sub"][i]}</p><p>{HOME["statement"][i]}</p></section>
@@ -1778,21 +1572,15 @@ def company_profile(lang):
       <section><h2>{"Cara kerja" if L else "How we work"}</h2><ol class="profile__grid">
 {steps}
         </ol></section>
-      <section><h2>{"Legalitas" if L else "Credentials"}</h2><table class="profile__table"><tbody>
-{legal}
-        </tbody></table></section>
       <section><h2>{"Jaminan cara kerja" if L else "Our commitments"}</h2><ul>
 {prom}
-        </ul></section>
-      <section><h2>{"Proyek pilihan" if L else "Selected projects"}</h2><ul>
-{projs}
         </ul></section>
       <section class="profile__contact"><h2>{"Kontak" if L else "Contact"}</h2>
         <p>{T[lang]["address"]}<br>{EMAIL} · {PHONE} · WhatsApp {WA_DISPLAY}<br>{SITE.replace("https://", "")}</p></section>
     </article>"""
     title = ("Profil perusahaan doing architecture — Design &amp; Build Jakarta" if L else "doing architecture company profile — Design &amp; Build Jakarta")
-    desc = ("Profil perusahaan doing architecture: layanan, cara kerja, legalitas, dan proyek pilihan. Bisa diunduh sebagai PDF." if L
-            else "doing architecture company profile: services, process, credentials and selected projects. Downloadable as PDF.")
+    desc = ("Profil perusahaan doing architecture: layanan dan cara kerja. Bisa diunduh sebagai PDF." if L
+            else "doing architecture company profile: services and way of working. Downloadable as PDF.")
     write(path, page(lang, path, title, desc, body, alt_path=alt, ld=(org_ld(lang),)))
 
 def client_page():
@@ -1810,25 +1598,54 @@ def client_page():
                  extra_scripts=f'  <script src="{rel(d, "assets/js/klien.js")}?v={V}" defer></script>\n')
     write(path, html_)
 
+# ------------------------------------------------------------------ bersihkan halaman CMS lama
+def sweep_stale_cms_pages():
+    """Hapus folder detail hasil generate (penanda da-ssg-managed) yang tidak lagi ada di data CMS,
+    serta folder contoh lama (V1.0: tanpa konten demo)."""
+    import shutil
+    legacy = {"proyek": ["rumah-lorem", "flat-ipsum", "komersial-dolor", "renovasi-consectetur"],
+              "en/projects": ["rumah-lorem", "flat-ipsum", "komersial-dolor", "renovasi-consectetur"],
+              "jurnal": ["lima-hal-sebelum-membangun-rumah", "kenapa-kami-memotret-lapangan"],
+              "en/journal": ["five-things-before-building-a-house", "why-we-photograph-the-site"]}
+    live = set()
+    for it in read_js_array("assets/data/portfolio.js", "DA_PORTFOLIO"):
+        if isinstance(it, dict) and it.get("status") == "tayang":
+            sl = _safe_slug(it.get("slug") or it.get("id")); live |= {"proyek/" + sl, "en/projects/" + sl}
+    for it in read_js_array("assets/data/jurnal.js", "DA_JURNAL"):
+        if isinstance(it, dict) and it.get("status") == "tayang":
+            si = _safe_slug(it.get("slug") or it.get("id")); se = _safe_slug(it.get("slugEn") or it.get("slug_en") or si)
+            live |= {"jurnal/" + si, "en/journal/" + se}
+    skip = {"kabar", "stories", "baca", "read"}
+    for root in legacy:
+        base = os.path.join(OUT, root)
+        if not os.path.isdir(base):
+            continue
+        for name in os.listdir(base):
+            full = os.path.join(base, name); idx = os.path.join(full, "index.html")
+            if name in skip or not os.path.isfile(idx) or f"{root}/{name}" in live:
+                continue
+            try:
+                head = open(idx, encoding="utf-8").read(64)
+            except Exception:
+                continue
+            if head.startswith("<!-- da-ssg-managed -->") or name in legacy[root]:
+                shutil.rmtree(full)
+
 # ------------------------------------------------------------------ jalankan
 if __name__ == "__main__":
     placeholders()
     for lang in ("id", "en"):
         home(lang); projects_index(lang)
-        for p in PROJECTS:
-            if p["slug"]:
-                project_detail(lang, p)
         services_index(lang)
         for s in SERVICES:
             service_page(lang, s)
         process(lang); studio(lang); journal(lang)
-        for a in ARTICLES:
-            article(lang, a)
         contact(lang); thanks(lang)
         company_profile(lang)
     client_page()
     notfound()
     tpls, base_entries = export_templates()
+    sweep_stale_cms_pages()
     render_cms_pages(tpls)
     seo_files(base_entries)
     print("ok")

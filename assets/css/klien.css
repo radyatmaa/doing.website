@@ -3,7 +3,7 @@
 .klien h2 { margin-top: var(--s6); }
 .klien-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s2); margin: var(--s4) 0; }
 .klien-kpi { border: 1px solid var(--line); padding: var(--s2) var(--s3); display: grid; gap: 4px; }
-.klien-kpi span { font-size: 13px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .05em; }
+.klien-kpi span { font-size: 13px; color: var(--ink-muted); letter-spacing: .01em; }
 .klien-kpi strong { font-size: 32px; font-variant-numeric: tabular-nums; }
 .klien-kpi--ok { border-top: 3px solid var(--ok); } .klien-kpi--warn { border-top: 3px solid var(--warn); }
 .klien-fig { margin: 0; }
@@ -17,10 +17,10 @@
 .klien-card { border: 1px solid var(--line); padding: var(--s3); }
 .klien-card h3 { font-size: 20px; }
 .klien-thumbs { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s2) 0; }
-.klien-thumbs img { width: 160px; height: 120px; object-fit: cover; cursor: zoom-in; }
+.klien-thumbs img { width: calc(50% - 4px); max-width: 160px; height: 120px; object-fit: cover; cursor: zoom-in; }
 .klien-decide { display: grid; gap: var(--s2); margin-top: var(--s2); }
 .klien-decide label { display: grid; gap: 4px; font-weight: 600; font-size: 15px; }
-.klien-decide input, .klien-decide textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.klien-decide input, .klien-decide textarea { font: inherit; font-size: 16px; font-weight: 400; min-height: 48px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .klien-badge { display: inline-block; padding: 4px 10px; font-size: 14px; font-weight: 600; border-radius: 999px; background: var(--surface); margin: 0; }
 .klien-badge--ok { background: #e3f1e8; color: var(--ok); } .klien-badge--bad { background: #f7e3e3; color: var(--bad); } .klien-badge--warn { background: #f6ecdc; color: var(--warn); }
 .klien-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2); }
@@ -32,3 +32,7 @@
 .klien-table th, .klien-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; }
 .klien-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .klien-foot { margin-top: var(--s6); }
+
+.klien-table-wrap, .klien-table { max-width: 100%; }
+@media (max-width: 640px) { .klien-table { display: block; overflow-x: auto; } .klien-kpi strong { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

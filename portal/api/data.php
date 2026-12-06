@@ -2,11 +2,63 @@
 /**
  * doing architecture — Portal Core Data, Workflow Transition, Notification & Batch Sync API
  * Menangani proyek, data proyek (RAB/RAP/AHSP/DHSP/jadwal), pustaka global, dokumen + alur persetujuan,
- * notifikasi, identitas brand, tanda tangan elektronik, serta asset terproteksi (leis.js, lib.js).
+ * notifikasi, identitas brand, tanda tangan elektronik, serta asset terproteksi (lib.js).
  */
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+
+/** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
+function da_lib_key_ok(string $k): bool {
+    if (in_array($k, ['harga', 'harga:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS'], true)) {
+        return true;
+    }
+    return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k);
+}
+
+/** Batas ukuran satu pustaka (hasil json_encode). Total badan permintaan dibatasi da_read_json (12 MB). */
+const DA_LIB_MAX_BYTES = 8388608;
+const DA_LIB_MAX_CITIES = 500;
+
+/** Validasi bentuk data pustaka. Melempar RuntimeException(400) bila tidak sesuai. */
+function da_lib_validate(string $key, mixed $data): string {
+    if (!is_array($data)) {
+        throw new RuntimeException('Data pustaka harus berupa objek atau larik.', 400);
+    }
+    if ($key === 'harga:index') {
+        $cities = $data['cities'] ?? null;
+        if (!is_array($cities) || count($cities) > DA_LIB_MAX_CITIES) {
+            throw new RuntimeException('Daftar kota tidak valid (maks. ' . DA_LIB_MAX_CITIES . ' kota).', 400);
+        }
+        $seen = [];
+        foreach ($cities as $c) {
+            $kode = is_array($c) ? (string)($c['kode'] ?? '') : '';
+            if (!preg_match('/^[A-Z0-9_]{2,32}\z/D', $kode) || isset($seen[$kode])) {
+                throw new RuntimeException('Kode kota tidak valid atau ganda.', 400);
+            }
+            $seen[$kode] = true;
+        }
+    } elseif ($key === 'harga' || str_starts_with($key, 'harga:')) {
+        foreach (['bahan', 'jasa', 'sewa'] as $g) {
+            if (isset($data[$g]) && !is_array($data[$g])) {
+                throw new RuntimeException('Kelompok harga "' . $g . '" harus berupa larik.', 400);
+            }
+            foreach ($data[$g] ?? [] as $row) {
+                if (!is_array($row)) {
+                    throw new RuntimeException('Baris harga "' . $g . '" harus berupa objek.', 400);
+                }
+            }
+        }
+    }
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        throw new RuntimeException('Data pustaka tidak dapat disimpan.', 400);
+    }
+    if (strlen($json) > DA_LIB_MAX_BYTES) {
+        throw new RuntimeException('Pustaka terlalu besar (maks. ' . round(DA_LIB_MAX_BYTES / 1048576) . ' MB). Pecah per kota atau per set.', 413);
+    }
+    return $json;
+}
 
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -18,7 +70,6 @@ if ($method === 'GET') {
         da_require_auth();
         $file = (string)($_GET['file'] ?? '');
         $map = [
-            'leis' => __DIR__ . '/../data/leis.js',
             'lib'  => __DIR__ . '/../data/lib.js',
         ];
         if (!isset($map[$file])) {
@@ -41,6 +92,19 @@ if ($method === 'GET') {
 
     da_api_headers('application/json; charset=utf-8');
     $user = da_require_auth();
+
+    if ($action === 'lib') {
+        // Muat malas satu kunci pustaka (mis. harga:BDG). Bootstrap tidak membawa semua kota.
+        $lk = (string)($_GET['key'] ?? '');
+        if (!da_lib_key_ok($lk)) {
+            da_json(['ok' => false, 'message' => 'Kunci pustaka tidak valid.'], 400);
+        }
+        $stLib = $db->prepare('SELECT data_json, updated_at FROM library_data WHERE lib_key = ? LIMIT 1');
+        $stLib->execute([$lk]);
+        $rowLib = $stLib->fetch();
+        da_json(['ok' => true, 'key' => $lk, 'data' => $rowLib ? json_decode((string)$rowLib['data_json'], true) : null,
+                 'updated_at' => $rowLib ? (string)$rowLib['updated_at'] : null]);
+    }
 
     if ($action !== 'bootstrap') {
         da_json(['ok' => false, 'message' => 'Aksi GET tidak dikenal.'], 400);
@@ -89,6 +153,8 @@ if ($method === 'GET') {
         'ahsp:DOING' => null,
         'ahsp:DKI'   => null,
         'ahsp:RABSENDIRI' => null,
+        'ahsp:ANALISIS' => null,
+        'harga:index' => null,
     ];
     $brand = new stdClass();
     $signatures = new stdClass();
@@ -116,11 +182,14 @@ if ($method === 'GET') {
     }
 
     // 4. Dokumen global & dokumen proyek aktif
+    // Dokumen global hanya dikirim bila pengguna boleh membuka dek tipe itu (JU, GAJI, KAR, ASET … berisi angka rahasia),
+    // atau bila ia penulisnya (mis. CUTI miliknya sendiri). VND, LEAD, PNW, KRY tetap dikirim ke semua seperti sebelumnya:
+    // dipakai lintas dek (nama vendor di PO, mandor lama di UPH/RAP, CRM di dasbor).
     $docsGlobal = [];
-    foreach ($db->query("SELECT data_json FROM docs WHERE project_code = '_global' ORDER BY updated_at DESC")->fetchAll() as $r) {
+    foreach ($db->query("SELECT data_json, doc_type, created_by FROM docs WHERE project_code = '_global' ORDER BY updated_at DESC")->fetchAll() as $r) {
         $d = json_decode((string)$r['data_json'], true);
-        if (is_array($d)) {
-            $docsGlobal[] = $d;
+        if (is_array($d) && da_user_can_see_global_doc($user, $d, (string)($r['doc_type'] ?? ''), (string)($r['created_by'] ?? ''))) {
+            $docsGlobal[] = da_doc_strip_sensitive($d, $user);
         }
     }
 
@@ -224,9 +293,9 @@ da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 /* ---------------- Helper aturan dokumen & alur persetujuan ---------------- */
 
 function da_doc_policy(string $docType): array {
-    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL', 'IZN'];
+    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL', 'IZN', 'KAR', 'SRP', 'LGP', 'ASET', 'KNP', 'PKJ', 'RPL'];
     if (in_array($docType, $noWorkflow, true)) {
-        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => (in_array($docType, ['LGL', 'IZN'], true) ? 'project' : 'global')];
+        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => (in_array($docType, ['LGL', 'IZN', 'PKJ', 'RPL'], true) ? 'project' : 'global')];
     }
     $highApproval = ['KTR', 'JDW', 'RPB', 'LM', 'LB', 'OPN', 'CCO', 'BA', 'BTL', 'EOT'];
     if (in_array($docType, $highApproval, true)) {
@@ -238,51 +307,11 @@ function da_doc_policy(string $docType): array {
     if (in_array($docType, ['PNR', 'RFI', 'KSB'], true)) {
         return ['workflow' => true, 'check' => 'Team Leader', 'approve' => 'Team Leader', 'scope' => 'project'];
     }
-    $scope = in_array($docType, ['PNW'], true) ? 'global' : 'project';
+    $scope = in_array($docType, ['PNW', 'ABK', 'CUTI', 'GAJI'], true) ? 'global' : 'project';
     return ['workflow' => true, 'check' => 'Team Leader', 'approve' => 'Head', 'scope' => $scope];
 }
 
-function da_doc_deck(string $docType): string {
-    return match ($docType) {
-        'VND' => 'D1',
-        'LEAD', 'PNW' => 'D2',
-        'KTR', 'RAB', 'RAP', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK', 'BTL', 'GBR', 'MAR', 'RFI', 'HP', 'EOT' => 'D3',
-        'LH', 'ABS', 'LM', 'LB', 'OPN', 'MR', 'LPI', 'NCR', 'CCO', 'BA' => 'D4',
-        'PO', 'PNR', 'STK' => 'D5',
-        'INV', 'BYR', 'CC', 'BIL', 'KAS' => 'D6',
-        'KRY', 'UPH', 'MDR', 'KSB', 'LBR' => 'D7',
-        'SRT', 'LGL', 'IZN' => 'D8',
-        'PL', 'GRS' => 'D9',
-        'ART' => 'D10',
-        default => 'D0',
-    };
-}
-
-function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
-    if (da_tier_level((string)$u['tier']) >= 5) {
-        return true;
-    }
-    $div = trim((string)($u['division'] ?? ''));
-    if ($div === '') {
-        return true;
-    }
-    $map = [
-        'Desain'       => ['D0', 'D3', 'D10'],
-        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
-        'Finance'      => ['D0', 'D5', 'D6', 'D10'],
-        'HR'           => ['D0', 'D7', 'D10'],
-        'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
-    ];
-    $allowed = $map[$div] ?? ['D0', 'D10'];
-    if (in_array($deck, $allowed, true)) {
-        return true;
-    }
-    // Finance juga terlibat memeriksa KTR / RAP / RAB
-    if (strcasecmp($div, 'Finance') === 0 && in_array($docType, ['KTR', 'RAB', 'RAP'], true)) {
-        return true;
-    }
-    return false;
-}
+/* da_doc_deck, da_user_can_deck, da_user_can_payroll, da_user_can_see_global_doc … ada di db.php (dipakai juga oleh upload.php). */
 
 function da_author_tier(PDO $db, string $username): string {
     if ($username === '') {
@@ -308,15 +337,22 @@ function da_doc_perms(PDO $db, array $user, array $doc): array {
 
     $checkLv = da_tier_level($policy['check']);
     $approveLv = da_tier_level($policy['approve']);
-    $deckOk = da_user_can_deck($user, da_doc_deck($type), $type);
+    // GAJI: aturan penggajian; JU/COA/LKSET: Finance; CUTI: atasan sedivisi / HR / CEO (pemohon boleh mengajukan miliknya).
+    $deckOk = da_user_can_doc_type($user, $type);
+    $reviewOk = $deckOk;
+    if ($type === 'CUTI') {
+        $reviewOk = da_user_can_review_cuti($user, $doc);
+        $deckOk = $isAuthor || $reviewOk;
+    }
 
     return [
         'submit'  => in_array($status, ['draf', 'dikembalikan'], true) && ($isAuthor || $isHead) && $deckOk,
-        'check'   => $status === 'diajukan' && $userLv >= $checkLv && (!$isAuthor || $isCEO) && $higher && $deckOk,
+        'check'   => $status === 'diajukan' && $userLv >= $checkLv && (!$isAuthor || $isCEO) && $higher && $reviewOk,
         'approve' => ($status === 'diperiksa' || ($status === 'diajukan' && $userLv >= $approveLv))
-                     && $userLv >= $approveLv && (!$isAuthor || $isCEO) && $higher && $deckOk,
-        'ret'     => in_array($status, ['diajukan', 'diperiksa'], true) && $userLv >= $checkLv && (!$isAuthor || $isCEO) && $deckOk,
+                     && $userLv >= $approveLv && (!$isAuthor || $isCEO) && $higher && $reviewOk,
+        'ret'     => in_array($status, ['diajukan', 'diperiksa'], true) && $userLv >= $checkLv && (!$isAuthor || $isCEO) && $reviewOk,
         'revise'  => $status === 'disetujui' && ($isAuthor || $isHead) && $deckOk,
+        'pay'     => $status === 'disetujui' && $type === 'GAJI' && $isHead && $deckOk,
     ];
 }
 
@@ -345,7 +381,6 @@ function da_find_reviewers(PDO $db, array $doc, string $stage): array {
     $minLv = da_tier_level($stage === 'check' ? $policy['check'] : $policy['approve']);
     $author = (string)($doc['author'] ?? '');
     $authorLv = da_tier_level(da_author_tier($db, $author));
-    $deck = da_doc_deck($type);
     $proj = (string)($doc['project'] ?? '_global');
 
     $out = [];
@@ -364,7 +399,7 @@ function da_find_reviewers(PDO $db, array $doc, string $stage): array {
         if (!da_user_has_project($u, $proj)) {
             continue;
         }
-        if (!da_user_can_deck($u, $deck, $type)) {
+        if ($type === 'CUTI' ? !da_user_can_review_cuti($u, $doc) : !da_user_can_doc_type($u, $type)) {
             continue;
         }
         $out[] = $u['username'];
@@ -404,9 +439,12 @@ function da_doc_page_path(string $type): string {
         'KRY' => 'hr/', 'UPH' => 'hr/', 'PO' => 'pengadaan/', 'PNR' => 'pengadaan/',
         'INV' => 'finance/', 'BYR' => 'finance/', 'CC' => 'finance/', 'SRT' => 'administrasi/',
         'LGL' => 'administrasi/', 'PL' => 'serah-terima/', 'GRS' => 'serah-terima/', 'ART' => 'jurnal/',
-        'BTL' => 'perencanaan/btl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
+        'RPL' => 'perencanaan/rapl/', 'RAPL' => 'perencanaan/rapl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
         'HP' => 'perencanaan/teknik/', 'EOT' => 'perencanaan/teknik/', 'STK' => 'pengadaan/stok/', 'BIL' => 'finance/billing/',
         'KAS' => 'finance/kas-kecil/', 'MDR' => 'hr/mandor/', 'KSB' => 'hr/mandor/', 'LBR' => 'hr/mandor/', 'IZN' => 'administrasi/perizinan/',
+        'KAR' => 'perusahaan/hr/karyawan/', 'ABK' => 'perusahaan/hr/absensi/', 'CUTI' => 'perusahaan/hr/absensi/', 'GAJI' => 'perusahaan/hr/gaji/',
+        'SRP' => 'perusahaan/administrasi/surat/', 'LGP' => 'perusahaan/administrasi/legal/', 'ASET' => 'perusahaan/administrasi/aset/',
+        'KNP' => 'perusahaan/administrasi/kontrak/', 'PKJ' => 'hr/',
     ];
     return $pages[$type] ?? 'dashboard/';
 }
@@ -531,25 +569,40 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
         }
 
         case 'save_lib': {
-            if ($userLv < 2) {
-                throw new RuntimeException('Peran Anda tidak berwenang mengubah pustaka.', 403);
+            if ($userLv < 3) {
+                throw new RuntimeException('Pustaka master AHSP/harga hanya dapat diubah Team Leader ke atas.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
-            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI'], true) || !array_key_exists('data', $op)) {
+            if (!da_lib_key_ok($libKey) || !array_key_exists('data', $op)) {
                 throw new RuntimeException('Kunci pustaka atau data tidak valid.', 400);
             }
+            if (preg_match('/^harga:([A-Z0-9_]{2,32})\z/D', $libKey, $mK) && $mK[1] !== 'index') {
+                // Kota harus terdaftar di harga:index (op harga:index dalam batch yang sama sudah tersimpan lebih dulu).
+                $stIdx = $db->prepare('SELECT data_json FROM library_data WHERE lib_key = ? LIMIT 1');
+                $stIdx->execute(['harga:index']);
+                $rIdx = $stIdx->fetch();
+                $idx = $rIdx ? json_decode((string)$rIdx['data_json'], true) : null;
+                $okCity = false;
+                foreach ((is_array($idx) ? ($idx['cities'] ?? []) : []) as $c) {
+                    if (is_array($c) && (string)($c['kode'] ?? '') === $mK[1]) { $okCity = true; break; }
+                }
+                if (!$okCity) {
+                    throw new RuntimeException('Kota ' . $mK[1] . ' belum terdaftar di daftar kota harga.', 400);
+                }
+            }
+            $libJson = da_lib_validate($libKey, $op['data']);
             $db->prepare('REPLACE INTO library_data (lib_key, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?)')
-               ->execute([$libKey, json_encode($op['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username'], $now]);
+               ->execute([$libKey, $libJson, $user['username'], $now]);
             da_audit($db, $user['username'], 'Ubah pustaka ' . $libKey, '');
             return ['ok' => true, 'key' => $libKey];
         }
 
         case 'reset_lib': {
-            if ($userLv < 2) {
-                throw new RuntimeException('Peran Anda tidak berwenang mereset pustaka.', 403);
+            if ($userLv < 3) {
+                throw new RuntimeException('Pustaka master AHSP/harga hanya dapat direset Team Leader ke atas.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
-            if (!in_array($libKey, ['harga', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI'], true)) {
+            if (!da_lib_key_ok($libKey)) {
                 throw new RuntimeException('Kunci pustaka tidak valid.', 400);
             }
             $db->prepare('DELETE FROM library_data WHERE lib_key = ?')->execute([$libKey]);
@@ -573,6 +626,11 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if (!da_user_has_project($user, $project)) {
                 throw new RuntimeException('Anda tidak memiliki akses ke proyek ' . $project . '.', 403);
             }
+            if (in_array($docType, ['GAJI', 'JU', 'COA', 'LKSET'], true) && !da_user_can_doc_type($user, $docType)) {
+                throw new RuntimeException($docType === 'GAJI'
+                    ? 'Penggajian hanya dapat diubah Head ke atas atau divisi HR / Finance.'
+                    : 'Pembukuan perusahaan hanya dapat diubah CEO atau divisi Finance.', 403);
+            }
 
             $id = trim((string)($doc['id'] ?? ''));
             if ($id === '') {
@@ -590,9 +648,23 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if ($existing) {
                 $exStatus = (string)$existing['status'];
                 $exDoc = json_decode((string)$existing['data_json'], true) ?: [];
+                if (strtoupper((string)$existing['doc_type']) !== $docType || (string)$existing['project_code'] !== $project) {
+                    throw new RuntimeException('Jenis atau proyek dokumen tidak boleh diubah.', 400);
+                }
                 $isMine = strcasecmp((string)($existing['created_by'] ?? ($exDoc['author'] ?? '')), $user['username']) === 0;
                 $isSharedReg = in_array($docType, ['VND', 'LEAD', 'KRY', 'LGL'], true);
-                if (in_array($exStatus, ['diajukan', 'diperiksa', 'disetujui'], true) && $userLv < 4) {
+                $reqStatus = (string)($doc['status'] ?? '');
+                // GAJI: penandaan dibayar (disetujui → dibayar) lewat simpan dokumen. Hanya tglBayar yang diterima.
+                $paid = $reqStatus === 'dibayar' && $docType === 'GAJI' && $exStatus === 'disetujui' && $userLv >= 4;
+                $locked = in_array($docType, ['GAJI', 'JU'], true) && in_array($exStatus, ['disetujui', 'dibayar'], true);
+                if ($locked && !$paid) {
+                    // Simpan ulang tanpa perubahan data (mis. hitung otomatis) tidak dianggap galat.
+                    if (($doc['data'] ?? null) == ($exDoc['data'] ?? null)) {
+                        return ['ok' => true, 'doc' => $exDoc, 'unchanged' => true];
+                    }
+                    throw new RuntimeException('Dokumen ' . ($exDoc['no'] ?? $docType) . ' sudah ' . $exStatus . ' dan tidak dapat diubah lagi.', 409);
+                }
+                if (!$paid && in_array($exStatus, ['diajukan', 'diperiksa', 'disetujui', 'dibayar'], true) && $userLv < 4) {
                     throw new RuntimeException('Dokumen berstatus ' . $exStatus . ' tidak dapat diubah langsung.', 403);
                 }
                 if (!$isMine && !$isSharedReg && $userLv < 4) {
@@ -601,16 +673,50 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 $doc['author'] = $exDoc['author'] ?? $existing['created_by'] ?? $user['username'];
                 $doc['authorName'] = $exDoc['authorName'] ?? $doc['author'];
                 $doc['created'] = $exDoc['created'] ?? $existing['created_at'];
-                $doc['status'] = in_array((string)($doc['status'] ?? ''), ['draf', 'dikembalikan', 'aktif'], true)
-                    ? (string)$doc['status']
-                    : $exStatus;
+                if ($paid) {
+                    $tglBayar = (string)($doc['data']['tglBayar'] ?? '');
+                    $doc = $exDoc;
+                    $doc['data'] = is_array($doc['data'] ?? null) ? $doc['data'] : [];
+                    $doc['data']['tglBayar'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglBayar) ? $tglBayar : substr($now, 0, 10);
+                    $doc['status'] = 'dibayar';
+                    $doc['history'] = is_array($doc['history'] ?? null) ? $doc['history'] : [];
+                    $doc['history'][] = ['t' => $now, 'by' => $user['username'], 'action' => 'Dibayar', 'note' => ''];
+                } else {
+                    // Status hanya berubah lewat transition_doc (atau cabang dibayar di atas).
+                    $doc['status'] = $exStatus;
+                    // Tanda tangan & jejak persetujuan dikelola server (lewat transition_doc).
+                    foreach (['signs', 'approvedBy', 'approvedAt', 'checkedBy', 'checkedAt', 'submittedAt', 'rev'] as $k) {
+                        if (array_key_exists($k, $exDoc)) {
+                            $doc[$k] = $exDoc[$k];
+                        } else {
+                            unset($doc[$k]);
+                        }
+                    }
+                }
+                // KAR: pengguna tanpa hak penggajian tidak melihat field rahasia → ambil kembali dari dokumen tersimpan.
+                if ($docType === 'KAR' && !da_user_can_payroll($user)) {
+                    $doc['data'] = is_array($doc['data'] ?? null) ? $doc['data'] : [];
+                    foreach (DA_KAR_SENSITIVE as $k) {
+                        if (is_array($exDoc['data'] ?? null) && array_key_exists($k, $exDoc['data'])) {
+                            $doc['data'][$k] = $exDoc['data'][$k];
+                        } else {
+                            unset($doc['data'][$k]);
+                        }
+                    }
+                }
             } else {
-                $doc['author'] = $doc['author'] ?? $user['username'];
-                $doc['authorName'] = $doc['authorName'] ?? $user['name'];
+                $doc['author'] = $user['username'];
+                $doc['authorName'] = $user['name'];
                 $doc['created'] = $doc['created'] ?? $now;
-                $doc['status'] = $policy['workflow'] === false ? 'aktif' : (string)($doc['status'] ?? 'draf');
-                if (!in_array($doc['status'], ['draf', 'aktif', 'dikembalikan'], true) && $userLv < 4) {
-                    $doc['status'] = 'draf';
+                // Dokumen baru: jenis beralur selalu mulai dari draf (GAJI, JU, COA, LKSET, CUTI, dst.), apa pun kiriman klien.
+                $doc['status'] = $policy['workflow'] === false ? 'aktif' : 'draf';
+                foreach (['signs', 'approvedBy', 'approvedAt', 'checkedBy', 'checkedAt', 'submittedAt'] as $k) {
+                    unset($doc[$k]);
+                }
+                if ($docType === 'KAR' && !da_user_can_payroll($user) && is_array($doc['data'] ?? null)) {
+                    foreach (DA_KAR_SENSITIVE as $k) {
+                        unset($doc['data'][$k]);
+                    }
                 }
             }
 
@@ -656,7 +762,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             }
 
             da_audit($db, $user['username'], ($existing ? 'Simpan ' : 'Buat ') . $docType, $code);
-            return ['ok' => true, 'doc' => $doc];
+            return ['ok' => true, 'doc' => da_doc_strip_sensitive($doc, $user)];
         }
 
         case 'delete_doc': {
@@ -679,6 +785,9 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             $deletableStatus = in_array($status, ['draf', 'aktif', 'dikembalikan'], true);
 
             if ($userLv < 5 && !($deletableStatus && ($isMine || $userLv >= 4))) {
+                throw new RuntimeException('Anda tidak berwenang menghapus dokumen ini.', 403);
+            }
+            if (in_array((string)$row['doc_type'], ['GAJI', 'JU', 'COA', 'LKSET'], true) && !da_user_can_doc_type($user, (string)$row['doc_type'])) {
                 throw new RuntimeException('Anda tidak berwenang menghapus dokumen ini.', 403);
             }
             $db->prepare('DELETE FROM docs WHERE id = ?')->execute([$id]);
@@ -720,6 +829,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 'setujui'    => ['from' => ['diajukan', 'diperiksa'],'to' => 'disetujui',    'label' => 'Disetujui',     'perm' => 'approve'],
                 'kembalikan' => ['from' => ['diajukan', 'diperiksa'],'to' => 'dikembalikan', 'label' => 'Dikembalikan',  'perm' => 'ret'],
                 'revisi'     => ['from' => ['disetujui'],            'to' => 'draf',         'label' => 'Revisi dibuka', 'perm' => 'revise'],
+                'bayar'      => ['from' => ['disetujui'],            'to' => 'dibayar',      'label' => 'Dibayar',       'perm' => 'pay'],
             ];
             if (!isset($transitions[$act])) {
                 throw new RuntimeException('Aksi transisi tidak dikenal.', 400);

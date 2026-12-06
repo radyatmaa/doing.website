@@ -65,9 +65,11 @@
 
   /* grafik Kurva S (SVG buatan sendiri): batang = bobot rencana per minggu (sumbu kanan), garis tebal = kumulatif rencana,
      garis putus-putus = realisasi (LH), garis tegak putus-putus = hari ini */
-  function chartSvg(ks, real, todayF) {
+  function chartSvg(ks, real, todayF, screen) {
     var n = ks.length; if (!n) return "";
-    var W = 760, H = 300, L = 46, R = 46, T = 16, B = 34, pw = W - L - R, ph = H - T - B, i;
+    /* layar ponsel: kanvas sempit (360) agar huruf sumbu tetap terbaca; laporan/cetak selalu 760 */
+    var nar = !!(screen && window.matchMedia && window.matchMedia("(max-width: 640px)").matches), FS = nar ? 12 : 11;
+    var W = nar ? 360 : 760, H = 300, L = nar ? 38 : 46, R = nar ? 34 : 46, T = 20, B = 34, pw = W - L - R, ph = H - T - B, i;
     var maxP = 5; ks.forEach(function (k) { if (k.plan > maxP) maxP = k.plan; }); maxP = Math.ceil(maxP / 5) * 5;
     function X(f) { return (L + f / n * pw).toFixed(1); }
     function Y(v) { return (T + ph - v / 100 * ph).toFixed(1); }
@@ -76,14 +78,14 @@
     for (i = 0; i <= 5; i++) {
       var yy = Y(i * 20);
       s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="#ddd" stroke-width="1"/>' +
-        '<text x="' + (L - 6) + '" y="' + (+yy + 4) + '" text-anchor="end" font-size="11" fill="#111">' + i * 20 + '%</text>' +
-        '<text x="' + (W - R + 6) + '" y="' + (+yy + 4) + '" font-size="10" fill="#666">' + F.num(maxP * i / 5, maxP < 10 ? 1 : 0) + "%</text>";
+        '<text x="' + (L - 6) + '" y="' + (+yy + 4) + '" text-anchor="end" font-size="' + FS + '" fill="#111">' + i * 20 + '%</text>' +
+        '<text x="' + (W - R + 6) + '" y="' + (+yy + 4) + '" font-size="' + (FS - 1) + '" fill="#555">' + F.num(maxP * i / 5, maxP < 10 ? 1 : 0) + "%</text>";
     }
     s += '<line x1="' + L + '" x2="' + L + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#111"/><line x1="' + L + '" x2="' + (W - R) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="#111"/>';
     var bw = pw / n * 0.56;
     ks.forEach(function (k, j) {
       if (k.plan > 0) s += '<rect x="' + (+X(j + 0.5) - bw / 2).toFixed(1) + '" y="' + YB(k.plan) + '" width="' + bw.toFixed(1) + '" height="' + (T + ph - YB(k.plan)).toFixed(1) + '" fill="#c9c9c9"><title>W' + k.w + ": bobot " + numFmt(k.plan, 2) + "%</title></rect>";
-      if (n <= 20 || j % 2 === 0) s += '<text x="' + X(j + 0.5) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="11" fill="#111">W' + k.w + "</text>";
+      if (pw / n >= (nar ? 24 : 22) || j % 2 === 0) s += '<text x="' + X(j + 0.5) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + FS + '" fill="#111">W' + k.w + "</text>";
     });
     var pts = [X(0) + "," + Y(0)];
     ks.forEach(function (k, j) { pts.push(X(j + 1) + "," + Y(k.cum)); });
@@ -101,13 +103,13 @@
     }
     if (todayF && todayF > 0 && todayF <= n) {
       s += '<line x1="' + X(todayF) + '" x2="' + X(todayF) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="#111" stroke-width="1" stroke-dasharray="2 3"/>' +
-        '<text x="' + X(todayF) + '" y="' + (T - 4) + '" text-anchor="middle" font-size="10" fill="#111">Hari ini</text>';
+        '<text x="' + X(todayF) + '" y="' + (T - 4) + '" text-anchor="middle" font-size="' + (FS - 1) + '" fill="#111">Hari ini</text>';
     }
     return s + "</svg>";
   }
   function legendHtml(withReal) {
-    return '<p class="d3-legend report__note"><span class="d3-lg d3-lg--bar"></span> Bobot rencana per minggu (skala kanan) &nbsp; <span class="d3-lg d3-lg--line"></span> Kumulatif rencana' +
-      (withReal ? ' &nbsp; <span class="d3-lg d3-lg--dash"></span> Realisasi kumulatif (dari laporan harian) &nbsp; <span class="d3-lg d3-lg--today"></span> Hari ini' : "") + "</p>";
+    return '<p class="d3-legend report__note"><span class="d3-li"><span class="d3-lg d3-lg--bar"></span> Bobot rencana per minggu (skala kanan)</span> <span class="d3-li"><span class="d3-lg d3-lg--line"></span> Kumulatif rencana</span>' +
+      (withReal ? ' <span class="d3-li"><span class="d3-lg d3-lg--dash"></span> Realisasi kumulatif (dari laporan harian)</span> <span class="d3-li"><span class="d3-lg d3-lg--today"></span> Hari ini</span>' : "") + "</p>";
   }
   function todayFrac() { var d = C.dayOf(S.today()); return d >= 1 ? d / 7 : 0; }
   function realCum(snap, i) { return snap.real && snap.real[i] != null ? snap.real[i] : null; }
@@ -241,7 +243,7 @@
     summary: function (d) { return (d.data.nomor || "") + " " + F.rp(d.data.nilai); },
     fields: [
       { type: "section", label: "Nomor & para pihak" },
-      { key: "nomor", label: "Nomor kontrak", type: "text", placeholder: "mis. 001/DA-LEIS/XI/2026" },
+      { key: "nomor", label: "Nomor kontrak", type: "text", placeholder: "mis. 001/DA/XI/2026" },
       { key: "tanggal", label: "Tanggal kontrak", type: "date", default: function () { return S.today(); } },
       { key: "pihak1", label: "Pihak pertama (pemberi tugas)", type: "text", required: true, default: function (c) { return c.project.client || ""; } },
       { key: "pihak2", label: "Pihak kedua (penyedia)", type: "text", required: true, default: function () { return "doing architecture"; } },
@@ -350,7 +352,7 @@
       { key: "pratinjau", label: "Isi snapshot", type: "html", render: function (d) {
         var k = d.data.kurvaS || [];
         if (!k.length || !k[k.length - 1].cum) return '<p class="muted">Snapshot kosong — susun rencana mingguan di editor, lalu tekan “Perbarui snapshot”.</p>';
-        return '<div class="d3-chart">' + chartSvg(k, d.data.real, 0) + "</div>" + legendHtml(true) + '<p class="muted small">Snapshot ' + esc(F.date(d.data.snapDate || d.data.date)) + " · " + (d.data.rows || []).length + " seksi · " + k.length + " minggu.</p>";
+        return '<div class="d3-chart">' + chartSvg(k, d.data.real, 0, true) + "</div>" + legendHtml(true) + '<p class="muted small">Snapshot ' + esc(F.date(d.data.snapDate || d.data.date)) + " · " + (d.data.rows || []).length + " seksi · " + k.length + " minggu.</p>";
       } }
     ],
     init: function (d) { Object.assign(d.data, snapshot()); },
@@ -393,23 +395,6 @@
   /* ---------------- pengawasan: RPB & LPB ---------------- */
   var JENIS = [{ value: "H", label: "H — hold point" }, { value: "W", label: "W — witness" }, { value: "R", label: "R — review dokumen" }];
   var PEMERIKSA = ["Team Leader", "Site Manager", "Head Konstruksi", "Head Desain", "Head Konstruksi & Head Desain", "Pelaksana"];
-  function rpbLeis() {
-    function r(tahap, wbs, titik, kriteria, acuan, jenis, minggu, pemeriksa, cek) { return { tahap: tahap, wbs: wbs, titik: titik, kriteria: kriteria, acuan: acuan, jenis: jenis, minggu: minggu, pemeriksa: pemeriksa, cek: cek || "" }; }
-    return [
-      r("Bongkaran", "1.00.01.*", "Batas bongkar sesuai gambar; puing keluar lokasi; K3", "Hanya area bongkar yang ditandai; puing tidak menumpuk; APD dipakai", "RAB 1.00.01; gambar A1-01", "W", "W1–W9", "Team Leader"),
-      r("Struktur praktis", "3.03.*", "Bekisting tegak, tulangan 4D10 & sengkang D6, beton K250 (slump, sampel) — sebelum cor", "Tulangan & bekisting sesuai gambar; slump sesuai; sampel kubus diambil", "Spektek RAB 3.03; gambar S-series", "H", "W1–W3", "Head Konstruksi"),
-      r("Struktur atap fasad", "3.04.*, 4.14.*", "Dimensi kolom 20×40, base plate & angkur", "Dimensi sesuai gambar; plat baja sesuai spesifikasi", "Gambar struktur; CEK No. 2, 10", "H", "W5–W6", "Head Konstruksi & Head Desain", "No. 2, 10"),
-      r("Dinding", "4.01.*, 4.03.*", "Kelurusan hebel, tebal plester, acian", "Toleransi kelurusan sesuai spektek; plester rata", "Spektek RAB 4.01, 4.03", "W", "W1–W4", "Team Leader"),
-      r("Plafond", "4.05.*, 4.06.*", "Jenis rangka plafond — sebelum pembelian", "Jenis rangka (baja ringan/hollow) dikonfirmasi tertulis", "CEK No. 6", "H", "", "Head Desain", "No. 6"),
-      r("Lantai", "4.07.*, 4.08.*", "Ukuran & jenis keramik, kerataan, nat", "Sesuai sampel yang disetujui; kerataan dalam toleransi", "CEK No. 7, 8, 9", "W", "", "Team Leader", "No. 7, 8, 9"),
-      r("Kusen & pintu", "4.09.*, 4.10.*", "Satuan/jumlah unit D03, D06; dimensi vs gambar", "Dimensi & jumlah sesuai gambar kusen", "Gambar A8-03; CEK No. 4, 13", "W", "", "Head Desain", "No. 4, 13"),
-      r("Atap", "4.12.*–4.14.*", "Panjang nok, kemiringan, uji siram talang", "Tidak ada genangan/rembes setelah uji siram", "CEK No. 3, 15", "W", "", "Team Leader", "No. 3, 15"),
-      r("MEP plumbing", "5.01.*–5.06.*", "Uji tekan pipa air bersih; kemiringan pipa kotor", "Tidak turun tekanan pada waktu uji; kemiringan sesuai", "CEK No. 11", "H", "W1, W6–W10", "Head Konstruksi", "No. 11"),
-      r("MEP listrik", "5.07.*", "Titik lampu/stop kontak vs gambar, MCB, uji isolasi", "Jumlah titik sesuai gambar; isolasi memenuhi", "CEK No. 5", "W", "W2–W10", "Team Leader", "No. 5"),
-      r("Interior & landscape", "6.*–8.*", "Dimensi built-in, finishing, tanaman", "Dimensi sesuai gambar interior; finishing rapi", "CEK No. 13", "W", "W7–W11", "Head Desain", "No. 13"),
-      r("Serah terima", "semua", "Punch list sebelum BAST-1", "Seluruh butir punch list tercatat dan ditutup", "Punch list (D9)", "H", "W12–W14", "Head Konstruksi")
-    ];
-  }
   function rpbGeneric() {
     function r(tahap, titik, kriteria, jenis) { return { tahap: tahap, wbs: "", titik: titik, kriteria: kriteria, acuan: "", jenis: jenis, minggu: "", pemeriksa: "Team Leader", cek: "" }; }
     return [
@@ -470,7 +455,7 @@
       { key: "date", label: "Tanggal", type: "date", default: function () { return S.today(); } },
       { key: "rows", label: "Titik periksa", type: "table", printLabel: "A. Titik periksa per tahap", addLabel: "Tambah titik periksa", required: true,
         seedLabel: "Isi dari konsep standar",
-        seed: function (d, c) { return c.hasBase && c.project.short === "LEIS" ? rpbLeis() : rpbGeneric(); },
+        seed: function (d, c) { return rpbGeneric(); },
         newRow: function () { return { tahap: "", wbs: "", titik: "", kriteria: "", acuan: "", jenis: "W", minggu: "", pemeriksa: "Team Leader", cek: "" }; },
         columns: [
           { key: "tahap", label: "Tahap", type: "text", width: "11%" },
@@ -640,7 +625,7 @@
 
   /* ---------- Ringkasan ---------- */
   var FORMAT = [
-    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"],
+    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"], ["RAPL", "Realisasi lapangan (RAPL)", "perencanaan/rapl/"],
     ["DHSP", "Daftar Harga Satuan Pekerjaan", "perencanaan/dhsp/"], ["HARGA", "Bahan, Jasa & Sewa (harga dasar)", "perencanaan/harga/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
     ["RPB", "Rencana Pengawasan Berkala", "perencanaan/pengawasan/"], ["LPB", "Laporan Pengawasan Berkala", "perencanaan/pengawasan/"]
   ];
@@ -650,7 +635,8 @@
     if (t === "RAB") return items.length ? items.length + " item · " + F.rp(C.rabTotal()) : "";
     if (t === "AHSP") { var a = S.data("ahsp") || {}; return Object.keys(a).length ? Object.keys(a).length + " kode analisa" : ""; }
     if (t === "DHSP") { var h = S.data("dhsp") || {}; var c = (h.upah || []).length + (h.bahan || []).length + (h.sewa || []).length; return c ? c + " harga satuan dasar" : ""; }
-    if (t === "RAP") return items.length ? items.length + " item dibandingkan dengan AHSP" : "";
+    if (t === "RAP") return items.length ? items.length + " item · biaya langsung + BTL" : "";
+    if (t === "RAPL") { var rl = window.DAPlus && DAPlus.rapl ? (function () { try { return DAPlus.rapl(); } catch (e) { return null; } })() : null; return rl && rl.total ? F.rp(rl.total) + " terealisasi" : ""; }
     if (t === "JDW") { var sc = items.filter(function (i) { return sum(i.plan) > 0; }).length; return items.length ? sc + " / " + items.length + " item terjadwal" : ""; }
     if (t === "RPB") { var r = S.docs.list({ type: "RPB" })[0]; return r ? (r.data.rows || []).length + " titik periksa" : ""; }
     if (t === "LPB") { var n = S.docs.list({ type: "LPB" }).length; return n ? n + " laporan" : ""; }
@@ -692,12 +678,13 @@
     });
     h += "</tbody></table></div></section>";
     var dok = S.docs.list({ type: "DOK" });
-    h += '<section class="panel"><div class="panel__head"><h2>Dokumen unggah</h2><a class="btn btn--sm" href="' + link("perencanaan/dokumen/") + '">Buka dokumen</a></div><div class="table-wrap"><table class="table"><thead><tr><th>Kategori</th><th>Dokumen</th><th>Berkas</th><th>Terbaru</th></tr></thead><tbody>';
+    var phone = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+    h += '<details class="panel d3-dsc"' + (phone ? "" : " open") + '><summary><h2>Dokumen unggah</h2><span class="muted small">' + dok.length + ' dokumen</span></summary><p class="d3-dsc__go"><a class="btn btn--sm" href="' + link("perencanaan/dokumen/") + '">Buka dokumen</a></p><div class="table-wrap"><table class="table"><thead><tr><th>Kategori</th><th>Dokumen</th><th>Berkas</th><th>Terbaru</th></tr></thead><tbody>';
     KATEGORI.forEach(function (k) {
       var l = dok.filter(function (d) { return d.data.kategori === k; }), files = l.reduce(function (s, d) { return s + dokFiles(d).length; }, 0);
       h += "<tr><td>" + esc(k) + '</td><td class="num">' + l.length + '</td><td class="num">' + files + "</td><td class=\"small\">" + (l[0] ? esc(l[0].no + " · " + (l[0].data.judul || "")) : '<span class="muted">—</span>') + "</td></tr>";
     });
-    h += "</tbody></table></div></section>";
+    h += "</tbody></table></div></details>";
     if (!baru) h += '<p class="muted small no-print">Proyek baru? <a href="?baru=1">Tampilkan langkah awal</a>.</p>';
     root.innerHTML = h;
   }
@@ -719,7 +706,7 @@
     var n = nW(), snap = snapshot(J.rab, J.real), viz = document.getElementById("d3-viz"), secs = document.getElementById("d3-secs");
     if (!viz) return;
     var wk = weekNow(), cum = wk >= 1 ? (snap.kurvaS[Math.min(wk, n) - 1] || {}).cum : 0, real = C.realisasi({ upTo: S.today() }).total;
-    viz.innerHTML = '<div class="d3-chart">' + chartSvg(snap.kurvaS, J.real, todayFrac()) + "</div>" + legendHtml(true) +
+    viz.innerHTML = '<div class="d3-chart">' + chartSvg(snap.kurvaS, J.real, todayFrac(), true) + "</div>" + legendHtml(true) +
       '<p class="small">' + (wk >= 1 && wk <= n ? "Minggu ke-" + wk + ": rencana kumulatif <strong>" + F.num(cum, 2) + "%</strong>, realisasi <strong>" + F.num(real, 2) + "%</strong>, deviasi <strong>" + F.num(real - cum, 2) + " poin</strong>." : wk > n ? "Masa pelaksanaan telah lewat." : "Pekerjaan belum dimulai.") + "</p>";
     if (secs) secs.innerHTML = "<h3>Bobot rencana per seksi × minggu</h3>" + secTable(snap, false);
   }
@@ -750,9 +737,9 @@
         (sub.items || []).forEach(function (it, ii) {
           var b = bmap.get(it) || 0, plan = it.plan || [], rg = inferRange(plan), grp = "";
           h += '<tr data-si="' + si + '" data-bi="' + bi + '" data-ii="' + ii + '" data-bobot="' + b.toFixed(6) + '"><td class="ctr nowrap">' + esc(it.wbs) + "</td><td>" + esc(String(it.name || "").replace(/^-\s*/, "")) + '</td><td class="num">' + F.num(b, 3) + "</td>" +
-            '<td><input type="number" class="d3-ms" min="1" max="' + n + '" value="' + rg[0] + '" aria-label="Minggu mulai ' + esc(it.wbs) + '"' + dis + '></td><td><input type="number" class="d3-dur" min="1" max="' + n + '" value="' + rg[1] + '" aria-label="Durasi minggu ' + esc(it.wbs) + '"' + dis + "></td>" +
+            '<td><input type="number" inputmode="decimal" class="d3-ms" min="1" max="' + n + '" value="' + rg[0] + '" aria-label="Minggu mulai ' + esc(it.wbs) + '"' + dis + '></td><td><input type="number" inputmode="decimal" class="d3-dur" min="1" max="' + n + '" value="' + rg[1] + '" aria-label="Durasi minggu ' + esc(it.wbs) + '"' + dis + "></td>" +
             '<td class="nowrap"><button type="button" class="btn btn--sm" data-d3act="spread"' + dis + '>Sebar rata</button> <button type="button" class="btn btn--sm" data-d3act="clear" title="Kosongkan rencana item ini"' + dis + ">Kosongkan</button></td>";
-          for (var k = 0; k < n; k++) h += '<td class="d3-wc"><input type="number" class="d3-wk" data-w="' + k + '" min="0" step="0.0001" value="' + (+plan[k] ? n4(plan[k]) : "") + '" aria-label="' + esc(it.wbs) + " minggu " + (k + 1) + '"' + dis + "></td>";
+          for (var k = 0; k < n; k++) h += '<td class="d3-wc"><input type="number" inputmode="decimal" class="d3-wk" data-w="' + k + '" min="0" step="0.0001" value="' + (+plan[k] ? n4(plan[k]) : "") + '" aria-label="' + esc(it.wbs) + " minggu " + (k + 1) + '"' + dis + "></td>";
           h += '<td class="num d3-sumc">' + sumCell(plan, b) + "</td></tr>";
         });
       });
@@ -824,13 +811,13 @@
       body += '<tr class="d3-subrow"><td colspan="6"><strong>' + esc(g) + "</strong></td></tr>";
       map[g].forEach(function (x) {
         var d = latestFor(x.code, "Gambar"); if (d) up++;
-        body += '<tr><td class="ctr nowrap">' + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="ctr">' + (x.status ? esc(x.status) : '<span class="muted">—</span>') + "</td><td>" +
+        body += '<tr><td class="ctr nowrap d3-dl__code">' + esc(x.code) + '</td><td class="d3-dl__name">' + esc(x.name) + '</td><td class="ctr" data-label="Status gambar">' + (x.status ? esc(x.status) : '<span class="muted">—</span>') + '</td><td data-label="Unggahan">' +
           (d ? badge("ok", "Terunggah") + ' <span class="small">' + esc(d.data.versi || "") + " · " + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</span>" : badge("neutral", "Belum diunggah")) + "</td><td>" + (d ? fileButtons(d) : "") +
-          '</td><td><button type="button" class="btn btn--sm" data-d3act="newdok" data-cat="Gambar" data-kode="' + esc(x.code) + '" data-judul="' + esc(x.name) + '">' + (d ? "Unggah versi baru" : "Unggah") + "</button></td></tr>";
+          '</td><td class="d3-dl__act"><button type="button" class="btn btn--sm" data-d3act="newdok" data-cat="Gambar" data-kode="' + esc(x.code) + '" data-judul="' + esc(x.name) + '">' + (d ? "Unggah versi baru" : "Unggah") + "</button></td></tr>";
       });
     });
     h += '<p class="small"><strong>' + up + " dari " + dr.length + "</strong> lembar gambar sudah diunggah.</p>";
-    h += '<div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Judul gambar</th><th>Status gambar</th><th>Unggahan</th><th>Berkas</th><th></th></tr></thead><tbody>' + body + "</tbody></table></div>";
+    h += '<div class="table-wrap"><table class="table d3-dl"><thead><tr><th>Kode</th><th>Judul gambar</th><th>Status gambar</th><th>Unggahan</th><th>Berkas</th><th></th></tr></thead><tbody>' + body + "</tbody></table></div>";
     return h;
   }
   function renderDok(root) {

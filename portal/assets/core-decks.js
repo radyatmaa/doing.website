@@ -16,7 +16,7 @@
     KTR: "Kontrak", RAB: "RAB", RAP: "RAP", DHSP: "DHSP", AHSP: "AHSP", JDW: "Jadwal", RPB: "Rencana pengawasan", LPB: "Laporan pengawasan",
     DOK: "Dokumen", LH: "Laporan harian", ABS: "Absensi", LM: "Laporan mingguan", LB: "Laporan bulanan", OPN: "Opname", MR: "Permintaan material",
     LPI: "Inspeksi", NCR: "NCR", CCO: "Perubahan (CCO)", BA: "Berita acara", PO: "Purchase order", PNR: "Penerimaan material", INV: "Tagihan",
-    BYR: "Pengeluaran", KRY: "Tenaga kerja", UPH: "Upah mingguan", VND: "Vendor", LEAD: "Lead", PNW: "Penawaran", SRT: "Surat", LGL: "Legal",
+    BYR: "Pengeluaran", KRY: "Tenaga kerja", PKJ: "Pekerja proyek", KAR: "Karyawan", ABK: "Absensi karyawan", CUTI: "Cuti", GAJI: "Penggajian", SRP: "Surat perusahaan", LGP: "Legalitas", ASET: "Aset", KNP: "Kontrak perusahaan", UPH: "Upah mingguan", VND: "Vendor", LEAD: "Lead", PNW: "Penawaran", SRT: "Surat", LGL: "Legal",
     PL: "Punch list", GRS: "Garansi/cacat", ART: "Artikel"
   };
   function typeName(t) { return (DF && DF.schema(t) && DF.schema(t).title) || TYPE_NAME[t] || t; }
@@ -81,6 +81,7 @@
         { key: "lokasi", label: "Lokasi proyek", type: "text" },
         { key: "anggaran", label: "Perkiraan anggaran", type: "money" },
         { key: "proyek", label: "Sudah dijadikan proyek", type: "text", readonly: true, show: function (d) { return !!d.data.proyek; } },
+        { key: "clientId", label: "ID klien di registri", type: "text", readonly: true, show: function (d) { return !!d.data.clientId; } },
         { key: "catatan", label: "Catatan", type: "textarea" }
       ],
       actions: [
@@ -89,6 +90,10 @@
             if (["Prospek", "Survei"].indexOf(d.data.tahap) >= 0) { d.data.tahap = "Penawaran"; d.history.push({ t: S.now(), by: S.session().username, action: "Tahap → Penawaran", note: "" }); S.docs.save(d); }
             return DF.createFrom("PNW", { data: { lead: d.id, nilai: d.data.anggaran || "", lingkup: d.data.kebutuhan || "" } }, "Dari " + d.no);
           } },
+        { label: "Jadikan klien", show: function (d) { return S.atLeast("Team Leader") && !d.data.clientId && d.data.tahap !== "Kalah"; },
+          run: function (d) { location.href = S.base() + "perusahaan/klien/#new?lead=" + encodeURIComponent(d.id); } },
+        { label: "Buka di registri klien", show: function (d) { return S.atLeast("Team Leader") && !!d.data.clientId; },
+          run: function (d) { location.href = S.base() + "perusahaan/klien/#" + encodeURIComponent(d.data.clientId); } },
         { label: "Jadikan proyek", show: function (d) { return S.atLeast("Head") && !d.data.proyek && d.data.tahap !== "Kalah"; },
           run: async function (d) {
             if (!S.atLeast("Head")) { sayInfo("Hanya CEO dan Head yang bisa menjadikan lead sebagai proyek."); return; }
@@ -186,13 +191,13 @@
       if (p.rfiOpen) fl.push(badge("warn", p.rfiOpen + " RFI"));
       if (p.holdActive) fl.push(badge("bad", p.holdActive + " hold"));
       if (p.permits && p.permits.total) fl.push(badge(p.permits.done >= p.permits.total ? "ok" : "neutral", "Izin " + p.permits.done + "/" + p.permits.total));
-      return '<tr><td><button type="button" class="btn btn--sm" data-open="' + esc(p.code) + '"><strong>' + esc(p.code) + "</strong></button> " + (p.code === cur ? badge("ok", "aktif") : "") +
-        "<br>" + esc(p.name) + '<br><span class="muted small">' + esc(p.location || "") + "</span></td><td>" + badge("info", p.stage || "—") + "</td><td>" + prog + "</td>" +
-        (hasBill ? '<td class="num">' + (p.billed == null ? "—" : esc(rp(p.billed)) + '<br><span class="muted small">' + esc(rp(p.paid)) + " dibayar</span>") + "</td>" : "") +
-        (hasCost ? '<td class="num">' + (p.cost == null ? "—" : esc(rp(p.cost))) + "</td>" : "") +
-        '<td class="num">' + (p.pending ? badge("warn", String(p.pending)) : "0") + "</td><td>" + (fl.join(" ") || '<span class="muted small">—</span>') + "</td><td>" + ageCell(p.lastReport) + "</td></tr>";
+      return '<tr><td class="dpf-cards__head"><button type="button" class="btn btn--sm" data-open="' + esc(p.code) + '"><strong>' + esc(p.code) + "</strong></button> " + (p.code === cur ? badge("ok", "aktif") : "") +
+        "<br>" + esc(p.name) + '<br><span class="muted small">' + esc(p.location || "") + '</span></td><td data-label="Tahap" class="dpf-empty-label">' + badge("info", p.stage || "—") + '</td><td data-label="Progres">' + prog + "</td>" +
+        (hasBill ? '<td class="num" data-label="Ditagih / dibayar">' + (p.billed == null ? "—" : esc(rp(p.billed)) + '<br><span class="muted small">' + esc(rp(p.paid)) + " dibayar</span>") + "</td>" : "") +
+        (hasCost ? '<td class="num" data-label="Biaya">' + (p.cost == null ? "—" : esc(rp(p.cost))) + "</td>" : "") +
+        '<td class="num' + (p.pending ? "" : " dpf-empty") + '" data-label="Tunggu">' + (p.pending ? badge("warn", String(p.pending)) : "0") + '</td><td data-label="Catatan"' + (fl.length ? "" : ' class="dpf-empty"') + ">" + (fl.join(" ") || '<span class="muted small">—</span>') + '</td><td data-label="Laporan harian">' + ageCell(p.lastReport) + "</td></tr>";
     }).join("");
-    $("#dash-portfolio").innerHTML = ps.length ? '<div class="table-wrap"><table class="table"><thead><tr>' + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+    $("#dash-portfolio").innerHTML = ps.length ? '<div class="table-wrap dpf-wrap"><table class="table dpf-cards"><thead><tr>' + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
       '<p class="muted small">Pilih kode proyek untuk membuka dashboard proyek tersebut. Laporan harian lebih dari 3 hari ditandai kuning.</p>' : '<p class="muted">Belum ada proyek.</p>';
   }
   function renderFallback(why) {
@@ -247,8 +252,8 @@
     $("#vnd-kpi").innerHTML = [["Total entri", v.length], ["Supplier", by.Supplier || 0], ["Subkon", by.Subkon || 0], ["Mandor", by.Mandor || 0]].map(function (k) {
       return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + k[1] + "</span></div>"; }).join("");
     var dh = S.data("dhsp") || {}, nd = ["upah", "bahan", "sewa"].reduce(function (a, k) { return a + ((dh[k] || []).length); }, 0);
-    var na = Object.keys(S.data("ahsp") || {}).length, nk = S.docs.list({ type: "KRY", scope: "global" }).length;
-    var L = [["DHSP", "Daftar harga satuan (DHSP)", nd + " baris harga upah/bahan/sewa di proyek aktif"], ["AHSP", "Analisa harga satuan (AHSP)", na + " analisa di proyek aktif"], ["KRY", "Tenaga kerja", nk + " orang terdaftar (HR)"]];
+    var na = Object.keys(S.data("ahsp") || {}).length, nk = S.docs.list({ type: "PKJ" }).length;
+    var L = [["DHSP", "Daftar harga satuan (DHSP)", nd + " baris harga upah/bahan/sewa di proyek aktif"], ["AHSP", "Analisa harga satuan (AHSP)", na + " analisa di proyek aktif"], ["PKJ", "Pekerja proyek", nk + " orang terdaftar di proyek aktif (HR)"]];
     $("#vnd-links").innerHTML = L.map(function (l) {
       var hr = S.href(l[0]); return hr ? '<a class="tile" href="' + esc(hr) + '"><strong>' + esc(l[1]) + "</strong><span>" + esc(l[2]) + "</span></a>" : "";
     }).join("");
@@ -498,6 +503,7 @@
     $("#store-groups").innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Jenis data</th><th class="num">Kunci</th><th class="num">Ukuran</th></tr></thead><tbody>' +
       Object.keys(groups).sort().map(function (g) { return "<tr><td>" + esc(g) + '</td><td class="num">' + groups[g].n + '</td><td class="num">' + esc(kb(groups[g].size)) + "</td></tr>"; }).join("") + "</tbody></table></div>";
     idbStats().then(function (st) {
+      if (!$("#idb-val") || !$("#idb-sub")) return;   // halaman sudah dirender ulang
       $("#idb-val").textContent = st ? st.count + " file" : "—";
       $("#idb-sub").textContent = st ? F.bytes(st.size) : "IndexedDB tidak terbaca (mungkin terkunci tab lain)";
     });

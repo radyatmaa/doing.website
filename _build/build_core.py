@@ -72,7 +72,7 @@ def d11():
         ("Head", "Team Leader, Staff", "Divisinya sendiri", "Menunggu persetujuan CEO", "Akun di bawahnya, divisi sendiri"),
         ("Team Leader", "—", "—", "—", "—"), ("Staff", "—", "—", "—", "—"),
     ])
-    projects = '<label class="check"><input type="checkbox" name="projects" value="DA-LEIS-2608"> DA-LEIS-2608 · Renovasi LEIS</label>'
+    projects = '<p class="muted small">Belum ada proyek.</p>'
     body = f'''      <div id="akses-app" class="core">
       <section class="panel" id="user-form-panel" aria-labelledby="h-new">
         <h2 id="h-new">Tambah akun baru</h2>
@@ -83,7 +83,7 @@ def d11():
           <div class="field"><label for="u-pass">Kata sandi awal</label><div class="pw-wrap"><input id="u-pass" name="password" type="password" autocomplete="new-password" required><button class="pw-toggle" type="button" data-pw-toggle="u-pass" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="hint">Min. 8 karakter. Disimpan sebagai hash PBKDF2-SHA256 (bukan teks polos).</span></div>
           <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
           <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
-          <fieldset class="field"><legend>Akses proyek</legend>{projects}</fieldset>
+          <fieldset class="field" id="user-projects"><legend>Akses proyek</legend>{projects}</fieldset>
           <div class="field field--full"><label class="check"><input type="checkbox" name="showOnStudio" id="u-studio"> Tampilkan di halaman Studio publik (Tim kami) — bisa diubah kapan saja oleh CEO/Head</label></div>
           <p id="user-msg" class="form-msg" role="status" hidden></p>
           <div class="field--full"><button class="btn btn--primary" type="submit">Buat akun</button></div>

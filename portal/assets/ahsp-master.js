@@ -1,11 +1,13 @@
-/* Master data — Template AHSP: kartu slot AHSP (RAB / RAP). Tanpa handler inline (CSP script-src 'self'). */
+/* Master data — AHSP master: kartu set (RAB / RAP) + penyunting master (editor AHSP d3-biaya.js mode master, #SET atau #SET:kode).
+   Master = acuan perusahaan; proyek hanya memakai master bila memanggilnya. Tanpa handler inline (CSP script-src 'self'). */
 (function () {
   "use strict";
   var root = document.querySelector("[data-ahsp-master]");
   if (!root || !window.DAStore) return;
-  var S = DAStore, esc = S.fmt.esc;
+  var S = DAStore, esc = S.fmt.esc, edRoot = document.querySelector("[data-d3]");
   var ORDER = [{ t: "Untuk RAB", sub: "Menyusun harga penawaran (umum, berlaku untuk seluruh perusahaan).", k: ["PUPR", "DKI", "RABSENDIRI"] },
                { t: "Untuk RAP (pelaksanaan)", sub: "Biaya pelaksanaan / execution cost.", k: ["DOING", "PROYEK"] }];
+  var canEdit = function () { return S.atLeast("Team Leader"); };
 
   function when(iso) {
     if (!iso) return "Tidak tercatat";
@@ -14,18 +16,20 @@
   }
   function card(k) {
     var m = (S.AHSP_META || {})[k]; if (!m) return "";
-    var inf = S.ahspInfo(k), filled = inf.count > 0;
-    var href = "../../perencanaan/ahsp/#" + k;
-    var proj = m.scope === "proyek";
+    var inf = S.masterAhspInfo(k), pj = S.ahspInfo(k), filled = inf.count > 0;
     return '<article class="panel am-card" data-set="' + esc(k) + '"><div class="am-head"><h3>' + esc(m.label) + "</h3>" +
-      '<span class="badge ' + (filled ? "badge--ok" : "badge--neutral") + '">' + (filled ? "Terisi" : "Kosong — import menyusul") + "</span></div>" +
+      '<span class="badge ' + (filled ? "badge--ok" : "badge--neutral") + '">' + (filled ? "Terisi" : "Kosong — belum diimpor") + "</span></div>" +
       '<p class="muted small">' + esc(m.desc) + "</p>" +
-      '<dl class="am-meta"><dt>Jumlah analisa</dt><dd>' + S.fmt.num(inf.count) + (inf.count && inf.filled < inf.count ? " (" + S.fmt.num(inf.filled) + " berkoefisien)" : "") + "</dd>" +
-      "<dt>Cakupan</dt><dd>" + (proj ? "Per proyek (proyek aktif)" : "Pustaka umum perusahaan") + "</dd>" +
-      "<dt>Diubah</dt><dd>" + (proj ? "Mengikuti data proyek" : when(inf.updated)) + "</dd>" +
+      '<dl class="am-meta"><dt>Analisa di master</dt><dd>' + S.fmt.num(inf.count) + (inf.count && inf.filled < inf.count ? " (" + S.fmt.num(inf.filled) + " berkoefisien)" : "") + "</dd>" +
+      "<dt>Dipakai di proyek aktif</dt><dd>" + S.fmt.num(pj.count) + " analisa</dd>" +
+      "<dt>Diubah</dt><dd>" + when(inf.updated) + "</dd>" +
       "<dt>Sumber</dt><dd>" + esc(m.source) + "</dd></dl>" +
-      '<div class="am-actions"><a class="btn btn--sm" href="' + href + '">' + (filled ? "Lihat / sunting" : "Buka slot") + "</a>" +
-      '<button type="button" class="btn btn--sm" disabled aria-disabled="true" title="Import dari CSV/Excel akan tersedia pada pengembangan berikutnya.">Import (segera)</button></div></article>';
+      '<div class="am-actions"><a class="btn btn--sm btn--primary" href="#' + esc(k) + '">' + (canEdit() ? "Lihat / sunting master" : "Lihat master") + "</a>" +
+      '<a class="btn btn--sm" href="../../perencanaan/ahsp/#' + esc(k) + '">Salinan di proyek aktif</a>' +
+      '</div><div class="am-actions mi-io"><button type="button" class="btn btn--sm" data-act="expx" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor Excel</button>' +
+      (canEdit() ? '<button type="button" class="btn btn--sm" data-act="imp" data-k="' + esc(k) + '">Impor Excel/CSV</button>' : "") +
+      '<button type="button" class="btn btn--sm" data-act="tpl">Unduh template</button>' +
+      '<button type="button" class="btn btn--sm btn--ghost" data-act="exp" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor CSV</button></div></article>';
   }
   function render() {
     var h = "";
@@ -33,15 +37,122 @@
       h += '<section class="am-group" aria-label="' + esc(g.t) + '"><h2>' + esc(g.t) + '</h2><p class="muted small">' + esc(g.sub) + '</p><div class="am-grid">' +
         g.k.map(card).join("") + "</div></section>";
     });
-    h += '<section class="panel am-note"><h3>Format import yang disiapkan</h3>' +
-      "<p>Import berikutnya menerima satu berkas CSV atau Excel per set, satu baris per komponen analisa, dengan kolom:</p><ul>" +
-      "<li><code>kode</code> dan <code>uraian</code> analisa, serta <code>satuan</code> pekerjaan</li>" +
+    h += '<section class="panel am-note"><h3>Cara kerja master AHSP</h3><ul>' +
+      "<li>Master adalah <strong>acuan</strong> perusahaan. Analisa di sini tidak mengubah proyek mana pun.</li>" +
+      "<li>Di proyek, buka Perencanaan &rsaquo; AHSP lalu <strong>Panggil dari master</strong> untuk menyalin analisa ke proyek; salinan itu disunting di proyek.</li>" +
+      "<li>Hanya Team Leader ke atas yang dapat menyunting master.</li></ul>" +
+      '<h3>Format impor</h3><p>Satu berkas Excel .xlsx atau CSV (koma, titik koma, atau tab), atau tempelan dari Excel, per set, satu baris per komponen analisa. Baris pertama berisi judul kolom:</p><ul>' +
+      "<li><code>kode_analisa</code>, <code>uraian_analisa</code>, <code>satuan_analisa</code></li>" +
       "<li><code>kelompok</code> komponen: upah, bahan, atau alat</li>" +
-      "<li><code>kode komponen</code>, <code>uraian komponen</code>, <code>satuan komponen</code>, <code>koefisien</code>, dan <code>harga</code></li></ul>" +
-      '<p class="muted small">Data lama tidak berubah: slot AHSP PUPR dan AHSP Pelaksanaan DA memakai data yang sudah ada. Analisa dapat juga dibuat manual di halaman AHSP.</p></section>';
-    root.innerHTML = h;
+      "<li><code>kode_komponen</code>, <code>uraian_komponen</code>, <code>satuan_komponen</code>, <code>koefisien</code></li>" +
+      "<li>opsional: <code>harga</code> (per komponen) dan <code>overhead_pct</code> (per analisa)</li></ul>" +
+      '<p class="muted small">Harga dasar per kota ada di <a href="../harga/">Harga dasar per kota</a>; daftar pekerjaan di <a href="../dhsp/">DHSP master</a>.</p></section>';
+    cardsMount.innerHTML = h;
   }
-  function start() { render(); }
+  /* ---------------- Import / ekspor CSV ---------------- */
+  var I = window.DAImport, AF = I.ahsp, GNAME = AF.GNAME;   // format bersama di master-import.js
+  var imp = null, impMount = null, cardsMount = null;
+  function toast(m) { if (window.DAUI && DAUI.toast) DAUI.toast(m); }
+  function ask(m, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(m, o || {})) : Promise.resolve(false); }
+  function analyze(text, existing, mode, skipBad) { return AF.analyze(text, existing, mode, skipBad); }
+  function build(A, existing) { return AF.build(A, existing); }
+  function exportSet(k, xl) {
+    var M = S.masterAhsp(k), base = "ahsp-master-" + I.slug(k) + "-" + S.today();
+    if (xl) I.xlsx(base + ".xlsx", [{ name: "AHSP " + (S.AHSP_META[k] || {}).short, rows: AF.rows(M, false), widths: AF.WIDTHS }]);
+    else I.download(base + ".csv", I.csv(AF.rows(M, true)));
+  }
+
+  var STL = { add: ["Baru", "badge--ok"], upd: ["Diperbarui", "badge--warn"], err: ["Dilewati", "badge--bad"] };
+  function renderImp() {
+    if (!imp || !canEdit()) { impMount.innerHTML = ""; return; }
+    var r = imp.res, m = S.AHSP_META[imp.set], h = '<section class="panel mi-imp" id="am-imp"><h2>Impor ke ' + esc(m.label) + "</h2>" +
+      '<p class="muted small">Satu baris per komponen analisa. Kolom wajib: <code>kode_analisa</code>, <code>uraian_analisa</code>, <code>satuan_analisa</code>, <code>kelompok</code> (upah | bahan | alat), <code>kode_komponen</code>, <code>uraian_komponen</code>, <code>satuan_komponen</code>, <code>koefisien</code>. ' +
+      "Opsional: <code>harga</code> (kosong = 0; harga proyek mengikuti harga dasar kota) dan <code>overhead_pct</code> (per analisa). Koefisien: titik atau koma = desimal. Baris berawalan # diabaikan.</p>" +
+      I.sourceHtml(esc, imp.text, imp.fname) +
+      '<fieldset class="mi-mode"><legend>Mode</legend><label><input type="radio" name="mi-mode" data-i="mode" value="merge"' + (imp.mode === "merge" ? " checked" : "") + "> Gabung: tambah analisa baru, analisa dengan kode sama diganti, sisanya tetap</label>" +
+      '<label><input type="radio" name="mi-mode" data-i="mode" value="replace"' + (imp.mode === "replace" ? " checked" : "") + "> Ganti: seluruh isi set diganti isi berkas</label></fieldset>" +
+      '<label class="mi-chk"><input type="checkbox" data-i="skip"' + (imp.skip ? " checked" : "") + "> Lewati analisa yang memiliki baris galat (bila tidak, hanya baris galat yang dilewati)</label>" +
+      '<div class="mi-btns"><button type="button" class="btn btn--primary" data-act="check">Periksa</button><button type="button" class="btn" data-act="tpl">Unduh template</button><button type="button" class="btn" data-act="impclose">Tutup</button></div>';
+    if (imp.msg) h += '<p class="dc-msg" role="status">' + esc(imp.msg) + "</p>";
+    if (r) {
+      if (r.fatal) h += '<p class="mi-err" role="alert">' + esc(r.fatal) + "</p>";
+      else {
+        var c = r.cnt;
+        h += '<div class="mi-sum"><span class="badge badge--neutral">' + S.fmt.num(c.an) + " analisa di berkas</span> <span class=\"badge badge--ok\">" + S.fmt.num(c.add) + " baru</span> <span class=\"badge badge--warn\">" + S.fmt.num(c.upd) + " diperbarui</span>" +
+          (c.bad ? ' <span class="badge badge--bad">' + S.fmt.num(c.bad) + " dilewati</span>" : "") + (r.rowErr.length ? ' <span class="badge badge--bad">' + S.fmt.num(r.rowErr.length) + " baris galat</span>" : "") +
+          (imp.mode === "replace" ? ' <span class="badge badge--bad">' + S.fmt.num(c.del) + " analisa lama dihapus</span>" : "") + "</div>" +
+          '<p class="muted small">' + S.fmt.num(c.comp) + " komponen akan diimpor. Pemisah terdeteksi: " + (r.delim === "\t" ? "tab" : r.delim === ";" ? "titik koma" : "koma") + ".</p>" +
+          '<label class="mi-chk"><input type="checkbox" data-i="all"' + (imp.all ? " checked" : "") + "> Tampilkan hanya yang bermasalah</label>";
+        if (r.rowErr.length) {
+          h += '<div class="dc-twrap mi-prev"><table class="dc-table"><thead><tr><th>Baris</th><th>Analisa</th><th>Masalah</th></tr></thead><tbody>' +
+            r.rowErr.slice(0, 200).map(function (e) { return "<tr><td>" + e.line + "</td><td>" + esc(e.code || "") + "</td><td>" + esc(e.msg) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+            (r.rowErr.length > 200 ? '<p class="muted small">Menampilkan 200 dari ' + S.fmt.num(r.rowErr.length) + " baris galat.</p>" : "");
+        }
+        var list = r.A.filter(function (A) { return !imp.all || A.st === "err" || A.errs.length || A.warns.length; }), LIM = 100;
+        h += '<div class="mi-an">' + list.slice(0, LIM).map(function (A) {
+          var s = STL[A.st] || ["", ""], cn = { upah: 0, bahan: 0, alat: 0 }; A.rows.forEach(function (x) { cn[x.g]++; });
+          return '<details class="mi-a"><summary><span class="badge ' + s[1] + '">' + s[0] + "</span> <strong>" + esc(A.code) + "</strong> " + esc(A.name) + " <span class=\"muted small\">(" + esc(A.unit) + ") · U" + cn.upah + " B" + cn.bahan + " A" + cn.alat + (A.oh != null ? " · OH " + S.fmt.num(A.oh, 2) + "%" : "") + "</span></summary>" +
+            (A.errs.length || A.warns.length ? '<p class="mi-err small">' + esc(A.errs.concat(A.warns).join("; ")) + "</p>" : "") +
+            '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kelompok</th><th>Kode</th><th>Uraian</th><th>Sat</th><th class="num">Koef</th><th class="num">Harga</th></tr></thead><tbody>' +
+            (A.rows.length ? A.rows.map(function (x) { return "<tr><td>" + GNAME[x.g] + "</td><td>" + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="ctr">' + esc(x.unit) + '</td><td class="num">' + S.fmt.num(x.koef, 4).replace(/,?0+$/, "") + '</td><td class="num">' + (x.price ? S.fmt.num(x.price, 2) : "—") + "</td></tr>"; }).join("") : '<tr><td colspan="6" class="dc-empty">Tanpa komponen.</td></tr>') + "</tbody></table></div></details>";
+        }).join("") + "</div>" + (list.length > LIM ? '<p class="muted small">Menampilkan ' + LIM + " dari " + S.fmt.num(list.length) + " analisa.</p>" : "") +
+          '<div class="mi-btns"><button type="button" class="btn btn--primary" data-act="apply"' + (c.ok ? "" : " disabled") + ">Terapkan " + S.fmt.num(c.ok) + " analisa</button></div>";
+      }
+    }
+    impMount.innerHTML = h + "</section>";
+  }
+  function check() {
+    imp.msg = ""; imp.res = null;
+    if (!imp.text.trim()) { imp.msg = "Pilih berkas atau tempel isi tabel dahulu."; return renderImp(); }
+    imp.res = analyze(imp.text, S.masterAhsp(imp.set), imp.mode, imp.skip); renderImp();
+  }
+  function applyImp() {
+    var r = imp.res; if (!r || r.fatal || !r.cnt.ok) return;
+    var set = imp.set, M = imp.mode === "replace" ? {} : Object.assign({}, S.masterAhsp(set)), old = S.masterAhsp(set);
+    var go = function () {
+      r.A.forEach(function (A) { if (A.st === "add" || A.st === "upd") M[A.code] = build(A, old[A.code]); });
+      if (S.setMasterAhsp(set, M)) {
+        toast("AHSP " + S.AHSP_META[set].label + " diimpor."); imp = null;
+      } else imp.msg = "Tidak dapat menyimpan (hanya Team Leader ke atas, atau penyimpanan peramban penuh).";
+      render(); renderImp();
+    };
+    if (imp.mode === "replace") ask("Ganti seluruh isi " + S.AHSP_META[set].label + " dengan berkas ini? " + S.fmt.num(r.cnt.del) + " analisa lama yang tidak ada di berkas akan dihapus.", { title: "Ganti AHSP master", okLabel: "Ganti" }).then(function (ok) { if (ok) go(); });
+    else go();
+  }
+  function bindImport() {
+    root.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-act]"); if (!b) return; var a = b.getAttribute("data-act");
+      if (a === "exp") exportSet(b.getAttribute("data-k"), false);
+      else if (a === "expx") exportSet(b.getAttribute("data-k"), true);
+      else if (a === "tpl") AF.template("template-ahsp.xlsx");
+      else if (a === "imp" && canEdit()) { imp = { set: b.getAttribute("data-k"), text: "", fname: "", mode: "merge", skip: true, res: null, all: false, msg: "" }; renderImp(); var p = document.getElementById("am-imp"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      else if (!imp) return;
+      else if (a === "impclose") { imp = null; renderImp(); }
+      else if (a === "check") check();
+      else if (a === "apply") applyImp();
+    });
+    root.addEventListener("input", function (e) { if (imp && e.target.getAttribute("data-mi") === "paste") imp.text = e.target.value; });
+    root.addEventListener("change", function (e) {
+      if (!imp) return; var t = e.target, i = t.getAttribute("data-i");
+      if (i === "mode") { imp.mode = t.value; if (imp.res && !imp.res.fatal) check(); }
+      else if (i === "skip") { imp.skip = t.checked; if (imp.res && !imp.res.fatal) check(); }
+      else if (i === "all") { imp.all = t.checked; renderImp(); }
+      else if (t.getAttribute("data-mi") === "file" && t.files && t.files[0]) {
+        var fl = t.files[0];
+        I.readFile(fl).then(function (tx) { imp.text = tx; imp.fname = I.fileLabel(fl); imp.msg = ""; renderImp(); check(); }, function (er) { imp.msg = er.message; renderImp(); });
+      }
+    });
+  }
+  function view() {
+    var editing = false; try { editing = !!decodeURIComponent(location.hash.slice(1)); } catch (e) { editing = false; }
+    root.hidden = editing; if (edRoot) edRoot.hidden = !editing;
+  }
+  function start() {
+    root.innerHTML = '<div data-am="imp"></div><div data-am="cards"></div>';
+    impMount = root.querySelector('[data-am="imp"]'); cardsMount = root.querySelector('[data-am="cards"]');
+    bindImport(); render(); view();
+  }
+  window.addEventListener("hashchange", view);
   if (S.ready) S.ready().then(start, start); else start();
-  S.on && S.on("lib", render);
+  S.on && S.on("lib", function () { if (!root.hidden && cardsMount) render(); });
 })();

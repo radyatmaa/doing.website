@@ -154,7 +154,43 @@
   }
   function refresh() { st.proj = S.project(); load(false); }
 
+  /* Versi portal (label di kaki menu samping). */
+  var VERSION = "v1.0";
+  function versionLabel() {
+    var nav = document.querySelector(".sidenav");
+    if (!nav || nav.querySelector(".sidenav__ver")) return;
+    var d = document.createElement("div"); d.className = "sidenav__ver"; d.textContent = "doing architecture portal " + VERSION;
+    nav.appendChild(d);
+  }
+
+  /* Tanpa proyek: halaman grup Proyek menampilkan keadaan kosong, bukan galat.
+     #isi tidak ditulis ulang (modul tetap memegang elemennya): keadaan kosong disisipkan sebelum #isi, lalu #isi disembunyikan. */
+  function emptyState() {
+    var box = document.getElementById("empty-proyek"), main = document.getElementById("isi");
+    if (S.projects.list().length) {
+      if (box) { box.remove(); if (main) main.hidden = false; location.reload(); }   // muat ulang agar modul mulai dengan proyek
+      return;
+    }
+    var none = "Belum ada proyek";
+    var els = document.querySelectorAll("[data-active-project]");
+    for (var i = 0; i < els.length; i++) els[i].textContent = none;
+    var sel = document.getElementById("project-select");
+    if (sel) { sel.innerHTML = '<option value="">' + none + "</option>"; sel.disabled = true; }
+    var lbl = document.querySelector(".projpick__t"); if (lbl) lbl.textContent = none;
+    if (document.body.getAttribute("data-scope") !== "proyek") return;
+    if (!main || box) return;
+    var t = main.querySelector("h1") || document.querySelector("h1");
+    box = document.createElement("div");
+    box.id = "empty-proyek"; box.className = main.className;
+    box.innerHTML = (t ? "<h1>" + esc(t.textContent) + "</h1>" : "") + '<div class="empty-proyek"><p>Belum ada proyek. Buat proyek di Daftar proyek.</p><p><a class="btn" href="' + esc(S.base() + "proyek/") + '">Buka Daftar proyek</a></p></div>';
+    main.parentNode.insertBefore(box, main);
+    main.hidden = true;
+  }
+
   function init() {
+    versionLabel();
+    if (S.ready) S.ready().then(emptyState, emptyState);
+    S.on("projects", emptyState);
     if (!build()) return;
     S.on("project", refresh); S.on("projects", refresh);
     window.addEventListener("online", function () { load(true); });

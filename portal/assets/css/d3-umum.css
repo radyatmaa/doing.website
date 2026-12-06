@@ -3,6 +3,7 @@
 .d3-chart { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; background: #fff; }
 .d3-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; margin: 6px 0 10px; }
 .d3-lg { display: inline-block; vertical-align: middle; }
+.d3-li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .d3-lg--bar { width: 12px; height: 12px; background: #c9c9c9; }
 .d3-lg--line { width: 22px; border-top: 3px solid #111; }
 .d3-lg--dash { width: 22px; border-top: 2px dashed #111; }
@@ -54,3 +55,41 @@
 .report .legal__huruf { margin-top: 2px; }
 .report .legal__huruf > li { display: grid; grid-template-columns: 1.8em 1fr; margin: 0 0 2px; text-align: justify; line-height: 1.6; }
 .report .legal__n { white-space: nowrap; }
+
+/* [RESP-2] ponsel */
+@media (max-width: 640px) {
+  .d3-chart { padding: 4px; } .d3-svg { max-height: none; }
+  .d3-legend { gap: 4px 12px; font-size: 13px; margin: 4px 0 8px; } .d3-li { white-space: normal; }
+  .d3-plan { font-size: 14px; }
+  .d3-plan input { font-size: 16px; min-height: 40px; }
+  .d3-plan input.d3-ms, .d3-plan input.d3-dur { width: 64px; } .d3-plan input.d3-wk { width: 72px; }
+  .d3-plan td:first-child, .d3-plan th:first-child { position: sticky; left: 0; background: #fff; z-index: 1; min-width: 88px; white-space: nowrap; }
+  .d3-plan th:first-child { background: var(--surface); z-index: 2; }
+  .d3-plan td:nth-child(2) { min-width: 200px; }
+  .d3-chip { min-height: 44px; padding: 8px 16px; }
+  .d3-chips { gap: 8px; margin: 4px 0 8px; }
+  .d3-sec > summary { min-height: 44px; display: flex; align-items: center; }
+  .d3-sectable { font-size: 14px; }
+}
+
+.d3-dsc > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; min-height: 44px; }
+.d3-dsc > summary::-webkit-details-marker { display: none; }
+.d3-dsc > summary h2 { margin: 0; }
+.d3-dsc > summary::after { content: "+"; font-size: 20px; margin-left: 8px; }
+.d3-dsc[open] > summary::after { content: "\2212"; }
+.d3-dsc__go { margin: 8px 0; }
+
+/* daftar gambar: baris jadi kartu di ponsel (tombol Unggah tidak lagi tersembunyi di luar layar) */
+@media (max-width: 640px) {
+  .d3-dl thead { display: none; }
+  .d3-dl, .d3-dl tbody { display: block; width: 100%; }
+  .d3-dl tr:not(.da-cp-x) { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .d3-dl tr.d3-subrow:not(.da-cp-x) { display: block; padding: 12px 0 4px; border-bottom: 0; }
+  .content .table.d3-dl td { display: block; padding: 0; border: 0; text-align: left; min-width: 0; line-height: 1.4; }
+  .content .table.d3-dl td.d3-dl__act { padding-top: 4px; }
+  .d3-dl td.d3-dl__code { font-weight: 600; } .d3-dl td.d3-dl__name { overflow-wrap: anywhere; }
+  .d3-dl td[data-label], .d3-dl td.d3-dl__act, .d3-dl td:nth-child(5) { grid-column: 1 / -1; }
+  .d3-dl td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-muted); font-size: 12px; }
+  .d3-dl td:nth-child(5):empty { display: none; }
+  .d3-dl td.d3-dl__act .btn { width: 100%; justify-content: center; }
+}

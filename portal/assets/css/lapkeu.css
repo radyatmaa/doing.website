@@ -1,0 +1,73 @@
+/* Laporan keuangan (lapkeu.js): neraca, laba rugi, arus kas, ekuitas, CALK, jurnal umum, bagan akun. Hitam-putih. */
+[data-lk] { display: grid; gap: var(--s2, 16px); margin-bottom: var(--s3, 24px); min-width: 0; }
+[data-lk] > .panel, [data-lk] > .report { margin: 0; min-width: 0; }
+[data-lk] h2 { margin: 0 0 8px; }
+[data-lk] h3 { margin: 16px 0 6px; }
+
+/* bilah periode */
+.lk-period { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
+.lk-period .field { min-width: 140px; flex: 0 1 180px; }
+.lk-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.lk-check input { width: 20px; height: 20px; margin: 0; accent-color: #111; }
+.lk-state { margin: 8px 0 0; }
+.lk-warn { margin: 8px 0 0; font-size: 14px; }
+.lk-ok { margin: 0; font-size: 14px; }
+.lk-alert { border: 2px solid #111; font-weight: 600; }
+.lk-bad { color: var(--bad); font-weight: 600; }
+.lk-empty { border-style: dashed; }
+.lk-switch { margin: 0; }
+
+/* tab */
+.lk-tabs { display: flex; gap: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; border-bottom: 1px solid var(--line); }
+.lk-tabs button { flex: none; font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px; min-height: 44px; cursor: pointer; color: var(--ink-muted); white-space: nowrap; }
+.lk-tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: #111; font-weight: 600; }
+.lk-actions { margin: 0; }
+
+/* tabel laporan: gulir di dalam pembungkus, kolom pertama lengket */
+.lk-wrap { position: relative; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+.lk-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; background: #fff; }
+.lk-table th, .lk-table td { padding: 5px 8px; border-bottom: 1px solid #e2e2e2; text-align: left; vertical-align: top; }
+.lk-table thead th { border-bottom: 2px solid #111; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.lk-table .num { text-align: right; white-space: nowrap; }
+.lk-table tbody th { font-weight: 400; }
+.lk-table th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 190px; }
+.lk-table .lk-note { text-align: center; width: 48px; color: #555; }
+.lk-table tr.lk-h th { font-weight: 700; padding-top: 12px; border-bottom: 0; }
+.lk-table tr.lk-x th { font-style: italic; color: #444; border-bottom: 0; }
+.lk-table tr.lk-s th, .lk-table tr.lk-s td { font-weight: 600; border-top: 1px solid #111; }
+.lk-table tr.lk-g th, .lk-table tr.lk-g td { font-weight: 700; border-top: 1px solid #111; border-bottom: 3px double #111; }
+.lk-table tr.lk-ind1 th { padding-left: 20px; }
+.lk-table tr.lk-ind2 th { padding-left: 34px; }
+.lk-report .lk-wrap { margin-bottom: 4px; }
+.lk-report p { margin: 6px 0; }
+.lk-src td:first-child { white-space: nowrap; font-weight: 600; }
+.lk-list { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }
+.lk-list li { margin: 2px 0; }
+
+/* formulir pengaturan & bagan akun */
+.lk-form textarea { min-height: 110px; }
+.lk-inline { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; }
+.lk-coa input, .lk-coa select { font: inherit; font-size: 16px; min-height: 40px; padding: 6px 8px; border: 1px solid #8f8f8f; border-radius: var(--radius, 4px); background: #fff; width: 100%; }
+.lk-coa th:first-child input { width: 92px; }
+.lk-coa td:nth-child(2) { min-width: 220px; }
+.lk-coa td:nth-child(3) select { min-width: 190px; }
+.lk-coa td:nth-child(4) select { min-width: 150px; }
+.lk-coa input[readonly] { border-color: transparent; background: transparent; }
+.lk-coa .fx-x { min-width: 44px; min-height: 44px; }
+
+@media (max-width: 600px) {
+  .lk-period .field { flex: 1 1 140px; }
+  .lk-table { font-size: 12px; }
+  .lk-table th:first-child { min-width: 150px; max-width: 190px; white-space: normal; }
+  .lk-table th, .lk-table td { padding: 5px 6px; }
+  [data-lk] .panel { padding: var(--s2, 12px); }
+  [data-lk] .report { padding: 12px; }
+  [data-lk] .btn, [data-lk] .btn--sm { min-height: 44px; }
+  .lk-form.grid-2 { grid-template-columns: 1fr; }
+}
+@media print {
+  .lk-wrap { overflow: visible; }
+  .lk-table th:first-child { position: static; min-width: 0; }
+  .lk-table { font-size: 11px; }
+  .lk-table tr { page-break-inside: avoid; }
+}

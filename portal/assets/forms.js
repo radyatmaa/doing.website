@@ -413,9 +413,9 @@
     if (sc.workflow !== false && docs.length) h += '<select class="fx-filter" aria-label="Saring status"><option value="">Semua status</option>' + ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"].map(function (k) { return '<option value="' + esc(k) + '"' + (f === k ? " selected" : "") + ">" + esc(S.STATUS[k][1]) + "</option>"; }).join("") + "</select>";
     if (canNew) h += '<button type="button" class="btn btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>";
     h += "</div></div>";
-    if (!shown.length) h += '<p class="fx-emptylist">' + (docs.length ? "Tidak ada yang cocok." : "Belum ada " + esc(sc.title.toLowerCase()) + " untuk proyek ini." + (canNew ? " Tekan “" + esc(sc.newLabel || "Buat " + sc.title) + "”." : "")) + "</p>";
+    if (!shown.length) h += '<p class="fx-emptylist">' + (docs.length ? "Tidak ada yang cocok." : "Belum ada " + esc(sc.title.toLowerCase()) + (sc.scope === "global" ? "." : " untuk proyek ini.") + (canNew ? " Tekan “" + esc(sc.newLabel || "Buat " + sc.title) + "”." : "")) + "</p>";
     else {
-      h += '<div class="table-wrap"><table class="table fx-listtable"><thead><tr><th>No. dokumen</th>' + cols.map(function (col) { return "<th" + (col.num ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; }).join("") + (sc.workflow !== false ? "<th>Status</th>" : "") + "<th>Pembuat</th><th><span class=\"sr-only\">Aksi</span></th></tr></thead><tbody>";
+      h += '<div class="table-wrap fx-tbl" data-nocompact><table class="table fx-listtable"><thead><tr><th>No. dokumen</th>' + cols.map(function (col) { return "<th" + (col.num ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; }).join("") + (sc.workflow !== false ? "<th>Status</th>" : "") + "<th>Pembuat</th><th><span class=\"sr-only\">Aksi</span></th></tr></thead><tbody>";
       shown.forEach(function (d) {
         h += '<tr><td><a href="#' + esc(self.type + ":" + d.id) + '"><strong>' + esc(d.no) + "</strong></a>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + "</td>" +
           cols.map(function (col) { return "<td" + (col.num ? ' class="num"' : "") + ">" + col.get(d, c) + "</td>"; }).join("") +
@@ -423,6 +423,14 @@
           '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Sunting" : "Buka") + '</a><button type="button" class="btn btn--sm" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
       });
       h += "</tbody></table></div>";
+      /* ponsel: daftar jadi kartu (judul = nomor + status, satu baris meta, seluruh kartu bisa diketuk); laptop tetap tabel */
+      h += '<ul class="fx-cards">';
+      shown.forEach(function (d) {
+        var meta = cols.slice(0, 3).map(function (col) { var v = col.get(d, c); return (v == null || v === "") ? "" : '<span class="fx-card__m"><span class="fx-card__l">' + esc(col.label) + "</span> " + v + "</span>"; }).filter(Boolean).join("");
+        h += '<li class="fx-card"><a class="fx-card__main" href="#' + esc(self.type + ":" + d.id) + '"><span class="fx-card__t"><strong>' + esc(d.no) + "</strong>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + (sc.workflow !== false ? " " + statusBadge(d.status) : "") + '</span><span class="fx-card__meta">' + meta + '</span><span class="fx-card__by small muted">' + esc(d.authorName || d.author) + "</span></a>" +
+          '<button type="button" class="btn btn--sm" data-act="pdf" data-id="' + esc(d.id) + '" aria-label="Unduh PDF ' + esc(d.no) + '">PDF</button></li>';
+      });
+      h += "</ul>";
     }
     this.el.innerHTML = h;
     if (this.opts.onList) this.opts.onList(this);
@@ -455,16 +463,19 @@
     if (P.ret) h += '<button type="button" class="btn" data-act="kembalikan">Kembalikan</button>';
     if (P.revise) h += '<button type="button" class="btn" data-act="revisi">Buat revisi</button>';
     (sc.actions || []).forEach(function (a, i) { if (!a.show || a.show(d, c)) h += '<button type="button" class="btn" data-act="custom" data-i="' + esc(i) + '">' + esc(a.label) + "</button>"; });
-    h += '<span class="fx-spacer"></span><a class="btn" href="#' + esc(this.type + ":" + d.id + ":view") + '" data-act="previewlink">Pratinjau</a><button type="button" class="btn" data-act="pdf">Unduh PDF</button>';
-    if (!this.isNew && (!sc.create || S.atLeast(sc.create)) && !sc.single) h += '<button type="button" class="btn" data-act="dup">Duplikat</button>';
-    if (P.remove && !this.isNew) h += '<button type="button" class="btn btn--danger" data-act="del">Hapus</button>';
-    h += "</div>";
+    var sec = '<a class="btn" href="#' + esc(this.type + ":" + d.id + ":view") + '" data-act="previewlink">Pratinjau</a><button type="button" class="btn" data-act="pdf">Unduh PDF</button>';
+    if (!this.isNew && (!sc.create || S.atLeast(sc.create)) && !sc.single) sec += '<button type="button" class="btn" data-act="dup">Duplikat</button>';
+    if (P.remove && !this.isNew) sec += '<button type="button" class="btn btn--danger" data-act="del">Hapus</button>';
+    /* laptop: satu baris. Ponsel: bilah lengket hanya berisi aksi utama; Pratinjau/PDF/Duplikat/Hapus pindah ke bawahnya (CSS .fx-sec / .fx-actions2) */
+    h += '<span class="fx-spacer"></span><span class="fx-sec">' + sec + "</span></div>";
+    h += '<div class="fx-actions2">' + sec + "</div>";
     if (d.history && d.history.length && !this.isNew) {
       h += '<details class="fx-history"><summary>Riwayat (' + d.history.length + ")</summary><ol>" + d.history.slice().reverse().map(function (x) {
         return "<li><span>" + esc(F.time(x.t)) + "</span> <strong>" + esc(x.action) + "</strong> · " + esc(x.by) + (x.note ? " — " + esc(x.note) : "") + "</li>";
       }).join("") + "</ol></details>";
     }
     this.el.innerHTML = h;
+    collapseSections(this.el);
     this.showSig = showSig(sc, d, c);
     refreshCalc(this.el, sc, d, c);
     loadImages(this.el);
@@ -491,6 +502,8 @@
     if (t.matches(".fx-filter")) { this.filter = t.value; this.list(); return; }
     if (t.matches("[data-upload]") && isChange) { this.upload(t); return; }
     var p = t.getAttribute("data-path"); if (!p || !this.doc) return;
+    var bad = t.closest && t.closest(".fx-field--bad");
+    if (bad && String(t.value || "") !== "") { bad.classList.remove("fx-field--bad"); t.removeAttribute("aria-invalid"); t.removeAttribute("aria-describedby"); var er = bad.querySelector(".fx-err"); if (er) er.remove(); }
     var ty = t.getAttribute("data-type");
     var v = t.type === "checkbox" ? t.checked : t.value;
     if (isNumType(ty) && v !== "") v = +String(v).replace(",", ".");
@@ -559,14 +572,42 @@
     return true;
   };
   Mount.prototype.validate = function () {
-    var sc = this.sc, d = this.doc, miss = [];
+    var sc = this.sc, d = this.doc, miss = [], keys = [];
     sc.fields.forEach(function (f) {
       if (!f.required || (f.show && !f.show(d, ctx()))) return;
       var v = getP(d.data, f.key);
-      if (v == null || v === "" || (Array.isArray(v) && !v.length)) miss.push(f.label);
+      if (v == null || v === "" || (Array.isArray(v) && !v.length)) { miss.push(f.label); keys.push(f.key); }
     });
     if (sc.validate) { var extra = sc.validate(d, ctx()); if (extra) miss = miss.concat(extra); }
+    this._missKeys = keys;
     return miss;
+  };
+  /* tampilkan galat di tempat: ringkasan + pesan per kolom (aria-invalid, aria-describedby), buka seksi, gulir & fokus ke kolom pertama */
+  function clearInvalid(root) {
+    [].forEach.call(root.querySelectorAll(".fx-field--bad"), function (fd) {
+      fd.classList.remove("fx-field--bad");
+      [].forEach.call(fd.querySelectorAll("[aria-invalid]"), function (i) { i.removeAttribute("aria-invalid"); i.removeAttribute("aria-describedby"); });
+      var e = fd.querySelector(".fx-err"); if (e) e.remove();
+    });
+    var sm = root.querySelector(".fx-errsum"); if (sm) sm.remove();
+  }
+  Mount.prototype.showInvalid = function (miss) {
+    var el = this.el, keys = this._missKeys || [], first = null;
+    clearInvalid(el); openSections(el);
+    keys.forEach(function (k) {
+      var fd = el.querySelector('.fx-field[data-field="' + cssEsc(k) + '"]'); if (!fd) return;
+      var ctl = fd.querySelector("input:not([type=file]):not([type=hidden]), select, textarea, button"), id = "fx-err-" + String(k).replace(/[^\w-]/g, "-");
+      fd.classList.add("fx-field--bad");
+      var m = document.createElement("p"); m.className = "fx-err"; m.id = id; m.textContent = "Wajib diisi."; fd.appendChild(m);
+      if (ctl) { ctl.setAttribute("aria-invalid", "true"); ctl.setAttribute("aria-describedby", id); }
+      if (!first && ctl) first = ctl;
+    });
+    var sm = document.createElement("div"); sm.className = "fx-errsum"; sm.setAttribute("role", "alert"); sm.tabIndex = -1;
+    sm.textContent = "Belum lengkap — lengkapi dulu: " + miss.join(", ");
+    var grid = el.querySelector(".fx-grid"); (grid || el).insertAdjacentElement("beforebegin", sm);
+    var target = first || sm;
+    try { target.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { target.scrollIntoView(); }
+    try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
   };
   Mount.prototype.upload = function (input) {
     var self = this, path = input.getAttribute("data-upload"), f = fieldAt(this.sc, path) || {}, files = Array.prototype.slice.call(input.files || []);
@@ -577,7 +618,8 @@
     var before = 0, after = 0;
     files.reduce(function (p, file) {
       return p.then(function () {
-        return DAFiles.upload(file, { preset: f.preset || "laporan", compress: f.compress, project: self.doc.project }).then(function (m) {
+        return DAFiles.upload(file, { preset: f.preset || "laporan", compress: f.compress, project: self.doc.project,
+          docType: self.doc.project === "_global" ? self.doc.type : undefined, docId: self.doc.project === "_global" ? self.doc.id : undefined }).then(function (m) {
           before += file.size; after += m.size;
           list.push({ fileId: m.fileId, url: m.url || "", name: m.name, size: m.size, origSize: m.origSize, w: m.w, h: m.h, type: m.type, caption: "" });
         });
@@ -644,7 +686,8 @@
       case "ajukan": case "periksa": case "setujui": case "kembalikan": case "revisi": {
         if (act === "ajukan") {
           var miss = this.validate();
-          if (miss.length) { DAUI.alert("Lengkapi dulu: " + miss.join(", "), { title: "Belum lengkap" }); break; }
+          if (miss.length) { this.showInvalid(miss); break; }
+          clearInvalid(this.el);
           if (this.isNew || this.dirty) this.save(true);
         }
         var run = function (r) {
@@ -757,6 +800,141 @@
       window.addEventListener("hashchange", function () { var t = location.hash.slice(1).split(":")[0]; if (types.indexOf(t) >= 0) pick(t); });
     });
   }
+
+  /* ---------------- ponsel (≤ 640px): bagian formulir dilipat, bilah aksi ringkas, tabel panjang dipotong ---------------- */
+  var MQ = window.matchMedia ? window.matchMedia("(max-width: 640px)") : { matches: false };
+  function secToggle(h, open) {
+    h.setAttribute("aria-expanded", open ? "true" : "false");
+    (h._kids || []).forEach(function (k) { k.classList.toggle("fx-sec-closed", !open); });
+  }
+  function collapseSections(el) {
+    if (!MQ.matches) return;
+    var grid = el.querySelector(".fx-grid"); if (!grid) return;
+    var secs = [].filter.call(grid.children, function (n) { return n.classList.contains("fx-section"); });
+    if (secs.length < 2) return;
+    secs.forEach(function (h, i) {
+      var kids = []; for (var n = h.nextElementSibling; n && !n.classList.contains("fx-section"); n = n.nextElementSibling) kids.push(n);
+      h._kids = kids; h.classList.add("fx-sec-tgl"); h.setAttribute("role", "button"); h.tabIndex = 0;
+      secToggle(h, i === 0);
+    });
+    if (!el._secBound) {
+      el._secBound = true;
+      el.addEventListener("click", function (e) { var h = e.target.closest(".fx-sec-tgl"); if (h && el.contains(h)) secToggle(h, h.getAttribute("aria-expanded") !== "true"); });
+      el.addEventListener("keydown", function (e) { var h = e.target.closest && e.target.closest(".fx-sec-tgl"); if (h && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); secToggle(h, h.getAttribute("aria-expanded") !== "true"); } });
+    }
+  }
+  function openSections(el) { [].forEach.call(el.querySelectorAll(".fx-sec-tgl"), function (h) { secToggle(h, true); }); }
+
+  var CP_KEEP = 6, CP_MIN = 9;
+  function setTxt(b, t) { if (b.textContent !== t) b.textContent = t; }
+  function compactTables(root) {
+    [].forEach.call(root.querySelectorAll(".content .table-wrap"), function (w) {
+      if (w.closest(".report, .fx-paper, .rtable-wrap, .dc-twrap, .d3-plan, [data-nocompact]")) return;
+      var tb = w.querySelector("table"), body = tb && tb.tBodies[0];
+      if (!body || tb.querySelector("tbody input, tbody select, tbody textarea")) return;
+      var rows = [].slice.call(body.rows), btn = w._cpBtn;
+      if (rows.length < CP_MIN) { rows.forEach(function (r) { r.classList.remove("da-cp-x"); }); if (btn) { btn.remove(); w._cpBtn = null; } return; }
+      rows.forEach(function (r, i) { r.classList.toggle("da-cp-x", !w._cpAll && i >= CP_KEEP); });
+      if (!btn) {
+        btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn--sm da-cp-btn";
+        btn.addEventListener("click", function () { w._cpAll = !w._cpAll; compactTables(w.parentNode); });
+        w.insertAdjacentElement("afterend", btn); w._cpBtn = btn;
+      }
+      setTxt(btn, w._cpAll ? "Ringkas tabel" : "Tampilkan semua (" + rows.length + ")");
+    });
+  }
+  function clampText(root) {
+    [].forEach.call(root.querySelectorAll(".content > header > p, .content p.muted.small"), function (p) {
+      if (p._cl || p.closest(".report, .fx-paper") || (p.textContent || "").length < (p.matches(".muted.small") ? 220 : 130)) return;
+      p._cl = 1; p.classList.add("da-clamp");
+      var b = document.createElement("button"); b.type = "button"; b.className = "da-more"; b.textContent = "Selengkapnya"; b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", function () { var o = p.classList.toggle("da-clamp") === false; b.textContent = o ? "Ringkas" : "Selengkapnya"; b.setAttribute("aria-expanded", o ? "true" : "false"); });
+      p.insertAdjacentElement("afterend", b);
+    });
+  }
+  function compactCss() {
+    if (document.getElementById("da-compact")) return;
+    var st = document.createElement("style"); st.id = "da-compact";
+    st.textContent = ".fx-table .fx-unit { display: none; }" +   /* unit tanpa pembungkus relatif: melayang ke kolom lain di tabel/kartu */
+      ".fx-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--bad); } .fx-field--bad input, .fx-field--bad select, .fx-field--bad textarea { border-color: var(--bad); outline: 1px solid var(--bad); }" +
+      ".fx-errsum { margin: 0 0 12px; padding: 12px; border: 1px solid var(--bad); border-left-width: 4px; border-radius: var(--radius); background: #fff; font-weight: 600; }" +
+      ".fx-actions2, .da-cp-btn, .da-more, .fx-cards { display: none; } .fx-sec { display: contents; }" +
+      "@media print { .da-cp-x { display: table-row !important; } .da-cp-btn, .da-more, .fx-actions2 { display: none !important; } .da-clamp { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } }" +
+      "@media (max-width: 640px) {" +
+      /* grid 4px: panel, KPI, tabel lebih rapat; target sentuh tetap 44px */
+      ".content > header { margin-bottom: 8px; } .content > header h1 { margin-bottom: 4px; }" +
+      ".content .panel { padding: 12px; margin-bottom: 12px; } .content .panel__head { margin-bottom: 8px; } .content .panel h2 { font-size: 16px; }" +
+      ".content .grid:has(> .kpi) { gap: 8px; } .content .grid > .kpi { padding: 8px 12px; gap: 2px; } .content .kpi .value { font-size: 18px; } .content .kpi .label { font-size: 12px; }" +
+      ".content .table th, .content .table td { padding: 8px 10px; } .content .table { font-size: 14px; }" +
+      ".content .fx-listhead { gap: 8px; margin-bottom: 8px; } .fx-emptylist { padding: 16px; }" +
+      ".da-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }" +
+      ".da-more, .da-cp-btn { display: inline-flex; align-items: center; min-height: 44px; }" +
+      ".da-more { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; margin: -4px 0 4px; color: var(--ink); text-decoration: underline; cursor: pointer; }" +
+      ".da-cp-btn { width: 100%; justify-content: center; margin: 0 0 12px; } .da-cp-x { display: none; }" +
+      ".portal-footer { font-size: 12px; margin-top: 8px; }" +
+      ".content .btn, .content .btn--sm, .content summary, .content .da-cp-btn, .content a.btn { min-height: 44px; }" +
+      ".content summary { display: flex; align-items: center; }" +
+      ".content .fx-search, .content select, .content input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]) { min-height: 44px; font-size: 16px; }" +
+      ".content a:only-child:not(.btn):not(.fx-card__main) { display: inline-flex; align-items: center; min-height: 44px; }" +
+      ".content td > a:only-child, .content th > a:only-child { min-height: 0; display: inline; }" +
+      ".content .grid > a.btn, .content p > a.btn { display: inline-flex; align-items: center; }" +
+      /* formulir: bilah atas satu baris tidak lengket, bilah aksi satu baris */
+      ".fx { scroll-margin-top: 64px; } .fx-bar { position: static; flex-wrap: nowrap; gap: 8px; padding: 0 0 8px; margin-bottom: 8px; } .fx-title { gap: 4px 8px; min-width: 0; } .fx-title strong { overflow-wrap: anywhere; }" +
+      ".fx-grid { padding: 12px; gap: 12px; } .fx-doctitle { margin-bottom: 8px; }" +
+      ".fx-actions { flex-wrap: nowrap; gap: 8px; margin: 8px 0 0; padding: 8px 0; } .fx-actions .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 14px; justify-content: center; text-align: center; }" +
+      ".fx-actions .fx-spacer, .fx-sec { display: none; }" +
+      ".fx-actions2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; } .fx-actions2 .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }" +
+      ".fx-sec-tgl { display: flex; justify-content: space-between; align-items: center; min-height: 44px; cursor: pointer; margin-top: 0; padding-top: 12px; }" +
+      ".fx-sec-tgl::after { content: \"+\"; font-size: 20px; font-weight: 400; } .fx-sec-tgl[aria-expanded=\"true\"]::after { content: \"\\2212\"; }" +
+      "@media not print { .fx-sec-closed { display: none !important; } }" +
+      ".fx-actions { bottom: var(--tab-h, var(--da-tab-h, 64px)); }" +
+      ".fx-tbl { display: none; } .da-dup { display: none; }" +
+      ".fx-cards { display: grid; gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }" +
+      ".fx-cards { display: grid; } .fx-card { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }" +
+      ".fx-card__main { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; padding: 8px 12px; min-height: 44px; color: inherit; text-decoration: none; }" +
+      ".fx-card__t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .fx-card__meta { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 14px; }" +
+      ".fx-card__l { color: var(--ink-muted); font-size: 12px; } .fx-card__by { font-size: 12px; }" +
+      ".fx-card > .btn { flex: none; align-self: center; margin: 0 8px; min-width: 44px; }" +
+      "}";
+    document.head.appendChild(st);
+  }
+  function compactCards(root) {
+    [].forEach.call(root.querySelectorAll(".fx-cards"), function (ul) {
+      var items = [].slice.call(ul.children), btn = ul._cpBtn;
+      if (items.length <= 10) { items.forEach(function (r) { r.classList.remove("da-cp-x"); }); if (btn) { btn.remove(); ul._cpBtn = null; } return; }
+      items.forEach(function (r, i) { r.classList.toggle("da-cp-x", !ul._cpAll && i >= 10); });
+      if (!btn) {
+        btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn--sm da-cp-btn";
+        btn.addEventListener("click", function () { ul._cpAll = !ul._cpAll; compactCards(ul.parentNode); });
+        ul.insertAdjacentElement("afterend", btn); ul._cpBtn = btn;
+      }
+      setTxt(btn, ul._cpAll ? "Ringkas daftar" : "Tampilkan semua (" + items.length + ")");
+    });
+  }
+  function dedupeIntro() {
+    var hp = document.querySelector(".content > header > p"); if (!hp) return;
+    var ht = (hp.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+    [].forEach.call(document.querySelectorAll(".fx-listhead p.muted"), function (p) {
+      var t = (p.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+      p.classList.toggle("da-dup", t.length > 20 && (ht.indexOf(t.slice(0, 40)) >= 0 || t.indexOf(ht.slice(0, 40)) >= 0));
+    });
+  }
+  function compactAll() {
+    if (!MQ.matches) return;
+    var nav = document.querySelector(".mtabs"); if (nav) document.documentElement.style.setProperty("--da-tab-h", nav.getBoundingClientRect().height + "px");
+    dedupeIntro(); compactTables(document); compactCards(document); clampText(document);
+  }
+  (function () {
+    var t;
+    function schedule() { clearTimeout(t); t = setTimeout(compactAll, 150); }
+    compactCss();
+    document.addEventListener("DOMContentLoaded", function () {
+      var host = document.querySelector(".content") || document.body;
+      if (window.MutationObserver) new MutationObserver(schedule).observe(host, { childList: true, subtree: true });
+      schedule();
+    });
+    if (MQ.addEventListener) MQ.addEventListener("change", compactAll);
+  })();
 
   document.addEventListener("DOMContentLoaded", function () {
     S.ready().then(function () { setTimeout(function () { mountAll(document); }, 0); });

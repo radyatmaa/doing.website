@@ -243,6 +243,25 @@
     });
   }
 
+  /* Penolakan server untuk satu op (409 terkunci, 403 tanpa hak, 400 data salah): op dibuang (tidak diulang),
+     pengguna diberi toast, lalu data dimuat ulang dari server agar salinan lokal kembali benar. */
+  function isRejected(err) {
+    var st = err && err.status;
+    if (!st || err.network || err.serverUnavailable) return false;
+    if (st === 401 || (err.data && err.data.authError)) return false;               // sesi habis: simpan dulu, kirim setelah masuk lagi
+    if (st === 403 && /CSRF/i.test(String(err.message || ""))) return false;          // token basi: muat ulang halaman, op tetap disimpan
+    return st === 400 || st === 403 || st === 404 || st === 409 || st === 413 || st === 422;
+  }
+  var resyncTimer = null;
+  function reportRejected(list) {
+    if (!list || !list.length) return;
+    var msg = list.length === 1 ? list[0].message : list.length + " perubahan ditolak server. " + list[0].message;
+    emit("rejected", list);
+    try { if (window.DAUI && DAUI.toast) DAUI.toast(msg, "bad", { ms: 8000 }); } catch (e) {}
+    clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(function () { sync({ background: true }); }, 600);
+  }
+
   var flushPromise = null;
   var pendingWrites = [];
   function trackWrite(p) {
@@ -352,16 +371,33 @@
             return { ok: true, flushed: 0 };
           });
         }
-        return postDataApi({
-          action: "batch_sync",
-          ops: ops.map(function (o) { return { id: o.id, action: o.action, payload: o.payload, ts: o.ts }; })
-        }, { keepalive: true }).then(function (res) {
-          var ids = ops.map(function (o) { return o.id; });
-          return outboxDeleteIds(ids).then(function () {
-            return refreshPendingCount().then(function (n) {
-              setSyncState({ state: "synced", pending: n, lastSync: nowIso(), error: null });
-              return { ok: true, flushed: ids.length, res: res };
+        /* pecah antrean jadi beberapa batch (<= ~3 MB / 100 op) agar pustaka besar (harga kota, AHSP) tidak melewati batas server */
+        var chunks = [], cur = [], size = 0;
+        ops.forEach(function (o) {
+          var sz = 0; try { sz = JSON.stringify(o.payload || {}).length; } catch (e) {}
+          if (cur.length && (size + sz > 3000000 || cur.length >= 100)) { chunks.push(cur); cur = []; size = 0; }
+          cur.push(o); size += sz;
+        });
+        if (cur.length) chunks.push(cur);
+        var flushed = 0, lastRes = null;
+        return chunks.reduce(function (pr, part) {
+          return pr.then(function () {
+            return postDataApi({
+              action: "batch_sync",
+              ops: part.map(function (o) { return { id: o.id, action: o.action, payload: o.payload, ts: o.ts }; })
+            }, { keepalive: true }).then(function (res) {
+              lastRes = res; flushed += part.length;
+              // Galat per op sudah dicatat server (rollback per savepoint); op dibuang agar antrean tidak macet, lalu dilaporkan.
+              var bad = (res && Array.isArray(res.results) ? res.results : []).filter(function (r) { return r && r.ok === false; })
+                .map(function (r) { return { message: r.error || "Perubahan ditolak server.", id: r.id }; });
+              if (bad.length) reportRejected(bad);
+              return outboxDeleteIds(part.map(function (o) { return o.id; }));
             });
+          });
+        }, Promise.resolve()).then(function () {
+          return refreshPendingCount().then(function (n) {
+            setSyncState({ state: "synced", pending: n, lastSync: nowIso(), error: null });
+            return { ok: true, flushed: flushed, res: lastRes };
           });
         });
       })
@@ -393,6 +429,13 @@
             return true;
           });
         }).catch(function (err) {
+          if (isRejected(err)) {
+            reportRejected([{ message: err.message || "Perubahan ditolak server.", action: action, status: err.status }]);
+            return refreshPendingCount().then(function (n) {
+              setSyncState({ state: n ? "offline" : "synced", pending: n, error: null });
+              return false;
+            });
+          }
           return outboxPut(action, payload).then(function (n) {
             var offline = isNetworkErr(err) || (err && err.serverUnavailable);
             setSyncState({
@@ -441,33 +484,26 @@
     OPN: "konstruksi/opname/", MR: "konstruksi/material/", LPI: "konstruksi/inspeksi/", NCR: "konstruksi/ncr/",
     CCO: "konstruksi/perubahan/", BA: "konstruksi/berita-acara/",
     // deck lain
-    LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", UPH: "hr/", PO: "pengadaan/", PNR: "pengadaan/",
+    LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", PKJ: "hr/", UPH: "hr/", KAR: "perusahaan/hr/karyawan/", ABK: "perusahaan/hr/absensi/", CUTI: "perusahaan/hr/absensi/", GAJI: "perusahaan/hr/gaji/",
+    SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/", JU: "perusahaan/finance/jurnal/", RPL: "perencanaan/rapl/", PO: "pengadaan/", PNR: "pengadaan/",
     INV: "finance/", BYR: "finance/", CC: "finance/", SRT: "administrasi/", LGL: "administrasi/", PL: "serah-terima/", GRS: "serah-terima/",
     ART: "jurnal/"
   };
 
   /* ---------------- proyek ---------------- */
-  var SEED_PROJECTS = [{
-    code: "DA-LEIS-2608", short: "LEIS", name: "Renovasi LEIS", client: "Klien LEIS",
-    location: "Sukabumi, Jawa Barat", lat: -6.9277, lon: 106.93, type: "Renovasi", scope: "Design & Build",
-    work: "Struktur, Arsitektur, MEP, Interior", area: 398.15, start: "2026-11-30", weeks: 14,
-    value: 575960000, stage: "Konstruksi", status: "aktif", dataFile: "data/leis.js",
-    createdBy: "sistem", createdAt: "2026-11-29"
-  }];
+  var SEED_PROJECTS = [];   // v1.0: tidak ada proyek bawaan
   var STAGES = ["Prospek", "Desain", "Konstruksi", "Serah terima", "Pemeliharaan", "Selesai"];
   var TYPES = ["Rumah tinggal", "Komersial", "Renovasi", "Interior"];
   var SCOPES = ["Design & Build", "Desain saja", "Bangun saja"];
 
   function projList() {
     var l = load("da_projects", null);
-    if (!l || !l.length) { l = clone(SEED_PROJECTS); save("da_projects", l); }
-    // lengkapi koordinat proyek contoh di browser lama (untuk cuaca di bilah atas)
-    l.forEach(function (p) { var sd = SEED_PROJECTS.filter(function (x) { return x.code === p.code; })[0]; if (sd && p.lat == null && sd.lat != null) { p.lat = sd.lat; p.lon = sd.lon; } });
-    return l;
+    return Array.isArray(l) ? l : [];
   }
   function projGet(code) { return projList().filter(function (p) { return p.code === code; })[0] || null; }
   function currentCode() {
     var c = load("da_project", null), l = projList();
+    if (!l.length) return null;
     if (!c || !l.some(function (p) { return p.code === c; })) { c = (l.filter(function (p) { return p.status !== "arsip"; })[0] || l[0]).code; save("da_project", c); }
     return c;
   }
@@ -594,15 +630,15 @@
 
   function hydrateFromBootstrap(res, requestedCode) {
     if (!res || !res.ok) return;
-    if (Array.isArray(res.projects) && res.projects.length) {
-      save("da_projects", res.projects);
-    }
+    if (Array.isArray(res.projects)) save("da_projects", res.projects);   // daftar kosong dari server = hapus proyek basi
     var targetCode = res.activeProject || requestedCode || currentCode();
     if (targetCode && projGet(targetCode)) save("da_project", targetCode);
     var activeCode = currentCode();
+    seeded = {}; memSeed = {}; seededMem = {};
+    if (res.projectData && typeof res.projectData === "object" && activeCode) hydrated[activeCode] = true;
 
     if (res.library && typeof res.library === "object") {
-      ["harga", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI"].forEach(function (name) {
+      ["harga", "harga:index", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI", "ahsp:ANALISIS"].forEach(function (name) {
         if (Object.prototype.hasOwnProperty.call(res.library, name)) {
           if (res.library[name] != null) save("da_lib:" + name, res.library[name]);
           else del("da_lib:" + name);
@@ -610,7 +646,7 @@
       });
     }
 
-    if (res.projectData && typeof res.projectData === "object") {
+    if (res.projectData && typeof res.projectData === "object" && activeCode) {
       var prefix = "da_pd:" + activeCode + ":";
       var serverPd = res.projectData;
       try {
@@ -628,7 +664,7 @@
     }
 
     if (Array.isArray(res.docsGlobal)) save("da_docs:_global", res.docsGlobal);
-    if (Array.isArray(res.docsProject)) save("da_docs:" + activeCode, res.docsProject);
+    if (Array.isArray(res.docsProject) && activeCode) save("da_docs:" + activeCode, res.docsProject);
     if (Array.isArray(res.notifications)) save("da_notif", res.notifications);
     if (Array.isArray(res.audit)) save("da_audit", res.audit);
     if (res.brand && typeof res.brand === "object") save("da_brand", res.brand);
@@ -643,9 +679,30 @@
     }
   }
 
+  /* Buang salinan lokal da_pd:* proyek NON-aktif yang tidak punya mutasi tertunda di outbox (akan diambil ulang dari server saat diaktifkan). */
+  function evictStaleProjects() {
+    var active = currentCode();
+    outboxGetAll().then(function (ops) {
+      if (!Array.isArray(ops)) return;
+      var busy = {};
+      ops.forEach(function (o) {
+        var p = o && o.payload || {};
+        var c = o && o.action === "save_project_data" ? p.project : (p.code || (p.project && p.project.code) || p.project);
+        if (typeof c === "string") busy[c] = 1;
+      });
+      storageKeys(localStorage).forEach(function (k) {
+        var m = /^da_pd:([^:]+):/.exec(k);
+        if (!m || m[1] === active || busy[m[1]]) return;
+        if (!/^[A-Za-z0-9_.-]+$/.test(m[1])) return;
+        del(k);
+      });
+      Object.keys(hydrated).forEach(function (c) { if (c !== active && !busy[c]) delete hydrated[c]; });
+    }).catch(function () {});
+  }
+
   function fetchBootstrap(code) {
     if (!window.fetch || !session().username) return Promise.resolve(null);
-    var c = code || currentCode();
+    var c = code || currentCode() || "_none";
     return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(c || "")), {
       method: "GET",
       credentials: "same-origin",
@@ -660,6 +717,7 @@
           throw Object.assign(new Error((data && data.message) || ("HTTP " + res.status)), { status: res.status, data: data });
         }
         hydrateFromBootstrap(data, c);
+        evictStaleProjects();
         return data;
       });
     });
@@ -741,7 +799,7 @@
   function readyProj(p) {
     if (window.DA_DATA && window.DA_DATA.project && window.DA_DATA.project.code === p.code) return Promise.resolve(true);
     if (!loaded[p.dataFile]) {
-      var assetName = p.code === "DA-LEIS-2608" ? "leis" : p.dataFile.replace(/^data\/|\.js$/g, "");
+      var assetName = p.dataFile.replace(/^data\/|\.js$/g, "");
       loaded[p.dataFile] = loadSeedAsset(assetName, "DA_DATA", p.dataFile);
     }
     return loaded[p.dataFile];
@@ -761,38 +819,49 @@
   }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 
-  /* ---------------- pustaka global: harga dasar (Bahan/Jasa/Sewa) + AHSP PUPR / DOING ---------------- */
-  /* Lima slot template AHSP. Kunci lama tetap (PUPR, DOING, PROYEK) agar data & referensi RAB/RAP tidak putus; hanya label berubah:
-     DOING = "AHSP Pelaksanaan DA" (dulu "RAP V1 doing"), PROYEK = "AHSP Pelaksanaan analisis sendiri" (per proyek, data proyek "ahspProyek").
-     DKI & RABSENDIRI = slot baru (pustaka global, kosong sampai diimpor). */
+  /* ---------------- pustaka MASTER (perusahaan) + salinan per proyek: harga dasar & AHSP ----------------
+     MASTER (tabel library_data, dibaca semua, disunting Team Leader ke atas):
+       ahsp:PUPR · ahsp:DKI · ahsp:RABSENDIRI (untuk RAB) · ahsp:DOING · ahsp:ANALISIS (untuk RAP, templat analisis sendiri)
+       harga (kota bawaan) · harga:<KODE> (kota lain, dimuat malas) · harga:index ({cities:[{kode,nama,provinsi,tahun,updated,n}]})
+     PROYEK (data proyek, independen dari master setelah dipanggil):
+       ahsp:PUPR · ahsp:DKI · ahsp:RABSENDIRI · ahsp:DOING · ahspProyek (= salinan ANALISIS; kunci set "PROYEK") · harga
+     Kunci set lama tetap (PUPR, DOING, PROYEK) agar referensi RAB/RAP tidak putus. Master hanya dipakai ketika proyek memanggilnya. */
   var AHSP_SETS = { PUPR: "AHSP PUPR", DKI: "AHSP Pemprov DKI", RABSENDIRI: "AHSP sendiri (RAB)",
                     DOING: "AHSP Pelaksanaan DA", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
   var AHSP_META = {
-    PUPR: { key: "PUPR", label: AHSP_SETS.PUPR, short: "PUPR", purpose: "RAB", scope: "global", lib: "ahsp:PUPR",
+    PUPR: { key: "PUPR", label: AHSP_SETS.PUPR, short: "PUPR", purpose: "RAB", scope: "global", lib: "ahsp:PUPR", pkey: "ahsp:PUPR",
       desc: "Acuan umum penyusunan RAB: harga satuan dengan biaya umum dan keuntungan.", source: "Permen PUPR (pustaka bawaan portal)" },
-    DKI: { key: "DKI", label: AHSP_SETS.DKI, short: "DKI", purpose: "RAB", scope: "global", lib: "ahsp:DKI",
-      desc: "Analisa harga satuan acuan Pemerintah Provinsi DKI Jakarta untuk RAB.", source: "Pemprov DKI Jakarta (diimpor menyusul)" },
-    RABSENDIRI: { key: "RABSENDIRI", label: AHSP_SETS.RABSENDIRI, short: "RAB sendiri", purpose: "RAB", scope: "global", lib: "ahsp:RABSENDIRI",
-      desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh doing architecture (diimpor menyusul)" },
-    DOING: { key: "DOING", label: AHSP_SETS.DOING, short: "Pelaksanaan DA", purpose: "RAP", scope: "global", lib: "ahsp:DOING",
+    DKI: { key: "DKI", label: AHSP_SETS.DKI, short: "DKI", purpose: "RAB", scope: "global", lib: "ahsp:DKI", pkey: "ahsp:DKI",
+      desc: "Analisa harga satuan acuan Pemerintah Provinsi DKI Jakarta untuk RAB.", source: "Pemprov DKI Jakarta (impor CSV di Master data)" },
+    RABSENDIRI: { key: "RABSENDIRI", label: AHSP_SETS.RABSENDIRI, short: "RAB sendiri", purpose: "RAB", scope: "global", lib: "ahsp:RABSENDIRI", pkey: "ahsp:RABSENDIRI",
+      desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh doing architecture (impor CSV di Master data)" },
+    DOING: { key: "DOING", label: AHSP_SETS.DOING, short: "Pelaksanaan DA", purpose: "RAP", scope: "global", lib: "ahsp:DOING", pkey: "ahsp:DOING",
       desc: "Analisa biaya pelaksanaan doing architecture untuk RAP (tanpa overhead dan keuntungan).", source: "doing architecture (kunci lama: DOING / RAP V1)" },
-    PROYEK: { key: "PROYEK", label: AHSP_SETS.PROYEK, short: "Analisis sendiri", purpose: "RAP", scope: "proyek", lib: null,
-      desc: "Analisa biaya pelaksanaan hasil analisis sendiri, khusus proyek yang sedang aktif.", source: "Dihitung tim proyek (data proyek aktif)" }
+    PROYEK: { key: "PROYEK", label: AHSP_SETS.PROYEK, short: "Analisis sendiri", purpose: "RAP", scope: "global", lib: "ahsp:ANALISIS", pkey: "ahspProyek",
+      desc: "Templat analisa biaya pelaksanaan hasil analisis sendiri untuk RAP. Setiap proyek memanggil dan menyunting salinannya sendiri.", source: "Disusun tim perusahaan (templat kosong sampai diisi)" }
   };
+  var PSETS = ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
+  function mkey(set) { return "ahsp:" + (set === "PROYEK" || set === "ANALISIS" ? "ANALISIS" : set); }          // kunci pustaka master
+  function pkey(set) { return set === "PROYEK" || set === "ANALISIS" ? "ahspProyek" : "ahsp:" + set; }         // kunci data proyek
+  function emptyHarga() { return { basis: "", bahan: [], jasa: [], sewa: [] }; }
   function libBase(name) {
     var L = window.DA_LIB || {};
-    if (name === "harga") return clone(L.harga) || { basis: "", bahan: [], jasa: [], sewa: [] };
+    if (name === "harga") return clone(L.harga) || emptyHarga();
     if (name === "ahsp:PUPR") return clone((L.ahspPupr || {}).items) || {};
     if (name === "ahsp:DOING") {   // V1 = salinan PUPR tanpa overhead/keuntungan (biaya pelaksanaan) sampai disunting
       var a = lib("ahsp:PUPR");
       Object.keys(a).forEach(function (k) { var x = a[k]; x.ohPct = 0; x.ohAmount = 0; x.total = x.subtotal; });
       return a;
     }
-    if (name === "ahsp:DKI" || name === "ahsp:RABSENDIRI") return {};   // slot baru: kosong sampai diimpor
+    if (name === "ahsp:DKI" || name === "ahsp:RABSENDIRI" || name === "ahsp:ANALISIS") return {};   // slot templat: kosong sampai diimpor/diisi
+    if (name === "harga:index") return { cities: [] };   // daftar kota diisi pemilik lewat halaman Harga dasar per kota
+    if (/^harga:[A-Z0-9_]{2,32}$/.test(name) && name.indexOf("\n") < 0) return null;   // kota belum terisi
     return null;
   }
   function lib(name) { var o = load("da_lib:" + name, undefined); return o !== undefined ? o : libBase(name); }
+  function canMaster() { return atLeast("Team Leader"); }
   function setLib(name, val) {
+    if (!canMaster()) return false;
     var prev = load("da_lib:" + name, undefined);
     var ok = save("da_lib:" + name, val);
     if (ok) {
@@ -813,34 +882,171 @@
     }
     return ok;
   }
-  function libKey(name) { return name === "harga" ? "dhsp" : name === "ahsp:PUPR" ? "ahsp" : name; }
-  function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa" : AHSP_SETS[name.split(":")[1]] || name; }
+  function libKey(name) { return "lib:" + name; }
+  function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa (master)" : name.indexOf("harga:") === 0 ? "harga kota " + name.slice(6) : AHSP_SETS[name.split(":")[1] === "ANALISIS" ? "PROYEK" : name.split(":")[1]] || name; }
   function resetLib(name) {
+    if (!canMaster()) return false;
     del("da_lib:" + name); del("da_libmeta:" + name);
     audit("Kembalikan pustaka " + name, "");
     queueMutation("reset_lib", { name: name });
     emit("lib", { name: name }); emit("data", { key: libKey(name) });
+    return true;
   }
   function libEdited(name) { return load("da_lib:" + name, undefined) !== undefined; }
-  function harga() { var h = lib("harga"); h.upah = h.jasa; return h; }   // upah = alias jasa (kompatibel)
-  function ahspOf(set, code) {
-    set = set || "PUPR";
-    if (set === "PROYEK") return data("ahspProyek", code) || {};
-    return lib("ahsp:" + set) || {};
+
+  /* ---- master ---- */
+  function normHarga(h) { h = h || emptyHarga(); h.bahan = h.bahan || []; h.sewa = h.sewa || []; h.jasa = h.jasa || h.upah || []; h.upah = h.jasa; h.basis = h.basis || ""; return h; }
+  function masterAhsp(set) { return lib(mkey(set || "PUPR")) || {}; }
+  function setMasterAhsp(set, val) { return setLib(mkey(set), val); }
+  function masterAhspInfo(set) { var A = masterAhsp(set), m = load("da_libmeta:" + mkey(set), null); return ahspStat(A, libEdited(mkey(set)), (m && m.at) || ""); }
+  function masterHarga(kode) {
+    if (!kode || kode === "DEFAULT") return normHarga(lib("harga"));
+    var h = lib("harga:" + kode); return h ? normHarga(h) : null;   // null = belum dimuat / kosong
   }
-  /* ringkasan slot AHSP untuk UI: {count, filled, edited, updated (ISO atau "" bila tak tercatat di perangkat ini)} */
-  function ahspInfo(set, code) {
-    var A = ahspOf(set, code) || {}, ks = Object.keys(A), filled = 0;
+  function setMasterHarga(kode, val) { return setLib(!kode || kode === "DEFAULT" ? "harga" : "harga:" + kode, val); }
+  function masterHargaIndex() { var x = lib("harga:index"); return (x && x.cities) || []; }
+  function resetMasterHarga(kode) { return !kode || kode === "DEFAULT" ? false : resetLib("harga:" + kode); }
+  function setMasterHargaIndex(cities) { return setLib("harga:index", { cities: cities }); }
+  function hargaCount(h) { return h ? (h.bahan || []).length + (h.jasa || h.upah || []).length + (h.sewa || []).length : 0; }
+  function defaultKota() { var b = (lib("harga") || {}).basis || ""; var m = /KAB\.?\s*[^,]+,\s*.+$/i.exec(b) || /KOTA\s+[^,]+,\s*.+$/i.exec(b); return m ? m[0] : (b || "belum diisi"); }
+  /* muat satu kota dari server (bootstrap tidak membawa semua kota). Resolve ke {ok:true, data, empty?, cached?} atau {ok:false, error}.
+     empty = server menyatakan belum ada data (kota baru). cached = server tak terjangkau, memakai salinan lokal. */
+  function loadMasterHarga(kode) {
+    if (!kode || kode === "DEFAULT") return Promise.resolve({ ok: true, data: masterHarga() });
+    if (!/^[A-Z0-9_]{2,32}$/.test(kode)) return Promise.resolve({ ok: false, error: "Kode kota tidak valid." });
+    var cached = masterHarga(kode);
+    function fail(msg) { return cached ? { ok: true, data: cached, cached: true } : { ok: false, error: msg || "Data kota belum termuat." }; }
+    if (!window.fetch || !session().username) return Promise.resolve(fail());
+    return fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent("harga:" + kode)), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (res) { return res.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) return fail(j && j.message);
+        if (j.data == null) return { ok: true, data: cached, empty: true };
+        return outboxGetAll().then(function (ops) {
+          var pend = (ops || []).some(function (o) { return o && o.action === "save_lib" && o.payload && o.payload.name === "harga:" + kode; });
+          if (!pend) save("da_lib:harga:" + kode, j.data);   // simpanan tertunda di outbox lebih baru daripada server
+          return { ok: true, data: masterHarga(kode), pending: pend };
+        });
+      })
+      .catch(function () { return fail(); });
+  }
+
+  /* ---- ringkasan & pembanding analisa ---- */
+  function ahspStat(A, edited, updated) {
+    var ks = Object.keys(A || {}), filled = 0;
     ks.forEach(function (k) { var a = A[k]; if (a && (a.groups || []).some(function (g) { return (g.rows || []).some(function (r) { return +r.koef; }); })) filled++; });
-    var m = set === "PROYEK" ? null : load("da_libmeta:ahsp:" + set, null);
-    return { count: ks.length, filled: filled, edited: set === "PROYEK" ? isEdited("ahspProyek", code) : libEdited("ahsp:" + set), updated: (m && m.at) || "" };
+    return { count: ks.length, filled: filled, edited: !!edited, updated: updated || "" };
   }
-  function setAhsp(set, val, code) { return set === "PROYEK" ? setData("ahspProyek", val, code) : setLib("ahsp:" + set, val); }
+  /* tanda tangan analisa: uraian, satuan, overhead, dan baris (kelompok, kode, koefisien). Harga tidak ikut (mengikuti harga proyek). */
+  function ahspSig(a) {
+    if (!a) return "";
+    var o = [String(a.name || "").trim(), String(a.unit || "").trim(), +a.ohPct || 0];
+    (a.groups || []).forEach(function (g) { (g.rows || []).forEach(function (r) { o.push(String(g.name).toUpperCase().slice(0, 3) + "|" + r.code + "|" + String(r.name || "").trim() + "|" + (+r.koef || 0)); }); });
+    return o.join("\n");
+  }
+  function ahspSame(a, b) { return ahspSig(a) === ahspSig(b); }
+
+  /* ---- proyek: salinan AHSP + harga ---- */
+  var seeded = {}, memSeed = {}, seededMem = {}, hydrated = {};
+  function pdk(code, key) { return "da_pd:" + code + ":" + key; }
+  function canSeed() { return !!session().username && atLeast("Team Leader"); }
+  function putRaw(code, key, val) {   // simpan data proyek tanpa undo (dipakai migrasi)
+    if (!code || code === "_none") return false;
+    if (save(pdk(code, key), val)) { queueMutation("save_project_data", { project: code, key: key, data: val }); audit("Salin pustaka ke proyek: " + key, code); return true; }
+    return false;
+  }
+  function itemsOfRab(rab) { var o = []; (rab || []).forEach(function (s) { (s.subs || []).forEach(function (b) { (b.items || []).forEach(function (it) { o.push(it); }); }); }); return o; }
+  /* MIGRASI (idempotent, satu tempat): proyek lama yang item RAB/RAP-nya merujuk kode AHSP, tetapi belum punya salinan, diberi salinan
+     persis kode yang dirujuk dari pustaka (yang mungkin sudah disunting) + harga proyek dari harga bawaan. Tim Leader ke atas: disimpan;
+     lainnya: hanya di memori. Proyek tanpa rujukan mulai kosong. */
+  function ensureProject(code) {
+    if (!code || seeded[code] || seeding) return;
+    var hyd = !!hydrated[code];   // belum dimuat dari server: hanya seed memori, jangan simpan/antrekan (bisa menimpa data server)
+    if (!hyd && seededMem[code]) return;
+    seeding = true;
+    try {
+      var rab = load(pdk(code, "rab"), undefined), b = baseData(code);
+      if (rab === undefined) rab = b && b.rab ? b.rab : [];
+      var refs = { PUPR: {}, DKI: {}, RABSENDIRI: {}, DOING: {} }, any = false, items = itemsOfRab(rab);
+      items.forEach(function (it) {
+        if (it.ahsp) { var s = refs[it.ahspSet] ? it.ahspSet : (it.ahspSet === "PROYEK" ? null : "PUPR"); if (s) { refs[s][it.ahsp] = 1; any = true; } }
+        var rc = it.ahspRap || it.ahsp; if (rc && it.ahspRapSet !== "PROYEK") { refs.DOING[rc] = 1; any = true; }
+      });
+      Object.keys(refs).forEach(function (s) {
+        var key = pkey(s), ks = Object.keys(refs[s]);
+        if (!ks.length || load(pdk(code, key), undefined) !== undefined || memSeed[code + "|" + key]) return;
+        var M = masterAhsp(s), out = {}, n = 0;
+        ks.forEach(function (c) { if (M[c]) { var a = clone(M[c]); a.src = { set: mkey(s).slice(5), at: nowIso(), by: session().username || "", migrasi: true }; out[c] = a; n++; } });
+        if (!n) return;
+        if (!(hyd && canSeed() && load(pdk(code, key), undefined) === undefined && putRaw(code, key, out))) memSeed[code + "|" + key] = out;
+      });
+      var hasProy = Object.keys(load(pdk(code, "ahspProyek"), {}) || {}).length > 0;
+      if (load(pdk(code, "harga"), undefined) === undefined && !memSeed[code + "|harga"] && (any || hasProy || items.length)) {
+        var h = normHarga(clone(lib("harga"))); delete h.upah; h.src = { kota: "DEFAULT", at: nowIso(), migrasi: true };
+        if (hargaCount(h) && !(hyd && canSeed() && load(pdk(code, "harga"), undefined) === undefined && putRaw(code, "harga", h))) memSeed[code + "|harga"] = h;
+      }
+    } finally { seeding = false; }
+    if (hyd) seeded[code] = true; else seededMem[code] = true;
+  }
+  var seeding = false;
+  function projGetData(code, key, fb) {
+    ensureProject(code);
+    var v = load(pdk(code, key), undefined);
+    if (v === undefined) v = memSeed[code + "|" + key] !== undefined ? clone(memSeed[code + "|" + key]) : fb;
+    return v;
+  }
+  function harga(code) { code = code || currentCode() || "_none"; var h = projGetData(code, "harga", null); return normHarga(h ? h : emptyHarga()); }
+  function ahspOf(set, code) { code = code || currentCode() || "_none"; return projGetData(code, pkey(set || "PUPR"), {}) || {}; }
+  function ahspInfo(set, code) {
+    code = code || currentCode() || "_none";
+    var A = ahspOf(set, code), at = "", by = "";
+    Object.keys(A).forEach(function (k) { var s = A[k] && A[k].src; if (s && s.at && s.at > at) at = s.at; });
+    return Object.assign(ahspStat(A, load(pdk(code, pkey(set)), undefined) !== undefined, at), { master: mkey(set) });
+  }
+  function setAhsp(set, val, code) { code = code || currentCode(); if (!code) return false; delete memSeed[code + "|" + pkey(set)]; return setData(pkey(set), val, code); }
+  function setHarga(val, code) { code = code || currentCode(); if (!code) return false; delete memSeed[code + "|harga"]; return setData("harga", val, code); }
+  /* panggil analisa dari master ke proyek. codes = array kode atau "all". */
+  function pullAhsp(set, codes, o, code) {
+    o = o || {}; code = code || currentCode() || "_none";
+    var r = { added: 0, skipped: 0, overwritten: 0, missing: 0 };
+    if (!canSeed()) { r.denied = true; return r; }
+    var M = masterAhsp(set), P = ahspOf(set, code), list = codes === "all" ? Object.keys(M) : (codes || []);
+    list.forEach(function (c) {
+      if (!M[c]) { r.missing++; return; }
+      if (P[c]) { if (!o.overwrite) { r.skipped++; return; } r.overwritten++; } else r.added++;
+      var a = clone(M[c]); a.src = { set: mkey(set).slice(5), at: nowIso(), by: session().username || "" }; P[c] = a;
+    });
+    if (r.added + r.overwritten) setAhsp(set, P, code);
+    return r;
+  }
+  /* panggil harga dasar kota ke proyek. Mengembalikan Promise {ok, added, updated, count, reason}. */
+  function pullHarga(kode, o, code) {
+    o = o || {}; code = code || currentCode() || "_none"; kode = kode || "DEFAULT";
+    if (!canSeed()) return Promise.resolve({ ok: false, reason: "Hanya Team Leader ke atas." });
+    return loadMasterHarga(kode).then(function (lr) {
+      if (!lr || !lr.ok) return { ok: false, reason: (lr && lr.error) || "Data harga kota belum termuat." };
+      var src = lr.data;
+      if (!src || !hargaCount(src)) return { ok: false, reason: "Data harga kota ini masih kosong." };
+      var stamp = { kota: kode, at: nowIso() }, out, added = 0, updated = 0;
+      if (o.mode === "merge") {
+        out = harga(code); delete out.upah;
+        ["bahan", "jasa", "sewa"].forEach(function (g) {
+          (src[g] || []).forEach(function (r) {
+            var hit = (out[g] = out[g] || []).filter(function (x) { return x.code === r.code && String(x.name).trim().toLowerCase() === String(r.name).trim().toLowerCase(); })[0];
+            if (hit) { if (+hit.price !== +r.price) { hit.price = r.price; updated++; } } else { out[g].push(clone(r)); added++; }
+          });
+        });
+        out.basis = out.basis || src.basis;
+      } else { out = clone(src); delete out.upah; added = hargaCount(src); }
+      out.src = stamp;
+      return { ok: setHarga(out, code), added: added, updated: updated, count: hargaCount(out) };
+    });
+  }
 
   function data(key, code) {
-    if (key === "dhsp") return harga();
-    if (key === "ahsp") return lib("ahsp:PUPR");
-    code = code || currentCode();
+    if (key === "dhsp") return harga(code);
+    if (key === "ahsp") return ahspOf("PUPR", code);
+    code = code || currentCode() || "_none";
     var ov = load("da_pd:" + code + ":" + key, undefined);
     if (ov !== undefined) return ov;
     var b = baseData(code);
@@ -849,12 +1055,14 @@
     return clone(EMPTY[key] !== undefined ? EMPTY[key] : null);
   }
   function setData(key, val, code) {
-    if (key === "dhsp") { var h = Object.assign({}, val); h.jasa = val.jasa || val.upah || []; delete h.upah; return setLib("harga", h); }
-    if (key === "ahsp") return setLib("ahsp:PUPR", val);
+    if (key === "dhsp") { var h = Object.assign({}, val); h.jasa = val.jasa || val.upah || []; delete h.upah; return setData("harga", h, code); }
+    if (key === "ahsp") return setAhsp("PUPR", val, code);
     code = code || currentCode();
+    if (!code) return false;   // tanpa proyek aktif: jangan antre op untuk "_none"
     var k = "da_pd:" + code + ":" + key, prev = load(k, undefined);
     var ok = save(k, val);
     if (ok) {
+      delete memSeed[code + "|" + key];
       audit("Ubah data " + key, code);
       queueMutation("save_project_data", { project: code, key: key, data: val });
       emit("data", { key: key, code: code });
@@ -872,26 +1080,27 @@
     return ok;
   }
   function resetData(key, code) {
-    if (key === "dhsp") return resetLib("harga");
-    if (key === "ahsp") return resetLib("ahsp:PUPR");
+    if (key === "dhsp") return resetData("harga", code);
+    if (key === "ahsp") return resetData("ahsp:PUPR", code);
     code = code || currentCode();
+    if (!code) return false;
     del("da_pd:" + code + ":" + key);
     audit("Kembalikan data " + key + " ke Excel", code);
     queueMutation("reset_project_data", { project: code, key: key });
     emit("data", { key: key, code: code });
   }
-  function isEdited(key, code) { if (key === "dhsp") return libEdited("harga"); if (key === "ahsp") return libEdited("ahsp:PUPR"); return load("da_pd:" + (code || currentCode()) + ":" + key, undefined) !== undefined; }
-  function hasBase(code) { var p = projGet(code || currentCode()); return !!(p && p.dataFile); }
+  function isEdited(key, code) { if (key === "dhsp") key = "harga"; if (key === "ahsp") key = "ahsp:PUPR"; return load("da_pd:" + (code || currentCode() || "_none") + ":" + key, undefined) !== undefined; }
+  function hasBase(code) { var p = projGet(code || currentCode() || "_none"); return !!(p && p.dataFile); }
 
   /* ---------------- dokumen / laporan ---------------- */
   var STATUS = {
     draf: ["neutral", "Draf"], diajukan: ["info", "Diajukan"], diperiksa: ["warn", "Diperiksa"],
-    disetujui: ["ok", "Disetujui"], dikembalikan: ["bad", "Dikembalikan"], aktif: ["ok", "Aktif"], arsip: ["neutral", "Arsip"]
+    disetujui: ["ok", "Disetujui"], dibayar: ["ok", "Dibayar"], dikembalikan: ["bad", "Dikembalikan"], aktif: ["ok", "Aktif"], arsip: ["neutral", "Arsip"]
   };
-  function docKey(scope, code) { return "da_docs:" + (scope === "global" ? "_global" : (code || currentCode())); }
+  function docKey(scope, code) { return "da_docs:" + (scope === "global" ? "_global" : (code || currentCode() || "_none")); }
   function allDocs(scope, code) { return load(docKey(scope, code), []); }
   function writeDocs(scope, arr, code) { return save(docKey(scope, code), arr); }
-  var GLOBAL_TYPES = { VND: 1, LEAD: 1, PNW: 1, KRY: 1 };
+  var GLOBAL_TYPES = { VND: 1, LEAD: 1, PNW: 1, KRY: 1, KAR: 1, ABK: 1, CUTI: 1, GAJI: 1, SRP: 1, LGP: 1, ASET: 1, KNP: 1, JU: 1, COA: 1, LKSET: 1 };
   function scopeOf(type) {
     var sc = (window.DAForms && DAForms.schema(type)) || {};
     if (sc.scope) return sc.scope === "global" ? "global" : "project";
@@ -913,7 +1122,7 @@
     return hit || null;
   }
   function nextNo(type, pattern, scope, code) {
-    var p = projGet(code || currentCode()) || {};
+    var p = projGet(code || currentCode() || "_none") || {};
     var seqs = allDocs(scope, code).filter(function (d) { return d.type === type; }).map(function (d) { return d.seq || 0; });
     var seq = (seqs.length ? Math.max.apply(null, seqs) : 0) + 1;
     var w = calc.weekOf(todayIso());
@@ -931,6 +1140,7 @@
     var sc = (window.DAForms && DAForms.schema(type)) || {};
     var scope = scopeOf(type);
     var code = scope === "global" ? null : (opts.project && projGet(opts.project) ? opts.project : currentCode());
+    if (scope !== "global" && !code) throw new Error("Belum ada proyek. Buat proyek di Daftar proyek.");
     var n = nextNo(type, opts.pattern || sc.no, scope, code);
     var s = session();
     var d = {
@@ -1215,6 +1425,7 @@
     fd.append("csrf", getCsrf());
     fd.append("scope", "portal");
     fd.append("project", (meta && meta.project) || currentCode() || "");
+    if (meta && meta.docType) { fd.append("doc_type", meta.docType); if (meta.docId) fd.append("doc_id", meta.docId); }   // lampiran dokumen global
     fd.append("file", blob, (meta && meta.name) || blob.name || "file");
     return fetch(apiUrl("upload.php"), {
       method: "POST",
@@ -1361,13 +1572,13 @@
           return DAFiles.put(r.blob, {
             name: r.name, type: r.blob.type, size: r.blob.size, w: r.width, h: r.height,
             origSize: file.size, origName: file.name, compressed: r.compressed,
-            project: opts.project || currentCode()
+            project: opts.project || currentCode(), docType: opts.docType, docId: opts.docId
           });
         });
       }
       var max = opts.maxBytes || 25 * 1024 * 1024;
       if (file.size > max) return Promise.reject(new Error(file.name + " terlalu besar (" + fmtBytes(file.size) + "; maks " + fmtBytes(max) + ")."));
-      return DAFiles.put(file, { name: file.name, type: file.type, size: file.size, project: opts.project || currentCode() });
+      return DAFiles.put(file, { name: file.name, type: file.type, size: file.size, project: opts.project || currentCode(), docType: opts.docType, docId: opts.docId });
     },
     validate: validateUploadFile
   };
@@ -1561,12 +1772,12 @@
       return rows[0] || null;
     },
     weekOf: function (dateIso, code) {
-      var p = projGet(code || currentCode()) || {}; if (!p.start || !dateIso) return 0;
+      var p = projGet(code || currentCode() || "_none") || {}; if (!p.start || !dateIso) return 0;
       var d = (new Date(dateIso + "T00:00:00") - new Date(p.start + "T00:00:00")) / 864e5;
       return d < 0 ? 0 : Math.floor(d / 7) + 1;
     },
     dayOf: function (dateIso, code) {
-      var p = projGet(code || currentCode()) || {}; if (!p.start || !dateIso) return 0;
+      var p = projGet(code || currentCode() || "_none") || {}; if (!p.start || !dateIso) return 0;
       return Math.floor((new Date(dateIso + "T00:00:00") - new Date(p.start + "T00:00:00")) / 864e5) + 1;
     },
     /* Kurva S rencana dari rencana mingguan item RAB; menangani bobot CCO Kerja Kurang (-) dengan bersih */
@@ -1795,7 +2006,11 @@
     sign: signStore,
     // umum
     GLOBAL_TYPES: GLOBAL_TYPES, scopeOf: scopeOf,
-    AHSP_SETS: AHSP_SETS, AHSP_META: AHSP_META, ahspInfo: ahspInfo, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
+    AHSP_SETS: AHSP_SETS, AHSP_META: AHSP_META, PSETS: PSETS, ahspInfo: ahspInfo, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
+    setHarga: setHarga, ahspKey: pkey, masterKey: mkey, canMaster: canMaster, ahspSame: ahspSame, hargaCount: hargaCount,
+    masterAhsp: masterAhsp, setMasterAhsp: setMasterAhsp, masterAhspInfo: masterAhspInfo, masterHarga: masterHarga, setMasterHarga: setMasterHarga, resetMasterHarga: resetMasterHarga,
+    masterHargaIndex: masterHargaIndex, setMasterHargaIndex: setMasterHargaIndex, loadMasterHarga: loadMasterHarga, defaultKota: defaultKota,
+    pullAhsp: pullAhsp, pullHarga: pullHarga,
     load: load, save: save, del: del, uid: uid, today: todayIso, now: nowIso, base: base, apiUrl: apiUrl,
     on: on, emit: emit, clone: clone, fmt: fmt, sameUser: sameUser,
     session: session, rank: rank, atLeast: atLeast, users: users, TIERS: TIERS, audit: audit,

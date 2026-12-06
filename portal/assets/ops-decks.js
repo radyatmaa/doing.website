@@ -1,6 +1,6 @@
 /* =========================================================
    doing architecture — deck operasional D5–D9 (Pengadaan, Finance, HR, Administrasi, Serah terima)
-   Mendefinisikan skema DAForms: PO PNR | INV BYR CC | KRY UPH | SRT LGL | PL GRS
+   Mendefinisikan skema DAForms: PO PNR | INV BYR CC | PKJ UPH | SRT LGL | PL GRS
    (semua skema dimuat di setiap halaman deck ini supaya DAForms.createFrom bisa membuat jenis mana pun)
    + panel ringkasan live ([data-ops="..."]).
    Kontrak data: docs/panduan-pengembangan-portal.md §5.
@@ -9,7 +9,6 @@
   "use strict";
   var S = window.DAStore, F = S.fmt, esc = F.esc, DF = window.DAForms;
   if (!S || !DF) return;
-  var LEIS = "DA-LEIS-2608";
   var MOUNTS = {};
 
   /* ---------------- util ---------------- */
@@ -472,37 +471,49 @@
   var UPAH_FALLBACK = { "Mandor": 250000, "Kepala Tukang": 210000, "Tukang": 180000, "Pekerja": 160000 };
   function upahRows() { return ((S.data("dhsp") || {}).upah || []).filter(function (u) { return /^L\.01\./.test(u.code) && num(u.price) > 0; }); }
   function upahByName(nm) { var u = upahRows().filter(function (r) { return norm(r.name) === norm(nm); })[0]; return u ? { code: u.code, price: num(u.price) } : { code: "", price: UPAH_FALLBACK[nm] || 0 }; }
-  var JENIS = ["Mandor", "Kepala Tukang", "Tukang", "Pekerja", "Staf"];
+  var JENIS = ["Mandor", "Kepala tukang", "Tukang batu", "Tukang kayu", "Tukang besi", "Tukang listrik", "Tukang pipa", "Tukang cat", "Tukang keramik", "Laden / pekerja", "Helper", "Lainnya"];
+  function upahKey(j) { return /^mandor/i.test(j) ? "Mandor" : /^kepala/i.test(j) ? "Kepala Tukang" : /^tukang/i.test(j) ? "Tukang" : /laden|helper|pekerja/i.test(j) ? "Pekerja" : ""; }
+  /* Pekerja proyek (PKJ, lingkup proyek). Dokumen KRY lama (lingkup global) tetap terbaca lewat pkjAll(). */
+  function pkjAll() {
+    var a = S.docs.list({ type: "PKJ" }), old = [];
+    try { old = S.docs.list({ type: "KRY", scope: "global" }); } catch (e) {}
+    return a.concat(old);
+  }
   DF.define({
-    type: "KRY", title: "Tenaga Kerja", tabLabel: "Tenaga & karyawan (KRY)", reportTitle: "DATA TENAGA KERJA", page: "hr/", no: "KRY-{nnn}",
-    scope: "global", workflow: false, create: "Staff", sign: [["Dicatat oleh", "HR"]],
-    intro: "Registri tenaga & karyawan lintas proyek. Kode upah mengikuti DHSP proyek aktif.", newLabel: "Tambah tenaga",
+    type: "PKJ", title: "Pekerja Proyek", tabLabel: "Pekerja proyek (PKJ)", reportTitle: "DATA PEKERJA PROYEK", page: "hr/", no: "PKJ-{S}-{nnn}",
+    workflow: false, create: "Staff", sign: [["Dicatat oleh", "HR / Site Manager"]],
+    intro: "Tukang, mandor, laden, dan helper di proyek ini, dengan skema upah harian atau borongan. Karyawan perusahaan ada di HR perusahaan.", newLabel: "Tambah pekerja",
     list: [
       { label: "Nama", get: function (d) { return esc(d.data.nama); } },
       { label: "Jenis", get: function (d) { return esc(d.data.jenis || ""); } },
-      { label: "Upah / hari", num: true, get: function (d) { return d.data.upah ? F.rp(d.data.upah) : "—"; } },
-      { label: "Telepon", get: function (d) { return esc(d.data.telp || ""); } },
+      { label: "Skema", get: function (d) { return esc(d.data.skema || "Harian"); } },
+      { label: "Upah / hari", num: true, get: function (d) { return d.data.upah && (d.data.skema || "Harian") === "Harian" ? F.rp(d.data.upah) : "—"; } },
+      { label: "Mandor", get: function (d) { return esc(d.data.mandor || ""); } },
       { label: "Status", get: function (d) { var s = d.data.statusKerja || "Aktif"; return badge(s === "Aktif" ? "ok" : s === "Cuti" ? "warn" : "neutral", s); } }
     ],
     summary: function (d) { return d.data.nama + " · " + (d.data.jenis || ""); },
-    meta: function (d) { return [["NAMA", d.data.nama || ""], ["JENIS", d.data.jenis || ""]]; },
+    meta: function (d) { return [["NAMA", d.data.nama || ""], ["JENIS", d.data.jenis || ""], ["SKEMA", d.data.skema || "Harian"]]; },
     fields: [
       { key: "nama", label: "Nama", type: "text", required: true },
-      { key: "jenis", label: "Jenis", type: "select", required: true, options: JENIS },
-      { key: "keahlian", label: "Keahlian / spesialisasi", type: "text", placeholder: "mis. Tukang kayu" },
-      { key: "kodeUpah", label: "Kode upah (DHSP)", type: "select", empty: "— tanpa kode / ketik upah manual —",
+      { key: "jenis", label: "Jenis pekerja", type: "select", required: true, options: JENIS },
+      { key: "keahlian", label: "Keahlian / spesialisasi", type: "text", placeholder: "mis. plesteran, bekisting" },
+      { key: "skema", label: "Skema upah", type: "select", options: ["Harian", "Borongan"], default: "Harian", help: "Borongan dibayar lewat opname mandor (menu Mandor, kasbon & lembur)." },
+      { key: "kodeUpah", label: "Kode upah (DHSP)", type: "select", empty: "— tanpa kode / ketik upah manual —", show: function (d) { return (d.data.skema || "Harian") === "Harian"; },
         options: function () { return upahRows().map(function (u) { return { value: u.code, label: u.code + " · " + u.name + " · " + F.rp(u.price) + "/hari" }; }); } },
-      { key: "upah", label: "Upah per hari", type: "money", help: "Terisi dari kode upah; boleh diubah." },
+      { key: "upah", label: "Upah per hari", type: "money", show: function (d) { return (d.data.skema || "Harian") === "Harian"; }, help: "Terisi dari kode upah; boleh diubah." },
+      { key: "mandor", label: "Mandor / pengawas kerja", type: "text", list: function () { return pkjAll().filter(function (k) { return /mandor/i.test(k.data.jenis || ""); }).map(function (k) { return k.data.nama; }); } },
       { key: "telp", label: "Telepon", type: "text" },
+      { key: "nik", label: "NIK (opsional)", type: "text", help: "Isi bila perlu untuk BPJS atau SKK. Tidak ditampilkan di daftar." },
+      { key: "bpjsJakon", label: "Terdaftar BPJS Jasa Konstruksi", type: "checkbox" },
+      { key: "bpjsNo", label: "No. kepesertaan BPJS", type: "text", show: function (d) { return !!d.data.bpjsJakon; } },
       { key: "mulai", label: "Mulai bekerja", type: "date" },
-      { key: "statusKerja", label: "Status kerja", type: "select", options: ["Aktif", "Cuti", "Berhenti"], default: "Aktif" },
-      { key: "proyek", label: "Penugasan proyek", type: "text", placeholder: "mis. LEIS" }
+      { key: "statusKerja", label: "Status", type: "select", options: ["Aktif", "Cuti", "Berhenti"], default: "Aktif" }
     ],
-    compute: function (d) { if (!d.data.statusKerja) d.data.statusKerja = "Aktif"; },
+    compute: function (d) { if (!d.data.statusKerja) d.data.statusKerja = "Aktif"; if (!d.data.skema) d.data.skema = "Harian"; },
     onChange: function (d, p) {
       var x = d.data;
       if (p === "kodeUpah" && x.kodeUpah) { var u = upahRows().filter(function (r) { return r.code === x.kodeUpah; })[0]; if (u) x.upah = num(u.price); }
-      if (p === "jenis" && x.jenis && x.jenis !== "Staf" && !x.kodeUpah) { var h = upahByName(x.jenis); x.kodeUpah = h.code; x.upah = h.price; }
+      if (p === "jenis" && x.jenis && !x.kodeUpah && upahKey(x.jenis) && (x.skema || "Harian") === "Harian") { var h = upahByName(upahKey(x.jenis)); x.kodeUpah = h.code; x.upah = h.price; }
     }
   });
 
@@ -763,11 +774,14 @@
   };
 
   PANELS["hr-sum"] = function () {
-    var kry = S.docs.list({ type: "KRY", scope: "global" }).filter(function (d) { return (d.data.statusKerja || "Aktif") === "Aktif"; });
+    var kry = pkjAll().filter(function (d) { return (d.data.statusKerja || "Aktif") === "Aktif"; });
     var by = {};
-    kry.forEach(function (d) { var j = d.data.jenis || "Lainnya"; by[j] = by[j] || { n: 0, up: 0 }; by[j].n++; by[j].up += num(d.data.upah); });
-    var h = "<h2>Tenaga aktif</h2>" + ptable(["Jenis", "Orang", "Upah harian (jika masuk semua)"], JENIS.filter(function (j) { return by[j]; }).map(function (j) { return [j, String(by[j].n), F.rp(by[j].up)]; }),
-      ["Total", String(kry.length), F.rp(sum(kry, function (d) { return d.data.upah; }))], [1, 2]);
+    kry.forEach(function (d) { var j = d.data.jenis || "Lainnya"; by[j] = by[j] || { n: 0, up: 0, b: 0 }; by[j].n++; by[j].b += d.data.skema === "Borongan" ? 1 : 0; by[j].up += (d.data.skema === "Borongan" ? 0 : num(d.data.upah)); });
+    var jj = JENIS.filter(function (j) { return by[j]; }).concat(Object.keys(by).filter(function (j) { return JENIS.indexOf(j) < 0; }));
+    var jak = kry.filter(function (d) { return d.data.bpjsJakon; }).length;
+    var h = "<h2>Pekerja aktif</h2>" + ptable(["Jenis", "Orang", "Borongan", "Upah harian (jika masuk semua)"], jj.map(function (j) { return [esc(j), String(by[j].n), String(by[j].b), F.rp(by[j].up)]; }),
+      ["Total", String(kry.length), String(kry.filter(function (d) { return d.data.skema === "Borongan"; }).length), F.rp(sum(kry, function (d) { return d.data.skema === "Borongan" ? 0 : d.data.upah; }))], [1, 2, 3]);
+    h += '<p class="muted small">BPJS Jasa Konstruksi: ' + jak + " dari " + kry.length + " pekerja aktif terdaftar.</p>";
     var abs = approved("ABS"), uph = S.docs.list({ type: "UPH" });
     var open = abs.filter(function (a) { return !uph.some(function (u) { return u.data.abs === a.id && u.status !== "dikembalikan"; }); });
     h += '<h2 class="ops-h2">Absensi disetujui yang belum dibuat daftar upahnya</h2>' + ptable(["Absensi", "Minggu", "Total upah", ""], open.map(function (a) {
@@ -792,7 +806,7 @@
     var pls = S.docs.list({ type: "PL" }).filter(function (d) { return d.status !== "dikembalikan"; });
     var rows = [].concat.apply([], pls.map(function (d) { return d.data.rows || []; })), done = rows.filter(function (r) { return r.selesai; }).length;
     var grs = S.docs.list({ type: "GRS" }), open = grs.filter(function (g) { return !g.data.selesai; });
-    var baCell = function (d, j) { return d ? docLink(d) + " " + badge(d.status === "disetujui" ? "ok" : "warn", (S.STATUS[d.status] || [0, d.status])[1]) + ' <span class="muted small">' + F.dateShort(d.data.date) + "</span>" : badge("neutral", "Belum ada") + ' <a href="' + esc((S.href("BA") || "#")) + '">Buat di Berita acara</a>'; };
+    var baCell = function (d, j) { return d ? docLink(d) + " " + badge(d.status === "disetujui" ? "ok" : "warn", (S.STATUS[d.status] || [0, d.status])[1]) + ' <span class="muted small">' + F.dateShort(d.data.date) + "</span>" : badge("neutral", "Belum ada") + '<div><a href="' + esc((S.href("BA") || "#")) + '">Buat di Berita acara</a></div>'; };
     var h = "<h2>Status serah terima &amp; pemeliharaan</h2>";
     var cd;
     if (st1) {

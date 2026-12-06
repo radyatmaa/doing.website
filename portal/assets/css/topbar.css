@@ -41,3 +41,8 @@
 }
 @media (max-width: 480px) { .topbar .topbar__add { display: none; } }
 @media print { .tb-wx, .ui-tools, .ui-sync, .ui-acct { display: none !important; } }
+
+/* Versi portal dan keadaan tanpa proyek */
+.sidenav__ver { margin: 16px 12px 0; padding-top: 12px; border-top: 1px solid var(--line, #ddd); font-size: .8rem; color: #555; }
+.empty-proyek { margin-top: 24px; padding: 24px 16px; border: 1px dashed #999; text-align: center; }
+.empty-proyek .btn { min-height: 44px; }

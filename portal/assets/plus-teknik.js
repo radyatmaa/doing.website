@@ -391,22 +391,32 @@
 
   /* ---------------- Portal klien (Fase 3) ---------------- */
   var LINKS = { list: null, err: "" };
-  var KREG = { code: "", phone: "", asked: "" };   // prefill dari registri Klien (clients.php), bila nomor WA belum disimpan
+  var KREG = { code: "", phone: "", asked: "", done: "", items: [] };   // prefill dari registri Klien (clients.php), bila nomor WA belum disimpan
   WA.clientPhone = function () {
     var own = (S.data("klienwa") || {}).phone || "";
     return own || (KREG.code === S.current() ? KREG.phone : "") || (S.project() || {}).clientPhone || "";
   };
   WA.fromRegistry = function () { return !((S.data("klienwa") || {}).phone) && KREG.code === S.current() && !!KREG.phone; };
-  function loadKlienReg() {
+  var KREG_P = null;
+  function loadKlienReg(force) {
     var code = S.current();
-    if (!S.atLeast("Team Leader") || (S.data("klienwa") || {}).phone || KREG.asked === code) return;
+    if (!S.atLeast("Team Leader")) return Promise.resolve();
+    if (force) { KREG.asked = ""; KREG.done = ""; KREG_P = null; }
+    if (KREG.asked === code) return KREG_P || Promise.resolve();
     KREG.asked = code;
     var cr = { credentials: "same-origin" };
-    fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), cr).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      var hit = j && j.ok && (j.items || []).filter(function (x) { return x.hp; })[0];
-      if (hit) { KREG.code = code; KREG.phone = hit.hp; P.render(); }
-    }).catch(function () {});
+    var pr = fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), cr).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (KREG.asked !== code) return;   // sudah dibatalkan (proyek berganti / tautan berubah)
+      if (!j || !j.ok) { KREG.items = []; KREG.phone = ""; KREG.code = ""; KREG.done = code; P.render(); return; }
+      var hit = (j.items || []).filter(function (x) { return x.hp; })[0];
+      KREG.code = code; KREG.items = j.items || []; KREG.phone = hit ? hit.hp : ""; KREG.done = code;
+      P.render();
+    }).catch(function () { if (KREG.asked === code) { KREG.done = code; P.render(); } });
+    KREG_P = pr;
+    return pr;
   }
+  function invalidateKreg() { KREG.code = ""; KREG.items = []; KREG.phone = ""; KREG.asked = ""; KREG.done = ""; KREG_P = null; }
+  if (S.on) { S.on("project", invalidateKreg); S.on("projects", invalidateKreg); }
   WA.clientLink = function () { var l = (LINKS.list || []).filter(function (x) { return !x.revoked && x.url; })[0]; return l ? l.url : ""; };
   function api(action, body) {
     var csrf = ""; try { csrf = sessionStorage.getItem("da_csrf") || ""; } catch (e) {}
@@ -446,8 +456,22 @@
       curve: { plan: ks.map(function (k) { return { w: k.w, cum: k.cum }; }), actual: actual },
       updates: lh.slice(0, 6).map(function (d) { return { date: d.data.date, text: cut(d.data.catatan || d.data.kendala || (d.data.pekerjaan || []).map(function (r) { return r.uraian; }).filter(Boolean).slice(0, 4).join(", "), 240) }; }),
       photos: photosOf(lh, 12), termin: termin, approvals: appr,
+      clientName: KREG.code === S.current() && KREG.items[0] ? KREG.items[0].nama : "",   // sapaan di portal publik: nama saja
       contact: { pm: (S.session() || {}).name || "" }
     };
+  }
+  /* Kartu "Klien proyek": dari registri (nama, jenis, HP, email — tanpa NIK/NPWP) */
+  function klienCard(can) {
+    if (!can) return "";
+    var reg = S.base() + "perusahaan/klien/";
+    var h = '<div class="panel"><div class="panel__head"><h2>Klien proyek</h2></div>';
+    if (KREG.done !== S.current()) return h + '<p class="muted small">Memuat data klien…</p></div>';
+    if (KREG.code !== S.current() || !KREG.items.length) return h + '<p class="muted small">Belum ada klien terdaftar untuk proyek ini. <a href="' + esc(reg) + '">Tautkan klien</a> di registri.</p></div>';
+    h += KREG.items.map(function (c) {
+      return '<p><strong>' + esc(c.nama) + "</strong> " + badge("neutral", c.jenis || "Orang pribadi") + '<br><span class="muted small">' + esc([c.hp ? "+" + c.hp : "", c.email].filter(Boolean).join(" · ") || "Kontak belum diisi") +
+        '</span> · <a href="' + esc(reg + "#" + encodeURIComponent(c.id)) + '">Buka di registri</a></p>';
+    }).join("");
+    return h + "</div>";
   }
   PN.klien = function () {
     if (LINKS.list === null) { loadLinks(); return '<div class="panel"><p class="muted">Memuat tautan klien…</p></div>'; }
@@ -463,6 +487,7 @@
             (l.url ? '<button type="button" class="btn btn--sm" data-plus-act="link-copy" data-id="' + esc(l.id) + '">Salin</button><button type="button" class="btn btn--sm" data-plus-act="link-wa" data-id="' + esc(l.id) + '">WhatsApp</button>' : "") +
             '<button type="button" class="btn btn--sm btn--danger" data-plus-act="link-revoke" data-id="' + esc(l.id) + '">Cabut</button></span>'];
       })) + "</div>";
+    h = klienCard(can) + h;
     // WA ops kit
     var lastLh = S.docs.list({ type: "LH", where: live }).sort(function (a, b) { return String(b.data.date || "").localeCompare(String(a.data.date || "")); })[0];
     var tpl = [
@@ -474,19 +499,27 @@
     ];
     h += '<div class="panel"><div class="panel__head"><h2>WhatsApp ops kit</h2></div>' +
       '<label class="plus-calc__in">No. WhatsApp klien proyek ini<input type="tel" data-plus-wa value="' + esc(ph) + '" placeholder="08… atau +62…"' + (can ? "" : " disabled") + ">" + (WA.fromRegistry() ? '<span class="muted small">dari data Klien</span>' : "") + "</label>" +
-      '<div class="plus-wa">' + tpl.map(function (t, i) { return '<div class="plus-wa__item"><strong>' + esc(t[0]) + '</strong><textarea rows="4" data-plus-tpl="' + i + '">' + esc(t[1] + WA.sign()) + '</textarea><button type="button" class="btn btn--sm btn--primary" data-plus-act="wa-send" data-id="' + i + '">Buka di WhatsApp</button></div>'; }).join("") + "</div>" +
+      '<div class="plus-wa">' + tpl.map(function (t, i) { return '<div class="plus-wa__item"><strong>' + esc(t[0]) + '</strong><details class="plus-wa__more"' + (window.innerWidth > 640 ? " open" : "") + '><summary>Lihat / ubah pesan</summary><textarea rows="4" data-plus-tpl="' + i + '" aria-label="Isi pesan ' + esc(t[0]) + '" inputmode="text">' + esc(t[1] + WA.sign()) + '</textarea></details><button type="button" class="btn btn--sm btn--primary" data-plus-act="wa-send" data-id="' + i + '">Buka di WhatsApp</button></div>'; }).join("") + "</div>" +
       '<p class="muted small">Tombol membuka WhatsApp dengan pesan terisi — pesan baru terkirim setelah Anda menekan Kirim di WhatsApp.</p></div>';
     return h;
   };
   var ACTS = {
     "link-new": function () {
-      return DAUI.prompt("Label tautan (mis. nama klien). Tautan berlaku 90 hari.", { title: "Tautan portal klien", value: (S.project() || {}).client || "", required: true }).then(function (label) {
+      var kc = KREG.code === S.current() ? KREG.items[0] : null;
+      return DAUI.prompt("Label tautan (mis. nama klien). Tautan berlaku 90 hari.", { title: "Tautan portal klien", value: (kc && kc.nama) || (S.project() || {}).client || "", required: true }).then(function (label) {
         if (label == null) return;
-        return api("create", { project: S.current(), label: String(label).slice(0, 80), days: 90 }).then(function (j) { return api("publish", { id: j.item.id, snapshot: snapshot() }); })
-          .then(function () { DAUI.toast("Tautan klien dibuat & diisi.", "ok"); return loadLinks(); });
+        var tok = "";
+        return api("create", { project: S.current(), label: String(label).slice(0, 80), days: 90 }).then(function (j) { tok = j.item.token; return loadKlienReg(true).then(function () { return api("publish", { id: j.item.id, snapshot: snapshot() }); }); })
+          .then(function () { DAUI.toast("Tautan klien dibuat & diisi.", "ok"); return loadLinks(); })
+          .then(function () {
+            if (!kc || !kc.hp || !tok) return;
+            return DAUI.confirm("Kirim tautan ini via WhatsApp ke " + kc.nama + "?", { title: "Kirim ke klien", okLabel: "Buka WhatsApp" }).then(function (ok) {
+              if (ok) WA.open(kc.hp, "Yth. Bapak/Ibu " + kc.nama + ",\n\nBerikut tautan pemantauan proyek " + WA.project() + " (Kurva S, foto progres, termin, dan persetujuan material):\n" + absUrl(tok) + WA.sign());
+            });
+          });
       });
     },
-    "link-pub": function (id) { return api("publish", { id: id, snapshot: snapshot() }).then(function () { DAUI.toast("Isi portal klien diperbarui.", "ok"); return loadLinks(); }); },
+    "link-pub": function (id) { return loadKlienReg(true).then(function () { return api("publish", { id: id, snapshot: snapshot() }); }).then(function () { DAUI.toast("Isi portal klien diperbarui.", "ok"); return loadLinks(); }); },
     "link-revoke": function (id) { return DAUI.confirm("Klien tidak bisa lagi membuka tautan ini.", { title: "Cabut tautan?", danger: true, okLabel: "Cabut" }).then(function (ok) { if (ok) return api("revoke", { id: id }).then(loadLinks); }); },
     "link-copy": function (id) { var l = LINKS.list.filter(function (x) { return x.id === id; })[0]; if (l && navigator.clipboard) navigator.clipboard.writeText(l.url).then(function () { DAUI.toast("Tautan disalin.", "ok"); }); },
     "link-wa": function (id) { var l = LINKS.list.filter(function (x) { return x.id === id; })[0]; if (l) WA.open(WA.clientPhone(), "Yth. Bapak/Ibu,\n\nBerikut tautan pemantauan proyek " + WA.project() + " (Kurva S, foto progres, termin, dan persetujuan material):\n" + l.url + WA.sign()); },

@@ -4,10 +4,11 @@
  * Akses: Team Leader ke atas (server-side). Data sensitif (NIK/KTP, NPWP, HP) — NIK disamarkan di daftar,
  * penuh hanya lewat action=get (diaudit).
  *
- *   GET  ?action=list[&project=KODE]      daftar (NIK/NPWP tersamar)
+ *   GET  ?action=list[&project=KODE]      daftar (NIK/NPWP tersamar) + ringkasan portal klien per proyek
  *   GET  ?action=get&id=ID                 satu klien lengkap (audit client_view_pii)
  *   GET  ?action=by_project&project=KODE   {id,nama,hp,email} klien yang tertaut ke proyek
  *   POST {action:save, csrf, client:{...}} tambah/ubah (client.id kosong = baru)
+ *   POST {action:link, csrf, clientId, project, linked} tautkan/lepas satu proyek (sumber kebenaran = projects_json)
  *   POST {action:delete, csrf, id}         hapus (Head/CEO)
  */
 declare(strict_types=1);
@@ -54,6 +55,15 @@ $db->exec("
     );
     CREATE INDEX IF NOT EXISTS idx_clients_nama ON clients(nama);
 ");
+// kolom lead_id (asal dari CRM) ditambahkan bila tabel lama belum punya
+$hasLead = false;
+foreach ($db->query('PRAGMA table_info(clients)')->fetchAll() as $col) {
+    if (($col['name'] ?? '') === 'lead_id') { $hasLead = true; break; }
+}
+if (!$hasLead) {
+    try { $db->exec("ALTER TABLE clients ADD COLUMN lead_id TEXT NOT NULL DEFAULT ''"); }
+    catch (Throwable $e) { if (stripos($e->getMessage(), 'duplicate column') === false) throw $e; }   // balapan antar-permintaan
+}
 
 function cr_text(mixed $v, int $max): string {
     $s = is_scalar($v) ? (string)$v : '';
@@ -106,6 +116,7 @@ function cr_public(array $row, bool $full): array {
         'alamatProyek' => (string)$row['alamat_proyek'],
         'catatan' => (string)$row['catatan'],
         'projects' => cr_projects($row),
+        'leadId' => (string)($row['lead_id'] ?? ''),
         'createdBy' => (string)$row['created_by'],
         'createdAt' => (string)$row['created_at'],
         'updatedBy' => (string)$row['updated_by'],
@@ -120,6 +131,35 @@ function cr_public(array $row, bool $full): array {
         $o['masked'] = true;
     }
     return $o;
+}
+
+/* Ringkasan tautan portal klien per proyek dari tabel client_links (tabel bisa belum ada → kosong). */
+function cr_portal_map(PDO $db, array $codes): array {
+    $codes = array_values(array_unique(array_filter($codes, fn($c) => $c !== '')));
+    if (!$codes) return [];
+    try {
+        $has = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='client_links'")->fetchColumn();
+        if (!$has) return [];
+        $in = implode(',', array_fill(0, count($codes), '?'));
+        $st = $db->prepare("SELECT project_code, revoked, expires_at, last_view_at FROM client_links WHERE project_code IN ($in)");
+        $st->execute($codes);
+        $now = da_now();
+        $out = [];
+        foreach ($st->fetchAll() as $r) {
+            $k = (string)$r['project_code'];
+            $o = $out[$k] ?? ['active' => 0, 'total' => 0, 'expires' => '', 'lastView' => ''];
+            $o['total']++;
+            if ((int)$r['revoked'] !== 1 && (string)$r['expires_at'] >= $now) {
+                $o['active']++;
+                if ((string)$r['expires_at'] > $o['expires']) $o['expires'] = (string)$r['expires_at'];
+            }
+            if ((string)$r['last_view_at'] > $o['lastView']) $o['lastView'] = (string)$r['last_view_at'];
+            $out[$k] = $o;
+        }
+        return $out;
+    } catch (Throwable $e) {
+        return [];
+    }
 }
 
 function cr_fetch(PDO $db, string $id): ?array {
@@ -142,10 +182,18 @@ if ($method === 'GET') {
     if ($action === 'list') {
         $proj = cr_text($_GET['project'] ?? '', 60);
         $items = [];
+        $all = [];
         foreach (cr_visible($db, $user) as $r) {
             if ($proj !== '' && !in_array($proj, cr_projects($r), true)) continue;
             $items[] = cr_public($r, false);
+            $all = array_merge($all, cr_projects($r));
         }
+        $pm = cr_portal_map($db, $all);
+        foreach ($items as &$it) {
+            $vis = array_values(array_filter($it['projects'], fn($c) => da_user_has_project($user, $c)));
+            $it['portal'] = (object)array_intersect_key($pm, array_flip($vis));
+        }
+        unset($it);
         da_json(['ok' => true, 'items' => $items, 'canDelete' => $level >= 4]);
     }
 
@@ -155,9 +203,11 @@ if ($method === 'GET') {
             da_json(['ok' => false, 'message' => 'Proyek tidak dapat diakses.'], 403);
         }
         $items = [];
+        $pm = cr_portal_map($db, [$proj]);
         foreach (cr_visible($db, $user) as $r) {
             if (!in_array($proj, cr_projects($r), true)) continue;
-            $items[] = ['id' => (string)$r['id'], 'nama' => (string)$r['nama'], 'hp' => (string)$r['hp'], 'email' => (string)$r['email']];
+            $items[] = ['id' => (string)$r['id'], 'nama' => (string)$r['nama'], 'jenis' => (string)$r['jenis'], 'hp' => (string)$r['hp'], 'email' => (string)$r['email'],
+                'portal' => isset($pm[$proj]) ? $pm[$proj] : ['active' => 0, 'total' => 0, 'expires' => '', 'lastView' => '']];
         }
         da_json(['ok' => true, 'items' => $items]);
     }
@@ -245,6 +295,13 @@ if ($action === 'save') {
         da_json(['ok' => false, 'message' => 'Pilih minimal satu proyek untuk klien baru.'], 400);
     }
 
+    // asal dari CRM: hanya diisi saat klien dibuat dari lead (atau melengkapi yang kosong)
+    $leadId = cr_text($c['leadId'] ?? '', 64);
+    if ($leadId !== '' && !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $leadId)) {
+        da_json(['ok' => false, 'message' => 'ID lead tidak valid.'], 400);
+    }
+    if ($existing && (string)($existing['lead_id'] ?? '') !== '') $leadId = (string)$existing['lead_id'];
+
     $now = da_now();
     $vals = [
         $jenis, $nama, $nik, $npwp,
@@ -255,16 +312,39 @@ if ($action === 'save') {
         json_encode($codes, JSON_UNESCAPED_UNICODE),
     ];
     if ($existing) {
-        $st = $db->prepare('UPDATE clients SET jenis=?, nama=?, nik=?, npwp=?, perusahaan=?, jabatan=?, hp=?, hp2=?, email=?, alamat=?, alamat_proyek=?, catatan=?, projects_json=?, updated_by=?, updated_at=? WHERE id=?');
-        $st->execute(array_merge($vals, [$actor, $now, $id]));
+        $st = $db->prepare('UPDATE clients SET jenis=?, nama=?, nik=?, npwp=?, perusahaan=?, jabatan=?, hp=?, hp2=?, email=?, alamat=?, alamat_proyek=?, catatan=?, projects_json=?, lead_id=?, updated_by=?, updated_at=? WHERE id=?');
+        $st->execute(array_merge($vals, [$leadId, $actor, $now, $id]));
     } else {
         $id = 'KL-' . bin2hex(random_bytes(6));
-        $st = $db->prepare('INSERT INTO clients (jenis, nama, nik, npwp, perusahaan, jabatan, hp, hp2, email, alamat, alamat_proyek, catatan, projects_json, id, created_by, created_at, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $st->execute(array_merge($vals, [$id, $actor, $now, $actor, $now]));
+        $st = $db->prepare('INSERT INTO clients (jenis, nama, nik, npwp, perusahaan, jabatan, hp, hp2, email, alamat, alamat_proyek, catatan, projects_json, lead_id, id, created_by, created_at, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $st->execute(array_merge($vals, [$leadId, $id, $actor, $now, $actor, $now]));
     }
     // jangan simpan NIK/NPWP penuh di audit log
-    da_audit($db, $actor, 'client_save', $id, ['baru' => !$existing, 'projects' => $codes, 'nikDiubah' => !$existing || $nik !== (string)$existing['nik']]);
+    da_audit($db, $actor, 'client_save', $id, ['baru' => !$existing, 'dariCrm' => $leadId !== '', 'projects' => $codes, 'nikDiubah' => !$existing || $nik !== (string)$existing['nik']]);
     da_json(['ok' => true, 'item' => cr_public(cr_fetch($db, $id) ?? [], false), 'message' => 'Data klien disimpan.']);
+}
+
+if ($action === 'link') {
+    $row = cr_fetch($db, cr_text($in['clientId'] ?? '', 40));
+    if (!$row) da_json(['ok' => false, 'message' => 'Klien tidak ditemukan.'], 404);
+    if (!cr_can_access($user, $row)) da_json(['ok' => false, 'message' => 'Anda tidak berhak mengubah klien ini.'], 403);
+    $code = cr_text($in['project'] ?? '', 60);
+    if ($code === '' || $code === '_global' || !da_user_has_project($user, $code)) {
+        da_json(['ok' => false, 'message' => 'Proyek tidak dapat diakses.'], 403);
+    }
+    $codes = cr_projects($row);
+    $has = in_array($code, $codes, true);
+    if (!empty($in['linked'])) {
+        if (!$has) $codes[] = $code;
+        if (count($codes) > 50) da_json(['ok' => false, 'message' => 'Terlalu banyak proyek tertaut.'], 400);
+    } else {
+        $codes = array_values(array_filter($codes, fn($c) => $c !== $code));
+    }
+    $now = da_now();
+    $db->prepare('UPDATE clients SET projects_json=?, updated_by=?, updated_at=? WHERE id=?')
+        ->execute([json_encode(array_values($codes), JSON_UNESCAPED_UNICODE), $actor, $now, $row['id']]);
+    da_audit($db, $actor, 'client_link', (string)$row['id'], ['project' => $code, 'linked' => !empty($in['linked'])]);
+    da_json(['ok' => true, 'item' => cr_public(cr_fetch($db, (string)$row['id']) ?? [], false)]);
 }
 
 if ($action === 'delete') {

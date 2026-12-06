@@ -16,4 +16,20 @@
   .pd .grid-4, .pd .grid-3 { grid-template-columns: 1fr 1fr; }
   .pd-photos { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 480px) { .pd .grid-4, .pd .grid-3 { grid-template-columns: 1fr; } }
+/* [RESP] ponsel */
+.pd .panel, .pd .tile, .pd .kpi { min-width: 0; overflow-wrap: anywhere; }
+.pd svg { max-width: 100%; height: auto; }
+.pd .table td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .pd .btn, .pd .btn--sm, .pd .tile, .pd-termin summary { min-height: 40px; }
+  .pd-termin summary { display: flex; align-items: center; }
+  .pd .btn-row .btn { flex: 1 1 auto; }
+}
+/* [COMPACT] ponsel */
+@media (max-width: 640px) {
+  .pd #pd-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pd #pd-quick .btn { width: 100%; justify-content: flex-start; text-align: left; }
+  .pd .project-card h2 { font-size: 17px; }
+  .pd-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) { .pd .tile { min-height: 0; padding: 12px; } .pd #pd-links { gap: 8px; } .pd #pd-links .tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }

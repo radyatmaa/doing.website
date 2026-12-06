@@ -21,3 +21,13 @@
   .fx-listtable { min-width: 560px; }
   .fx .table-wrap, .fx-listhead + .table-wrap { overflow-x: auto; }
 }
+/* [RESP-2] ponsel ringkas */
+@media (max-width: 640px) {
+  [data-ops] { padding: 12px; margin-bottom: 12px; }
+  [data-ops] .ops-h2 { margin-top: 16px; }
+  [data-ops] h2 { font-size: 16px; } [data-ops] h3.ops-h2 { font-size: 15px; }
+  .ops-kpi { gap: 8px; margin-bottom: 8px; }
+  [data-ops] .panel__head { gap: 8px; margin-bottom: 8px; }
+  [data-ops] .btn, [data-ops] .btn--sm { min-height: 44px; }
+  [data-ops] .table td, [data-ops] .table th { font-size: 14px; }
+}

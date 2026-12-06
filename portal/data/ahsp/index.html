@@ -2,21 +2,27 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
-  <title>D1 Template AHSP — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture: Template AHSP.">
+  <title>D1 AHSP master — Portal doing architecture</title>
+  <meta name="description" content="Portal internal doing architecture: AHSP master.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612051304">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612051304">
-  <link rel="stylesheet" href="../../assets/css/ahsp-master.css?v=202612051304">
-  <script src="../../assets/store.js?v=202612051304" defer></script>
-  <script src="../../assets/ui.js?v=202612051304" defer></script>
-  <script src="../../assets/portal.js?v=202612051304" defer></script>
-  <script src="../../assets/report.js?v=202612051304" defer></script>
-  <script src="../../assets/forms.js?v=202612051304" defer></script>
-  <script src="../../assets/topbar.js?v=202612051304" defer></script>
-  <script src="../../assets/ahsp-master.js?v=202612051304" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/ahsp-master.css?v=202612060818">
+  <link rel="stylesheet" href="../../assets/css/master-import.css?v=202612060818">
+  <script src="../../assets/store.js?v=202612060818" defer></script>
+  <script src="../../assets/ui.js?v=202612060818" defer></script>
+  <script src="../../assets/portal.js?v=202612060818" defer></script>
+  <script src="../../assets/report.js?v=202612060818" defer></script>
+  <script src="../../assets/forms.js?v=202612060818" defer></script>
+  <script src="../../assets/topbar.js?v=202612060818" defer></script>
+  <script src="../../assets/xlsx.js?v=202612060818" defer></script>
+  <script src="../../assets/d3-biaya.js?v=202612060818" defer></script>
+  <script src="../../assets/master-import.js?v=202612060818" defer></script>
+  <script src="../../assets/ahsp-master.js?v=202612060818" defer></script>
 </head>
 <body data-deck="D1" data-base="../../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -25,7 +31,7 @@
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
-        <option value="DA-LEIS-2608" selected>DA-LEIS-2608 · Renovasi LEIS</option>
+        <option value="">Memuat proyek…</option>
       </select>
       <a class="topbar__add" href="../../proyek/" data-add-project hidden title="Tambah atau kelola proyek (CEO &amp; Head)">+ Proyek</a>
     </div>
@@ -38,7 +44,7 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Menu deck">
       <ul>
-        <li class="sidenav__group" role="presentation">Perusahaan</li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Perusahaan">Perusahaan</li>
         <li><a href="../../dashboard/" data-deck="D0">Dashboard perusahaan</a></li>
         <li><a href="../../proyek/" data-deck="D0">Daftar proyek</a></li>
         <li><a href="../../perusahaan/klien/" data-deck="D0" data-min-tier="Team Leader">Klien</a></li>
@@ -50,7 +56,7 @@
         <li><a href="../../data/" data-deck="D1" aria-current="page">Master data</a></li>
         <li><a href="../../jurnal/" data-deck="D10">Jurnal &amp; situs</a></li>
         <li><a href="../../akses/" data-deck="D11">Akses &amp; akun</a></li>
-        <li class="sidenav__group" role="presentation">Proyek <span class="sidenav__proj" data-active-project>DA-LEIS-2608 · Renovasi LEIS</span></li>
+        <li class="sidenav__group" role="presentation" data-navgroup="Proyek">Proyek <span class="sidenav__proj" data-active-project></span></li>
         <li><a href="../../proyek/dashboard/" data-deck="D0">Dashboard proyek</a></li>
         <li><a href="../../perencanaan/" data-deck="D3">Perencanaan</a></li>
         <li><a href="../../konstruksi/" data-deck="D4">Konstruksi</a></li>
@@ -65,12 +71,15 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small">Perusahaan</p>
-        <h1>Template AHSP</h1>
-        <p>Lima slot template analisa harga satuan: tiga untuk menyusun RAB (harga penawaran) dan dua untuk biaya pelaksanaan (RAP). Data AHSP akan diimpor pada pengembangan berikutnya.</p>
+        <h1>AHSP master</h1>
+        <p>Pustaka analisa harga satuan acuan perusahaan: tiga set untuk RAB dan dua untuk RAP. Proyek memanggil analisa dari sini lalu menyuntingnya sendiri; master tidak otomatis masuk proyek.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Template AHSP"><ul><li><a href="../../data/">Vendor &amp; data pool</a></li><li><a href="../../data/ahsp/" aria-current="page">Template AHSP</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman AHSP master"><ul><li><a href="../../data/">Vendor &amp; data pool</a></li><li><a href="../../data/ahsp/" aria-current="page">AHSP master</a></li><li><a href="../../data/dhsp/">DHSP master</a></li><li><a href="../../data/harga/">Harga dasar per kota</a></li></ul></nav>
       <div class="am" data-ahsp-master>
-        <p class="muted">Memuat template AHSP…</p>
+        <p class="muted">Memuat AHSP master…</p>
+      </div>
+      <div class="dc" data-d3="ahsp-master" hidden>
+        <div data-dc="editor"></div>
       </div>
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>
       <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>

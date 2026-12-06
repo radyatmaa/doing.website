@@ -4,17 +4,40 @@
   var S = window.DAStore, F = S.fmt, esc = F.esc;
   function $(q, r) { return (r || document).querySelector(q); }
 
-  /* Kolom "Klien (registri)": hanya Team Leader+, diambil sekali dari clients.php; galat/403 diabaikan */
-  var KL = { ok: false, byProj: {}, asked: false };
-  function klCell(code) { var n = KL.byProj[code] || []; return n.length ? n.map(esc).join(", ") : '<span class="muted">—</span>'; }
+  /* Registri klien (clients.php, Team Leader+): sumber kebenaran tautan klien-proyek = projects_json di registri.
+     Dipakai kolom "Klien (registri)" dan pemilih klien di form proyek. Galat/403 diabaikan. */
+  var KL = { ok: false, items: [], byProj: {}, asked: false };
+  function klCell(code) {
+    var n = KL.byProj[code] || [];
+    return n.length ? n.map(function (c) { return '<a href="' + esc(S.base() + "perusahaan/klien/#" + encodeURIComponent(c.id)) + '">' + esc(c.nama) + "</a>"; }).join(", ") : '<span class="muted">—</span>';
+  }
+  function csrf() { try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; } }
+  function klLink(clientId, code, linked) {
+    return fetch(S.apiUrl("clients.php"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "link", csrf: csrf(), clientId: clientId, project: code, linked: !!linked }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid." }; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.message || "Gagal menautkan klien."); return j; }); });
+  }
+  function fillKreg() {
+    var sel = $("#pj-kreg"); if (!sel) return;
+    var code = sel.getAttribute("data-code"), q = ($("#pj-kq") || {}).value || "", keep = sel.value || sel.getAttribute("data-pre") || "";
+    q = q.trim().toLowerCase();
+    var linked = code ? (KL.byProj[code] || []).map(function (c) { return c.id; }) : [];
+    if (!keep && linked.length) { keep = linked[0]; if (!sel.hasAttribute("data-init")) sel.setAttribute("data-init", keep); }
+    var opts = KL.items.filter(function (c) { return c.id === keep || !q || (c.nama + " " + c.perusahaan + " " + c.hp).toLowerCase().indexOf(q) >= 0; });
+    sel.innerHTML = '<option value="">' + (KL.ok ? "— pilih klien terdaftar —" : "Memuat registri…") + "</option>" +
+      opts.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === keep ? " selected" : "") + ">" + esc(c.nama + (c.perusahaan ? " · " + c.perusahaan : "")) + "</option>"; }).join("");
+  }
   function loadKl() {
     if (KL.asked || !S.atLeast("Team Leader")) return; KL.asked = true;
     fetch(S.apiUrl("clients.php?action=list"), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.ok) return;
-      (j.items || []).forEach(function (c) { (c.projects || []).forEach(function (code) { (KL.byProj[code] = KL.byProj[code] || []).push(c.nama); }); });
-      KL.ok = true; render();
+      KL.items = j.items || [];
+      KL.items.forEach(function (c) { (c.projects || []).forEach(function (code) { (KL.byProj[code] = KL.byProj[code] || []).push({ id: c.id, nama: c.nama }); }); });
+      KL.ok = true;
+      if ($("#pj-form")) fillKreg(); else render();
     }).catch(function () {});
   }
+  function reloadKl() { KL.asked = false; KL.ok = false; KL.items = []; KL.byProj = {}; loadKl(); }
 
   function render() {
     loadKl();
@@ -51,6 +74,7 @@
       fld("short", "Kode singkat (maks 8 huruf)", '<input id="pj-short" name="short" required maxlength="8" value="' + esc(p.short || "") + '" placeholder="mis. CIPETE"' + (isNew ? "" : " disabled") + ">") +
       fld("code", "Kode proyek", '<input id="pj-code" name="code" value="' + esc(p.code || "") + '"' + (isNew ? "" : " disabled") + ' placeholder="otomatis: DA-KODE-TTNN">', false, "Format DA-{kode}-{tahun 2 digit}{urutan}. Kosongkan untuk otomatis.") +
       fld("client", "Klien / pemberi tugas", '<input id="pj-client" name="client" value="' + esc(p.client || "") + '">') +
+      (S.atLeast("Team Leader") ? '<div class="fx-field fx-full"><label for="pj-kq">Klien terdaftar (registri)</label><div class="btn-row"><input id="pj-kq" type="search" placeholder="Cari nama klien…" aria-label="Cari klien terdaftar" autocomplete="off" style="flex:1 1 160px"><select id="pj-kreg" name="kreg" data-code="' + esc(isNew ? "" : p.code) + '" style="flex:2 1 220px"><option value="">Memuat registri…</option></select></div><p class="fx-help">Menautkan klien ke proyek ini dan mengisi kolom klien di atas. <a href="' + esc(S.base() + "perusahaan/klien/#new") + '">Tambah klien baru</a> lewat registri, lalu kembali ke sini.</p></div>' : "") +
       fld("location", "Lokasi", '<input id="pj-location" name="location" value="' + esc(p.location || "") + '" placeholder="Kota, Provinsi">') +
       fld("lat", "Latitude", '<input id="pj-lat" name="lat" type="number" step="any" min="-90" max="90" value="' + esc(p.lat == null ? "" : p.lat) + '" placeholder="mis. -6.9277">', false, "Untuk jam dan cuaca di bilah atas.") +
       fld("lon", "Longitude", '<input id="pj-lon" name="lon" type="number" step="any" min="-180" max="180" value="' + esc(p.lon == null ? "" : p.lon) + '" placeholder="mis. 106.93">') +
@@ -66,6 +90,14 @@
       (isNew ? "" : fld("status", "Status", '<select id="pj-status" name="status">' + opt(["aktif", "arsip"], p.status || "aktif") + "</select>")) +
       '</div><p class="form-msg" id="pj-msg" hidden></p><div class="fx-actions"><button class="btn btn--primary" type="submit">' + (isNew ? "Simpan & jadikan aktif" : "Simpan perubahan") + '</button><button class="btn" type="button" data-pj="cancel">Batal</button></div></form>';
     var f = $("#pj-form");
+    if ($("#pj-kreg")) {
+      fillKreg();
+      $("#pj-kq").addEventListener("input", fillKreg);
+      $("#pj-kreg").addEventListener("change", function () {
+        var c = KL.items.filter(function (x) { return x.id === this.value; }, this)[0], ci = $("#pj-client");
+        if (c && ci) ci.value = c.nama;
+      });
+    }
     var sh = $("#pj-short"), cd = $("#pj-code"), st = $("#pj-start");
     function sug() { if (isNew && !cd.dataset.touched) cd.placeholder = S.projects.suggestCode(sh.value || "KODE", st.value); }
     if (isNew) { sh.addEventListener("input", sug); st.addEventListener("input", sug); cd.addEventListener("input", function () { cd.dataset.touched = "1"; }); sug(); }
@@ -98,20 +130,37 @@
       e.preventDefault();
       var d = {}; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && !el.disabled) d[el.name] = el.type === "number" ? (el.value === "" ? "" : +el.value) : el.value.trim(); });
       ["lat", "lon"].forEach(function (k) { if (d[k] === "" || d[k] == null || !isFinite(d[k])) delete d[k]; });
-      var msg = $("#pj-msg");
+      var msg = $("#pj-msg"), kreg = $("#pj-kreg"), kid = (kreg || {}).value || "", kc = KL.items.filter(function (x) { return x.id === kid; })[0];
+      var kinit = kreg ? (kreg.getAttribute("data-init") || "") : "", kchanged = !!kreg && kid !== kinit;
+      if (!kchanged) kc = null;   // registri tidak diubah: biarkan kolom klien (teks bebas) & tautan apa adanya
+      var prevLinked = (!isNew && kc && kinit) ? KL.items.filter(function (x) { return x.id === kinit; })[0] : null;
+      delete d.kreg;
+      function bad(err) { msg.hidden = false; msg.className = "form-msg form-msg--bad"; msg.textContent = err.message; }
       try {
         if (!d.name || (isNew && !d.short) || !d.start || !d.weeks) throw new Error("Lengkapi nama, kode singkat, tanggal mulai, dan durasi.");
+        if (kc) d.client = kc.nama;   // nama tampil di daftar & dokumen; relasi aslinya di registri
+        var code2;
         if (isNew) {
           if (!d.code) delete d.code; else d.code = d.code.toUpperCase();
           var np = S.projects.create(d);
-          S.setCurrent(np.code);
-          location.href = S.base() + "perencanaan/?baru=1";
+          S.setCurrent(np.code); code2 = np.code;
         } else {
-          S.projects.update(p.code, d);
-          msg.hidden = false; msg.className = "form-msg form-msg--ok"; msg.textContent = "Tersimpan.";
-          location.hash = ""; render();
+          S.projects.update(p.code, d); code2 = p.code;
         }
-      } catch (err) { msg.hidden = false; msg.className = "form-msg form-msg--bad"; msg.textContent = err.message; }
+        var after = kc ? klLink(kc.id, code2, true).catch(function (err) { DAUI.alert("Proyek tersimpan, tetapi klien belum tertaut: " + err.message); }) : Promise.resolve();
+        if (kc && prevLinked) {
+          after = after.then(function () {
+            return DAUI.confirm("Lepas tautan klien sebelumnya (" + prevLinked.nama + ") dari proyek ini?", { title: "Klien diganti", okLabel: "Lepas tautan" }).then(function (ok) {
+              if (ok) return klLink(prevLinked.id, code2, false).catch(function (err) { DAUI.alert("Tautan klien lama belum terlepas: " + err.message); });
+            });
+          });
+        }
+        after.then(function () {
+          if (isNew) { location.href = S.base() + "perencanaan/?baru=1"; return; }
+          msg.hidden = false; msg.className = "form-msg form-msg--ok"; msg.textContent = "Tersimpan.";
+          location.hash = ""; if (kc) reloadKl(); render();
+        });
+      } catch (err) { bad(err); }
     });
     host.scrollIntoView({ block: "start" });
     $("#pj-name").focus();

@@ -5,7 +5,7 @@
    CARA PAKAI (HTML):
      <article class="report" id="lap-harian"
               data-report-title="LAPORAN HARIAN"
-              data-report-no="LH-LEIS-012"
+              data-report-no=""
               data-report-date="2026-12-03"
               data-report-sign="Dibuat oleh|Site Manager;Diperiksa oleh|Head Konstruksi;Disetujui oleh|CEO">
        ... isi laporan (tabel memakai class="rtable") ...
@@ -62,7 +62,7 @@
     var p = window.DAStore && window.DAStore.project && window.DAStore.project();
     if (p) return { code: p.code, name: p.name, location: p.location, scope: p.work || p.scope, client: p.client };
     var d = window.DA_DATA && window.DA_DATA.project;
-    return d || { code: "DA-LEIS-2608", name: "Renovasi LEIS", location: "Sukabumi, Jawa Barat", scope: "Struktur, Arsitektur, MEP, Interior" };
+    return d || { code: "—", name: "—", location: "", scope: "" };
   }
 
   function decorate(root) {
