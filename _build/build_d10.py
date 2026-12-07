@@ -395,11 +395,13 @@ def public_page(lang):
 </head>
 <body>
   {hdr}<main id="isi" data-portfolio data-root="{up}">
-    <section class="page-hero" data-pf-listhead>
+    <section class="page-hero page-hero--arch" data-pf-listhead>
       <div class="container">
-        <p class="eyebrow">{T['eyebrow']}</p>
-        <h1>{T['h1']}</h1>
-        <p class="lead">{T['lead']}</p>
+        <div class="page-hero__meta" aria-hidden="true"><span>SHEET 02B · {T['eyebrow'].upper()}</span><span>do/ing architecture</span></div>
+        <p class="eyebrow" data-reveal>{T['eyebrow']}</p>
+        <h1 class="reveal-line"><span>{T['h1']}</span></h1>
+        <hr class="arch-rule" data-draw-line aria-hidden="true">
+        <p class="lead" data-reveal style="--d:1">{T['lead']}</p>
       </div>
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{T['h1']}" data-pf-listbody>
@@ -547,8 +549,8 @@ def jurnal_inject(path, lang):
   <!-- [D10-JURNAL] selesai -->
 """
     # penanda judul/pengantar agar pengaturan portal bisa menggantinya (idempoten)
-    s = re.sub(r'(<section class="page-hero">.*?<h1)(?![^>]*data-jd-h1)', r'\1 data-jd-h1', s, count=1, flags=re.S)
-    s = re.sub(r'(<section class="page-hero">.*?<p class="lead")(?![^>]*data-jd-lead)', r'\1 data-jd-lead', s, count=1, flags=re.S)
+    s = re.sub(r'(<section class="page-hero[^"]*">.*?<h1)(?![^>]*data-jd-h1)', r'\1 data-jd-h1', s, count=1, flags=re.S)
+    s = re.sub(r'(<section class="page-hero[^"]*">.*?<p class="lead")(?![^>]*data-jd-lead)', r'\1 data-jd-lead', s, count=1, flags=re.S)
     i = s.index('<section class="section--tight"', s.index('page-hero'))
     s = s[:i] + block[2:] + "    " + s[i:]
     s = s.replace("</body>", scripts + "</body>", 1)
