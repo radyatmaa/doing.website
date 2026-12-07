@@ -613,6 +613,7 @@
             showOnStudio: data.user.showOnStudio,
             studioRole: data.user.studioRole || "",
             studioBio: data.user.studioBio || "",
+            navOrder: (data.user.navOrder && typeof data.user.navOrder === "object") ? data.user.navOrder : (prev.username && sameUser(prev.username, data.user.username) && prev.navOrder ? prev.navOrder : {}),
             issuedAt: prev.username && sameUser(prev.username, data.user.username) && prev.issuedAt ? prev.issuedAt : now,
             lastActive: now,
             exp: prev.username && sameUser(prev.username, data.user.username) && prev.exp ? prev.exp : (now + 8 * 60 * 60 * 1000)

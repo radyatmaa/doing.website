@@ -114,6 +114,7 @@
       studioRole: String(user.studioRole || ""),
       studioBio: String(user.studioBio || ""),
       studioPhoto: String(user.studioPhoto || ""),
+      navOrder: (user.navOrder && typeof user.navOrder === "object") ? user.navOrder : (sameUser(prev.username, user.username) && prev.navOrder ? prev.navOrder : {}),
       issuedAt: user.issuedAt || (sameUser(prev.username, user.username) && prev.issuedAt ? prev.issuedAt : now),
       lastActive: user.lastActive || now,
       exp: user.exp || (sameUser(prev.username, user.username) && prev.exp ? prev.exp : (now + MAX_SESSION_MS))
@@ -725,16 +726,28 @@
     if (out) out.addEventListener("click", doLogout);
     return s;
   }
-  /* ---------- Sidebar: grup, daftar proyek, tampilkan lebih banyak/sedikit ---------- */
-  var NAV_PREFIX = "da_nav:", NAV_MAX_PROJ = 5, NAV_MAX_CO = 6, NAV_FILTER_MIN = 8;
+  /* ---------- Sidebar: grup, daftar proyek, & atur urutan drag-and-move per user ---------- */
+  var NAV_PREFIX = "da_nav:", NAV_ORDER_PREFIX = "portal_nav_order:", NAV_MAX_PROJ = 5, NAV_FILTER_MIN = 8;
+  var DRAG_GRIP_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg>';
   function navGet(k, def) { try { var v = localStorage.getItem(NAV_PREFIX + k); return v === null ? def : v === "1"; } catch (e) { return def; } }
   function navSet(k, v) { try { localStorage.setItem(NAV_PREFIX + k, v ? "1" : "0"); } catch (e) {} }
+  function navKeyFromHref(href) {
+    return String(href || "").split(/[?#]/)[0].replace(/^(?:\.\.?\/)+/, "").replace(/^\/+/, "");
+  }
   function navBtn(cls, expanded, controls) {
     var b = document.createElement("button");
     b.type = "button"; b.className = cls;
     b.setAttribute("aria-expanded", expanded ? "true" : "false");
     if (controls) b.setAttribute("aria-controls", controls);
     return b;
+  }
+  function makeGrip() {
+    var g = document.createElement("span");
+    g.className = "navdrag";
+    g.setAttribute("aria-hidden", "true");
+    g.title = "Seret untuk mengatur urutan (Alt+↑/↓)";
+    g.innerHTML = DRAG_GRIP_SVG;
+    return g;
   }
   function initSidenav(s) {
     var nav = $(".sidenav ul");
@@ -747,6 +760,213 @@
     var seq = 0;
     function uid(p) { seq += 1; return "nav-" + p + "-" + seq; }
 
+    /* ----- Preferensi urutan menu per pengguna (lokal + sinkron SQLite server) ----- */
+    var userKey = String((s && s.username) || "anon").trim().toLowerCase();
+    var lsOrderKey = NAV_ORDER_PREFIX + userKey;
+    function normalizePref(o) {
+      o = o && typeof o === "object" ? o : {};
+      return {
+        co: Array.isArray(o.co) ? o.co.filter(function (x) { return typeof x === "string" && x; }) : [],
+        proj: Array.isArray(o.proj) ? o.proj.filter(function (x) { return typeof x === "string" && x; }) : [],
+        projects: Array.isArray(o.projects) ? o.projects.filter(function (x) { return typeof x === "string" && x; }) : [],
+        updatedAt: +o.updatedAt || 0
+      };
+    }
+    var localPref = (function () {
+      try { return normalizePref(JSON.parse(localStorage.getItem(lsOrderKey) || "{}")); } catch (e) { return normalizePref({}); }
+    })();
+    var srvPref = normalizePref(s && s.navOrder);
+    var navPref = (srvPref.updatedAt > localPref.updatedAt) ? srvPref : localPref;
+    if (srvPref.updatedAt > localPref.updatedAt) {
+      try { localStorage.setItem(lsOrderKey, JSON.stringify(navPref)); } catch (e) {}
+    }
+    var syncTimer = null, resetBtn = null;
+    function hasCustomOrder() {
+      return !!(navPref.co.length || navPref.proj.length || navPref.projects.length);
+    }
+    function updateResetVis() {
+      if (resetBtn) resetBtn.hidden = !hasCustomOrder();
+    }
+    function persistNavPref(patch, opts) {
+      opts = opts || {};
+      if (opts.reset) {
+        navPref = { co: [], proj: [], projects: [], updatedAt: Date.now() };
+      } else {
+        navPref = normalizePref(Object.assign({}, navPref, patch || {}, { updatedAt: Date.now() }));
+      }
+      try { localStorage.setItem(lsOrderKey, JSON.stringify(navPref)); } catch (e) {}
+      try {
+        var curSess = JSON.parse(localStorage.getItem("da_session") || "null");
+        if (curSess && sameUser(curSess.username, s.username)) {
+          curSess.navOrder = opts.reset ? {} : navPref;
+          localStorage.setItem("da_session", JSON.stringify(curSess));
+        }
+      } catch (e) {}
+      updateResetVis();
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(function () {
+        if (!getCsrf()) return;
+        callServerAuth({ action: "save_nav_order", navOrder: opts.reset ? {} : navPref, csrf: getCsrf() }).catch(function () {});
+      }, 250);
+    }
+    if (localPref.updatedAt > srvPref.updatedAt && hasCustomOrder() && getCsrf()) {
+      setTimeout(function () {
+        callServerAuth({ action: "save_nav_order", navOrder: navPref, csrf: getCsrf() }).catch(function () {});
+      }, 600);
+    }
+
+    function sortByOrder(items, getKey, orderArr) {
+      if (!orderArr || !orderArr.length) return items.slice();
+      var rankMap = {};
+      orderArr.forEach(function (k, i) { rankMap[k] = i; });
+      return items.map(function (it, idx) {
+        var k = getKey(it);
+        return { it: it, r: Object.prototype.hasOwnProperty.call(rankMap, k) ? rankMap[k] : (10000 + idx) };
+      }).sort(function (a, b) { return a.r - b.r; }).map(function (x) { return x.it; });
+    }
+
+    /* ----- Helper drag-and-move serbaguna (Desktop HTML5 DnD + Sentuh + Alt+↑/↓) ----- */
+    function flashDropped(el) {
+      if (!el) return;
+      el.classList.remove("is-dropped");
+      void el.offsetWidth;
+      el.classList.add("is-dropped");
+      setTimeout(function () { el.classList.remove("is-dropped"); }, 480);
+    }
+    function bindSortable(container, itemSelector, onReorder) {
+      var dragEl = null, dropTarget = null, dropAfter = false;
+      function getItems() {
+        return Array.prototype.slice.call(container.querySelectorAll(itemSelector)).filter(function (el) {
+          return !el.hidden && !el.hasAttribute("data-navtpl");
+        });
+      }
+      function clearMarks() {
+        container.querySelectorAll(".is-drop-before, .is-drop-after").forEach(function (n) {
+          n.classList.remove("is-drop-before", "is-drop-after");
+        });
+      }
+      function commitMove(src, target, after) {
+        if (!src || !target || src === target) return;
+        if (src.parentNode !== target.parentNode) return;
+        if (after) target.parentNode.insertBefore(src, target.nextSibling);
+        else target.parentNode.insertBefore(src, target);
+        flashDropped(src);
+        var keys = getItems().map(function (el) { return el.getAttribute("data-navkey"); }).filter(Boolean);
+        onReorder(keys, src);
+      }
+
+      container.addEventListener("click", function (e) {
+        if (e.target.closest && e.target.closest(".navdrag")) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      });
+      container.addEventListener("dragstart", function (e) {
+        var item = e.target.closest ? e.target.closest(itemSelector) : null;
+        if (!item || !container.contains(item) || item.parentNode !== container) return;
+        e.stopPropagation();
+        dragEl = item;
+        item.classList.add("is-dragging");
+        try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", item.getAttribute("data-navkey") || "nav"); } catch (err) {}
+      });
+      container.addEventListener("dragover", function (e) {
+        if (!dragEl) return;
+        var target = e.target.closest ? e.target.closest(itemSelector) : null;
+        if (!target || target === dragEl || target.parentNode !== dragEl.parentNode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+        var r = target.getBoundingClientRect();
+        var after = e.clientY > r.top + r.height / 2;
+        if (dropTarget !== target || dropAfter !== after) {
+          clearMarks();
+          dropTarget = target;
+          dropAfter = after;
+          target.classList.add(after ? "is-drop-after" : "is-drop-before");
+        }
+      });
+      container.addEventListener("dragleave", function (e) {
+        if (!dragEl) return;
+        if (!container.contains(e.relatedTarget)) { clearMarks(); dropTarget = null; }
+      });
+      container.addEventListener("drop", function (e) {
+        if (!dragEl) return;
+        var target = dropTarget || (e.target.closest ? e.target.closest(itemSelector) : null);
+        e.preventDefault();
+        e.stopPropagation();
+        clearMarks();
+        if (target && target !== dragEl && target.parentNode === dragEl.parentNode) {
+          commitMove(dragEl, target, dropAfter);
+        }
+        dragEl.classList.remove("is-dragging");
+        dragEl = null; dropTarget = null;
+      });
+      container.addEventListener("dragend", function (e) {
+        if (!dragEl) return;
+        e.stopPropagation();
+        clearMarks();
+        dragEl.classList.remove("is-dragging");
+        dragEl = null; dropTarget = null;
+      });
+
+      // Touch drag langsung dari gagang .navdrag (nyaman di ponsel / tablet tanpa ganggu scroll)
+      var tSrc = null, tTarget = null, tAfter = false;
+      container.addEventListener("touchstart", function (e) {
+        var grip = e.target.closest ? e.target.closest(".navdrag") : null;
+        if (!grip || e.touches.length !== 1) return;
+        var item = grip.closest(itemSelector);
+        if (!item || item.parentNode !== container) return;
+        e.stopPropagation();
+        tSrc = item; tTarget = null; tAfter = false;
+        item.classList.add("is-dragging");
+      }, { passive: true });
+      container.addEventListener("touchmove", function (e) {
+        if (!tSrc || e.touches.length !== 1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var y = e.touches[0].clientY;
+        var items = getItems();
+        var hit = null, after = false;
+        for (var i = 0; i < items.length; i++) {
+          var r = items[i].getBoundingClientRect();
+          if (y >= r.top && y <= r.bottom) { hit = items[i]; after = y > r.top + r.height / 2; break; }
+        }
+        if (hit && hit !== tSrc && hit.parentNode === tSrc.parentNode) {
+          if (tTarget !== hit || tAfter !== after) {
+            clearMarks();
+            tTarget = hit; tAfter = after;
+            hit.classList.add(after ? "is-drop-after" : "is-drop-before");
+          }
+        }
+      }, { passive: false });
+      var finishTouch = function (e) {
+        if (!tSrc) return;
+        if (e && e.stopPropagation) e.stopPropagation();
+        clearMarks();
+        if (tTarget && tTarget !== tSrc) commitMove(tSrc, tTarget, tAfter);
+        tSrc.classList.remove("is-dragging");
+        tSrc = null; tTarget = null;
+      };
+      container.addEventListener("touchend", finishTouch, { passive: true });
+      container.addEventListener("touchcancel", finishTouch, { passive: true });
+
+      // Keyboard Alt+↑ / Alt+↓ saat fokus di item menu
+      container.addEventListener("keydown", function (e) {
+        if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        var item = e.target.closest ? e.target.closest(itemSelector) : null;
+        if (!item || item.parentNode !== container) return;
+        var items = getItems(), idx = items.indexOf(item);
+        if (idx < 0) return;
+        var nextIdx = e.key === "ArrowUp" ? idx - 1 : idx + 1;
+        if (nextIdx < 0 || nextIdx >= items.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var focusEl = document.activeElement;
+        commitMove(item, items[nextIdx], e.key === "ArrowDown");
+        if (focusEl && focusEl.focus) try { focusEl.focus(); } catch (err) {}
+      });
+    }
+
     /* Judul grup menjadi tombol lipat */
     function makeGroupBtn(head, key) {
       var kids = Array.prototype.slice.call(head.childNodes);
@@ -758,185 +978,247 @@
       return b;
     }
 
-    /* ----- Perusahaan ----- */
-    var coBtn = null, coItems = [], coMore = null, coMoreBtn = null, coCur = -1;
+    /* ----- Perusahaan (semua menu tampil langsung tanpa show more/less + drag & move) ----- */
+    var coBtn = null, coItems = [], coDefaultOrder = [];
     if (coHead) {
       coBtn = makeGroupBtn(coHead, "Perusahaan");
       for (var n = coHead.nextElementSibling; n && !n.classList.contains("sidenav__group"); n = n.nextElementSibling) {
-        if (n.querySelector("a[data-deck]") && !n.hidden) coItems.push(n);
+        var coLink = n.querySelector && n.querySelector("a[data-deck]");
+        if (coLink && !n.hidden) {
+          var k = navKeyFromHref(coLink.getAttribute("href"));
+          n.classList.add("navitem--co");
+          n.setAttribute("data-navkey", k);
+          n.setAttribute("draggable", "true");
+          coLink.setAttribute("draggable", "false");
+          if (!coLink.querySelector(".navdrag")) coLink.appendChild(makeGrip());
+          coItems.push(n);
+          coDefaultOrder.push(k);
+        }
       }
-      coItems.forEach(function (li, i) { if (!li.id) li.id = uid("co"); if (li.querySelector('a[aria-current="page"]')) coCur = i; });
-      if (coItems.length > NAV_MAX_CO) {
-        coMore = document.createElement("li"); coMore.className = "navmore"; coMore.id = uid("com");
-        coMoreBtn = navBtn("navmore__btn", false, coItems.slice(NAV_MAX_CO).map(function (l) { return l.id; }).join(" "));
-        coMore.appendChild(coMoreBtn);
-        coItems[coItems.length - 1].insertAdjacentElement("afterend", coMore);
+      coItems.forEach(function (li) { if (!li.id) li.id = uid("co"); });
+      // Terapkan urutan tersimpan pengguna untuk menu Perusahaan
+      if (navPref.co.length && coItems.length > 1) {
+        coItems = sortByOrder(coItems, function (li) { return li.getAttribute("data-navkey"); }, navPref.co);
+        var anchor = coHead;
+        coItems.forEach(function (li) { anchor.insertAdjacentElement("afterend", li); anchor = li; });
       }
+      bindSortable(nav, "li.navitem--co", function (keys) {
+        coItems = keys.map(function (k) { return nav.querySelector('li.navitem--co[data-navkey="' + k + '"]'); }).filter(Boolean);
+        persistNavPref({ co: keys });
+      });
     }
     function renderCo() {
       if (!coHead) return;
       var gOpen = !navGet("grp:Perusahaan", false);
-      var more = navGet("co:more", false) || coCur >= NAV_MAX_CO;
       coBtn.setAttribute("aria-expanded", gOpen ? "true" : "false");
-      coItems.forEach(function (li, i) {
-        var hide = !gOpen || (i >= NAV_MAX_CO && !more);
-        li.hidden = hide; if (hide) li.setAttribute("data-navfold", ""); else li.removeAttribute("data-navfold");
+      coItems.forEach(function (li) {
+        li.hidden = !gOpen;
+        if (!gOpen) li.setAttribute("data-navfold", ""); else li.removeAttribute("data-navfold");
       });
-      if (coMore) {
-        coMore.hidden = !gOpen; coMore.setAttribute("data-navfold", "");
-        coMoreBtn.setAttribute("aria-expanded", more ? "true" : "false");
-        coMoreBtn.textContent = more ? "Tampilkan lebih sedikit" : "Tampilkan " + (coItems.length - NAV_MAX_CO) + " menu lainnya";
-      }
     }
     if (coBtn) coBtn.addEventListener("click", function () { navSet("grp:Perusahaan", navGet("grp:Perusahaan", false) ? false : true); renderCo(); });
-    if (coMoreBtn) coMoreBtn.addEventListener("click", function () {
-      var cur = navGet("co:more", false) || coCur >= NAV_MAX_CO;
-      navSet("co:more", !cur); if (cur && coCur >= NAV_MAX_CO) coCur = -1;   // minta lipat: halaman aktif tidak dipaksa terbuka
-      renderCo();
-    });
     renderCo();
 
-    /* ----- Proyek ----- */
-    if (!prHead) return;
-    var prBtn = makeGroupBtn(prHead, "Proyek");
-    var tpl = [];
-    for (var m = prHead.nextElementSibling; m; m = m.nextElementSibling) {
-      var a = m.querySelector && m.querySelector("a[data-deck]");
-      if (a) {
-        var ic = a.querySelector("svg.navico");
-        tpl.push({ label: a.textContent.trim(), ico: ic ? ic.outerHTML : "", href: a.getAttribute("href"), current: a.getAttribute("aria-current") === "page", visible: !m.hidden });
-        m.hidden = true; m.setAttribute("data-navtpl", "");
-      }
-    }
-    tpl = tpl.filter(function (t) { return t.visible; });
-    if (!tpl.length) return;
-    var wrap = document.createElement("li"); wrap.className = "navprojects"; wrap.id = uid("pr");
-    var list = document.createElement("ul"); list.className = "navprojects__list";
-    var ctl = document.createElement("div"); ctl.className = "navprojects__ctl";
-    wrap.appendChild(list); wrap.appendChild(ctl);
-    nav.appendChild(wrap);
-    prBtn.setAttribute("aria-controls", wrap.id);
-    var query = "", showAll = false, filterEl = null;
-
-    function visibleProjects() {
-      var curP = window.DAStore ? DAStore.current() : "";
-      var all = PROJ().filter(function (p) {
-        return s.tier === "CEO" || !s.projects || !s.projects.length || s.projects.indexOf(p.code) >= 0 || sameUser(p.createdBy, s.username) || p.code === curP;
-      });
-      var act = all.filter(function (p) { return p.code === curP; });
-      var rest = all.filter(function (p) { return p.code !== curP; });
-      var live = rest.filter(function (p) { return p.status !== "arsip"; });
-      var arch = rest.filter(function (p) { return p.status === "arsip"; });
-      return { cur: curP, list: act.concat(live, arch) };
-    }
-    function shortName(p) { var n = String(p.name || ""); return n.length > 28 ? n.slice(0, 27) + "…" : n; }
-
-    function renderProjects() {
-      var v = visibleProjects(), curP = v.cur, arr = v.list;
-      var q = query.trim().toLowerCase();
-      var matched = q ? arr.filter(function (p) { return (p.code + " " + p.name).toLowerCase().indexOf(q) >= 0; }) : arr;
-      var open = forceProj || !navGet("grp:Proyek", false);
-      prBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      wrap.hidden = !open; wrap.setAttribute("data-navfold", "");
-      var shown = matched, hiddenN = 0;
-      if (!q && !showAll && arr.length > NAV_MAX_PROJ) {
-        shown = arr.slice(0, NAV_MAX_PROJ); hiddenN = arr.length - NAV_MAX_PROJ;
-      }
-      list.textContent = "";
-      shown.forEach(function (p) {
-        var isCur = p.code === curP, arch = p.status === "arsip";
-        var exp = (forceProj && isCur) || navGet("proj:" + p.code, isCur) || (!!q && matched.length === 1);
-        var li = document.createElement("li"); li.className = "navproj" + (isCur ? " is-active" : "") + (arch ? " is-arsip" : "");
-        var id = uid("ps");
-        var b = navBtn("navproj__head", exp, id);
-        var dot = document.createElement("span"); dot.className = "navproj__dot"; dot.setAttribute("aria-hidden", "true");
-        var code = document.createElement("span"); code.className = "navproj__code"; code.textContent = p.code;
-        var nm = document.createElement("span"); nm.className = "navproj__name"; nm.textContent = shortName(p);
-        b.appendChild(dot); b.appendChild(code); b.appendChild(nm);
-        if (isCur || arch) {
-          var tag = document.createElement("span"); tag.className = "navproj__tag"; tag.textContent = isCur ? "aktif" : "arsip"; b.appendChild(tag);
+    /* ----- Proyek (proyek & sub-menu proyek dapat di-drag & move per pengguna) ----- */
+    var tplDefault = [], tpl = [], renderProjects = null;
+    if (prHead) {
+      var prBtn = makeGroupBtn(prHead, "Proyek");
+      for (var m = prHead.nextElementSibling; m; m = m.nextElementSibling) {
+        var a = m.querySelector && m.querySelector("a[data-deck]");
+        if (a) {
+          var ic = a.querySelector("svg.navico");
+          var tk = navKeyFromHref(a.getAttribute("href"));
+          tplDefault.push({ key: tk, label: a.textContent.trim(), ico: ic ? ic.outerHTML : "", href: a.getAttribute("href"), current: a.getAttribute("aria-current") === "page", visible: !m.hidden });
+          m.hidden = true; m.setAttribute("data-navtpl", "");
         }
-        var ch = document.createElement("span"); ch.className = "navchev"; ch.setAttribute("aria-hidden", "true"); b.appendChild(ch);
-        var ul = document.createElement("ul"); ul.className = "navproj__secs"; ul.id = id; ul.hidden = !exp;
-        if (!isCur) ul.setAttribute("data-navfold", "");
-        tpl.forEach(function (t) {
-          var l = document.createElement("li"), a = document.createElement("a");
-          a.href = t.href;
-          if (t.ico) a.innerHTML = t.ico;
-          var sp = document.createElement("span"); sp.textContent = t.label; a.appendChild(sp);
-          if (isCur && t.current) a.setAttribute("aria-current", "page");
-          if (!isCur) {
-            a.setAttribute("data-proj", p.code);
-            /* ?proyek= sejak render agar klik tengah / buka di tab baru juga memilih proyek ini */
-            try { var u0 = new URL(a.href, window.location.href); u0.searchParams.set("proyek", p.code); a.href = u0.pathname + u0.search + u0.hash; } catch (e) {}
+      }
+      tplDefault = tplDefault.filter(function (t) { return t.visible; });
+      tpl = sortByOrder(tplDefault, function (t) { return t.key; }, navPref.proj);
+      if (tpl.length) {
+        var wrap = document.createElement("li"); wrap.className = "navprojects"; wrap.id = uid("pr");
+        var list = document.createElement("ul"); list.className = "navprojects__list";
+        var ctl = document.createElement("div"); ctl.className = "navprojects__ctl";
+        wrap.appendChild(list); wrap.appendChild(ctl);
+        nav.appendChild(wrap);
+        prBtn.setAttribute("aria-controls", wrap.id);
+        var query = "", showAll = false, filterEl = null;
+
+        function visibleProjects() {
+          var curP = window.DAStore ? DAStore.current() : "";
+          var all = PROJ().filter(function (p) {
+            return s.tier === "CEO" || !s.projects || !s.projects.length || s.projects.indexOf(p.code) >= 0 || sameUser(p.createdBy, s.username) || p.code === curP;
+          });
+          var ordered;
+          if (navPref.projects.length) {
+            ordered = sortByOrder(all, function (p) { return p.code; }, navPref.projects);
+          } else {
+            var act = all.filter(function (p) { return p.code === curP; });
+            var rest = all.filter(function (p) { return p.code !== curP; });
+            var live = rest.filter(function (p) { return p.status !== "arsip"; });
+            var arch = rest.filter(function (p) { return p.status === "arsip"; });
+            ordered = act.concat(live, arch);
           }
-          l.appendChild(a); ul.appendChild(l);
+          return { cur: curP, list: ordered };
+        }
+        function shortName(p) { var n = String(p.name || ""); return n.length > 28 ? n.slice(0, 27) + "…" : n; }
+
+        bindSortable(list, "li.navproj", function (keys) {
+          var allCodes = visibleProjects().list.map(function (p) { return p.code; });
+          var rest = allCodes.filter(function (c) { return keys.indexOf(c) < 0; });
+          persistNavPref({ projects: keys.concat(rest) });
         });
-        b.addEventListener("click", function () {
-          var now = b.getAttribute("aria-expanded") !== "true";
-          b.setAttribute("aria-expanded", now ? "true" : "false"); ul.hidden = !now; navSet("proj:" + p.code, now);
-          if (isCur) forceProj = false;
+
+        renderProjects = function () {
+          var v = visibleProjects(), curP = v.cur, arr = v.list;
+          var q = query.trim().toLowerCase();
+          var matched = q ? arr.filter(function (p) { return (p.code + " " + p.name).toLowerCase().indexOf(q) >= 0; }) : arr;
+          var open = forceProj || !navGet("grp:Proyek", false);
+          prBtn.setAttribute("aria-expanded", open ? "true" : "false");
+          wrap.hidden = !open; wrap.setAttribute("data-navfold", "");
+          var shown = matched, hiddenN = 0;
+          if (!q && !showAll && arr.length > NAV_MAX_PROJ) {
+            shown = arr.slice(0, NAV_MAX_PROJ); hiddenN = arr.length - NAV_MAX_PROJ;
+          }
+          list.textContent = "";
+          shown.forEach(function (p) {
+            var isCur = p.code === curP, arch = p.status === "arsip";
+            var exp = (forceProj && isCur) || navGet("proj:" + p.code, isCur) || (!!q && matched.length === 1);
+            var li = document.createElement("li"); li.className = "navproj" + (isCur ? " is-active" : "") + (arch ? " is-arsip" : "");
+            li.setAttribute("data-navkey", p.code);
+            li.setAttribute("draggable", "true");
+            var id = uid("ps");
+            var b = navBtn("navproj__head", exp, id);
+            b.setAttribute("draggable", "false");
+            var dot = document.createElement("span"); dot.className = "navproj__dot"; dot.setAttribute("aria-hidden", "true");
+            var code = document.createElement("span"); code.className = "navproj__code"; code.textContent = p.code;
+            var nm = document.createElement("span"); nm.className = "navproj__name"; nm.textContent = shortName(p);
+            b.appendChild(dot); b.appendChild(code); b.appendChild(nm);
+            if (isCur || arch) {
+              var tag = document.createElement("span"); tag.className = "navproj__tag"; tag.textContent = isCur ? "aktif" : "arsip"; b.appendChild(tag);
+            }
+            b.appendChild(makeGrip());
+            var ch = document.createElement("span"); ch.className = "navchev"; ch.setAttribute("aria-hidden", "true"); b.appendChild(ch);
+            var ul = document.createElement("ul"); ul.className = "navproj__secs"; ul.id = id; ul.hidden = !exp;
+            if (!isCur) ul.setAttribute("data-navfold", "");
+            tpl.forEach(function (t) {
+              var l = document.createElement("li"), a = document.createElement("a");
+              l.className = "navitem--proj";
+              l.setAttribute("data-navkey", t.key);
+              l.setAttribute("draggable", "true");
+              a.href = t.href;
+              a.setAttribute("draggable", "false");
+              if (t.ico) a.innerHTML = t.ico;
+              var sp = document.createElement("span"); sp.textContent = t.label; a.appendChild(sp);
+              a.appendChild(makeGrip());
+              if (isCur && t.current) a.setAttribute("aria-current", "page");
+              if (!isCur) {
+                a.setAttribute("data-proj", p.code);
+                /* ?proyek= sejak render agar klik tengah / buka di tab baru juga memilih proyek ini */
+                try { var u0 = new URL(a.href, window.location.href); u0.searchParams.set("proyek", p.code); a.href = u0.pathname + u0.search + u0.hash; } catch (e) {}
+              }
+              l.appendChild(a); ul.appendChild(l);
+            });
+            bindSortable(ul, "li.navitem--proj", function (keys) {
+              tpl = sortByOrder(tplDefault, function (t) { return t.key; }, keys);
+              persistNavPref({ proj: keys });
+              // Sinkronkan urutan sub-menu ke seluruh proyek lain di sidebar
+              $all(".navproj__secs", list).forEach(function (otherUl) {
+                if (otherUl === ul) return;
+                keys.forEach(function (k) {
+                  var match = otherUl.querySelector('li.navitem--proj[data-navkey="' + k + '"]');
+                  if (match) otherUl.appendChild(match);
+                });
+              });
+            });
+            b.addEventListener("click", function () {
+              var now = b.getAttribute("aria-expanded") !== "true";
+              b.setAttribute("aria-expanded", now ? "true" : "false"); ul.hidden = !now; navSet("proj:" + p.code, now);
+              if (isCur) forceProj = false;
+            });
+            li.appendChild(b); li.appendChild(ul); list.appendChild(li);
+          });
+          if (!matched.length) {
+            var e = document.createElement("li"); e.className = "navprojects__empty"; e.textContent = "Tidak ada proyek yang cocok."; list.appendChild(e);
+          }
+          /* filter + tombol tampilkan lebih banyak (khusus proyek jika > 5) */
+          if (arr.length > NAV_FILTER_MIN && !filterEl) {
+            filterEl = document.createElement("input"); filterEl.type = "search"; filterEl.className = "navprojects__filter";
+            filterEl.placeholder = "Cari proyek…"; filterEl.setAttribute("aria-label", "Cari proyek");
+            filterEl.addEventListener("input", function () { query = filterEl.value; renderProjects(); filterEl.focus(); });
+            ctl.insertBefore(filterEl, ctl.firstChild);
+          }
+          var mb = ctl.querySelector(".navmore__btn");
+          if (!mb && arr.length > NAV_MAX_PROJ) {
+            mb = navBtn("navmore__btn", false, wrap.id);
+            mb.addEventListener("click", function () { showAll = !showAll; navSet("proj:more", showAll); renderProjects(); });
+            ctl.appendChild(mb);
+          }
+          if (mb) {
+            mb.hidden = !!q || arr.length <= NAV_MAX_PROJ;
+            mb.setAttribute("aria-expanded", showAll ? "true" : "false");
+            mb.textContent = showAll ? "Tampilkan lebih sedikit" : "Tampilkan " + (hiddenN || (arr.length - NAV_MAX_PROJ)) + " proyek lainnya";
+          }
+        };
+        showAll = navGet("proj:more", false);
+        prBtn.addEventListener("click", function () { forceProj = false; navSet("grp:Proyek", navGet("grp:Proyek", false) ? false : true); renderProjects(); });
+        /* klik bagian proyek lain: jadikan proyek aktif lalu pindah */
+        wrap.addEventListener("click", function (ev) {
+          var a = ev.target.closest && ev.target.closest("a[data-proj]");
+          if (!a || !window.DAStore) return;
+          var to = a.getAttribute("data-proj"), from = DAStore.current();
+          if (to === from) return;
+          var plain = ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey;
+          if (!plain) {
+            try {
+              var u = new URL(a.href, window.location.href);
+              u.searchParams.set("proyek", to);
+              a.href = u.pathname + u.search + u.hash;
+            } catch (e) {}
+            return;
+          }
+          ev.preventDefault();
+          window.dispatchEvent(new CustomEvent("da:before-project-switch", { detail: { from: from, to: to } }));
+          DAStore.setCurrent(to);
+          audit(s.username, "Ganti proyek aktif", to);
+          var href = a.href, go = function () { window.location.href = href; };
+          if (DAStore.flushPending) {
+            try { Promise.race([DAStore.flushPending(), new Promise(function (r) { setTimeout(r, 400); })]).then(go, go); } catch (e) { go(); }
+          } else go();
         });
-        li.appendChild(b); li.appendChild(ul); list.appendChild(li);
-      });
-      if (!matched.length) {
-        var e = document.createElement("li"); e.className = "navprojects__empty"; e.textContent = "Tidak ada proyek yang cocok."; list.appendChild(e);
-      }
-      /* filter + tombol tampilkan lebih banyak */
-      if (arr.length > NAV_FILTER_MIN && !filterEl) {
-        filterEl = document.createElement("input"); filterEl.type = "search"; filterEl.className = "navprojects__filter";
-        filterEl.placeholder = "Cari proyek…"; filterEl.setAttribute("aria-label", "Cari proyek");
-        filterEl.addEventListener("input", function () { query = filterEl.value; renderProjects(); filterEl.focus(); });
-        ctl.insertBefore(filterEl, ctl.firstChild);
-      }
-      var mb = ctl.querySelector(".navmore__btn");
-      if (!mb && arr.length > NAV_MAX_PROJ) {
-        mb = navBtn("navmore__btn", false, wrap.id);
-        mb.addEventListener("click", function () { showAll = !showAll; navSet("proj:more", showAll); renderProjects(); });
-        ctl.appendChild(mb);
-      }
-      if (mb) {
-        mb.hidden = !!q || arr.length <= NAV_MAX_PROJ;
-        mb.setAttribute("aria-expanded", showAll ? "true" : "false");
-        mb.textContent = showAll ? "Tampilkan lebih sedikit" : "Tampilkan " + (hiddenN || (arr.length - NAV_MAX_PROJ)) + " proyek lainnya";
+        renderProjects();
+        if (window.DAStore && DAStore.on) {
+          DAStore.on("projects", renderProjects);
+          DAStore.on("project", function () { renderProjects(); });
+        }
       }
     }
-    showAll = navGet("proj:more", false);
-    prBtn.addEventListener("click", function () { forceProj = false; navSet("grp:Proyek", navGet("grp:Proyek", false) ? false : true); renderProjects(); });
-    /* klik bagian proyek lain: jadikan proyek aktif lalu pindah */
-    wrap.addEventListener("click", function (ev) {
-      var a = ev.target.closest && ev.target.closest("a[data-proj]");
-      if (!a || !window.DAStore) return;
-      var to = a.getAttribute("data-proj"), from = DAStore.current();
-      if (to === from) return;
-      var plain = ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey;
-      if (!plain) {
-        /* tab baru/jendela lain: jangan ubah proyek tab ini; tab tujuan menerapkan ?proyek= saat dimuat */
-        try {
-          var u = new URL(a.href, window.location.href);
-          u.searchParams.set("proyek", to);
-          a.href = u.pathname + u.search + u.hash;
-        } catch (e) {}
-        return;
-      }
-      ev.preventDefault();
-      window.dispatchEvent(new CustomEvent("da:before-project-switch", { detail: { from: from, to: to } }));
-      DAStore.setCurrent(to);
-      audit(s.username, "Ganti proyek aktif", to);
-      var href = a.href, go = function () { window.location.href = href; };
-      if (DAStore.flushPending) {
-        try { Promise.race([DAStore.flushPending(), new Promise(function (r) { setTimeout(r, 400); })]).then(go, go); } catch (e) { go(); }
-      } else go();
-    });
-    renderProjects();
+
+    /* Tombol kembalikan urutan bawaan (hanya tampil bila user sudah menggeser menu) */
+    var sideEl = $(".sidenav");
+    if (sideEl && !sideEl.querySelector(".navreset")) {
+      resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "navreset";
+      resetBtn.textContent = "Kembalikan urutan bawaan";
+      resetBtn.hidden = !hasCustomOrder();
+      resetBtn.addEventListener("click", function () {
+        persistNavPref({}, { reset: true });
+        if (coHead && coDefaultOrder.length) {
+          coItems = sortByOrder(coItems, function (li) { return li.getAttribute("data-navkey"); }, coDefaultOrder);
+          var anc = coHead;
+          coItems.forEach(function (li) { anc.insertAdjacentElement("afterend", li); anc = li; });
+        }
+        tpl = tplDefault.slice();
+        if (renderProjects) renderProjects();
+        if (window.DAUI && DAUI.toast) DAUI.toast("Urutan menu dikembalikan ke bawaan.", "ok", { ms: 2200 });
+      });
+      sideEl.appendChild(resetBtn);
+    }
+
     try {   // initShell berjalan async setelah ui.js: gulir ke tautan aktif yang terlihat setelah render
       var act = document.querySelector(".sidenav li:not([hidden]):not([data-navtpl]) a[aria-current='page']");
       if (act && act.scrollIntoView) act.scrollIntoView({ block: "nearest", inline: "nearest" });
     } catch (e) {}
-    if (window.DAStore && DAStore.on) {
-      DAStore.on("projects", renderProjects);
-      DAStore.on("project", function () { renderProjects(); });
-    }
   }
   /* ---------- Ponsel: laci menu + bilah tab bawah (gaya di assets/css/nav.css) ---------- */
   function initMobileNav() {

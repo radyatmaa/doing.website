@@ -137,3 +137,53 @@
   .topbar__project { flex: 1 1 auto; min-width: 0; }
   .topbar__project select { width: 100%; max-width: none; min-width: 0; }
 }
+
+/* ---------- Drag & Move urutan menu per pengguna ---------- */
+.sidenav li[draggable="true"] { position: relative; }
+.sidenav .navdrag {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 4px; color: var(--ink-muted);
+  opacity: 0; cursor: grab; touch-action: none;
+  transition: opacity .14s ease, color .14s ease, background-color .14s ease;
+}
+.sidenav a:hover > .navdrag,
+.sidenav a:focus-visible > .navdrag,
+.sidenav .navproj__head:hover > .navdrag,
+.sidenav .navproj__head:focus-visible > .navdrag,
+.sidenav li.is-dragging .navdrag { opacity: .65; }
+.sidenav .navdrag:hover { opacity: 1 !important; color: #0e0e0e; background: rgba(0,0,0,.07); }
+.sidenav a[aria-current="page"] > .navdrag { color: rgba(255,255,255,.72); }
+.sidenav a[aria-current="page"] > .navdrag:hover { color: #fff; background: rgba(255,255,255,.16); }
+.sidenav .navproj__head > .navdrag { margin-left: 0; }
+.sidenav .navproj__head > .navchev { margin-left: 2px; }
+@media (hover: none), (max-width: 860px) {
+  .sidenav .navdrag { opacity: .48; width: 32px; height: 32px; }
+}
+
+.sidenav li.is-dragging { opacity: .42; }
+.sidenav li.is-dragging .navdrag { cursor: grabbing; }
+.sidenav li.is-drop-before::before,
+.sidenav li.is-drop-after::after {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 2px;
+  background: #0e0e0e; border-radius: 2px; pointer-events: none; z-index: 3;
+}
+.sidenav li.is-drop-before::before { top: -2px; }
+.sidenav li.is-drop-after::after { bottom: -2px; }
+
+@keyframes navDropPop {
+  0% { background: rgba(14,14,14,.14); }
+  100% { background: transparent; }
+}
+.sidenav li.is-dropped > a:not([aria-current="page"]),
+.sidenav li.is-dropped > .navproj__head { animation: navDropPop .46s var(--ease, ease); }
+
+.sidenav .navreset {
+  display: block; width: calc(100% - 20px); margin: 12px 10px 0; padding: 7px 10px;
+  border: 1px dashed #c8c8c3; border-radius: 6px; background: transparent;
+  color: var(--ink-muted); font: inherit; font-size: 11.5px; font-weight: 500;
+  text-align: center; cursor: pointer;
+  transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+.sidenav .navreset:hover { color: #0e0e0e; border-color: #0e0e0e; background: #f2f2f0; }
+.sidenav .navreset[hidden] { display: none; }
+@media print { .sidenav .navdrag, .sidenav .navreset { display: none !important; } }
