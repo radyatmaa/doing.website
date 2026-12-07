@@ -1,4 +1,4 @@
-/* doing architecture — perender Tim Studio (rasio 1:1) + pop-up interaktif Studio Dossier.
+/* do/ing architecture — perender Tim Studio (rasio 1:1) + pop-up interaktif Studio Dossier.
    Sumber data: window.DA_TEAM (assets/data/team.js) + localStorage "da_team" (localStorage menang),
    atau fallback ke kartu statis di halaman Studio bila DA_TEAM kosong.
    Dikelola oleh CEO & Head dari Portal D10 › Tim Studio. */

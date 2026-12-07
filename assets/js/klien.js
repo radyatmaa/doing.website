@@ -1,4 +1,4 @@
-/* doing architecture — portal klien baca-saja (/klien/#TOKEN)
+/* do/ing architecture — portal klien baca-saja (/klien/#TOKEN)
    Data: portal/api/client.php?action=view. Semua teks dirender lewat textContent (tanpa innerHTML dari data). */
 (function () {
   "use strict";
@@ -74,7 +74,7 @@
   function render(j) {
     var s = j.snapshot || {}, p = s.project || {};
     app.textContent = "";
-    document.title = (p.name || "Proyek") + " — Portal klien doing architecture";
+    document.title = (p.name || "Proyek") + " — Portal klien do/ing architecture";
     app.appendChild(el("p", { class: "eyebrow", text: "Portal klien · " + (p.code || "") }));
     app.appendChild(el("h1", { text: p.name || "Proyek" }));
     if (s.clientName) app.appendChild(el("p", { class: "lead", text: "Selamat datang, " + s.clientName + "." }));

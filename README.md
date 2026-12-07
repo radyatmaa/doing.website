@@ -1,6 +1,6 @@
-# doing architecture — website & portal internal (v1.0)
+# do/ing architecture — website & portal internal (v1.0)
 
-Situs publik dan portal manajemen proyek untuk **doing architecture** (Do/ing Architecture), studio Design & Build di Jakarta.
+Situs publik dan portal manajemen proyek untuk **do/ing architecture** (Do/ing Architecture), studio Design & Build di Jakarta.
 
 - **Situs publik:** bahasa Indonesia dan Inggris. Berisi profil studio, layanan, proses Design & Build, portofolio, jurnal, dan form brief proyek.
 - **Portal internal** (`/portal/`): proyek, perencanaan biaya, konstruksi, pengadaan, keuangan, HR, administrasi, dan serah terima. Ada akses berjenjang dan alur persetujuan.

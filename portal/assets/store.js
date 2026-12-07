@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — lapisan data portal (online-first + offline sync)
+   do/ing architecture — lapisan data portal (online-first + offline sync)
    Dimuat PERTAMA di setiap halaman portal (sebelum ui.js / portal.js).
 
    window.DAStore   proyek, data proyek (RAB, AHSP, DHSP, jadwal…), dokumen/laporan + alur status, sync outbox, audit
@@ -834,9 +834,9 @@
     DKI: { key: "DKI", label: AHSP_SETS.DKI, short: "DKI", purpose: "RAB", scope: "global", lib: "ahsp:DKI", pkey: "ahsp:DKI",
       desc: "Analisa harga satuan acuan Pemerintah Provinsi DKI Jakarta untuk RAB.", source: "Pemprov DKI Jakarta (impor CSV di Master data)" },
     RABSENDIRI: { key: "RABSENDIRI", label: AHSP_SETS.RABSENDIRI, short: "RAB sendiri", purpose: "RAB", scope: "global", lib: "ahsp:RABSENDIRI", pkey: "ahsp:RABSENDIRI",
-      desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh doing architecture (impor CSV di Master data)" },
+      desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh do/ing architecture (impor CSV di Master data)" },
     DOING: { key: "DOING", label: AHSP_SETS.DOING, short: "Pelaksanaan DA", purpose: "RAP", scope: "global", lib: "ahsp:DOING", pkey: "ahsp:DOING",
-      desc: "Analisa biaya pelaksanaan doing architecture untuk RAP (tanpa overhead dan keuntungan).", source: "doing architecture (kunci lama: DOING / RAP V1)" },
+      desc: "Analisa biaya pelaksanaan do/ing architecture untuk RAP (tanpa overhead dan keuntungan).", source: "do/ing architecture (kunci lama: DOING / RAP V1)" },
     PROYEK: { key: "PROYEK", label: AHSP_SETS.PROYEK, short: "Analisis sendiri", purpose: "RAP", scope: "global", lib: "ahsp:ANALISIS", pkey: "ahspProyek",
       desc: "Templat analisa biaya pelaksanaan hasil analisis sendiri untuk RAP. Setiap proyek memanggil dan menyunting salinannya sendiri.", source: "Disusun tim perusahaan (templat kosong sampai diisi)" }
   };

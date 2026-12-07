@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Self-hosted GD PNG CAPTCHA
+ * do/ing architecture — Self-hosted GD PNG CAPTCHA
  * Menghasilkan gambar PNG 176x52 monochrome (tanpa SVG, tanpa CDN).
  * Menyimpan hash HMAC + nonce sekali pakai + masa berlaku 5 menit di $_SESSION['da_captchas'].
  */

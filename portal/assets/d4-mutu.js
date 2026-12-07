@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — D4 Konstruksi: mutu & logistik
+   do/ing architecture — D4 Konstruksi: mutu & logistik
    MR Permintaan Material · LPI Inspeksi · NCR Ketidaksesuaian · CCO Perubahan · BA Berita Acara
    Semua lewat DAForms.define (lihat docs/panduan-pengembangan-portal.md). Dimuat SETELAH forms.js.
    ========================================================= */
@@ -587,7 +587,7 @@
     var rowsF = sc.fields.filter(function (f) { return f.key === "rows"; })[0];
     h += "<p>Pada hari ini, <strong>" + esc(dayName(x.date)) + "</strong>, tanggal <strong>" + esc(F.date(x.date)) + "</strong>, bertempat di " + esc(x.tempat || p.location || "lokasi proyek") + ", kami yang bertanda tangan di bawah ini:</p>";
     h += '<table class="report__kv"><tr><th>1. Nama</th><td>:</td><td>' + esc(x.nama1 || "…") + "</td></tr><tr><th>&nbsp;&nbsp;&nbsp;Jabatan</th><td>:</td><td>" + esc(x.jab1 || "Pemberi Tugas") + ", selanjutnya disebut <strong>PIHAK PERTAMA</strong></td></tr>" +
-      "<tr><th>2. Nama</th><td>:</td><td>" + esc(x.nama2 || "…") + "</td></tr><tr><th>&nbsp;&nbsp;&nbsp;Jabatan</th><td>:</td><td>" + esc(x.jab2 || "doing architecture") + ", selanjutnya disebut <strong>PIHAK KEDUA</strong></td></tr></table>";
+      "<tr><th>2. Nama</th><td>:</td><td>" + esc(x.nama2 || "…") + "</td></tr><tr><th>&nbsp;&nbsp;&nbsp;Jabatan</th><td>:</td><td>" + esc(x.jab2 || "do/ing architecture") + ", selanjutnya disebut <strong>PIHAK KEDUA</strong></td></tr></table>";
     var obj = "pekerjaan <strong>" + esc(p.name || "") + "</strong> (" + esc(p.code || "") + ") di " + esc(p.location || "") + ".";
     if (j === "MK") {
       h += "<p>Menyatakan bahwa Pihak Pertama telah menyerahkan lapangan dan Pihak Kedua menyatakan <strong>mulai melaksanakan</strong> " + obj + " Pelaksanaan dimulai pada " + esc(F.date(x.rencanaMulai)) + (x.rencanaSelesai ? " dengan rencana selesai " + esc(F.date(x.rencanaSelesai)) : "") + ".</p>";
@@ -614,7 +614,7 @@
     h += "<p>Demikian Berita Acara ini dibuat dalam rangkap dua bermeterai cukup, masing-masing mempunyai kekuatan hukum yang sama.</p>";
     var stamp = d.status === "disetujui" && d.approvedAt ? "✓ Disetujui " + F.dateShort(d.approvedAt.slice(0, 10)) : "";
     h += '<section class="report__sign"><div><span>PIHAK PERTAMA</span><span class="report__sign-line"></span><span class="report__sign-name">' + esc(x.nama1 || "") + "</span><strong>" + esc(x.jab1 || "Pemberi Tugas") + "</strong></div>" +
-      '<div><span>PIHAK KEDUA</span><span class="report__sign-line">' + (stamp ? '<em class="report__stamp">' + esc(stamp) + "</em>" : "") + '</span><span class="report__sign-name">' + esc(x.nama2 || "") + "</span><strong>" + esc(x.jab2 || "doing architecture") + "</strong></div></section>";
+      '<div><span>PIHAK KEDUA</span><span class="report__sign-line">' + (stamp ? '<em class="report__stamp">' + esc(stamp) + "</em>" : "") + '</span><span class="report__sign-name">' + esc(x.nama2 || "") + "</span><strong>" + esc(x.jab2 || "do/ing architecture") + "</strong></div></section>";
     return h;
   }
 
@@ -635,7 +635,7 @@
     init: function (d) {
       var p = S.project() || {}, ceo = (S.users() || []).filter(function (u) { return u.tier === "CEO"; })[0];
       d.data.tempat = p.location || ""; d.data.nama1 = p.client || ""; d.data.jab1 = "Pemberi Tugas";
-      d.data.nama2 = ceo ? ceo.name : ""; d.data.jab2 = "CEO doing architecture";
+      d.data.nama2 = ceo ? ceo.name : ""; d.data.jab2 = "CEO do/ing architecture";
       var k = ktr(); if (k && k.data.pemeliharaanHari) d.data.masaPemeliharaan = +k.data.pemeliharaanHari; if (k && k.data.retensiPct) d.data.retensiPct = +k.data.retensiPct;
     },
     compute: function (d) {
@@ -674,7 +674,7 @@
       { key: "nama1", label: "Pihak Pertama — nama", type: "text", required: true },
       { key: "jab1", label: "Pihak Pertama — jabatan", type: "text", default: "Pemberi Tugas" },
       { key: "nama2", label: "Pihak Kedua — nama", type: "text", required: true },
-      { key: "jab2", label: "Pihak Kedua — jabatan", type: "text", default: "CEO doing architecture" },
+      { key: "jab2", label: "Pihak Kedua — jabatan", type: "text", default: "CEO do/ing architecture" },
 
       { key: "_sMK", type: "section", label: "Mulai kerja", show: showJ("MK") },
       { key: "rencanaMulai", label: "Tanggal mulai", type: "date", show: showJ("MK"), default: function (c) { return (c.project || {}).start || ""; } },

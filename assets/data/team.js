@@ -1,4 +1,4 @@
-/* doing architecture — data tim studio (rasio 1:1).
+/* do/ing architecture — data tim studio (rasio 1:1).
    Hanya entri berstatus "tayang" yang ditampilkan di halaman /studio/ dan /en/studio/. */
 window.DA_TEAM = [
     {
@@ -20,8 +20,8 @@ window.DA_TEAM = [
             "experience": "Design \u0026 Build · Spatial Research",
             "specialties": "Tropical Architecture, Spatial Planning, Concept \u0026 Working Drawings (DED)"
         },
-        "resume": "Memimpin proses desain dan riset di doing architecture — memastikan setiap gambar tidak hanya indah di kertas, tetapi juga realistis, hemat energi, dan siap dibangun di lapangan.",
-        "resumeEn": "Leads design and research at doing architecture — ensuring every drawing is not only clear on paper, but buildable, climate-responsive and practical on site.",
+        "resume": "Memimpin proses desain dan riset di do/ing architecture — memastikan setiap gambar tidak hanya indah di kertas, tetapi juga realistis, hemat energi, dan siap dibangun di lapangan.",
+        "resumeEn": "Leads design and research at do/ing architecture — ensuring every drawing is not only clear on paper, but buildable, climate-responsive and practical on site.",
         "updated": "2026-12-04T08:00:00.000Z"
     },
     {
@@ -43,8 +43,8 @@ window.DA_TEAM = [
             "experience": "Construction · Cost Control · Design \u0026 Build",
             "specialties": "Cost Estimation (RAB/RAP), Site Management, Procurement \u0026 Quality"
         },
-        "resume": "Mengawal operasional konstruksi dan bisnis di doing architecture — menjaga kesesuaian gambar, anggaran, dan mutu pekerjaan di lapangan dari hari pertama sampai masa pemeliharaan.",
-        "resumeEn": "Oversees construction operations and business at doing architecture — keeping drawings, budgets and workmanship aligned from day one through the maintenance period.",
+        "resume": "Mengawal operasional konstruksi dan bisnis di do/ing architecture — menjaga kesesuaian gambar, anggaran, dan mutu pekerjaan di lapangan dari hari pertama sampai masa pemeliharaan.",
+        "resumeEn": "Oversees construction operations and business at do/ing architecture — keeping drawings, budgets and workmanship aligned from day one through the maintenance period.",
         "updated": "2026-12-04T08:00:00.000Z"
     }
 ];

@@ -59,8 +59,8 @@ PROCESS = {
 
 STUDIO = {
  "h1": ("Kami berpraktik, meneliti, dan membangun.", "We practise, research and build."),
- "lead": ("doing architecture adalah studio Design &amp; Build kecil di Jakarta. Kami mengerjakan desain dan pembangunannya sendiri, supaya yang digambar benar-benar bisa — dan benar-benar — dibangun.",
-          "doing architecture is a small Design &amp; Build studio in Jakarta. We design and build our projects ourselves, so that what we draw can be — and actually is — built."),
+ "lead": ("do/ing architecture adalah studio Design &amp; Build kecil di Jakarta. Kami mengerjakan desain dan pembangunannya sendiri, supaya yang digambar benar-benar bisa — dan benar-benar — dibangun.",
+          "do/ing architecture is a small Design &amp; Build studio in Jakarta. We design and build our projects ourselves, so that what we draw can be — and actually is — built."),
  "parts": [
   (("Do — berpraktik", "Arsitektur adalah pekerjaan tangan. Kami menggambar dengan memikirkan siapa yang akan memasangnya, dengan material apa, dan dalam urutan apa."),
    ("Do — practising", "Architecture is hands-on work. We draw with in mind who will build it, with which materials, and in what order.")),

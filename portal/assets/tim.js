@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Editor D10 › Tim Studio (CEO & Head)
+   do/ing architecture — Editor D10 › Tim Studio (CEO & Head)
    Kelola 12+ slot anggota tim (rasio 1:1) + Quick Resume pop-up.
    Foto dikompres & diunggah biner ke portal/api/upload.php.
    Sinkron inkremental & terbit ke /studio/ lewat portal/api/sync.php.
@@ -60,7 +60,7 @@
       });
   }
   function exportText(list) {
-    return "/* doing architecture — data tim studio, diekspor dari portal " + new Date().toISOString().slice(0, 10) +
+    return "/* do/ing architecture — data tim studio, diekspor dari portal " + new Date().toISOString().slice(0, 10) +
       ".\n   Unggah ke assets/data/team.js di hosting (Hostinger). */\nwindow.DA_TEAM = " + JSON.stringify(list, null, 1) + ";\n";
   }
   function hydrateFromServer() {

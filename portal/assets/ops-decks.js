@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — deck operasional D5–D9 (Pengadaan, Finance, HR, Administrasi, Serah terima)
+   do/ing architecture — deck operasional D5–D9 (Pengadaan, Finance, HR, Administrasi, Serah terima)
    Mendefinisikan skema DAForms: PO PNR | INV BYR CC | PKJ UPH | SRT LGL | PL GRS
    (semua skema dimuat di setiap halaman deck ini supaya DAForms.createFrom bisa membuat jenis mana pun)
    + panel ringkasan live ([data-ops="..."]).

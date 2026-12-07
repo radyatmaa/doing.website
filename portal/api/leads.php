@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Portal Leads & CRM Sync API
+ * do/ing architecture — Portal Leads & CRM Sync API
  * Menampilkan daftar lead dari SQLite dan memperbarui status lead + dokumen LEAD di CRM (D2).
  */
 declare(strict_types=1);

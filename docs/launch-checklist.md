@@ -27,7 +27,7 @@ Muncul di band "Legalitas & jaminan" beranda dan halaman Profil perusahaan (PDF)
 - [ ] Gambar OG 1200×630 (`assets/img/og-default.png`)
 
 ## 4. Google Business Profile (GBP)
-- [ ] Buat/klaim profil di business.google.com dengan nama **persis** "doing architecture" dan alamat yang sama dengan situs (NAP konsisten)
+- [ ] Buat/klaim profil di business.google.com dengan nama **persis** "do/ing architecture" dan alamat yang sama dengan situs (NAP konsisten)
 - [ ] Kategori utama "Kontraktor umum" (General contractor), tambahan "Arsitek", "Desainer interior", "Kontraktor renovasi rumah"
 - [ ] Area layanan: Jakarta, Bogor, Depok, Tangerang, Tangerang Selatan, Bekasi
 - [ ] Jam buka sama dengan situs (Senin–Jumat 09.00–17.00)

@@ -1,4 +1,4 @@
-# doing architecture — robots.txt
+# do/ing architecture — robots.txt
 # Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.
 
 User-agent: *

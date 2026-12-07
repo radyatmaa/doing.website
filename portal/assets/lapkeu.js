@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Laporan keuangan (SAK EMKM) + jurnal umum + bagan akun
+   do/ing architecture — Laporan keuangan (SAK EMKM) + jurnal umum + bagan akun
    Halaman:
      perusahaan/finance/jurnal/   <div data-forms="JU"> + <section data-lk="coa">     (jurnal umum, saldo awal, bagan akun)
      perusahaan/finance/laporan/  <section data-lk="perusahaan">                       (neraca, laba rugi, arus kas, ekuitas, CALK)
@@ -154,7 +154,7 @@
   function settings() {
     var d = setDoc(), o = Object.assign({}, SET_DEFAULT, (d && d.data) || {});
     o.calk = Object.assign({}, (d && d.data && d.data.calk) || {});
-    if (!o.entitas) o.entitas = window.DABrand ? DABrand.name() : "doing architecture";
+    if (!o.entitas) o.entitas = window.DABrand ? DABrand.name() : "do/ing architecture";
     return o;
   }
   function saveSettings(patch) {

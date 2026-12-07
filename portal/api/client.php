@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Portal klien bertoken (Fase 3)
+ * do/ing architecture — Portal klien bertoken (Fase 3)
  *
  * Staf (login + CSRF):
  *   GET  ?action=list&project=KODE          daftar tautan proyek

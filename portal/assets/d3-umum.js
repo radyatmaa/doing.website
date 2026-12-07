@@ -246,7 +246,7 @@
       { key: "nomor", label: "Nomor kontrak", type: "text", placeholder: "mis. 001/DA/XI/2026" },
       { key: "tanggal", label: "Tanggal kontrak", type: "date", default: function () { return S.today(); } },
       { key: "pihak1", label: "Pihak pertama (pemberi tugas)", type: "text", required: true, default: function (c) { return c.project.client || ""; } },
-      { key: "pihak2", label: "Pihak kedua (penyedia)", type: "text", required: true, default: function () { return "doing architecture"; } },
+      { key: "pihak2", label: "Pihak kedua (penyedia)", type: "text", required: true, default: function () { return "do/ing architecture"; } },
       { key: "domisili", label: "Domisili hukum (Pengadilan Negeri)", type: "text", default: function () { return "Jakarta Selatan"; }, help: "Dipakai di pasal penyelesaian perselisihan." },
       { key: "asumsi", label: "Isian masih asumsi (belum dikonfirmasi Finance)", type: "checkbox", help: "Bila dicentang, laporan memuat catatan bahwa angka/termin masih asumsi." },
       { type: "section", label: "Nilai & waktu" },

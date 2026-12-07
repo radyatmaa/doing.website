@@ -1,10 +1,10 @@
-# Tentang proyek: website & portal doing architecture
+# Tentang proyek: website & portal do/ing architecture
 
 Versi: **1.0** · Desember 2026
 
 ## 1. Latar belakang
 
-doing architecture adalah studio **Design & Build** kecil di Jakarta. Satu tim mengerjakan desain dan pembangunannya. Proyek ini punya dua tujuan:
+do/ing architecture adalah studio **Design & Build** kecil di Jakarta. Satu tim mengerjakan desain dan pembangunannya. Proyek ini punya dua tujuan:
 
 1. **Mencari klien.** Situs publik yang cepat, jelas, dan mudah ditemukan Google maupun asisten AI. Pembeda utamanya, layanan Design & Build satu pintu, dijelaskan di halaman Proses.
 2. **Menjalankan usaha.** Portal internal untuk mengelola proyek dari penawaran sampai serah terima, sekaligus administrasi perusahaan: keuangan, karyawan, legalitas, dan aset.

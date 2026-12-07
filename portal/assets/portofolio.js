@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Editor D10 (Portofolio, Jurnal, Situs)
+   do/ing architecture — Editor D10 (Portofolio, Jurnal, Situs)
    Satu mesin, tiga halaman (atribut data-kind pada #pf-root):
      portofolio : cerita proyek  — localStorage "da_portfolio", menulis & menerbitkan: Head/CEO
      jurnal     : artikel jurnal — localStorage "da_jurnal", menulis: semua peran D10; menerbitkan: Head/CEO
@@ -335,7 +335,7 @@
     return entriesOf(kd).filter(function (e) { return e.status === "tayang"; }).map(function (e) { var c = clone(e); delete c._seed; return c; });
   }
   function exportTextOf(kd, list) {
-    var head = "/* doing architecture — data " + kd.name + ", diekspor dari portal " + new Date().toISOString().slice(0, 10) + ".\n   Unggah ke " + kd.dataPath + " di hosting (Hostinger), menimpa file lama. */\n";
+    var head = "/* do/ing architecture — data " + kd.name + ", diekspor dari portal " + new Date().toISOString().slice(0, 10) + ".\n   Unggah ke " + kd.dataPath + " di hosting (Hostinger), menimpa file lama. */\n";
     var txt = head + "window." + kd.seed + " = " + JSON.stringify(list, null, 1) + ";\n";
     if (kd.name === "jurnal") txt += "window.DA_JURNAL_SETTINGS = " + JSON.stringify(readSettings(), null, 1) + ";\n";
     return txt;

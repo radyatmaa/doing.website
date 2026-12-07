@@ -159,7 +159,7 @@
   function versionLabel() {
     var nav = document.querySelector(".sidenav");
     if (!nav || nav.querySelector(".sidenav__ver")) return;
-    var d = document.createElement("div"); d.className = "sidenav__ver"; d.textContent = "doing architecture portal " + VERSION;
+    var d = document.createElement("div"); d.className = "sidenav__ver"; d.textContent = "do/ing architecture portal " + VERSION;
     nav.appendChild(d);
   }
 

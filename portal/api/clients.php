@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Registri Klien (tingkat perusahaan)
+ * do/ing architecture — Registri Klien (tingkat perusahaan)
  * Akses: Team Leader ke atas (server-side). Data sensitif (NIK/KTP, NPWP, HP) — NIK disamarkan di daftar,
  * penuh hanya lewat action=get (diaudit).
  *

@@ -1,4 +1,4 @@
-/* doing architecture — perender artikel jurnal dinamis (dibuat dari portal D10 › Jurnal) di situs publik.
+/* do/ing architecture — perender artikel jurnal dinamis (dibuat dari portal D10 › Jurnal) di situs publik.
    Sumber: window.DA_JURNAL (assets/data/jurnal.js) + localStorage "da_jurnal" (localStorage menang untuk id yang sama).
    Hanya status "tayang" tampil; ?preview=1 juga menampilkan draf/review yang ada di browser ini.
    Pengaturan judul/pengantar halaman daftar: window.DA_JURNAL_SETTINGS + localStorage "da_jurnal_settings".
@@ -9,12 +9,12 @@
   var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2) === "en" ? "en" : "id";
   var TXT = {
     id: { back: "← Semua artikel", home: "Beranda", journal: "Jurnal", nf: "Artikel tidak ditemukan", nfText: "Artikel ini belum tayang atau sudah ditarik.",
-      read: "mnt baca", by: "Oleh tim doing architecture", prev: "Pratinjau — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul artikel",
-      title: " — doing architecture", locale: "id-ID", journalPath: "jurnal/", readPath: "jurnal/baca/", homePath: "", contact: "kontak/", cta: "Punya rencana membangun?",
+      read: "mnt baca", by: "Oleh tim do/ing architecture", prev: "Pratinjau — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul artikel",
+      title: " — do/ing architecture", locale: "id-ID", journalPath: "jurnal/", readPath: "jurnal/baca/", homePath: "", contact: "kontak/", cta: "Punya rencana membangun?",
       ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek", newest: "Artikel terbaru", empty: "Belum ada artikel dinamis yang tayang." },
     en: { back: "← All articles", home: "Home", journal: "Journal", nf: "Article not found", nfText: "This article is not published or has been withdrawn.",
-      read: "min read", by: "By the doing architecture team", prev: "Preview — only visible in this browser, not published.", noCover: "Article cover image",
-      title: " — doing architecture", locale: "en-GB", journalPath: "en/journal/", readPath: "en/journal/read/", homePath: "en/", contact: "en/contact/", cta: "Planning to build?",
+      read: "min read", by: "By the do/ing architecture team", prev: "Preview — only visible in this browser, not published.", noCover: "Article cover image",
+      title: " — do/ing architecture", locale: "en-GB", journalPath: "en/journal/", readPath: "en/journal/read/", homePath: "en/", contact: "en/contact/", cta: "Planning to build?",
       ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project", newest: "Latest articles", empty: "No dynamic articles have been published yet." }
   };
   var CATS = { id: { panduan: "Panduan", lapangan: "Catatan lapangan", riset: "Riset" }, en: { panduan: "Guide", lapangan: "Site notes", riset: "Research" } };
@@ -317,7 +317,7 @@
     var ld = document.createElement("script"); ld.type = "application/ld+json";
     ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,
       datePublished: String(e.publishedAt || e.updated || "").slice(0, 10), inLanguage: LANG,
-      author: { "@type": "Organization", name: "doing architecture" }, publisher: { "@type": "Organization", name: "doing architecture" } });
+      author: { "@type": "Organization", name: "do/ing architecture" }, publisher: { "@type": "Organization", name: "do/ing architecture" } });
     document.head.appendChild(ld);
     document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
   }

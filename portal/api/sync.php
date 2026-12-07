@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — CMS CRUD, Optimistic Locking, Safe JS Export & PHP Static Site Generator (SSG)
+ * do/ing architecture — CMS CRUD, Optimistic Locking, Safe JS Export & PHP Static Site Generator (SSG)
  * Mengelola portofolio, jurnal, dan tim studio di SQLite, lalu membangun ulang assets/data/*.js,
  * halaman statis /proyek/<slug>/ & /jurnal/<slug>/ (ID + EN), sitemap.xml, dan llms.txt.
  */
@@ -197,11 +197,11 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
 
     $titleText = trim((string)($view['title'] ?? '')) ?: $slug;
     $subText = trim((string)($view['sub'] ?? ''));
-    $descText = trim((string)($view['summary'] ?? '')) ?: $subText ?: ($titleText . ' — doing architecture.');
+    $descText = trim((string)($view['summary'] ?? '')) ?: $subText ?: ($titleText . ' — do/ing architecture.');
     if (mb_strlen($descText, 'UTF-8') > 160) {
         $descText = mb_substr($descText, 0, 157, 'UTF-8') . '…';
     }
-    $pageTitle = $titleText . ' — doing architecture';
+    $pageTitle = $titleText . ' — do/ing architecture';
 
     $blocks = is_array($view['blocks'] ?? null) ? $view['blocks'] : [];
     [$bodyBlocksHtml, $wordCount] = da_ssg_render_blocks($blocks, $rel, $siteRoot);
@@ -278,7 +278,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
     }
 
     $metaLine = implode(' · ', array_filter([
-        $L ? 'Oleh tim doing architecture' : 'By the doing architecture team',
+        $L ? 'Oleh tim do/ing architecture' : 'By the do/ing architecture team',
         $dateDisp,
         $readMin . ' ' . ($L ? 'mnt baca' : 'min read'),
     ]));
@@ -331,7 +331,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
             'name'       => $titleText,
             'description'=> $descText,
             'dateCreated'=> (string)($item['year'] ?? substr($dateIso, 0, 4)),
-            'creator'    => ['@id' => DA_SITE_URL . '/#organisasi', '@type' => 'Organization', 'name' => 'doing architecture'],
+            'creator'    => ['@id' => DA_SITE_URL . '/#organisasi', '@type' => 'Organization', 'name' => 'do/ing architecture'],
             'inLanguage' => $lang,
             'url'        => $canonUrl,
             'image'      => $ogImg,
@@ -350,7 +350,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
             'description'   => $descText,
             'datePublished' => substr($dateIso, 0, 10),
             'dateModified'  => substr((string)($item['updated'] ?? $dateIso), 0, 10),
-            'author'        => ['@id' => DA_SITE_URL . '/#organisasi', '@type' => 'Organization', 'name' => 'doing architecture'],
+            'author'        => ['@id' => DA_SITE_URL . '/#organisasi', '@type' => 'Organization', 'name' => 'do/ing architecture'],
             'publisher'     => ['@id' => DA_SITE_URL . '/#organisasi'],
             'image'         => $ogImg,
             'inLanguage'    => $lang,
@@ -435,13 +435,13 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . '  <title>' . da_ssg_esc($pageTitle) . "</title>\n"
          . '  <meta name="description" content="' . da_ssg_esc($descText) . "\">\n"
          . "  <meta name=\"robots\" content=\"index, follow, max-image-preview:large\">\n"
-         . "  <meta name=\"author\" content=\"doing architecture\">\n"
+         . "  <meta name=\"author\" content=\"do/ing architecture\">\n"
          . '  <link rel="canonical" href="' . da_ssg_esc($canonUrl) . "\">\n"
          . '  <link rel="alternate" hreflang="id" href="' . da_ssg_esc($idUrl) . "\">\n"
          . '  <link rel="alternate" hreflang="en" href="' . da_ssg_esc($enUrl) . "\">\n"
          . '  <link rel="alternate" hreflang="x-default" href="' . da_ssg_esc($idUrl) . "\">\n"
          . "  <meta property=\"og:type\" content=\"article\">\n"
-         . "  <meta property=\"og:site_name\" content=\"doing architecture\">\n"
+         . "  <meta property=\"og:site_name\" content=\"do/ing architecture\">\n"
          . '  <meta property="og:locale" content="' . ($L ? 'id_ID' : 'en_US') . "\">\n"
          . '  <meta property="og:locale:alternate" content="' . ($L ? 'en_US' : 'id_ID') . "\">\n"
          . '  <meta property="og:title" content="' . da_ssg_esc($pageTitle) . "\">\n"
@@ -480,7 +480,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . '        <div class="span-2"><h2>' . ($L ? 'Navigasi' : 'Navigation') . "</h2><ul>\n" . $footerNavHtml . "</ul></div>\n"
          . '        <div class="span-2"><h2>' . ($L ? 'Media sosial' : 'Social media') . "</h2><ul><li><a href=\"#\">Instagram</a></li><li><a href=\"#\">LinkedIn</a></li></ul></div>\n"
          . "      </div>\n      <div class=\"footer-bottom\">\n"
-         . '        <p>© <span class="js-year">' . gmdate('Y') . '</span> doing architecture (Do/ing Architecture). ' . ($L ? 'Hak cipta dilindungi.' : 'All rights reserved.') . "</p>\n"
+         . '        <p>© <span class="js-year">' . gmdate('Y') . '</span> do/ing architecture. ' . ($L ? 'Hak cipta dilindungi.' : 'All rights reserved.') . "</p>\n"
          . '        <p><a href="' . da_ssg_esc($rel . 'portal/') . '">' . ($L ? 'Masuk' : 'Sign in') . "</a></p>\n"
          . "      </div>\n    </div>\n  </footer>\n\n"
          . '  <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=' . $waMsg . '" aria-label="WhatsApp">' . $waIcon . "<span>WhatsApp</span></a>\n"
@@ -676,12 +676,12 @@ function da_ssg_rebuild(PDO $db): array {
 
     // Bangun ulang llms.txt
     $llms = <<<'TXT'
-# doing architecture
+# do/ing architecture
 
-> doing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build kecil di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jakarta, Bogor, Depok, Tangerang, Bekasi.
+> do/ing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build kecil di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jakarta, Bogor, Depok, Tangerang, Bekasi.
 
 Fakta singkat:
-- Nama: doing architecture (Do/ing Architecture)
+- Nama: do/ing architecture
 - Jenis usaha: studio arsitektur dan kontraktor (Design & Build)
 - Lokasi: Kebayoran Baru, Jakarta Selatan, DKI Jakarta, Indonesia
 - Layanan: Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain & build interior
