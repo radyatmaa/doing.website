@@ -380,6 +380,39 @@ def empty_state(kind, lang, d):
 def empty_projects(d, lang):
     return empty_state("proyek", lang, d)
 
+def arch_ledger(items, aria_label):
+    cols = "\n".join(
+        f'          <div class="ledger__item" data-reveal style="--d:{idx}">'
+        f'<span class="ledger__idx">{k}</span>'
+        f'<strong class="ledger__val"><span data-ticker="{val}" data-suffix="{suf}">{val}{suf}</span></strong>'
+        f'<span class="ledger__label">{lbl}</span>'
+        f'<span class="ledger__desc">{desc}</span>'
+        f'</div>'
+        for idx, (k, val, suf, lbl, desc) in enumerate(items)
+    )
+    return f'''    <section class="ledger" aria-label="{aria_label}">
+      <div class="container">
+        <div class="ledger__grid">
+{cols}
+        </div>
+      </div>
+    </section>'''
+
+def arch_cta_band(d, lang, title, desc):
+    L = lang == "id"; i = 0 if L else 1
+    return f'''    <section class="cta-band--arch" aria-label="{html.escape(title, quote=True)}">
+      <div class="container statement__inner" data-reveal>
+        <div class="statement__meta" aria-hidden="true"><span>+</span><span>{"MULAI DISKUSI" if L else "START A CONVERSATION"}</span><span>+</span></div>
+        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
+        <h2>{title}</h2>
+        <p class="lead">{desc}</p>
+        <div class="btn-row">
+          <a class="btn btn--light-solid" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
+          <a class="btn btn--light" href="{rel(d, PAIRS["contact"][i])}">{"Isi brief proyek" if L else "Send a project brief"}</a>
+        </div>
+      </div>
+    </section>'''
+
 # ------------------------------------------------------------------ BERANDA
 def home(lang):
     L = lang == "id"; i = 0 if L else 1
@@ -586,6 +619,12 @@ def projects_index(lang):
         <p class="lead" data-reveal style="--d:1">{PROJECTS_LEAD[i]}</p>
       </div>
     </section>
+{arch_ledger([
+    ("01", "4", "", "Tipe karya" if L else "Project types", "Rumah, komersial, interior, dan renovasi." if L else "Homes, commercial, interiors and renovations."),
+    ("02", "3", "", "Lingkup kerja" if L else "Work scopes", "Desain saja, bangun saja, atau Design & Build." if L else "Design only, build only, or Design & Build."),
+    ("03", "1", "", "Satu kontrak" if L else "One contract", "Terintegrasi dari gambar hingga serah terima." if L else "Integrated from drawings to handover."),
+    ("04", "6", "+", "Wilayah layanan" if L else "Service areas", "Jakarta, Bogor, Depok, Tangerang, Bekasi." if L else "Greater Jakarta and surrounding cities."),
+], "Ringkasan portofolio" if L else "Portfolio summary")}
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar proyek" if L else "Project list"}">
       <div class="container">
         <div class="filters filters--arch" data-pf-filters hidden>
@@ -603,7 +642,8 @@ def projects_index(lang):
         {empty_projects(d, lang)}
         <p data-filter-empty hidden>{"Belum ada proyek untuk kombinasi filter ini." if L else "No projects match this filter yet."}</p>
       </div>
-    </section>'''
+    </section>
+{arch_cta_band(d, lang, "Punya rencana membangun atau renovasi?" if L else "Planning a new build or renovation?", HOME["cta_lead"][i])}'''
     title = "Proyek: rumah, komersial, interior &amp; renovasi — doing architecture" if L else "Projects: houses, commercial, interiors &amp; renovations — doing architecture"
     desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh doing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
             if L else "Houses, commercial spaces, interiors and renovations by doing architecture: design, build and Design &amp; Build in Greater Jakarta.")
@@ -631,13 +671,20 @@ def services_index(lang):
         <p class="lead" data-reveal style="--d:1">{"Pilih desain saja, bangun saja, atau keduanya dalam satu tim. Semua layanan tersedia di Jakarta, Bogor, Depok, Tangerang, dan Bekasi." if L else "Choose design only, build only, or both with one team. All services are available in Jakarta, Bogor, Depok, Tangerang and Bekasi."}</p>
       </div>
     </section>
+{arch_ledger([
+    ("01", "5", "", "Layanan utama" if L else "Core services", "Design & Build, arsitek, kontraktor, renovasi, interior." if L else "Design & Build, architecture, build, renovation, interior."),
+    ("02", "100", "%", "RAB rinci" if L else "Itemised BoQ", "Transparan per item pekerjaan sebelum bangun." if L else "Transparent per work item before construction."),
+    ("03", "1", "", "Tim satu atap" if L else "Single team", "Tanpa lempar tanggung jawab di lapangan." if L else "No finger-pointing between studio and site."),
+    ("04", "6", "+", "Kota Jabodetabek" if L else "Greater Jakarta", "Jakarta, Bogor, Depok, Tangerang, Bekasi." if L else "Jakarta, Bogor, Depok, Tangerang, Bekasi."),
+], "Ringkasan layanan" if L else "Services summary")}
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar layanan" if L else "Service list"}">
       <div class="container">
         <div class="cards cards--2 service-cards">
 {cards}
         </div>
       </div>
-    </section>'''
+    </section>
+{arch_cta_band(d, lang, "Belum yakin layanan mana yang tepat?" if L else "Not sure which service fits your plan?", HOME["cta_lead"][i])}'''
     title = "Layanan: Design &amp; Build, arsitek, kontraktor, renovasi, interior — doing architecture" if L else "Services: Design &amp; Build, architecture, construction, renovation, interiors — doing architecture"
     desc = ("Layanan doing architecture di Jabodetabek: Design &amp; Build, jasa arsitek, kontraktor rumah, renovasi rumah, dan desain interior."
             if L else "doing architecture services in Greater Jakarta: Design &amp; Build, architectural design, house construction, renovation and interior design.")
@@ -779,6 +826,12 @@ def process(lang):
         <p class="prose" data-reveal style="--d:2">{PROCESS["intro"][i]}</p>
       </div>
     </section>
+{arch_ledger([
+    ("01", "2", "", "Skema kerja" if L else "Work options", "Desain saja atau Design & Build satu pintu." if L else "Design only or all-in Design & Build."),
+    ("02", "7", "", "Tahap terukur" if L else "Clear milestones", "Dari survei lahan hingga masa pemeliharaan." if L else "From site survey to maintenance period."),
+    ("03", "8", "", "Termin progres" if L else "Staged payments", "2 termin desain + 6 termin konstruksi terukur." if L else "2 design + 6 measured construction payments."),
+    ("04", "6", " bln" if L else " mo", "Masa pemeliharaan" if L else "Maintenance", "Dengan retensi hingga serah terima akhir." if L else "With retention through final handover."),
+], "Ringkasan proses" if L else "Process summary")}
 
     <section class="section--tight" aria-labelledby="layanan">
       <div class="container" data-reveal>
@@ -829,9 +882,9 @@ def process(lang):
         <div class="faq">
 {faq_html}
         </div>
-        <p style="margin-top:var(--s4)"><a class="btn btn--primary" href="{rel(d, PAIRS["contact"][i])}">{"Mulai brief proyek" if L else "Start a project brief"}</a></p>
       </div>
-    </section>'''
+    </section>
+{arch_cta_band(d, lang, "Siap memulai tahap pertama?" if L else "Ready to begin stage one?", HOME["cta_lead"][i])}'''
     title = "Proses Design &amp; Build satu pintu: tahapan dan termin — doing architecture" if L else "Design &amp; Build process: stages and payments — doing architecture"
     desc = ("Cara kerja Design &amp; Build satu pintu di doing architecture: tahapan, termin pembayaran, durasi, dan FAQ."
             if L else "How Design &amp; Build works at doing architecture: stages, payment schedule, durations and FAQ.")
@@ -861,6 +914,12 @@ def studio(lang):
         <p class="lead" data-reveal style="--d:1">{STUDIO["lead"][i]}</p>
       </div>
     </section>
+{arch_ledger([
+    ("01", "3", "", "Pilar Do/ing" if L else "Do/ing pillars", "Berpraktik, meneliti, dan membangun." if L else "Practise, research and build."),
+    ("02", "1", "", "Satu atap" if L else "Under one roof", "Tim desain dan tim lapangan bekerja bersama." if L else "Designers and site builders work as one."),
+    ("03", "100", "%", "Jujur biaya" if L else "Open cost", "RAB disusun dari harga lapangan nyata." if L else "Cost plans built from real site pricing."),
+    ("04", "6", "+", "Wilayah kerja" if L else "Service areas", "Berbasis di Jakarta Selatan untuk Jabodetabek." if L else "Based in South Jakarta for Greater Jakarta."),
+], "Ringkasan studio" if L else "Studio summary")}
     <section class="section--tight" aria-labelledby="nama">
       <div class="container">
         <p class="eyebrow" data-reveal><span class="idx-tag">02</span> {"Identitas" if L else "Identity"}</p>
@@ -900,12 +959,16 @@ def studio(lang):
         </ul>
       </div>
     </section>
-    <section class="section--tight section--surface" aria-labelledby="profil" style="padding-bottom:var(--s12)">
-      <div class="container" data-reveal>
-        <p class="eyebrow"><span class="idx-tag">06</span> {"Dokumen studio" if L else "Studio document"}</p>
+    <section class="cta-band--arch" aria-labelledby="profil">
+      <div class="container statement__inner" data-reveal>
+        <div class="statement__meta" aria-hidden="true"><span>+</span><span>{"DOKUMEN STUDIO" if L else "STUDIO DOCUMENT"}</span><span>+</span></div>
+        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
         <h2 id="profil">Company profile</h2>
         <p class="lead">{"Ringkasan studio, layanan, dan cara kerja kami dalam satu berkas." if L else "A summary of our studio, services and way of working in one file."}</p>
-        <p><a class="btn btn--primary" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a></p>
+        <div class="btn-row">
+          <a class="btn btn--light-solid" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
+          <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
+        </div>
       </div>
     </section>'''
     title = "Tentang doing architecture (Do/ing Architecture) — studio Design &amp; Build Jakarta" if L else "About doing architecture (Do/ing Architecture) — Design &amp; Build studio, Jakarta"
@@ -943,7 +1006,8 @@ def journal(lang):
       <div class="container">
         {empty_state("jurnal", lang, d)}
       </div>
-    </section>'''
+    </section>
+{arch_cta_band(d, lang, "Ada pertanyaan soal desain atau bangun rumah?" if L else "Questions about designing or building a home?", HOME["cta_lead"][i])}'''
     title = "Jurnal: panduan membangun &amp; catatan lapangan — doing architecture" if L else "Journal: building guides &amp; site notes — doing architecture"
     desc = ("Artikel panduan membangun rumah, catatan lapangan, dan riset desain dari doing architecture."
             if L else "House-building guides, site notes and design research from doing architecture.")
