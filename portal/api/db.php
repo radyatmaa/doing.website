@@ -171,6 +171,10 @@ function da_user_public(array $row): array {
             $status = 'inactive';
         }
     }
+    $navOrder = json_decode((string)($row['nav_order_json'] ?? '{}'), true);
+    if (!is_array($navOrder)) {
+        $navOrder = [];
+    }
     return [
         'username'       => (string)$row['username'],
         'name'           => (string)$row['name'],
@@ -185,6 +189,7 @@ function da_user_public(array $row): array {
         'studioRole'     => (string)($row['studio_role'] ?? ''),
         'studioBio'      => (string)($row['studio_bio'] ?? ''),
         'studioPhoto'    => (string)($row['studio_photo'] ?? ''),
+        'navOrder'       => $navOrder,
         'createdBy'      => (string)($row['created_by'] ?? 'sistem'),
         'approvedBy'     => (string)($row['approved_by'] ?? ''),
         'createdAt'      => substr((string)($row['created_at'] ?? ''), 0, 10),
@@ -534,6 +539,11 @@ function da_ensure_schema(PDO $db): void {
     }
     if (!in_array('doc_id', $fileCols, true)) {
         $db->exec("ALTER TABLE files ADD COLUMN doc_id TEXT NOT NULL DEFAULT ''");
+    }
+    // Preferensi urutan menu sidebar per pengguna (drag & move)
+    $userCols = array_column($db->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('nav_order_json', $userCols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN nav_order_json TEXT NOT NULL DEFAULT '{}'");
     }
 }
 

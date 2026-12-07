@@ -579,4 +579,50 @@ if ($action === 'toggle_studio') {
     ]);
 }
 
+/* ---------------- 11. Simpan urutan menu sidebar per pengguna ---------------- */
+if ($action === 'save_nav_order') {
+    $raw = $in['navOrder'] ?? null;
+    if (!is_array($raw)) {
+        da_json(['ok' => false, 'message' => 'Format urutan menu tidak valid.'], 400);
+    }
+    $cleanList = function ($arr): array {
+        if (!is_array($arr)) return [];
+        $out = [];
+        $seen = [];
+        foreach ($arr as $item) {
+            if (!is_string($item)) continue;
+            $k = trim($item);
+            if ($k === '' || strlen($k) > 80 || !preg_match('/^[a-zA-Z0-9._:\/-]+$/', $k)) continue;
+            if (isset($seen[$k])) continue;
+            $seen[$k] = true;
+            $out[] = $k;
+            if (count($out) >= 48) break;
+        }
+        return $out;
+    };
+    $clean = [
+        'co'        => $cleanList($raw['co'] ?? []),
+        'proj'      => $cleanList($raw['proj'] ?? []),
+        'projects'  => $cleanList($raw['projects'] ?? []),
+        'updatedAt' => is_numeric($raw['updatedAt'] ?? null) ? (int)$raw['updatedAt'] : (int)round(microtime(true) * 1000),
+    ];
+    if (empty($clean['co']) && empty($clean['proj']) && empty($clean['projects'])) {
+        $clean = [];
+    }
+    $now = da_now();
+    $db->prepare('UPDATE users SET nav_order_json = ?, updated_at = ? WHERE username = ?')
+       ->execute([json_encode($clean, JSON_UNESCAPED_SLASHES), $now, $me['username']]);
+
+    $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
+    $st->execute([$me['username']]);
+    $updated = da_user_public($st->fetch());
+    $_SESSION['da_user'] = $updated;
+
+    da_json([
+        'ok'       => true,
+        'navOrder' => $clean,
+        'user'     => $updated,
+    ]);
+}
+
 da_json(['ok' => false, 'message' => 'Aksi tidak dikenal.'], 400);
