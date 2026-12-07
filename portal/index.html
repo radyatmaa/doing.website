@@ -7,10 +7,10 @@
   <title>Masuk — Portal do/ing architecture</title>
   <meta name="description" content="Halaman masuk portal internal do/ing architecture.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/portal.css?v=202612071440">
-  <script src="assets/store.js?v=202612071440" defer></script>
-  <script src="assets/ui.js?v=202612071440" defer></script>
-  <script src="assets/portal.js?v=202612071440" defer></script>
+  <link rel="stylesheet" href="assets/portal.css?v=202612071503">
+  <script src="assets/store.js?v=202612071503" defer></script>
+  <script src="assets/ui.js?v=202612071503" defer></script>
+  <script src="assets/portal.js?v=202612071503" defer></script>
 </head>
 <body data-page="login" data-base="./">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -45,7 +45,7 @@
                 <div class="captcha-img" id="captcha-img" aria-live="polite">Memuat…</div>
                 <button class="btn btn--sm captcha-refresh" id="captcha-refresh" type="button" aria-label="Muat ulang kode verifikasi" title="Ganti soal">↻</button>
               </div>
-              <input id="captcha-input" name="captcha" type="text" inputmode="numeric" autocomplete="off" placeholder="Ketik hasil hitungan di atas" required>
+              <input id="captcha-input" name="captcha" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Ketik kode pada gambar di atas" required>
             </div>
             <p id="login-msg" class="form-msg" role="alert" hidden></p>
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>
