@@ -549,17 +549,22 @@
     var s = S().session();
     var box = document.createElement("div");
     box.className = "ui-tools";
-    box.innerHTML = '<button type="button" class="ui-tbtn" id="ui-undo" disabled aria-label="Urungkan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
-      '<button type="button" class="ui-tbtn" id="ui-redo" disabled aria-label="Ulangi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
+    box.innerHTML =
+      '<button type="button" class="ui-cmdbtn" id="ui-cmd" aria-label="Cari cepat menu, proyek, atau dokumen (Ctrl+K)" title="Cari cepat (Ctrl+K)">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+        '<span class="ui-cmdbtn__lbl">Cari…</span><kbd class="ui-cmdbtn__kbd">Ctrl K</kbd></button>' +
+      '<button type="button" class="ui-tbtn" id="ui-undo" disabled aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
+      '<button type="button" class="ui-tbtn" id="ui-redo" disabled aria-label="Ulangi" title="Ulangi (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
       '<button type="button" class="ui-sync ui-sync--synced" id="ui-sync" aria-live="polite"><span class="ui-sync__txt">Tersinkron</span></button>' +
-      '<span class="ui-bellwrap"><button type="button" class="ui-tbtn ui-bell" id="ui-bell" aria-haspopup="true" aria-expanded="false" aria-controls="ui-notif"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="ui-bell__n" hidden>0</span></button>' +
+      '<span class="ui-bellwrap"><button type="button" class="ui-tbtn ui-bell" id="ui-bell" aria-haspopup="true" aria-expanded="false" aria-controls="ui-notif" aria-label="Notifikasi" title="Notifikasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="ui-bell__n" hidden>0</span></button>' +
       '<div class="ui-notif" id="ui-notif" hidden></div></span>';
 
-    // Menu Avatar Akun persisten (desktop + mobile)
+    // Menu Avatar Akun persisten (desktop + mobile) dengan ikon datar seragam
     var acct = document.createElement("div");
     acct.className = "ui-acct";
     acct.id = "ui-acct";
     var roleText = s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—";
+    var ico = function (p) { return '<svg class="ui-mico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
     acct.innerHTML =
       '<button type="button" class="ui-acct__btn" id="ui-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ui-acct-menu" aria-label="Menu akun">' +
       '<span class="ui-acct__ava" aria-hidden="true">' + esc(initialsOf(s.name, s.username)) + "</span>" +
@@ -568,11 +573,11 @@
       "</button>" +
       '<div class="ui-acct__menu" id="ui-acct-menu" role="menu" hidden>' +
       '<div class="ui-acct__head"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div>" +
-      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile">Profil &amp; Akun</button>' +
-      '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass">Ganti Password</button>' +
-      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="sync"><span>Sinkronkan Sekarang</span><span class="ui-acct__badge" data-acct-pending hidden>0</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Profil &amp; Tanda Tangan</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Password</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="sync"><span class="ui-acct__lbl">' + ico('<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>') + 'Sinkronkan Sekarang</span><span class="ui-acct__badge" data-acct-pending hidden>0</span></button>' +
       '<hr class="ui-acct__sep">' +
-      '<button type="button" class="ui-acct__item ui-acct__item--danger" role="menuitem" data-acct="logout">Keluar</button>' +
+      '<button type="button" class="ui-acct__item ui-acct__item--danger" role="menuitem" data-acct="logout"><span class="ui-acct__lbl">' + ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>') + 'Keluar</span></button>' +
       "</div>";
 
     var legacyUser = bar.querySelector(".topbar__user");
@@ -583,6 +588,142 @@
     if (legacyUser) legacyUser.classList.add("ui-legacy-hidden");
     if (legacyChip) legacyChip.classList.add("ui-legacy-hidden");
     if (legacyLogout) legacyLogout.classList.add("ui-legacy-hidden");
+
+    /* Quick-Jump Command Palette (Ctrl+K / Cmd+K / '/') */
+    var cmdOpen = (function () {
+      var el = null, inp = null, listEl = null, curItems = [], curIdx = 0, prevFocus = null;
+      function gather(q) {
+        var out = [], seen = {}, qLow = String(q || "").trim().toLowerCase();
+        function push(grp, title, sub, meta, act) {
+          var key = grp + "|" + title + "|" + sub;
+          if (seen[key]) return;
+          if (qLow && (title + " " + sub + " " + meta + " " + grp).toLowerCase().indexOf(qLow) < 0) return;
+          seen[key] = 1;
+          out.push({ grp: grp, title: title, sub: sub, meta: meta, act: act });
+        }
+        // 1. Sub-tab halaman saat ini
+        document.querySelectorAll(".subnav a[href]").forEach(function (a) {
+          push("Sub-halaman", a.textContent.trim(), document.querySelector(".content > header h1") ? document.querySelector(".content > header h1").textContent.trim() : "", "Tab", function () { location.href = a.href; });
+        });
+        // 2. Menu navigasi yang terlihat (otomatis patuh RBAC)
+        document.querySelectorAll(".sidenav li:not([hidden]):not([data-navtpl]) a[href]").forEach(function (a) {
+          var lbl = a.textContent.trim();
+          if (!lbl) return;
+          var projRow = a.closest(".navproj");
+          var grpName = projRow ? ("Proyek · " + (projRow.querySelector(".navproj__code") ? projRow.querySelector(".navproj__code").textContent.trim() : "")) : "Menu Portal";
+          push(grpName, lbl, a.getAttribute("data-deck") || "", "", function () {
+            if (a.hasAttribute("data-proj") && S() && S().setCurrent) S().setCurrent(a.getAttribute("data-proj"));
+            location.href = a.href;
+          });
+        });
+        // 3. Ganti proyek aktif
+        if (S() && S().projects && S().projects.list) {
+          var curCode = S().current ? S().current() : "";
+          S().projects.list().forEach(function (p) {
+            push("Ganti Proyek", p.name || p.code, p.code + (p.location ? " · " + p.location : ""), p.code === curCode ? "Aktif" : (p.stage || ""), function () {
+              if (p.code !== curCode) { S().setCurrent(p.code); location.reload(); }
+            });
+          });
+        }
+        // 4. Dokumen proyek aktif
+        if (S() && S().docs && S().docs.list && qLow.length >= 2) {
+          try {
+            S().docs.list({}).slice(0, 120).forEach(function (d) {
+              var href = S().href ? S().href(d.type, d.id) : null;
+              if (!href) return;
+              push("Dokumen", (d.no || d.type) + (d.title ? " — " + d.title : ""), d.type, d.status || "", function () { location.href = href; });
+            });
+          } catch (e) {}
+        }
+        return out.slice(0, 24);
+      }
+      function paint() {
+        curItems = gather(inp ? inp.value : "");
+        if (curIdx >= curItems.length) curIdx = 0;
+        if (!curItems.length) {
+          listEl.innerHTML = '<div class="ui-cmd__empty">Tidak ada menu, proyek, atau dokumen yang cocok.</div>';
+          return;
+        }
+        var html = "", lastGrp = "";
+        curItems.forEach(function (it, i) {
+          if (it.grp !== lastGrp) {
+            html += '<div class="ui-cmd__grp">' + esc(it.grp) + "</div>";
+            lastGrp = it.grp;
+          }
+          html += '<button type="button" class="ui-cmd__item' + (i === curIdx ? " is-on" : "") + '" role="option" aria-selected="' + (i === curIdx ? "true" : "false") + '" data-cmd-idx="' + i + '">' +
+            '<span class="ui-cmd__main"><strong>' + esc(it.title) + "</strong>" + (it.sub ? '<span class="ui-cmd__sub">' + esc(it.sub) + "</span>" : "") + "</span>" +
+            (it.meta ? '<span class="ui-cmd__meta">' + esc(it.meta) + "</span>" : "") +
+            "</button>";
+        });
+        listEl.innerHTML = html;
+      }
+      function close() {
+        if (!el || el.hidden) return;
+        el.hidden = true;
+        document.body.classList.remove("ui-modal-open");
+        if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) {}
+      }
+      function open() {
+        prevFocus = document.activeElement;
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "ui-cmd";
+          el.setAttribute("role", "dialog");
+          el.setAttribute("aria-modal", "true");
+          el.setAttribute("aria-label", "Pencarian cepat portal");
+          el.innerHTML =
+            '<div class="ui-cmd__back" data-cmd-close></div>' +
+            '<div class="ui-cmd__box">' +
+              '<div class="ui-cmd__head">' +
+                '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
+                '<input type="search" class="ui-cmd__in" placeholder="Loncat ke halaman, proyek, atau ketik nomor dokumen (PO-, INV-, LH-)…" aria-label="Cari cepat">' +
+                '<button type="button" class="ui-cmd__esc" data-cmd-close>Esc</button>' +
+              '</div>' +
+              '<div class="ui-cmd__list" role="listbox"></div>' +
+              '<div class="ui-cmd__foot"><span>↑↓ pilih · Enter buka · Esc tutup</span><span>do/ing portal</span></div>' +
+            '</div>';
+          document.body.appendChild(el);
+          inp = el.querySelector(".ui-cmd__in");
+          listEl = el.querySelector(".ui-cmd__list");
+          el.addEventListener("click", function (ev) {
+            if (ev.target.closest("[data-cmd-close]")) { close(); return; }
+            var b = ev.target.closest("[data-cmd-idx]");
+            if (b) {
+              var it = curItems[parseInt(b.getAttribute("data-cmd-idx"), 10)];
+              close();
+              if (it && it.act) it.act();
+            }
+          });
+          inp.addEventListener("input", function () { curIdx = 0; paint(); });
+          inp.addEventListener("keydown", function (ev) {
+            if (ev.key === "Escape") { ev.preventDefault(); close(); }
+            else if (ev.key === "ArrowDown" && curItems.length) { ev.preventDefault(); curIdx = (curIdx + 1) % curItems.length; paint(); var on = listEl.querySelector(".is-on"); if (on) on.scrollIntoView({ block: "nearest" }); }
+            else if (ev.key === "ArrowUp" && curItems.length) { ev.preventDefault(); curIdx = (curIdx - 1 + curItems.length) % curItems.length; paint(); var on2 = listEl.querySelector(".is-on"); if (on2) on2.scrollIntoView({ block: "nearest" }); }
+            else if (ev.key === "Enter" && curItems[curIdx]) { ev.preventDefault(); var act = curItems[curIdx].act; close(); if (act) act(); }
+          });
+        }
+        el.hidden = false;
+        document.body.classList.add("ui-modal-open");
+        inp.value = "";
+        curIdx = 0;
+        paint();
+        inp.focus();
+      }
+      document.addEventListener("keydown", function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && String(ev.key || "").toLowerCase() === "k") {
+          ev.preventDefault();
+          if (el && !el.hidden) close(); else open();
+        } else if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          var t = ev.target;
+          if (!t || (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable)) {
+            if (!el || el.hidden) { ev.preventDefault(); open(); }
+          }
+        }
+      });
+      return open;
+    })();
+    var cmdBtn = $("#ui-cmd");
+    if (cmdBtn) cmdBtn.addEventListener("click", cmdOpen);
 
     $("#ui-undo").addEventListener("click", DAUndo.undo);
     $("#ui-redo").addEventListener("click", DAUndo.redo);
