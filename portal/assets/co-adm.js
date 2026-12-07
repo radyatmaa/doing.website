@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Administrasi perusahaan
+   do/ing architecture — Administrasi perusahaan
    Skema DAForms (semua lingkup global, disimpan di proyek "_global"):
      SRP   Register surat masuk/keluar perusahaan (nomor otomatis, pola bisa diubah)
      LGP   Legalitas & izin usaha (badge masa berlaku)

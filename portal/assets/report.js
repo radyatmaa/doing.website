@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — template dokumen/laporan seragam + unduh PDF
+   do/ing architecture — template dokumen/laporan seragam + unduh PDF
    Dipakai oleh semua format laporan & dokumen perencanaan.
 
    CARA PAKAI (HTML):

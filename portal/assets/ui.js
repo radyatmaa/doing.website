@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — UI bersama portal
+   do/ing architecture — UI bersama portal
    - DAUI   : dialog bergaya (alert/confirm/prompt), toast, modal umum
    - DAUndo : riwayat urungkan/ulangi (Cmd/Ctrl+Z, Cmd+Shift+Z / Ctrl+Y) + tombol di bilah atas
    - DASign : tanda tangan per pengguna (pad gambar/unggah PNG), E-Sign

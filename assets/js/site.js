@@ -1,4 +1,4 @@
-/* doing architecture — JS situs publik (seminimal mungkin)
+/* do/ing architecture — JS situs publik (seminimal mungkin)
    1. Menu mobile  2. Filter proyek  3. Tahun berjalan  4. Form demo */
 (function () {
   "use strict";
@@ -415,7 +415,7 @@
       interior: ["Desain & build interior", "Desain interior sampai produksi furnitur dan pemasangan oleh satu tim."],
       steps: { ide: "Langkah berikut: konsultasi & survei lokasi, lalu konsep desain.", lahan: "Langkah berikut: survei lahan/bangunan, ukur, dan konsep desain.", gambar: "Langkah berikut: kirim gambar Anda untuk kami hitung RAB.", izin: "Langkah berikut: kirim gambar & PBG untuk penawaran harga konstruksi." },
       prio: { satu: "Anda cukup berurusan dengan satu tim.", biaya: "RAB terbuka per item sejak awal, termin mengikuti progres.", desain: "Desain dikembangkan bersama arsitek kami.", cepat: "Jadwal Kurva S disepakati di kontrak; progres bisa Anda pantau di portal klien." },
-      title: "Rekomendasi untuk Anda", more: "Lihat layanan", brief: "Kirim brief", waBtn: "Tanya via WhatsApp", waMsg: "Halo doing architecture, saya tertarik layanan "
+      title: "Rekomendasi untuk Anda", more: "Lihat layanan", brief: "Kirim brief", waBtn: "Tanya via WhatsApp", waMsg: "Halo do/ing architecture, saya tertarik layanan "
     },
     en: {
       db: ["Design & Build", "One contract from design, cost plan and permit to construction — the least coordination for you."],
@@ -425,7 +425,7 @@
       interior: ["Interior design & build", "Interior design through joinery production and installation by one team."],
       steps: { ide: "Next: consultation and site visit, then a design concept.", lahan: "Next: site/building survey, measurements and a design concept.", gambar: "Next: send your drawings so we can price them.", izin: "Next: send drawings and permit for a construction quote." },
       prio: { satu: "You deal with a single team.", biaya: "An itemised cost plan from day one; payments follow progress.", desain: "Design developed with our architects.", cepat: "The S-curve schedule is set in the contract and visible in the client portal." },
-      title: "Our recommendation", more: "See the service", brief: "Send a brief", waBtn: "Ask on WhatsApp", waMsg: "Hello doing architecture, I'm interested in "
+      title: "Our recommendation", more: "See the service", brief: "Send a brief", waBtn: "Ask on WhatsApp", waMsg: "Hello do/ing architecture, I'm interested in "
     }
   };
   var SVC_KEY = { db: "db", arsitek: "arsitek", kontraktor: "kontraktor", renovasi: "renovasi", interior: "interior" };

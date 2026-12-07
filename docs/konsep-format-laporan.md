@@ -1,4 +1,4 @@
-# Konsep format laporan — portal doing architecture
+# Konsep format laporan — portal do/ing architecture
 
 Spesifikasi untuk agen pembuat format di `portal/perencanaan/` (D3) dan `portal/konstruksi/` (D4).
 Proyek contoh: **RENOVASI - LEIS** · kode `DA-LEIS-2608` · Sukabumi, Jawa Barat · luas 398,15 m² ·
@@ -88,7 +88,7 @@ Peran (singkatan di tabel): **ST** Staff lapangan (pelaksana) · **TL** Team Lea
 - Tujuan: satu halaman acuan nilai, waktu, pihak, dan jadwal tagihan. Dibuat HF · diperiksa HK · disetujui CEO.
 - **Catatan data:** Excel tidak memuat data kontrak. Isian di bawah bertanda *(asumsi)* harus tampil dengan badge `--warn` "Asumsi — konfirmasi HF" sampai diganti.
 - Meta kop: `NILAI KONTRAK|Rp575.960.000` · `MASA PELAKSANAAN|30 Nov 2026 – 7 Mar 2027 (14 minggu)` · `NO. KONTRAK|(asumsi) 001/DA-LEIS/XI/2026`.
-- Tabel A "Ringkasan" (2 kolom label–nilai, tanpa colno): Pemberi tugas (klien, dari D1) · Penyedia: doing architecture · Lingkup: REKAP F7 · Lokasi: REKAP F8 · Luas: RAB F9 · Nilai sebelum pembulatan: REKAP I67 · Nilai kontrak: REKAP I68 · Terbilang: REKAP B70 · PPN: *tidak tercantum di Excel — konfirmasi* · Tanggal mulai: RAB AA12 · Selesai fisik rencana: W11 (14 Feb 2027, Kurva S 100%) · Serah terima/BAST-1: W14 · Masa pemeliharaan *(asumsi 90 hari)* · Dasar harga: UPAH F10.
+- Tabel A "Ringkasan" (2 kolom label–nilai, tanpa colno): Pemberi tugas (klien, dari D1) · Penyedia: do/ing architecture · Lingkup: REKAP F7 · Lokasi: REKAP F8 · Luas: RAB F9 · Nilai sebelum pembulatan: REKAP I67 · Nilai kontrak: REKAP I68 · Terbilang: REKAP B70 · PPN: *tidak tercantum di Excel — konfirmasi* · Tanggal mulai: RAB AA12 · Selesai fisik rencana: W11 (14 Feb 2027, Kurva S 100%) · Serah terima/BAST-1: W14 · Masa pemeliharaan *(asumsi 90 hari)* · Dasar harga: UPAH F10.
 - Tabel B "Termin pembayaran":
 
 | [1] Termin | [2] Syarat | [3] % | [4] Nilai (Rp) | [5] Rencana minggu | [6] Dokumen dasar | [7] Status |
@@ -337,7 +337,7 @@ Semua memakai `.upload-slot` + tabel daftar versi: [1] No · [2] Kode dok · [3]
 
 #### BA — Berita Acara (`BA-LEIS-{jenis}-{2 digit}`)
 - Jenis: `MK` mulai kerja/serah terima lapangan (30 Nov 2026) · `STS` serah terima sebagian (area) · `ST1` BAST-1 (selesai fisik) · `ST2` BAST-2 (akhir pemeliharaan) · `PK` pemeriksaan/kesepakatan lain. (BAKP ada di OPN.)
-- Dibuat TL · diperiksa HK · disetujui CEO · ditandatangani klien: `data-report-sign="Pihak Pertama|Pemberi Tugas;Pihak Kedua|CEO doing architecture;Saksi|Head Konstruksi"`.
+- Dibuat TL · diperiksa HK · disetujui CEO · ditandatangani klien: `data-report-sign="Pihak Pertama|Pemberi Tugas;Pihak Kedua|CEO do/ing architecture;Saksi|Head Konstruksi"`.
 - Isi: paragraf pembuka (hari, tanggal, tempat, para pihak) + tabel: [1] No · [2] Kode WBS / area · [3] Uraian pekerjaan/area · [4] Kondisi (Baik / Dengan catatan) · [5] Catatan cacat (punch list) · [6] Batas perbaikan. Paragraf penutup (masa pemeliharaan, retensi terkait termin V).
 
 ---
@@ -435,7 +435,7 @@ Kunci data untuk JS (saran nama, satu objek `window.DA_DATA`, opsional): `projec
   <p class="report__note">Sumber rencana: KEBUTUHAN TUKANG, hari ke-4.</p>
 </article>
 ```
-- `report.js` otomatis menambah: kop (logo `assets/logo.svg`, "No. dokumen", tanggal Indonesia, judul tengah huruf kapital, blok **PROYEK / KODE PROYEK / PEKERJAAN / LOKASI** + baris dari `data-report-meta`), blok tanda tangan, dan kaki halaman `doing/architecture · DA-LEIS-2608 · {No}` | "Dicetak dari portal internal". **Jangan** menulis kop/ttd/kaki secara manual.
+- `report.js` otomatis menambah: kop (logo `assets/logo.svg`, "No. dokumen", tanggal Indonesia, judul tengah huruf kapital, blok **PROYEK / KODE PROYEK / PEKERJAAN / LOKASI** + baris dari `data-report-meta`), blok tanda tangan, dan kaki halaman `do/ing architecture · DA-LEIS-2608 · {No}` | "Dicetak dari portal internal". **Jangan** menulis kop/ttd/kaki secara manual.
 - `id` = nomor dokumen huruf kecil (`rab-leis`, `lm-leis-01`), unik per halaman. Judul PDF otomatis `{No} — DA-LEIS-2608`.
 - `data-report-meta` & `data-report-sign`: pemisah `;` antarpasangan dan `|` label–nilai — **nilai tidak boleh berisi `;` atau `|`**. Tanggal `data-report-date` format ISO `YYYY-MM-DD`.
 - `data-report-sign="none"` hanya untuk lampiran tanpa tanda tangan (mis. daftar gambar). Default (tanpa atribut): Site Manager / Head Konstruksi / CEO.

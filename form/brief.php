@@ -1,6 +1,6 @@
 <?php
 /* =========================================================
-   doing architecture — penerima form brief proyek
+   do/ing architecture — penerima form brief proyek
    Berjalan di hosting PHP 8 + SQLite WAL (portal/api/db.php).
 
    Yang dilakukan:
@@ -45,7 +45,7 @@ function brief_respond(bool $ok, string $message, string $lang, bool $wantsJson,
     $backUrl = $lang === 'en' ? '/en/contact/' : '/kontak/';
     $backLabel = $lang === 'en' ? 'Back to contact form' : 'Kembali ke form kontak';
     echo '<!DOCTYPE html><html lang="' . $lang . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-       . '<meta name="robots" content="noindex, nofollow"><title>Brief — doing architecture</title></head><body>'
+       . '<meta name="robots" content="noindex, nofollow"><title>Brief — do/ing architecture</title></head><body>'
        . '<main style="max-width:560px;margin:48px auto;padding:0 16px;font-family:sans-serif">'
        . '<p>' . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>'
        . '<p><a href="' . htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($backLabel, ENT_QUOTES, 'UTF-8') . '</a></p>'
@@ -361,7 +361,7 @@ $lines[] = 'ID Lead      : ' . $leadId . ($docId !== '' ? ' (' . $docId . ')' : 
 $lines[] = 'Balas lewat WhatsApp: https://wa.me/' . (substr($digits, 0, 1) === '0' ? '62' . substr($digits, 1) : $digits);
 $body = implode("\n", $lines);
 $headers = [
-    'From: doing architecture <' . $CONFIG['from'] . '>',
+    'From: do/ing architecture <' . $CONFIG['from'] . '>',
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: 8bit',

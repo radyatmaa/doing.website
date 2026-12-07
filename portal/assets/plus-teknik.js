@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Fase 2 Engineering suite + perizinan, Fase 3 portal klien & WhatsApp ops kit
+   do/ing architecture — Fase 2 Engineering suite + perizinan, Fase 3 portal klien & WhatsApp ops kit
    Skema DAForms:
      GBR  Register gambar (tahap desain, revisi, status SUPERSEDED otomatis)   perencanaan/teknik/
      MAR  Material approval request + mock-up (persetujuan internal + klien)  perencanaan/teknik/

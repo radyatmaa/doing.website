@@ -315,20 +315,20 @@ def public_page(lang):
         base_file, up = "proyek/index.html", "../../"
         canon = "https://www.doing-architecture.com/proyek/kabar/"
         out = "proyek/kabar/index.html"
-        T = dict(title="Cerita proyek — doing architecture", desc="Cerita di balik proyek rumah, komersial, interior, dan renovasi doing architecture: proses, keputusan desain, dan hasil akhirnya.",
+        T = dict(title="Cerita proyek — do/ing architecture", desc="Cerita di balik proyek rumah, komersial, interior, dan renovasi do/ing architecture: proses, keputusan desain, dan hasil akhirnya.",
                  eyebrow="Portofolio", h1="Cerita proyek", lead="Catatan di balik proyek kami: bagaimana ruang dibaca, diputuskan, dan dibangun.",
                  empty="Belum ada cerita proyek yang tayang.", allp="← Semua proyek", crumb2="Proyek", loc="id_ID", loc2="en_US",
-                 ogalt="doing architecture — Design &amp; Build Jakarta", noscript="Aktifkan JavaScript untuk membaca cerita proyek.", home="Beranda", bc="Cerita proyek")
+                 ogalt="do/ing architecture — Design &amp; Build Jakarta", noscript="Aktifkan JavaScript untuk membaca cerita proyek.", home="Beranda", bc="Cerita proyek")
         pat = r'(href|src)="\.\./'
         rep = r'\1="../../'
     else:
         base_file, up = "en/projects/index.html", "../../../"
         canon = "https://www.doing-architecture.com/en/projects/stories/"
         out = "en/projects/stories/index.html"
-        T = dict(title="Project stories — doing architecture", desc="The stories behind doing architecture's houses, commercial spaces, interiors and renovations: process, design decisions and the finished result.",
+        T = dict(title="Project stories — do/ing architecture", desc="The stories behind do/ing architecture's houses, commercial spaces, interiors and renovations: process, design decisions and the finished result.",
                  eyebrow="Portfolio", h1="Project stories", lead="Notes from behind our projects: how a space is read, decided and built.",
                  empty="No project stories have been published yet.", allp="← All projects", crumb2="Projects", loc="en_US", loc2="id_ID",
-                 ogalt="doing architecture — Design &amp; Build Jakarta", noscript="Please enable JavaScript to read the project stories.", home="Home", bc="Project stories")
+                 ogalt="do/ing architecture — Design &amp; Build Jakarta", noscript="Please enable JavaScript to read the project stories.", home="Home", bc="Project stories")
         pat = r'(href|src)="\.\./\.\./'
         rep = r'\1="../../../'
     src = read(base_file)
@@ -361,7 +361,7 @@ def public_page(lang):
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
   <meta name="robots" content="noindex, follow">
-  <meta name="author" content="doing architecture">
+  <meta name="author" content="do/ing architecture">
   <meta name="geo.region" content="ID-JK">
   <meta name="geo.placename" content="Jakarta Selatan">
   <link rel="canonical" href="{canon}">
@@ -369,7 +369,7 @@ def public_page(lang):
   <link rel="alternate" hreflang="en" href="{enh}">
   <link rel="alternate" hreflang="x-default" href="{idh}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:site_name" content="do/ing architecture">
   <meta property="og:locale" content="{T['loc']}">
   <meta property="og:locale:alternate" content="{T['loc2']}">
   <meta property="og:title" content="{T['title']}">
@@ -455,12 +455,12 @@ def jurnal_read(lang):
     if lang == "id":
         src, up, out = read("jurnal/index.html"), "../../", "jurnal/baca/index.html"
         canon, idh, enh = "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
-        T = dict(title="Artikel — doing architecture", desc="Artikel jurnal doing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa", home="Beranda", crumb2="Jurnal", bc="Baca artikel")
+        T = dict(title="Artikel — do/ing architecture", desc="Artikel jurnal do/ing architecture: panduan membangun, catatan lapangan, dan riset desain.", noscript="Aktifkan JavaScript untuk membaca artikel.", loc="id_ID", loc2="en_US", sw="Pilih bahasa", home="Beranda", crumb2="Jurnal", bc="Baca artikel")
         pat, rep = r'(href|src)="\.\./', r'\1="../../'
     else:
         src, up, out = read("en/journal/index.html"), "../../../", "en/journal/read/index.html"
         canon, idh, enh = "https://www.doing-architecture.com/en/journal/read/", "https://www.doing-architecture.com/jurnal/baca/", "https://www.doing-architecture.com/en/journal/read/"
-        T = dict(title="Article — doing architecture", desc="Articles from doing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language", home="Home", crumb2="Journal", bc="Read article")
+        T = dict(title="Article — do/ing architecture", desc="Articles from do/ing architecture: building guides, site notes and design research.", noscript="Please enable JavaScript to read the article.", loc="en_US", loc2="id_ID", sw="Choose language", home="Home", crumb2="Journal", bc="Read article")
         pat, rep = r'(href|src)="\.\./\.\./', r'\1="../../../'
     hdr = re.sub(pat, rep, head_block(src)); ftr = re.sub(pat, rep, tail_of(src))
     cur = ' aria-current="true"'
@@ -485,7 +485,7 @@ def jurnal_read(lang):
   <title>{T['title']}</title>
   <meta name="description" content="{T['desc']}">
   <meta name="robots" content="noindex, follow">
-  <meta name="author" content="doing architecture">
+  <meta name="author" content="do/ing architecture">
   <meta name="geo.region" content="ID-JK">
   <meta name="geo.placename" content="Jakarta Selatan">
   <link rel="canonical" href="{canon}">
@@ -493,7 +493,7 @@ def jurnal_read(lang):
   <link rel="alternate" hreflang="en" href="{enh}">
   <link rel="alternate" hreflang="x-default" href="{idh}">
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:site_name" content="do/ing architecture">
   <meta property="og:locale" content="{T['loc']}">
   <meta property="og:locale:alternate" content="{T['loc2']}">
   <meta property="og:title" content="{T['title']}">
@@ -502,7 +502,7 @@ def jurnal_read(lang):
   <meta property="og:image" content="{og_img}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
+  <meta property="og:image:alt" content="do/ing architecture — Design &amp; Build Jakarta">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{T['title']}">
   <meta name="twitter:description" content="{T['desc']}">
@@ -558,7 +558,7 @@ def jurnal_inject(path, lang):
 
 # berkas data awal (jangan timpa bila sudah diekspor dari portal)
 if not os.path.exists(os.path.join(SITE, "assets/data/jurnal.js")):
-    write("assets/data/jurnal.js", "/* doing architecture — data artikel jurnal dinamis.\n   Diekspor dari portal (D10 › Jurnal). Unggah ke assets/data/ di hosting. Hanya status \"tayang\" yang dibaca situs. */\nwindow.DA_JURNAL = [];\nwindow.DA_JURNAL_SETTINGS = {};\n")
+    write("assets/data/jurnal.js", "/* do/ing architecture — data artikel jurnal dinamis.\n   Diekspor dari portal (D10 › Jurnal). Unggah ke assets/data/ di hosting. Hanya status \"tayang\" yang dibaca situs. */\nwindow.DA_JURNAL = [];\nwindow.DA_JURNAL_SETTINGS = {};\n")
 jurnal_read("id"); jurnal_read("en")
 jurnal_inject("jurnal/index.html", "id"); jurnal_inject("en/journal/index.html", "en")
 clean_sitemap_shells()

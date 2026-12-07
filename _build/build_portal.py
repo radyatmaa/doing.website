@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generator sekali-pakai untuk portal mock doing architecture."""
+"""Generator sekali-pakai untuk portal mock do/ing architecture."""
 import os, sys, time
 V = time.strftime("%Y%m%d%H%M")   # versi aset → paksa browser memuat file terbaru setelah build
 OUT = os.path.join(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("DA_SITE") or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "portal")
@@ -136,8 +136,8 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
-  <title>{code} {doc_title or title} — Portal doing architecture</title>
-  <meta name="description" content="Portal internal doing architecture: {doc_title or title}.">
+  <title>{code} {doc_title or title} — Portal do/ing architecture</title>
+  <meta name="description" content="Portal internal do/ing architecture: {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">

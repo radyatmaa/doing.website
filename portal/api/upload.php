@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Binary Media & Document Upload/Download API
+ * do/ing architecture — Binary Media & Document Upload/Download API
  * - scope=public: hanya gambar raster (JPEG/PNG/WebP), diproses ulang via GD (hapus EXIF/metadata),
  *   resize sesuai preset, simpan WebP + varian responsif + JPEG OG fallback di /assets/uploads/<kind>/
  * - scope=portal: gambar raster (re-encoded GD) atau dokumen aman (PDF/DOC/DOCX/XLS/XLSX/TXT/CSV/DWG/DXF)

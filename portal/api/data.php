@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Portal Core Data, Workflow Transition, Notification & Batch Sync API
+ * do/ing architecture — Portal Core Data, Workflow Transition, Notification & Batch Sync API
  * Menangani proyek, data proyek (RAB/RAP/AHSP/DHSP/jadwal), pustaka global, dokumen + alur persetujuan,
  * notifikasi, identitas brand, tanda tangan elektronik, serta asset terproteksi (lib.js).
  */

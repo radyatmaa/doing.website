@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — deck inti: D0 Dashboard, D1 Master data (VND), D2 CRM (LEAD, PNW), D11 Identitas & data browser.
+   do/ing architecture — deck inti: D0 Dashboard, D1 Master data (VND), D2 CRM (LEAD, PNW), D11 Identitas & data browser.
    Skema VND/LEAD/PNW didefinisikan di setiap halaman yang memuat berkas ini (agar daftar global terbaca benar).
    Bagian tampilan dipilih lewat <body data-deck="...">. Akun & kasta tetap ditangani portal.js (initAccess).
    ========================================================= */

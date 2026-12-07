@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Server-side Portal Auth & User Management API (SQLite WAL + Argon2id)
+ * do/ing architecture — Server-side Portal Auth & User Management API (SQLite WAL + Argon2id)
  * Sesi HttpOnly/SameSite=Lax/Secure, CSRF token, GD CAPTCHA HMAC, rate-limit brute-force,
  * serta manajemen akun & sinkron Tim Studio (/studio/).
  */

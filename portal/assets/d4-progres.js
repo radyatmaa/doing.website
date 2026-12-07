@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — D4 Konstruksi: progres
+   do/ing architecture — D4 Konstruksi: progres
    LH Laporan harian · ABS Absensi mingguan · LM Laporan mingguan · LB Laporan bulanan · OPN Opname/BAKP
    + halaman Input lapangan (mobile) + Ringkasan D4.
    Semua memakai DAForms/DAStore/DACalc (berkas inti). Kontrak data: docs/panduan-pengembangan-portal.md §5.

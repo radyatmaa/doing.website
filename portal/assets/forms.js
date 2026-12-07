@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — mesin formulir & laporan (DAForms)
+   do/ing architecture — mesin formulir & laporan (DAForms)
    Satu skema per jenis dokumen → (1) daftar + alur status, (2) formulir web sederhana (simpan draf otomatis),
    (3) laporan A4 seragam berlogo (pratinjau + Unduh PDF lewat report.js).
 

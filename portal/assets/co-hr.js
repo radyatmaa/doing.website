@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — HR perusahaan (karyawan kantor, bukan pekerja proyek)
+   do/ing architecture — HR perusahaan (karyawan kantor, bukan pekerja proyek)
    Skema DAForms (semua lingkup global, disimpan di proyek "_global"):
      KAR   Karyawan perusahaan            (tanpa alur persetujuan)
      ABK   Rekap absensi bulanan karyawan (alur: draf → disetujui)
@@ -88,7 +88,7 @@
   DF.define({
     type: "KAR", title: "Karyawan Perusahaan", tabLabel: "Karyawan perusahaan", reportTitle: "DATA KARYAWAN", scope: "global", page: "perusahaan/hr/karyawan/", no: "KAR-{nnn}",
     workflow: false, create: "Staff", sign: [["Dicatat oleh", "HR"]],
-    intro: "Karyawan kantor doing architecture. Gaji, NPWP, BPJS, dan rekening hanya terlihat oleh Head ke atas serta divisi HR dan Finance. Pekerja proyek ada di HR proyek.", newLabel: "Tambah karyawan",
+    intro: "Karyawan kantor do/ing architecture. Gaji, NPWP, BPJS, dan rekening hanya terlihat oleh Head ke atas serta divisi HR dan Finance. Pekerja proyek ada di HR proyek.", newLabel: "Tambah karyawan",
     list: [
       { label: "Nama", get: function (d) { return esc(d.data.nama); } },
       { label: "Jabatan", get: function (d) { return esc(jabatanOf(d)); } },

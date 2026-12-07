@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — berkas situs publik (saat ini: company profile PDF).
+ * do/ing architecture — berkas situs publik (saat ini: company profile PDF).
  * GET                       → info berkas saat ini (perlu login).
  * POST action=upload (multipart: file, csrf)  → ganti company profile. Hanya PDF (cek %PDF-), maks. 20 MB.
  * POST action=delete (csrf) → hapus company profile.

@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Shared SQLite WAL, Session, Crypto, RBAC, Rate-Limit & JSON Helpers
+ * do/ing architecture — Shared SQLite WAL, Session, Crypto, RBAC, Rate-Limit & JSON Helpers
  * Dipakai oleh seluruh endpoint portal/api/*.php dan form/brief.php.
  */
 declare(strict_types=1);
@@ -783,7 +783,7 @@ function da_write_cms_js(PDO $db, string $kind, string $actor = 'sistem'): array
 
     $safeActor = preg_replace('/[^A-Za-z0-9._ -]/', '', $actor);
     $date = gmdate('Y-m-d H:i') . ' UTC';
-    $headerComment = "/* doing architecture — data {$kind}, disinkronkan langsung dari portal oleh {$safeActor} ({$date}). */\n";
+    $headerComment = "/* do/ing architecture — data {$kind}, disinkronkan langsung dari portal oleh {$safeActor} ({$date}). */\n";
     $out = $headerComment . "window.{$seedVar} = " . $json . ";\n";
 
     if ($kind === 'jurnal') {

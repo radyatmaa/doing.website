@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — JS portal internal
+   do/ing architecture — JS portal internal
    Autentikasi server-side (api/auth.php + api/captcha.php),
    CSRF token, idle timeout 30 menit, sesi maks. 8 jam,
    toggle sandi terlihat, dan kontrol akses berbasis peran (D0–D11).

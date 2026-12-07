@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generator sekali-pakai untuk situs publik doing architecture (ID + EN).
+"""Generator sekali-pakai untuk situs publik do/ing architecture (ID + EN).
 Hasilnya file HTML statis biasa; generator ini TIDAK ikut diunggah."""
 import html, json, os, sys, struct, zlib, re
 from urllib.parse import quote
@@ -16,7 +16,7 @@ EMAIL = "halo@doing-architecture.com"
 PHONE = "+62 21 0000 0000"
 WA_DISPLAY = "+62 8XX XXXX XXXX"
 TODAY = time.strftime("%Y-%m-%d")
-NAMES = ["doing architecture", "Do/ing Architecture", "doingarchitecture", "Doing Architecture"]
+NAMES = ["do/ing architecture", "Do/ing Architecture", "doingarchitecture", "Doing Architecture"]
 
 LOREM = [
     "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus posuere velit aliquet. Donec ullamcorper nulla non metus auctor fringilla.",
@@ -34,8 +34,8 @@ T = {
  "id": {
   "skip": "Langsung ke isi", "menu": "Menu", "nav_label": "Menu utama", "lang_label": "Pilih bahasa",
   "nav": [("Proyek", "proyek/"), ("Layanan", "layanan/"), ("Proses", "proses/"), ("Studio", "studio/"), ("Jurnal", "jurnal/"), ("Kontak", "kontak/")],
-  "home": "", "wa_msg": "Halo doing architecture, saya ingin mendiskusikan proyek.",
-  "wa_float": "WhatsApp", "wa_float_label": "Chat WhatsApp dengan doing architecture",
+  "home": "", "wa_msg": "Halo do/ing architecture, saya ingin mendiskusikan proyek.",
+  "wa_float": "WhatsApp", "wa_float_label": "Chat WhatsApp dengan do/ing architecture",
   "f_contact": "Kontak", "f_social": "Media sosial", "f_nav": "Navigasi", "f_services": "Layanan",
   "address": "Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, Jakarta Selatan 12000",
   "rights": "Hak cipta dilindungi.", "login": "Masuk",
@@ -45,8 +45,8 @@ T = {
  "en": {
   "skip": "Skip to content", "menu": "Menu", "nav_label": "Main menu", "lang_label": "Choose language",
   "nav": [("Projects", "en/projects/"), ("Services", "en/services/"), ("Process", "en/process/"), ("Studio", "en/studio/"), ("Journal", "en/journal/"), ("Contact", "en/contact/")],
-  "home": "en/", "wa_msg": "Hello doing architecture, I would like to discuss a project.",
-  "wa_float": "WhatsApp", "wa_float_label": "Chat with doing architecture on WhatsApp",
+  "home": "en/", "wa_msg": "Hello do/ing architecture, I would like to discuss a project.",
+  "wa_float": "WhatsApp", "wa_float_label": "Chat with do/ing architecture on WhatsApp",
   "f_contact": "Contact", "f_social": "Social media", "f_nav": "Navigation", "f_services": "Services",
   "address": "Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, South Jakarta 12000",
   "rights": "All rights reserved.", "login": "Sign in",
@@ -172,7 +172,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <title>{title}</title>
   <meta name="description" content="{safe_desc}">
   <meta name="robots" content="{robots}">
-  <meta name="author" content="doing architecture">
+  <meta name="author" content="do/ing architecture">
   <meta name="geo.region" content="ID-JK">
   <meta name="geo.placename" content="Jakarta Selatan">
   <link rel="canonical" href="{canon}">
@@ -180,7 +180,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <link rel="alternate" hreflang="en" href="{SITE}/{en_path}">
   <link rel="alternate" hreflang="x-default" href="{SITE}/{id_path}">
   <meta property="og:type" content="{og_type}">
-  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:site_name" content="do/ing architecture">
   <meta property="og:locale" content="{"id_ID" if lang=="id" else "en_US"}">
   <meta property="og:locale:alternate" content="{"en_US" if lang=="id" else "id_ID"}">
   <meta property="og:title" content="{title}">
@@ -189,7 +189,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <meta property="og:image" content="{og_img}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
+  <meta property="og:image:alt" content="do/ing architecture — Design &amp; Build Jakarta">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{title}">
   <meta name="twitter:description" content="{safe_desc}">
@@ -206,7 +206,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="{rel(depth, t["home"])}"><img src="{rel(depth, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26"></a>
+      <a class="logo" href="{rel(depth, t["home"])}"><img src="{rel(depth, "assets/img/logo.svg")}?v={V}" alt="do/ing architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
         <ul>
 {nav}
@@ -228,7 +228,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
+          <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}?v={V}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
@@ -270,7 +270,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
         </div>
       </div>
       <div class="footer-bottom">
-        <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
+        <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
         <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if lang == "id" else "Download company profile (PDF)"}</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
@@ -336,7 +336,7 @@ def org_ld(lang):
         "@context": "https://schema.org",
         "@type": ["GeneralContractor", "ProfessionalService"],
         "@id": ORG_ID,
-        "name": "doing architecture",
+        "name": "do/ing architecture",
         "alternateName": NAMES[1:],
         "slogan": "Desain dan bangun, satu tim." if L else "Design and build, one team.",
         "description": ("Studio Design & Build di Jakarta: desain arsitektur, desain interior, RAB, perizinan PBG, konstruksi, dan renovasi rumah dalam satu tim."
@@ -358,7 +358,7 @@ def org_ld(lang):
 
 def website_ld():
     return {"@context": "https://schema.org", "@type": "WebSite", "@id": SITE + "/#situs", "url": SITE + "/",
-            "name": "doing architecture", "alternateName": NAMES[1:], "inLanguage": ["id", "en"], "publisher": {"@id": ORG_ID}}
+            "name": "do/ing architecture", "alternateName": NAMES[1:], "inLanguage": ["id", "en"], "publisher": {"@id": ORG_ID}}
 
 def empty_state(kind, lang, d):
     """Keadaan kosong rapi; disembunyikan JS saat konten dari portal tersedia (data-pf-none / data-jd-none)."""
@@ -589,10 +589,10 @@ def home(lang):
         </div>
       </div>
     </section>'''
-    title = ("doing architecture (Do/ing Architecture) — Design &amp; Build Jakarta: arsitek &amp; kontraktor satu tim" if L
-             else "doing architecture (Do/ing Architecture) — Design &amp; Build studio in Jakarta")
-    desc = ("doing architecture adalah studio Design &amp; Build di Jakarta: desain arsitektur, RAB, perizinan, dan konstruksi rumah dalam satu tim. Melayani Jabodetabek."
-            if L else "doing architecture is a Design &amp; Build studio in Jakarta: architecture, cost planning, permits and construction by one team. Serving Greater Jakarta.")
+    title = ("do/ing architecture — Design &amp; Build Jakarta: arsitek &amp; kontraktor satu tim" if L
+             else "do/ing architecture — Design &amp; Build studio in Jakarta")
+    desc = ("do/ing architecture adalah studio Design &amp; Build di Jakarta: desain arsitektur, RAB, perizinan, dan konstruksi rumah dalam satu tim. Melayani Jabodetabek."
+            if L else "do/ing architecture is a Design &amp; Build studio in Jakarta: architecture, cost planning, permits and construction by one team. Serving Greater Jakarta.")
     verify = '''  <!-- Verifikasi mesin pencari: isi kodenya lalu hapus tanda komentar
   <meta name="google-site-verification" content="KODE-GOOGLE">
   <meta name="msvalidate.01" content="KODE-BING">
@@ -644,9 +644,9 @@ def projects_index(lang):
       </div>
     </section>
 {arch_cta_band(d, lang, "Punya rencana membangun atau renovasi?" if L else "Planning a new build or renovation?", HOME["cta_lead"][i])}'''
-    title = "Proyek: rumah, komersial, interior &amp; renovasi — doing architecture" if L else "Projects: houses, commercial, interiors &amp; renovations — doing architecture"
-    desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh doing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
-            if L else "Houses, commercial spaces, interiors and renovations by doing architecture: design, build and Design &amp; Build in Greater Jakarta.")
+    title = "Proyek: rumah, komersial, interior &amp; renovasi — do/ing architecture" if L else "Projects: houses, commercial, interiors &amp; renovations — do/ing architecture"
+    desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh do/ing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
+            if L else "Houses, commercial spaces, interiors and renovations by do/ing architecture: design, build and Design &amp; Build in Greater Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proyek" if L else "Projects", path)]
     pf_scripts = (f'  <script src="{rel(d, "assets/data/portfolio.js")}" defer></script>\n'
                   f'  <script src="{rel(d, "assets/js/portfolio.js")}?v={V}" defer></script>\n')
@@ -685,9 +685,9 @@ def services_index(lang):
       </div>
     </section>
 {arch_cta_band(d, lang, "Belum yakin layanan mana yang tepat?" if L else "Not sure which service fits your plan?", HOME["cta_lead"][i])}'''
-    title = "Layanan: Design &amp; Build, arsitek, kontraktor, renovasi, interior — doing architecture" if L else "Services: Design &amp; Build, architecture, construction, renovation, interiors — doing architecture"
-    desc = ("Layanan doing architecture di Jabodetabek: Design &amp; Build, jasa arsitek, kontraktor rumah, renovasi rumah, dan desain interior."
-            if L else "doing architecture services in Greater Jakarta: Design &amp; Build, architectural design, house construction, renovation and interior design.")
+    title = "Layanan: Design &amp; Build, arsitek, kontraktor, renovasi, interior — do/ing architecture" if L else "Services: Design &amp; Build, architecture, construction, renovation, interiors — do/ing architecture"
+    desc = ("Layanan do/ing architecture di Jabodetabek: Design &amp; Build, jasa arsitek, kontraktor rumah, renovasi rumah, dan desain interior."
+            if L else "do/ing architecture services in Greater Jakarta: Design &amp; Build, architectural design, house construction, renovation and interior design.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Layanan" if L else "Services", path)]
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["services"][1 - i], ld=(breadcrumb_ld(bc),)))
 
@@ -711,8 +711,8 @@ def service_page(lang, s):
     </section>
 ''' if rel_projects else ""
     others = "\n".join(f'<li><a href="{rel(d, svc_path(lang, o))}">{o["h1"][i]}</a></li>' for o in SERVICES if o is not s)
-    wa_msg = (f"Halo doing architecture, saya ingin konsultasi {plain(s['name'][0]).lower()}." if L
-              else f"Hello doing architecture, I'd like to ask about {plain(s['name'][1]).lower()}.")
+    wa_msg = (f"Halo do/ing architecture, saya ingin konsultasi {plain(s['name'][0]).lower()}." if L
+              else f"Hello do/ing architecture, I'd like to ask about {plain(s['name'][1]).lower()}.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Layanan" if L else "Services", PAIRS["services"][i]), (s["name"][i], path)]
     body = f'''    <article>
     <header class="page-hero page-hero--arch">
@@ -757,7 +757,7 @@ def service_page(lang, s):
         <ul class="service-list">{others}</ul>
       </div>
     </section>'''
-    title = f"{s['h1'][i]} | doing architecture"
+    title = f"{s['h1'][i]} | do/ing architecture"
     desc = trim_desc(s["lead"][i], 155)
     svc_ld = {"@context": "https://schema.org", "@type": "Service", "name": plain(s["h1"][i]), "serviceType": plain(s["name"][i]),
               "description": plain(s["lead"][i]), "provider": {"@id": ORG_ID}, "url": SITE + "/" + path, "inLanguage": lang,
@@ -814,7 +814,7 @@ def process(lang):
           </details>''' for q in PROCESS["faq"])
     faq_ld = {"@context": "https://schema.org", "@type": "FAQPage",
               "mainEntity": [{"@type": "Question", "name": plain(q[i][0]), "acceptedAnswer": {"@type": "Answer", "text": plain(q[i][1])}} for q in PROCESS["faq"]]}
-    howto = {"@context": "https://schema.org", "@type": "HowTo", "name": "Proses Design & Build doing architecture" if L else "doing architecture Design & Build process",
+    howto = {"@context": "https://schema.org", "@type": "HowTo", "name": "Proses Design & Build do/ing architecture" if L else "do/ing architecture Design & Build process",
              "step": [{"@type": "HowToStep", "position": k + 1, "name": plain(r[i]), "text": plain(r[2 + i])} for k, r in enumerate(road)]}
     body = f'''    <section class="page-hero page-hero--arch">
       <div class="container">
@@ -885,9 +885,9 @@ def process(lang):
       </div>
     </section>
 {arch_cta_band(d, lang, "Siap memulai tahap pertama?" if L else "Ready to begin stage one?", HOME["cta_lead"][i])}'''
-    title = "Proses Design &amp; Build satu pintu: tahapan dan termin — doing architecture" if L else "Design &amp; Build process: stages and payments — doing architecture"
-    desc = ("Cara kerja Design &amp; Build satu pintu di doing architecture: tahapan, termin pembayaran, durasi, dan FAQ."
-            if L else "How Design &amp; Build works at doing architecture: stages, payment schedule, durations and FAQ.")
+    title = "Proses Design &amp; Build satu pintu: tahapan dan termin — do/ing architecture" if L else "Design &amp; Build process: stages and payments — do/ing architecture"
+    desc = ("Cara kerja Design &amp; Build satu pintu di do/ing architecture: tahapan, termin pembayaran, durasi, dan FAQ."
+            if L else "How Design &amp; Build works at do/ing architecture: stages, payment schedule, durations and FAQ.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Proses" if L else "Process", path)]
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["process"][1 - i], ld=(breadcrumb_ld(bc), faq_ld, howto)))
 
@@ -971,9 +971,9 @@ def studio(lang):
         </div>
       </div>
     </section>'''
-    title = "Tentang doing architecture (Do/ing Architecture) — studio Design &amp; Build Jakarta" if L else "About doing architecture (Do/ing Architecture) — Design &amp; Build studio, Jakarta"
-    desc = ("Profil doing architecture: arti nama Do/ing, pendekatan kerja, tim, dan nilai studio Design &amp; Build di Jakarta Selatan."
-            if L else "About doing architecture: what Do/ing means, how we work, our team and values as a Design &amp; Build studio in South Jakarta.")
+    title = "Tentang do/ing architecture — studio Design &amp; Build Jakarta" if L else "About do/ing architecture — Design &amp; Build studio, Jakarta"
+    desc = ("Profil do/ing architecture: arti nama Do/ing, pendekatan kerja, tim, dan nilai studio Design &amp; Build di Jakarta Selatan."
+            if L else "About do/ing architecture: what Do/ing means, how we work, our team and values as a Design &amp; Build studio in South Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Studio", path)]
     about = {"@context": "https://schema.org", "@type": "AboutPage", "url": SITE + "/" + path, "inLanguage": lang, "about": {"@id": ORG_ID}, "name": plain(title)}
     team_scripts = (f'  <script src="{rel(d, "assets/data/team.js")}" defer></script>\n'
@@ -1008,9 +1008,9 @@ def journal(lang):
       </div>
     </section>
 {arch_cta_band(d, lang, "Ada pertanyaan soal desain atau bangun rumah?" if L else "Questions about designing or building a home?", HOME["cta_lead"][i])}'''
-    title = "Jurnal: panduan membangun &amp; catatan lapangan — doing architecture" if L else "Journal: building guides &amp; site notes — doing architecture"
-    desc = ("Artikel panduan membangun rumah, catatan lapangan, dan riset desain dari doing architecture."
-            if L else "House-building guides, site notes and design research from doing architecture.")
+    title = "Jurnal: panduan membangun &amp; catatan lapangan — do/ing architecture" if L else "Journal: building guides &amp; site notes — do/ing architecture"
+    desc = ("Artikel panduan membangun rumah, catatan lapangan, dan riset desain dari do/ing architecture."
+            if L else "House-building guides, site notes and design research from do/ing architecture.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Jurnal" if L else "Journal", path)]
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["journal"][1 - i], ld=(breadcrumb_ld(bc),)))
 
@@ -1059,9 +1059,9 @@ def contact(lang):
         </div>
       </div>
     </section>'''
-    title = "Kontak &amp; brief proyek — doing architecture, Jakarta Selatan" if L else "Contact &amp; project brief — doing architecture, South Jakarta"
-    desc = ("Hubungi doing architecture lewat WhatsApp, email, atau form brief proyek. Studio Design &amp; Build di Kebayoran Baru, Jakarta Selatan."
-            if L else "Contact doing architecture via WhatsApp, email or the project brief form. Design &amp; Build studio in Kebayoran Baru, South Jakarta.")
+    title = "Kontak &amp; brief proyek — do/ing architecture, Jakarta Selatan" if L else "Contact &amp; project brief — do/ing architecture, South Jakarta"
+    desc = ("Hubungi do/ing architecture lewat WhatsApp, email, atau form brief proyek. Studio Design &amp; Build di Kebayoran Baru, Jakarta Selatan."
+            if L else "Contact do/ing architecture via WhatsApp, email or the project brief form. Design &amp; Build studio in Kebayoran Baru, South Jakarta.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Kontak" if L else "Contact", path)]
     cp = {"@context": "https://schema.org", "@type": "ContactPage", "url": SITE + "/" + path, "inLanguage": lang, "about": {"@id": ORG_ID}}
     write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["contact"][1 - i], ld=(breadcrumb_ld(bc), cp)))
@@ -1082,7 +1082,7 @@ def thanks(lang):
         </div>
       </div>
     </section>'''
-    write(path, page(lang, path, "Terima kasih — doing architecture" if L else "Thank you — doing architecture",
+    write(path, page(lang, path, "Terima kasih — do/ing architecture" if L else "Thank you — do/ing architecture",
                      "Brief proyek terkirim." if L else "Project brief sent.", body, alt_path=PAIRS["thanks"][1 - i], robots="noindex, follow"))
 
 # ------------------------------------------------------------------ 404
@@ -1092,8 +1092,8 @@ def notfound():
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Halaman tidak ditemukan — doing architecture</title>
-  <meta name="description" content="Halaman yang Anda cari tidak ditemukan. Kembali ke beranda atau lihat proyek doing architecture.">
+  <title>Halaman tidak ditemukan — do/ing architecture</title>
+  <meta name="description" content="Halaman yang Anda cari tidak ditemukan. Kembali ke beranda atau lihat proyek do/ing architecture.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/site.css?v={V}">
@@ -1102,7 +1102,7 @@ def notfound():
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="/"><img src="/assets/img/logo.svg" alt="do/ing architecture" width="190" height="26"></a>
+      <a class="logo" href="/"><img src="/assets/img/logo.svg?v={V}" alt="do/ing architecture" width="190" height="26"></a>
       <nav aria-label="Menu utama"><a href="/proyek/">Proyek</a> · <a href="/kontak/">Kontak</a></nav>
     </div>
   </header>
@@ -1120,7 +1120,7 @@ def notfound():
       </div>
     </div>
   </main>
-  <footer class="site-footer"><div class="container"><p>© 2026 doing architecture</p></div></footer>
+  <footer class="site-footer"><div class="container"><p>© 2026 do/ing architecture</p></div></footer>
 </body>
 </html>
 '''
@@ -1147,13 +1147,13 @@ def _ssg_template(lang):
   <title>{{{{TITLE}}}}</title>
   <meta name="description" content="{{{{DESCRIPTION}}}}">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <meta name="author" content="doing architecture">
+  <meta name="author" content="do/ing architecture">
   <meta name="geo.region" content="ID-JK">
   <meta name="geo.placename" content="Jakarta Selatan">
   <link rel="canonical" href="{{{{CANONICAL}}}}">
 {{{{HREFLANG_LINKS}}}}
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="doing architecture">
+  <meta property="og:site_name" content="do/ing architecture">
   <meta property="og:locale" content="{"id_ID" if L else "en_US"}">
   <meta property="og:locale:alternate" content="{"en_US" if L else "id_ID"}">
   <meta property="og:title" content="{{{{OG_TITLE}}}}">
@@ -1162,7 +1162,7 @@ def _ssg_template(lang):
   <meta property="og:image" content="{{{{OG_IMAGE}}}}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="doing architecture — Design &amp; Build Jakarta">
+  <meta property="og:image:alt" content="do/ing architecture — Design &amp; Build Jakarta">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{{{OG_TITLE}}}}">
   <meta name="twitter:description" content="{{{{OG_DESCRIPTION}}}}">
@@ -1182,7 +1182,7 @@ def _ssg_template(lang):
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="{{{{BASE_PATH}}}}{t["home"]}"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="do/ing architecture" width="190" height="26"></a>
+      <a class="logo" href="{{{{BASE_PATH}}}}{t["home"]}"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg?v={V}" alt="do/ing architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="{t["nav_label"]}">
         <ul>
 {nav}
@@ -1204,7 +1204,7 @@ def _ssg_template(lang):
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
+          <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg?v={V}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
           <p>{t["tagline"]}</p>
         </div>
         <div class="span-3">
@@ -1246,7 +1246,7 @@ def _ssg_template(lang):
         </div>
       </div>
       <div class="footer-bottom">
-        <p>© <span class="js-year">2026</span> doing architecture (Do/ing Architecture). {t["rights"]}</p>
+        <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
         <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
       </div>
     </div>
@@ -1416,7 +1416,7 @@ def render_cms_pages(tpls):
         sub_raw = str(loc_block.get("sub") or "").strip()
         sum_raw = str(loc_block.get("summary") or "").strip()
         desc = trim_desc(sum_raw or sub_raw or title_raw, 155)
-        full_title = html.escape(f"{title_raw} — doing architecture", quote=True)
+        full_title = html.escape(f"{title_raw} — do/ing architecture", quote=True)
         canon = f"{SITE}/{path}"
         hreflangs = "\n".join([
             f'  <link rel="alternate" hreflang="id" href="{SITE}/{id_path}">',
@@ -1445,7 +1445,7 @@ def render_cms_pages(tpls):
             list_lbl = "Proyek" if L else "Projects"
             list_href = base_path + ("proyek/" if L else "en/projects/")
             eyebrow = " · ".join([x for x in [TIPE[lang].get(item.get("type", ""), ""), str(item.get("location") or "").strip()] if x])
-            meta_line = " · ".join([x for x in ["doing architecture", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
+            meta_line = " · ".join([x for x in ["do/ing architecture", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
             facts = []
             if str(item.get("location") or "").strip():
                 facts.append(("Lokasi" if L else "Location", str(item["location"]).strip()))
@@ -1477,7 +1477,7 @@ def render_cms_pages(tpls):
             cats = {"id": {"panduan": "Panduan", "lapangan": "Catatan lapangan", "riset": "Riset"},
                     "en": {"panduan": "Guide", "lapangan": "Site notes", "riset": "Research"}}
             eyebrow = cats[lang].get(item.get("category", ""), list_lbl)
-            meta_line = " · ".join([x for x in ["Oleh tim doing architecture" if L else "By the doing architecture team", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
+            meta_line = " · ".join([x for x in ["Oleh tim do/ing architecture" if L else "By the do/ing architecture team", date_disp, f"{mins} {'mnt baca' if L else 'min read'}"] if x])
             facts_html = ""
             cta_h = "Punya rencana membangun?" if L else "Planning to build?"
             cta_p = "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama." if L else "Tell us what you need and we will help from the very first sketch."
@@ -1485,7 +1485,7 @@ def render_cms_pages(tpls):
             schema_obj = [
                 breadcrumb_ld([(home_lbl, PAIRS["home"][0 if L else 1]), (list_lbl, PAIRS["journal"][0 if L else 1]), (title_raw, path)]),
                 {"@context": "https://schema.org", "@type": "Article", "headline": title_raw, "datePublished": date_iso, "dateModified": _valid_date(item.get("updated"), date_iso),
-                 "image": og_img, "inLanguage": lang, "author": {"@id": ORG_ID, "@type": "Organization", "name": "doing architecture"}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": canon}
+                 "image": og_img, "inLanguage": lang, "author": {"@id": ORG_ID, "@type": "Organization", "name": "do/ing architecture"}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": canon}
             ]
         cta_btn = "Diskusikan proyek" if L else "Discuss your project"
         contact_href = base_path + PAIRS["contact"][0 if L else 1]
@@ -1642,7 +1642,7 @@ def seo_files(base_entries=None):
     block = "Allow: /\nDisallow: /portal/\nDisallow: /form/\nDisallow: /klien/\n"
     bots = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "Applebot-Extended", "Google-Extended", "GPTBot", "OAI-SearchBot",
             "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "CCBot"]
-    robots = "# doing architecture — robots.txt\n# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.\n\n"
+    robots = "# do/ing architecture — robots.txt\n# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.\n\n"
     robots += "User-agent: *\n" + block + "\n"
     robots += "# Mesin pencari & AI yang diizinkan secara eksplisit\n" + "".join(f"User-agent: {b}\n" for b in bots) + block + "\n"
     robots += f"Sitemap: {SITE}/sitemap.xml\n"
@@ -1661,12 +1661,12 @@ def seo_files(base_entries=None):
     proj_sec = f"\n## Proyek\n{proj_lines}\n" if proj_lines else ""
     art_sec = f"\n## Jurnal\n{art_lines}\n" if art_lines else ""
     en_svc = "\n".join(f"- [{plain(s['h1'][1])}]({SITE}/{svc_path('en', s)})" for s in SERVICES)
-    llms = f"""# doing architecture
+    llms = f"""# do/ing architecture
 
-> doing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build kecil di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jakarta, Bogor, Depok, Tangerang, Bekasi.
+> do/ing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build kecil di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jakarta, Bogor, Depok, Tangerang, Bekasi.
 
 Fakta singkat:
-- Nama: doing architecture (Do/ing Architecture)
+- Nama: do/ing architecture
 - Jenis usaha: studio arsitektur dan kontraktor (Design & Build)
 - Lokasi: Kebayoran Baru, Jakarta Selatan, DKI Jakarta, Indonesia
 - Layanan: Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain & build interior
@@ -1702,7 +1702,7 @@ Fakta singkat:
     with open(os.path.join(OUT, "llms.txt"), "w") as f:
         f.write(llms)
 
-    full = [f"# doing architecture — profil lengkap\n\n(Sumber: {SITE}/ · diperbarui {TODAY}. Catatan: portofolio dan artikel akan ditambahkan; alamat dan nomor kontak di bawah masih contoh.)\n"]
+    full = [f"# do/ing architecture — profil lengkap\n\n(Sumber: {SITE}/ · diperbarui {TODAY}. Catatan: portofolio dan artikel akan ditambahkan; alamat dan nomor kontak di bawah masih contoh.)\n"]
     full.append("## Tentang\n\n" + plain(STUDIO["lead"][0]) + "\n\n" + "\n\n".join(plain(a[0]) for a in STUDIO["approach"]) + "\n")
     full.append("### Arti nama Do/ing\n\n" + "\n".join(f"- {plain(p[0][0])}: {plain(p[0][1])}" for p in STUDIO["parts"]) + "\n")
     full.append("### Nilai\n\n" + "\n".join(f"- {plain(v[0][0])}: {plain(v[0][1])}" for v in STUDIO["values"]) + "\n")
@@ -1717,10 +1717,10 @@ Fakta singkat:
         f.write("\n".join(full))
 
     with open(os.path.join(OUT, "humans.txt"), "w") as f:
-        f.write("/* TEAM */\nStudio: doing architecture (Do/ing Architecture)\nLokasi: Jakarta Selatan, Indonesia\nKontak: " + EMAIL + "\n\n/* SITE */\nBahasa: Indonesia, English\nTeknologi: HTML, CSS, JavaScript\n")
+        f.write("/* TEAM */\nStudio: do/ing architecture\nLokasi: Jakarta Selatan, Indonesia\nKontak: " + EMAIL + "\n\n/* SITE */\nBahasa: Indonesia, English\nTeknologi: HTML, CSS, JavaScript\n")
 
     with open(os.path.join(OUT, "site.webmanifest"), "w") as f:
-        f.write(json.dumps({"name": "doing architecture", "short_name": "doing", "start_url": "/", "display": "browser",
+        f.write(json.dumps({"name": "do/ing architecture", "short_name": "doing", "start_url": "/", "display": "browser",
                             "background_color": "#ffffff", "theme_color": "#1a1a1a", "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}, {"src": "/assets/img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}]}, indent=2))
 
 
@@ -1771,7 +1771,7 @@ def company_profile(lang):
     prom = "\n".join(f'          <li><strong>{p[i]}.</strong> {p[2 + i]}</li>' for p in PROMISES)
     body = f"""    <article class="profile container">
       <header class="profile__head">
-        <img src="{rel(d, "assets/img/logo.svg")}" alt="do/ing architecture" width="190" height="26">
+        <img src="{rel(d, "assets/img/logo.svg")}?v={V}" alt="do/ing architecture" width="190" height="26">
         <h1>{"Profil perusahaan" if L else "Company profile"}</h1>
         <p class="lead">{T[lang]["tagline"]}</p>
         <p class="profile__actions no-print"><a class="btn btn--primary" href="{rel(d, path)}" data-profile-dl data-profile-dl-only hidden>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
@@ -1791,9 +1791,9 @@ def company_profile(lang):
       <section class="profile__contact"><h2>{"Kontak" if L else "Contact"}</h2>
         <p>{T[lang]["address"]}<br>{EMAIL} · {PHONE} · WhatsApp {WA_DISPLAY}<br>{SITE.replace("https://", "")}</p></section>
     </article>"""
-    title = ("Profil perusahaan doing architecture — Design &amp; Build Jakarta" if L else "doing architecture company profile — Design &amp; Build Jakarta")
-    desc = ("Profil perusahaan doing architecture: layanan dan cara kerja. Bisa diunduh sebagai PDF." if L
-            else "doing architecture company profile: services and way of working. Downloadable as PDF.")
+    title = ("Profil perusahaan do/ing architecture — Design &amp; Build Jakarta" if L else "do/ing architecture company profile — Design &amp; Build Jakarta")
+    desc = ("Profil perusahaan do/ing architecture: layanan dan cara kerja. Bisa diunduh sebagai PDF." if L
+            else "do/ing architecture company profile: services and way of working. Downloadable as PDF.")
     write(path, page(lang, path, title, desc, body, alt_path=alt, ld=(org_ld(lang),)))
 
 def client_page():
@@ -1805,7 +1805,7 @@ def client_page():
         <noscript><p>Halaman ini membutuhkan JavaScript.</p></noscript>
       </div>
     </section>"""
-    html_ = page("id", path, "Portal klien — doing architecture", "Halaman pemantauan proyek untuk klien doing architecture.", body,
+    html_ = page("id", path, "Portal klien — do/ing architecture", "Halaman pemantauan proyek untuk klien do/ing architecture.", body,
                  robots="noindex, nofollow, noarchive",
                  extra_head=f'  <meta name="referrer" content="no-referrer">\n  <link rel="stylesheet" href="{rel(d, "assets/css/klien.css")}?v={V}">\n',
                  extra_scripts=f'  <script src="{rel(d, "assets/js/klien.js")}?v={V}" defer></script>\n')

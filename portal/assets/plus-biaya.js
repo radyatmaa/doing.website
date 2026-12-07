@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — Fase 2 "Design & Build engine" bagian biaya (D3 / D5 / D6 / D7)
+   do/ing architecture — Fase 2 "Design & Build engine" bagian biaya (D3 / D5 / D6 / D7)
    - DATax      : mesin pajak jasa konstruksi (PPh Final 4(2) PP 9/2022 + PPN 12% DPP nilai lain 11/12 PMK 131/2024 + e-Meterai)
    - Skema DAForms:
        BIL  Paket tagihan termin (uang muka pro-rata, retensi 5%, pajak, kuitansi + e-Meterai)   finance/billing/
@@ -83,7 +83,7 @@
     },
     url: function (phone, text) { var p = DAWA.phone(phone); return "https://wa.me/" + p + "?text=" + encodeURIComponent(text || ""); },
     open: function (phone, text) { window.open(DAWA.url(phone, text), "_blank", "noopener"); return null; },
-    sign: function () { var s = S.session() || {}; return "\n\n— " + (s.name || "Tim") + ", doing architecture"; },
+    sign: function () { var s = S.session() || {}; return "\n\n— " + (s.name || "Tim") + ", do/ing architecture"; },
     project: function () { var p = S.project() || {}; return (p.name || p.code || "proyek") + (p.location ? " (" + p.location + ")" : ""); }
   };
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * doing architecture — Ringkasan lintas proyek (roll-up perusahaan), hanya-baca.
+ * do/ing architecture — Ringkasan lintas proyek (roll-up perusahaan), hanya-baca.
  * GET ?action=company|finance|hr|pengadaan|administrasi|lapkeu
  */
 declare(strict_types=1);

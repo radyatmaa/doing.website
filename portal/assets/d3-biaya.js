@@ -664,7 +664,7 @@
     }
     function setNote() {
       var pre = MM ? "MASTER perusahaan (acuan; tidak otomatis ke proyek). " : "Salinan di proyek ini; boleh disunting tanpa mengubah master. ";
-      return pre + ({ PUPR: "Acuan umum untuk RAB (harga + biaya umum &amp; keuntungan).", DKI: "Acuan Pemprov DKI Jakarta untuk RAB. Datanya diimpor pada pengembangan berikutnya.", RABSENDIRI: "Analisa milik perusahaan untuk menyusun harga penawaran (RAB). Datanya diimpor pada pengembangan berikutnya.", DOING: "Analisa biaya pelaksanaan doing architecture untuk RAP (tanpa overhead bila belum disunting).", PROYEK: MM ? "Templat analisis sendiri untuk RAP; mulai kosong." : "Analisa khusus proyek ini; boleh dipilih di RAB (set Sendiri) dan RAP." }[set] || "");
+      return pre + ({ PUPR: "Acuan umum untuk RAB (harga + biaya umum &amp; keuntungan).", DKI: "Acuan Pemprov DKI Jakarta untuk RAB. Datanya diimpor pada pengembangan berikutnya.", RABSENDIRI: "Analisa milik perusahaan untuk menyusun harga penawaran (RAB). Datanya diimpor pada pengembangan berikutnya.", DOING: "Analisa biaya pelaksanaan do/ing architecture untuk RAP (tanpa overhead bila belum disunting).", PROYEK: MM ? "Templat analisis sendiri untuk RAP; mulai kosong." : "Analisa khusus proyek ini; boleh dipilih di RAB (set Sendiri) dan RAP." }[set] || "");
     }
 
     function list() {

@@ -1,4 +1,4 @@
-/* doing architecture — perender cerita proyek (portofolio) di situs publik.
+/* do/ing architecture — perender cerita proyek (portofolio) di situs publik.
    Sumber data: window.DA_PORTFOLIO (assets/data/portfolio.js) + localStorage "da_portfolio"
    (dibuat dari portal; localStorage menang untuk id yang sama). Hanya entri "tayang" ditampilkan;
    ?preview=1 juga menampilkan draf yang ada di browser ini.
@@ -11,16 +11,16 @@
   var TXT = {
     id: { more: "Semua cerita", back: "← Semua cerita proyek", home: "Beranda", projects: "Proyek", stories: "Cerita proyek",
       empty: "Belum ada cerita proyek yang tayang.", nf: "Cerita tidak ditemukan", nfText: "Cerita ini belum tayang atau sudah ditarik.",
-      read: "mnt baca", by: "doing architecture", loc: "Lokasi", year: "Tahun", area: "Luas", type: "Tipe", scope: "Lingkup",
+      read: "mnt baca", by: "do/ing architecture", loc: "Lokasi", year: "Tahun", area: "Luas", type: "Tipe", scope: "Lingkup",
       cta: "Punya rencana serupa?", ctaText: "Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.", ctaBtn: "Diskusikan proyek",
       prev: "Pratinjau draf — hanya terlihat di browser ini, belum tayang.", noCover: "Gambar sampul cerita proyek", fb: "Terjemahan belum tersedia; ditampilkan dalam Bahasa Indonesia.",
-      title: " — doing architecture", locale: "id-ID", contact: "kontak/", home_: "", projects_: "proyek/", stories_: "proyek/kabar/" },
+      title: " — do/ing architecture", locale: "id-ID", contact: "kontak/", home_: "", projects_: "proyek/", stories_: "proyek/kabar/" },
     en: { more: "All stories", back: "← All project stories", home: "Home", projects: "Projects", stories: "Project stories",
       empty: "No project stories have been published yet.", nf: "Story not found", nfText: "This story is not published or has been withdrawn.",
-      read: "min read", by: "doing architecture", loc: "Location", year: "Year", area: "Area", type: "Type", scope: "Scope",
+      read: "min read", by: "do/ing architecture", loc: "Location", year: "Year", area: "Area", type: "Type", scope: "Scope",
       cta: "Planning something similar?", ctaText: "Tell us what you need and we will help from the very first sketch.", ctaBtn: "Discuss your project",
       prev: "Draft preview — only visible in this browser, not published.", noCover: "Project story cover image", fb: "No translation yet; shown in Indonesian.",
-      title: " — doing architecture", locale: "en-GB", contact: "en/contact/", home_: "en/", projects_: "en/projects/", stories_: "en/projects/stories/" }
+      title: " — do/ing architecture", locale: "en-GB", contact: "en/contact/", home_: "en/", projects_: "en/projects/", stories_: "en/projects/stories/" }
   };
   var TYPES = { id: { rumah: "Rumah", komersial: "Komersial", renovasi: "Renovasi", interior: "Interior" },
                 en: { rumah: "House", komersial: "Commercial", renovasi: "Renovation", interior: "Interior" } };

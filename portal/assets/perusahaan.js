@@ -1,5 +1,5 @@
 /* =========================================================
-   doing architecture — halaman perusahaan (roll-up lintas proyek)
+   do/ing architecture — halaman perusahaan (roll-up lintas proyek)
    Memuat portal/api/summary.php?action=finance|hr|pengadaan|administrasi ke <section data-co="...">.
    Klik kode proyek → DAStore.setCurrent(kode) lalu buka halaman proyek terkait.
    ========================================================= */

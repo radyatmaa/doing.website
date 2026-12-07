@@ -1,4 +1,4 @@
-/* doing architecture — D10 › Company profile (PDF): unggah, ganti, hapus.
+/* do/ing architecture — D10 › Company profile (PDF): unggah, ganti, hapus.
    Server: portal/api/site-files.php (cek %PDF-, maks. 20 MB, CSRF, audit). Hanya Head/CEO. */
 (function () {
   "use strict";
