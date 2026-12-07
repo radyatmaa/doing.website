@@ -272,7 +272,7 @@ def login():
                 <div class="captcha-img" id="captcha-img" aria-live="polite">Memuat…</div>
                 <button class="btn btn--sm captcha-refresh" id="captcha-refresh" type="button" aria-label="Muat ulang kode verifikasi" title="Ganti soal">↻</button>
               </div>
-              <input id="captcha-input" name="captcha" type="text" inputmode="numeric" autocomplete="off" placeholder="Ketik hasil hitungan di atas" required>
+              <input id="captcha-input" name="captcha" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Ketik kode pada gambar di atas" required>
             </div>
             <p id="login-msg" class="form-msg" role="alert" hidden></p>
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>
