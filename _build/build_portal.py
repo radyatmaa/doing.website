@@ -90,6 +90,36 @@ def table(headers, rows, caption=None, num_cols=(), foot=None, cls=""):
         tf = "<tfoot><tr>" + "".join(f'<td{NUM if i in num_cols else ""}>{c}</td>' for i, c in enumerate(foot)) + "</tr></tfoot>"
     return f'<div class="table-wrap"><table class="table {cls}">{cap}<thead><tr>{th}</tr></thead><tbody>\n{body}\n</tbody>{tf}</table></div>'
 
+def _ico(paths, cls="navico", size=16):
+    return (f'<svg class="{cls}" viewBox="0 0 24 24" width="{size}" height="{size}" '
+            f'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" '
+            f'stroke-linejoin="round" aria-hidden="true">{paths}</svg>')
+
+NAV_ICONS = {
+    "dashboard": '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+    "proyek": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
+    "perusahaan/klien": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "crm": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+    "perusahaan/finance": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+    "perusahaan/hr": '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
+    "perusahaan/pengadaan": '<path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M3 7l9 5 9-5"/><path d="M12 22V12"/>',
+    "perusahaan/administrasi": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+    "data": '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>',
+    "jurnal": '<path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2V4z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8V4z"/>',
+    "akses": '<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>',
+    "proyek/dashboard": '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>',
+    "perencanaan": '<path d="M3 21L21 3"/><path d="M15 3h6v6"/><path d="M4 10V4h6"/><path d="M14 20h6v-6"/>',
+    "konstruksi": '<path d="M3 18h18"/><path d="M5 18v-3a7 7 0 0 1 14 0v3"/><path d="M12 8V4"/>',
+    "pengadaan": '<path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/><path d="M3 7l9 5 9-5"/><path d="M12 22V12"/>',
+    "finance": '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+    "hr": '<circle cx="9" cy="7" r="3.5"/><path d="M2 20a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 5 6"/>',
+    "administrasi": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
+    "serah-terima": '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+    "proyek/klien": '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/>',
+}
+
+BRAND_MARK = '<svg class="topbar__mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff"/><path d="M14.5 6L9.5 18" stroke="#0e0e0e" stroke-width="2.6" stroke-linecap="round"/></svg>'
+
 def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=(), min_tier=None):
     """Kerangka halaman deck portal.
     code    : kode deck, mis. "D3" (menentukan menu aktif & hak akses)
@@ -108,7 +138,8 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
         for it in items:
             c, f, lbl = it[0], it[1], it[2]
             mt = f' data-min-tier="{it[3]}"' if len(it) > 3 else ""
-            rows.append(f'        <li><a href="{P}{f}/" data-deck="{c}"{mt}{AC if cur is it else ""}>{lbl}</a></li>')
+            ico = _ico(NAV_ICONS.get(f, '<circle cx="12" cy="12" r="4"/>'))
+            rows.append(f'        <li><a href="{P}{f}/" data-deck="{c}"{mt}{AC if cur is it else ""}>{ico}<span>{lbl}</span></a></li>')
     nav = "\n".join(rows)
     if cur is not None and len(cur) > 3 and not min_tier:
         min_tier = cur[3]
@@ -152,7 +183,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
 <body data-deck="{code}" data-base="{P}" data-scope="{"perusahaan" if grp == "Perusahaan" else "proyek"}"{f' data-min-tier="{min_tier}"' if min_tier else ""}>
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
-    <a class="topbar__brand" href="{P}dashboard/">do<span>/</span>ing <span class="topbar__sub">portal</span></a>
+    <a class="topbar__brand" href="{P}dashboard/">{BRAND_MARK}<span class="topbar__word">do<span>/</span>ing <span class="topbar__sub">portal</span></span></a>
     <div class="topbar__project">
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
@@ -193,6 +224,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
 # ================================================================ LOGIN
 def login():
     eye_svg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'
+    shield_svg = _ico('<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>', cls="login-ico", size=15)
     html = f'''<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -211,8 +243,9 @@ def login():
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <main id="isi" class="login-page">
     <div class="login-shell">
+      <div class="login-sheetbar" aria-hidden="true"><span>{shield_svg} PORTAL INTERNAL · AKSES TERBATAS</span><span>do/ing</span></div>
       <header class="login-head">
-        <a class="login-brand" href="../">do<span>/</span>ing architecture · portal</a>
+        <a class="login-brand" href="../">{BRAND_MARK}<span>do/ing architecture</span></a>
         <h1>Masuk ke portal internal</h1>
         <p class="muted small">Gunakan akun resmi do/ing architecture. Sesi otomatis berakhir setelah 30 menit tidak aktif.</p>
         <p id="current-session" class="muted small" hidden>Sesi aktif di browser ini: <span></span> · <a href="dashboard/">Lanjutkan ke Dashboard →</a></p>

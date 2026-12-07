@@ -803,7 +803,8 @@
     for (var m = prHead.nextElementSibling; m; m = m.nextElementSibling) {
       var a = m.querySelector && m.querySelector("a[data-deck]");
       if (a) {
-        tpl.push({ label: a.textContent, href: a.getAttribute("href"), current: a.getAttribute("aria-current") === "page", visible: !m.hidden });
+        var ic = a.querySelector("svg.navico");
+        tpl.push({ label: a.textContent.trim(), ico: ic ? ic.outerHTML : "", href: a.getAttribute("href"), current: a.getAttribute("aria-current") === "page", visible: !m.hidden });
         m.hidden = true; m.setAttribute("data-navtpl", "");
       }
     }
@@ -848,9 +849,10 @@
         var li = document.createElement("li"); li.className = "navproj" + (isCur ? " is-active" : "") + (arch ? " is-arsip" : "");
         var id = uid("ps");
         var b = navBtn("navproj__head", exp, id);
+        var dot = document.createElement("span"); dot.className = "navproj__dot"; dot.setAttribute("aria-hidden", "true");
         var code = document.createElement("span"); code.className = "navproj__code"; code.textContent = p.code;
         var nm = document.createElement("span"); nm.className = "navproj__name"; nm.textContent = shortName(p);
-        b.appendChild(code); b.appendChild(nm);
+        b.appendChild(dot); b.appendChild(code); b.appendChild(nm);
         if (isCur || arch) {
           var tag = document.createElement("span"); tag.className = "navproj__tag"; tag.textContent = isCur ? "aktif" : "arsip"; b.appendChild(tag);
         }
@@ -859,7 +861,9 @@
         if (!isCur) ul.setAttribute("data-navfold", "");
         tpl.forEach(function (t) {
           var l = document.createElement("li"), a = document.createElement("a");
-          a.href = t.href; a.textContent = t.label;
+          a.href = t.href;
+          if (t.ico) a.innerHTML = t.ico;
+          var sp = document.createElement("span"); sp.textContent = t.label; a.appendChild(sp);
           if (isCur && t.current) a.setAttribute("aria-current", "page");
           if (!isCur) {
             a.setAttribute("data-proj", p.code);
