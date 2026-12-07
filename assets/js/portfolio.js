@@ -357,6 +357,48 @@
     var sec = box.closest("section") || document;
     sec.querySelectorAll("[data-pf-none]").forEach(function (n) { n.hidden = true; });
   }
+  function renderHomeIndex(sec, list, root, hrefBase) {
+    var box = sec ? sec.querySelector("[data-pf-index]") : null;
+    if (!box || !list.length) return;
+    var ul = box.querySelector("[data-pf-index-list]");
+    var cnt = box.querySelector("[data-pf-index-count]");
+    var pvImg = box.querySelector("[data-pf-index-img]");
+    var pvCap = box.querySelector("[data-pf-index-cap]");
+    if (!ul) return;
+    while (ul.firstChild) ul.removeChild(ul.firstChild);
+    if (cnt) cnt.textContent = String(list.length).padStart(2, "0") + " " + (LANG === "en" ? "works" : "karya");
+    var setPreview = function (e, v) {
+      if (!pvImg) return;
+      var has = safeImg(e.cover);
+      pvImg.src = has ? e.cover : root + "assets/img/placeholder/4x3.svg";
+      pvImg.alt = has ? str(v.c.title) : T.noCover;
+      if (pvCap) pvCap.textContent = str(v.c.title) + (e.location ? " — " + str(e.location) : "");
+    };
+    list.forEach(function (e, idx) {
+      var v = view(e);
+      var li = h("li", "pf-index__row");
+      var a = h("a", "pf-index__link");
+      a.href = itemHref(e, root, hrefBase);
+      a.appendChild(h("span", "pf-index__no", String(idx + 1).padStart(2, "0")));
+      a.appendChild(h("span", "pf-index__title", str(v.c.title)));
+      a.appendChild(h("span", "pf-index__loc", str(e.location) || "—"));
+      a.appendChild(h("span", "pf-index__scope", SCOPES[LANG][e.scope] || TYPES[LANG][e.type] || "—"));
+      a.appendChild(h("span", "pf-index__year", str(e.year) || "—"));
+      a.appendChild(h("span", "pf-index__arr", "→"));
+      var onAct = function () {
+        ul.querySelectorAll(".pf-index__row.is-active").forEach(function (r) { r.classList.remove("is-active"); });
+        li.classList.add("is-active");
+        setPreview(e, v);
+      };
+      a.addEventListener("mouseenter", onAct);
+      a.addEventListener("focus", onAct);
+      if (idx === 0) { li.classList.add("is-active"); setPreview(e, v); }
+      li.appendChild(a);
+      ul.appendChild(li);
+    });
+    box.hidden = false;
+  }
+
   function init() {
     var main = document.querySelector("[data-portfolio]");
     if (main) {
@@ -367,10 +409,17 @@
     // Beranda: tampilkan proyek pilihan (yang ditandai "featured" dulu, lalu terbaru)
     document.querySelectorAll("[data-pf-home]").forEach(function (box) {
       var root = box.getAttribute("data-root") || "";
+      var hrefBase = box.getAttribute("data-pf-href") || "";
       var limit = parseInt(box.getAttribute("data-limit"), 10) || 6;
-      var list = entries(false).slice(0, limit);
+      var all = entries(false);
+      var list = all.slice(0, limit);
       if (!list.length) return;
-      fillCards(box, list, root, box.getAttribute("data-pf-href") || "", "h3");
+      fillCards(box, list, root, hrefBase, "h3");
+      box.querySelectorAll(".card").forEach(function (c, idx) {
+        c.setAttribute("data-idx", String(idx + 1).padStart(2, "0"));
+        if (idx === 0) c.classList.add("card--lead");
+      });
+      renderHomeIndex(box.closest("section"), all.slice(0, 10), root, hrefBase);
       hideNone(box);
     });
     // Halaman /proyek/ & /en/projects/: sinkron seluruh daftar + filter Tipe & Lingkup

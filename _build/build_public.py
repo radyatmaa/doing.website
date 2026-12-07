@@ -217,6 +217,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">{t["menu"]}</button>
       </div>
     </div>
+    <span class="scroll-progress" data-scroll-bar aria-hidden="true"></span>
   </header>
 
   <main id="isi">
@@ -383,61 +384,174 @@ def empty_projects(d, lang):
 def home(lang):
     L = lang == "id"; i = 0 if L else 1
     path = PAIRS["home"][i]; d = path.count("/")
-    steps_html = "\n".join(f'        <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
-    body = f'''    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__media">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
+    step_deliverables = [
+        (("Ringkasan brief, analisis awal lahan, dan perkiraan koridor anggaran.", "1–2 minggu"),
+         ("Brief summary, initial site analysis and indicative budget range.", "1–2 weeks")),
+        (("Konsep massa, tata ruang, visual 3D, dan gambar kerja lengkap (DED).", "2–4 bulan"),
+         ("Massing concept, spatial layout, 3D visuals and full working drawings (DED).", "2–4 months")),
+        (("RAB terbuka per item pekerjaan, jadwal Kurva-S, dan pengurusan PBG.", "1–3 bulan"),
+         ("Itemised open cost plan, S-curve schedule and PBG permit filing.", "1–3 months")),
+        (("Pelaksanaan oleh tim lapangan kami sendiri, laporan progres & foto mingguan.", "6–12 bulan"),
+         ("Built by our own site team, with weekly progress and photo reports.", "6–12 months")),
+        (("Berita acara serah terima (BAST), gambar terbangun, dan masa pemeliharaan.", "Garansi 6 bln"),
+         ("Handover certificate (BAST), as-built drawings and maintenance period.", "6-mo warranty")),
+    ]
+    steps_items = []
+    for idx, s in enumerate(HOME["steps"]):
+        num_str = f"{idx + 1:02d}"
+        deliv_text, deliv_dur = step_deliverables[idx][i]
+        active_cls = " is-active" if idx == 0 else ""
+        pressed = "true" if idx == 0 else "false"
+        steps_items.append(
+            f'        <li class="arch-step{active_cls}" data-step-item data-step-no="{num_str}" '
+            f'data-step-title="{html.escape(s[i][0], quote=True)}" '
+            f'data-step-out="{html.escape(deliv_text, quote=True)}" '
+            f'data-step-dur="{html.escape(deliv_dur, quote=True)}">'
+            f'<button type="button" class="arch-step__btn" aria-pressed="{pressed}">'
+            f'<span class="arch-step__no">{num_str}</span>'
+            f'<span class="arch-step__head"><h3>{s[i][0]}</h3><span class="arch-step__dur">{deliv_dur}</span></span>'
+            f'<p>{s[i][1]}</p>'
+            f'</button></li>'
+        )
+    steps_html = "\n".join(steps_items)
+    ledger_items = [
+        ("01", "1", "", "Tim terpadu" if L else "Integrated team",
+         "Arsitek dan tim lapangan di satu meja." if L else "Architects and builders at one table."),
+        ("02", "5", "", "Tahap terukur" if L else "Clear stages",
+         "Dari sketsa awal hingga serah terima kunci." if L else "From first sketch to key handover."),
+        ("03", "100", "%", "RAB terbuka" if L else "Open cost plan",
+         "Rinci per item sebelum konstruksi dimulai." if L else "Itemised before construction begins."),
+        ("04", "6", "+", "Wilayah layanan" if L else "Service areas",
+         "Jakarta, Bogor, Depok, Tangerang, Bekasi." if L else "Greater Jakarta and surrounding cities."),
+    ]
+    ledger_html = "\n".join(
+        f'          <div class="ledger__item" data-reveal style="--d:{idx}">'
+        f'<span class="ledger__idx">{k}</span>'
+        f'<strong class="ledger__val"><span data-ticker="{val}" data-suffix="{suf}">{val}{suf}</span></strong>'
+        f'<span class="ledger__label">{lbl}</span>'
+        f'<span class="ledger__desc">{desc}</span>'
+        f'</div>'
+        for idx, (k, val, suf, lbl, desc) in enumerate(ledger_items)
+    )
+    hero_l1 = "Desain dan bangun," if L else "Design and build,"
+    hero_l2 = "satu tim." if L else "one team."
+    body = f'''    <section class="hero hero--arch" aria-labelledby="hero-title">
+      <div class="hero__media" data-parallax>{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
+      <div class="hero__grid" aria-hidden="true"></div>
+      <div class="hero__top">
+        <div class="container hero__bar">
+          <span class="hero__stamp">6°14′S 106°48′E · JAKARTA</span>
+          <span class="hero__stamp">{"DESIGN &amp; BUILD STUDIO" if L else "DESIGN &amp; BUILD STUDIO"} · SHEET 01</span>
+        </div>
+      </div>
       <div class="hero__body">
         <div class="container">
-          <h1 id="hero-title">{"Desain dan bangun, satu tim." if L else "Design and build, one team."}</h1>
-          <p>{HOME["hero_sub"][i]}</p>
-          <div class="btn-row">
-            <a class="btn btn--light" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
-            <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
-            <a class="btn btn--light" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
+          <p class="hero__eyebrow" data-reveal>{"do/ing architecture — Jakarta" if L else "do/ing architecture — Jakarta"}</p>
+          <h1 id="hero-title" class="hero__title">
+            <span class="reveal-line"><span>{hero_l1}</span></span>
+            <span class="reveal-line"><span>{hero_l2}</span></span>
+          </h1>
+          <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
+          <div class="hero__foot">
+            <p class="hero__sub" data-reveal style="--d:1">{HOME["hero_sub"][i]}</p>
+            <div class="btn-row" data-reveal style="--d:2">
+              <a class="btn btn--light-solid" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
+              <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
+              <a class="btn btn--light" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
+            </div>
+          </div>
+          <a class="hero__scroll" href="#ledger" aria-label="{"Gulir ke bawah" if L else "Scroll down"}"><span>{"Gulir" if L else "Scroll"}</span><span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="ledger" id="ledger" aria-label="{"Ringkasan studio" if L else "Studio overview"}">
+      <div class="container">
+        <div class="ledger__grid">
+{ledger_html}
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--arch" aria-labelledby="pilihan">
+      <div class="container">
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">01</span> {"Portofolio" if L else "Portfolio"}</p>
+            <h2 id="pilihan">{"Proyek pilihan" if L else "Selected projects"}</h2>
+            <p class="lead">{HOME["projects_lead"][i]}</p>
+          </div>
+          <a class="btn btn--secondary" href="{rel(d, PAIRS["projects"][i])}">{"Semua proyek" if L else "All projects"}</a>
+        </div>
+        <hr class="arch-rule" data-draw-line aria-hidden="true">
+        <div class="cards cards--monograph" data-pf-home data-root="{"" if d == 0 else "../" * d}" data-pf-href="{rel(d, "proyek/kabar/" if L else "en/projects/stories/")}" data-limit="6"></div>
+        <div class="pf-index" data-pf-index hidden>
+          <div class="pf-index__head">
+            <p class="eyebrow">{"Indeks karya" if L else "Project index"}</p>
+            <span class="pf-index__count" data-pf-index-count></span>
+          </div>
+          <div class="pf-index__wrap">
+            <ol class="pf-index__list" data-pf-index-list></ol>
+            <figure class="pf-index__preview" aria-hidden="true">
+              <img src="{rel(d, "assets/img/placeholder/4x3.svg")}" width="800" height="600" alt="" data-pf-index-img>
+              <figcaption data-pf-index-cap></figcaption>
+            </figure>
+          </div>
+        </div>
+        {empty_projects(d, lang)}
+      </div>
+    </section>
+
+    <section class="section section--surface section--arch" aria-labelledby="proses-ringkas">
+      <div class="container">
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">02</span> Design &amp; Build</p>
+            <h2 id="proses-ringkas">{"Satu pintu, lima langkah" if L else "One door, five steps"}</h2>
+          </div>
+          <a class="link-arrow" href="{rel(d, PAIRS["process"][i])}">{"Lihat proses lengkap →" if L else "See the full process →"}</a>
+        </div>
+        <div class="arch-steps" data-arch-steps>
+          <div class="arch-steps__rail" aria-hidden="true"><span class="arch-steps__fill" data-step-fill></span></div>
+          <ol class="steps steps--arch">
+{steps_html}
+          </ol>
+          <div class="arch-steps__detail" aria-live="polite" data-step-detail>
+            <span class="arch-steps__dtag" data-step-dno>01 · {HOME["steps"][0][i][0]}</span>
+            <p class="arch-steps__dtext" data-step-dout>{step_deliverables[0][i][0]}</p>
+            <span class="arch-steps__ddur" data-step-ddur>{step_deliverables[0][i][1]}</span>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="pilihan">
-      <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">{"Portofolio" if L else "Portfolio"}</p><h2 id="pilihan">{"Proyek pilihan" if L else "Selected projects"}</h2><p class="lead">{HOME["projects_lead"][i]}</p></div>
-          <a class="btn btn--secondary" href="{rel(d, PAIRS["projects"][i])}">{"Semua proyek" if L else "All projects"}</a>
-        </div>
-        <div class="cards" data-pf-home data-root="{"" if d == 0 else "../" * d}" data-pf-href="{rel(d, "proyek/kabar/" if L else "en/projects/stories/")}" data-limit="6"></div>
-        {empty_projects(d, lang)}
-      </div>
-    </section>
-
-    <section class="section section--surface" aria-labelledby="proses-ringkas">
-      <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">Design &amp; Build</p><h2 id="proses-ringkas">{"Satu pintu, lima langkah" if L else "One door, five steps"}</h2></div>
-          <a class="link-arrow" href="{rel(d, PAIRS["process"][i])}">{"Lihat proses lengkap →" if L else "See the full process →"}</a>
-        </div>
-        <ol class="steps">
-{steps_html}
-        </ol>
-      </div>
-    </section>
-
 {scope_selector(d, lang)}
 
-    <section class="statement" aria-label="{"Pernyataan studio" if L else "Studio statement"}">
-      <div class="container">
+    <section class="statement statement--arch" aria-label="{"Pernyataan studio" if L else "Studio statement"}">
+      <div class="container statement__inner" data-reveal>
+        <div class="statement__meta" aria-hidden="true">
+          <span>+</span>
+          <span>{"PRINSIP STUDIO" if L else "STUDIO PRINCIPLE"}</span>
+          <span>+</span>
+        </div>
+        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
         <p>{HOME["statement"][i]}</p>
+        <div class="statement__foot" aria-hidden="true">
+          <span>do/ing architecture</span>
+          <span>{"DESIGN · RESEARCH · BUILD" if L else "DESIGN · RESEARCH · BUILD"}</span>
+        </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="cta">
-      <div class="container grid">
-        <div class="span-5">
+    <section class="section section--arch" aria-labelledby="cta">
+      <div class="container grid cta-arch">
+        <div class="span-5" data-reveal>
+          <p class="eyebrow"><span class="idx-tag">03</span> {"Mulai proyek" if L else "Start a project"}</p>
           <h2 id="cta">{"Diskusikan proyek Anda" if L else "Let’s talk about your project"}</h2>
           <p class="lead">{HOME["cta_lead"][i]}</p>
           <a class="btn btn--primary btn--lg" href="{wa(T[lang]["wa_msg"])}">{"Chat WhatsApp" if L else "Chat on WhatsApp"}</a>
         </div>
-        <div class="span-7">
+        <div class="span-7" data-reveal style="--d:1">
           {brief_form(d, lang)}
         </div>
       </div>

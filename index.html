@@ -33,7 +33,7 @@
   <link rel="manifest" href="site.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="assets/css/site.css?v=202612060818">
+  <link rel="stylesheet" href="assets/css/site.css?v=202612071102">
   <!-- Verifikasi mesin pencari: isi kodenya lalu hapus tanda komentar
   <meta name="google-site-verification" content="KODE-GOOGLE">
   <meta name="msvalidate.01" content="KODE-BING">
@@ -220,48 +220,104 @@
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
+    <span class="scroll-progress" data-scroll-bar aria-hidden="true"></span>
   </header>
 
   <main id="isi">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__media"><img src="assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Foto placeholder: rumah tropis dua lantai saat senja" fetchpriority="high"></div>
+    <section class="hero hero--arch" aria-labelledby="hero-title">
+      <div class="hero__media" data-parallax><img src="assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Foto placeholder: rumah tropis dua lantai saat senja" fetchpriority="high"></div>
+      <div class="hero__grid" aria-hidden="true"></div>
+      <div class="hero__top">
+        <div class="container hero__bar">
+          <span class="hero__stamp">6°14′S 106°48′E · JAKARTA</span>
+          <span class="hero__stamp">DESIGN &amp; BUILD STUDIO · SHEET 01</span>
+        </div>
+      </div>
       <div class="hero__body">
         <div class="container">
-          <h1 id="hero-title">Desain dan bangun, satu tim.</h1>
-          <p>Kami merancang dan membangun rumah, ruang usaha, dan interior di Jabodetabek — satu tim, satu kontrak, dari sketsa pertama sampai serah terima kunci.</p>
-          <div class="btn-row">
-            <a class="btn btn--light" href="proyek/">Lihat proyek</a>
-            <a class="btn btn--light" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek.">Diskusikan proyek</a>
-            <a class="btn btn--light" href="profil-perusahaan/" data-profile-dl>Unduh company profile (PDF)</a>
+          <p class="hero__eyebrow" data-reveal>do/ing architecture — Jakarta</p>
+          <h1 id="hero-title" class="hero__title">
+            <span class="reveal-line"><span>Desain dan bangun,</span></span>
+            <span class="reveal-line"><span>satu tim.</span></span>
+          </h1>
+          <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
+          <div class="hero__foot">
+            <p class="hero__sub" data-reveal style="--d:1">Kami merancang dan membangun rumah, ruang usaha, dan interior di Jabodetabek — satu tim, satu kontrak, dari sketsa pertama sampai serah terima kunci.</p>
+            <div class="btn-row" data-reveal style="--d:2">
+              <a class="btn btn--light-solid" href="proyek/">Lihat proyek</a>
+              <a class="btn btn--light" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek.">Diskusikan proyek</a>
+              <a class="btn btn--light" href="profil-perusahaan/" data-profile-dl>Unduh company profile (PDF)</a>
+            </div>
           </div>
+          <a class="hero__scroll" href="#ledger" aria-label="Gulir ke bawah"><span>Gulir</span><span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="pilihan">
+    <section class="ledger" id="ledger" aria-label="Ringkasan studio">
       <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">Portofolio</p><h2 id="pilihan">Proyek pilihan</h2><p class="lead">Rumah, ruang usaha, interior, dan renovasi yang kami rancang, bangun, atau keduanya.</p></div>
+        <div class="ledger__grid">
+          <div class="ledger__item" data-reveal style="--d:0"><span class="ledger__idx">01</span><strong class="ledger__val"><span data-ticker="1" data-suffix="">1</span></strong><span class="ledger__label">Tim terpadu</span><span class="ledger__desc">Arsitek dan tim lapangan di satu meja.</span></div>
+          <div class="ledger__item" data-reveal style="--d:1"><span class="ledger__idx">02</span><strong class="ledger__val"><span data-ticker="5" data-suffix="">5</span></strong><span class="ledger__label">Tahap terukur</span><span class="ledger__desc">Dari sketsa awal hingga serah terima kunci.</span></div>
+          <div class="ledger__item" data-reveal style="--d:2"><span class="ledger__idx">03</span><strong class="ledger__val"><span data-ticker="100" data-suffix="%">100%</span></strong><span class="ledger__label">RAB terbuka</span><span class="ledger__desc">Rinci per item sebelum konstruksi dimulai.</span></div>
+          <div class="ledger__item" data-reveal style="--d:3"><span class="ledger__idx">04</span><strong class="ledger__val"><span data-ticker="6" data-suffix="+">6+</span></strong><span class="ledger__label">Wilayah layanan</span><span class="ledger__desc">Jakarta, Bogor, Depok, Tangerang, Bekasi.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--arch" aria-labelledby="pilihan">
+      <div class="container">
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">01</span> Portofolio</p>
+            <h2 id="pilihan">Proyek pilihan</h2>
+            <p class="lead">Rumah, ruang usaha, interior, dan renovasi yang kami rancang, bangun, atau keduanya.</p>
+          </div>
           <a class="btn btn--secondary" href="proyek/">Semua proyek</a>
         </div>
-        <div class="cards" data-pf-home data-root="" data-pf-href="proyek/kabar/" data-limit="6"></div>
+        <hr class="arch-rule" data-draw-line aria-hidden="true">
+        <div class="cards cards--monograph" data-pf-home data-root="" data-pf-href="proyek/kabar/" data-limit="6"></div>
+        <div class="pf-index" data-pf-index hidden>
+          <div class="pf-index__head">
+            <p class="eyebrow">Indeks karya</p>
+            <span class="pf-index__count" data-pf-index-count></span>
+          </div>
+          <div class="pf-index__wrap">
+            <ol class="pf-index__list" data-pf-index-list></ol>
+            <figure class="pf-index__preview" aria-hidden="true">
+              <img src="assets/img/placeholder/4x3.svg" width="800" height="600" alt="" data-pf-index-img>
+              <figcaption data-pf-index-cap></figcaption>
+            </figure>
+          </div>
+        </div>
         <div class="empty-state" data-pf-none><h3>Proyek segera hadir</h3><p>Dokumentasi proyek kami sedang disiapkan. Sementara itu, ceritakan rencana Anda kepada kami.</p><a class="btn btn--primary" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek.">Diskusikan proyek</a> <a class="btn" href="kontak/">Isi brief proyek</a></div>
       </div>
     </section>
 
-    <section class="section section--surface" aria-labelledby="proses-ringkas">
+    <section class="section section--surface section--arch" aria-labelledby="proses-ringkas">
       <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">Design &amp; Build</p><h2 id="proses-ringkas">Satu pintu, lima langkah</h2></div>
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">02</span> Design &amp; Build</p>
+            <h2 id="proses-ringkas">Satu pintu, lima langkah</h2>
+          </div>
           <a class="link-arrow" href="proses/">Lihat proses lengkap →</a>
         </div>
-        <ol class="steps">
-        <li><h3>Konsultasi</h3><p>Kami dengarkan kebutuhan, lahan, dan anggaran Anda. Gratis dan tanpa ikatan.</p></li>
-        <li><h3>Desain</h3><p>Konsep, gambar kerja, dan visual 3D yang disusun bersama tim lapangan.</p></li>
-        <li><h3>RAB &amp; izin</h3><p>Biaya rinci per item pekerjaan dan pengurusan PBG sebelum membangun.</p></li>
-        <li><h3>Konstruksi</h3><p>Tim kami sendiri yang membangun, dengan laporan progres setiap minggu.</p></li>
-        <li><h3>Serah terima</h3><p>Kunci, gambar terbangun, dan masa pemeliharaan setelah selesai.</p></li>
-        </ol>
+        <div class="arch-steps" data-arch-steps>
+          <div class="arch-steps__rail" aria-hidden="true"><span class="arch-steps__fill" data-step-fill></span></div>
+          <ol class="steps steps--arch">
+        <li class="arch-step is-active" data-step-item data-step-no="01" data-step-title="Konsultasi" data-step-out="Ringkasan brief, analisis awal lahan, dan perkiraan koridor anggaran." data-step-dur="1–2 minggu"><button type="button" class="arch-step__btn" aria-pressed="true"><span class="arch-step__no">01</span><span class="arch-step__head"><h3>Konsultasi</h3><span class="arch-step__dur">1–2 minggu</span></span><p>Kami dengarkan kebutuhan, lahan, dan anggaran Anda. Gratis dan tanpa ikatan.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="02" data-step-title="Desain" data-step-out="Konsep massa, tata ruang, visual 3D, dan gambar kerja lengkap (DED)." data-step-dur="2–4 bulan"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">02</span><span class="arch-step__head"><h3>Desain</h3><span class="arch-step__dur">2–4 bulan</span></span><p>Konsep, gambar kerja, dan visual 3D yang disusun bersama tim lapangan.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="03" data-step-title="RAB &amp;amp; izin" data-step-out="RAB terbuka per item pekerjaan, jadwal Kurva-S, dan pengurusan PBG." data-step-dur="1–3 bulan"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">03</span><span class="arch-step__head"><h3>RAB &amp; izin</h3><span class="arch-step__dur">1–3 bulan</span></span><p>Biaya rinci per item pekerjaan dan pengurusan PBG sebelum membangun.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="04" data-step-title="Konstruksi" data-step-out="Pelaksanaan oleh tim lapangan kami sendiri, laporan progres &amp; foto mingguan." data-step-dur="6–12 bulan"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">04</span><span class="arch-step__head"><h3>Konstruksi</h3><span class="arch-step__dur">6–12 bulan</span></span><p>Tim kami sendiri yang membangun, dengan laporan progres setiap minggu.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="05" data-step-title="Serah terima" data-step-out="Berita acara serah terima (BAST), gambar terbangun, dan masa pemeliharaan." data-step-dur="Garansi 6 bln"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">05</span><span class="arch-step__head"><h3>Serah terima</h3><span class="arch-step__dur">Garansi 6 bln</span></span><p>Kunci, gambar terbangun, dan masa pemeliharaan setelah selesai.</p></button></li>
+          </ol>
+          <div class="arch-steps__detail" aria-live="polite" data-step-detail>
+            <span class="arch-steps__dtag" data-step-dno>01 · Konsultasi</span>
+            <p class="arch-steps__dtext" data-step-dout>Ringkasan brief, analisis awal lahan, dan perkiraan koridor anggaran.</p>
+            <span class="arch-steps__ddur" data-step-ddur>1–2 minggu</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -278,20 +334,31 @@
       </div>
     </section>
 
-    <section class="statement" aria-label="Pernyataan studio">
-      <div class="container">
+    <section class="statement statement--arch" aria-label="Pernyataan studio">
+      <div class="container statement__inner" data-reveal>
+        <div class="statement__meta" aria-hidden="true">
+          <span>+</span>
+          <span>PRINSIP STUDIO</span>
+          <span>+</span>
+        </div>
+        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
         <p>Gambar yang baik baru selesai ketika <em>bangunannya berdiri</em>.</p>
+        <div class="statement__foot" aria-hidden="true">
+          <span>do/ing architecture</span>
+          <span>DESIGN · RESEARCH · BUILD</span>
+        </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="cta">
-      <div class="container grid">
-        <div class="span-5">
+    <section class="section section--arch" aria-labelledby="cta">
+      <div class="container grid cta-arch">
+        <div class="span-5" data-reveal>
+          <p class="eyebrow"><span class="idx-tag">03</span> Mulai proyek</p>
           <h2 id="cta">Diskusikan proyek Anda</h2>
           <p class="lead">Ceritakan rencana Anda lewat WhatsApp atau form singkat ini. Kami membalas di hari kerja yang sama.</p>
           <a class="btn btn--primary btn--lg" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek.">Chat WhatsApp</a>
         </div>
-        <div class="span-7">
+        <div class="span-7" data-reveal style="--d:1">
           <form class="form" action="form/brief.php" method="post" data-brief
             data-ok="Terima kasih. Brief Anda sudah kami terima."
             data-fail="Maaf, brief gagal terkirim. Silakan hubungi kami lewat WhatsApp."
@@ -375,8 +442,8 @@
   </footer>
 
   <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=Halo%20doing%20architecture%2C%20saya%20ingin%20mendiskusikan%20proyek." aria-label="Chat WhatsApp dengan doing architecture"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg><span>WhatsApp</span></a>
-  <script src="assets/js/site.js?v=202612060818" defer></script>
+  <script src="assets/js/site.js?v=202612071102" defer></script>
   <script src="assets/data/portfolio.js" defer></script>
-  <script src="assets/js/portfolio.js?v=202612060818" defer></script>
+  <script src="assets/js/portfolio.js?v=202612071102" defer></script>
 </body>
 </html>
