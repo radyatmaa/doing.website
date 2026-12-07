@@ -33,7 +33,7 @@
   <link rel="manifest" href="../site.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="../assets/css/site.css?v=202612060818">
+  <link rel="stylesheet" href="../assets/css/site.css?v=202612071102">
   <!-- Verifikasi mesin pencari: isi kodenya lalu hapus tanda komentar
   <meta name="google-site-verification" content="KODE-GOOGLE">
   <meta name="msvalidate.01" content="KODE-BING">
@@ -220,48 +220,104 @@
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
       </div>
     </div>
+    <span class="scroll-progress" data-scroll-bar aria-hidden="true"></span>
   </header>
 
   <main id="isi">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__media"><img src="../assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Placeholder photo: two-storey tropical house at dusk" fetchpriority="high"></div>
+    <section class="hero hero--arch" aria-labelledby="hero-title">
+      <div class="hero__media" data-parallax><img src="../assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Placeholder photo: two-storey tropical house at dusk" fetchpriority="high"></div>
+      <div class="hero__grid" aria-hidden="true"></div>
+      <div class="hero__top">
+        <div class="container hero__bar">
+          <span class="hero__stamp">6°14′S 106°48′E · JAKARTA</span>
+          <span class="hero__stamp">DESIGN &amp; BUILD STUDIO · SHEET 01</span>
+        </div>
+      </div>
       <div class="hero__body">
         <div class="container">
-          <h1 id="hero-title">Design and build, one team.</h1>
-          <p>We design and build homes, commercial spaces and interiors across Greater Jakarta — one team, one contract, from the first sketch to the handover of keys.</p>
-          <div class="btn-row">
-            <a class="btn btn--light" href="../en/projects/">View projects</a>
-            <a class="btn btn--light" href="https://wa.me/62XXXXXXXXXX?text=Hello%20doing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Discuss a project</a>
-            <a class="btn btn--light" href="../en/company-profile/" data-profile-dl>Download company profile (PDF)</a>
+          <p class="hero__eyebrow" data-reveal>do/ing architecture — Jakarta</p>
+          <h1 id="hero-title" class="hero__title">
+            <span class="reveal-line"><span>Design and build,</span></span>
+            <span class="reveal-line"><span>one team.</span></span>
+          </h1>
+          <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
+          <div class="hero__foot">
+            <p class="hero__sub" data-reveal style="--d:1">We design and build homes, commercial spaces and interiors across Greater Jakarta — one team, one contract, from the first sketch to the handover of keys.</p>
+            <div class="btn-row" data-reveal style="--d:2">
+              <a class="btn btn--light-solid" href="../en/projects/">View projects</a>
+              <a class="btn btn--light" href="https://wa.me/62XXXXXXXXXX?text=Hello%20doing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Discuss a project</a>
+              <a class="btn btn--light" href="../en/company-profile/" data-profile-dl>Download company profile (PDF)</a>
+            </div>
           </div>
+          <a class="hero__scroll" href="#ledger" aria-label="Scroll down"><span>Scroll</span><span aria-hidden="true">↓</span></a>
         </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="pilihan">
+    <section class="ledger" id="ledger" aria-label="Studio overview">
       <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">Portfolio</p><h2 id="pilihan">Selected projects</h2><p class="lead">Homes, commercial spaces, interiors and renovations that we designed, built, or both.</p></div>
+        <div class="ledger__grid">
+          <div class="ledger__item" data-reveal style="--d:0"><span class="ledger__idx">01</span><strong class="ledger__val"><span data-ticker="1" data-suffix="">1</span></strong><span class="ledger__label">Integrated team</span><span class="ledger__desc">Architects and builders at one table.</span></div>
+          <div class="ledger__item" data-reveal style="--d:1"><span class="ledger__idx">02</span><strong class="ledger__val"><span data-ticker="5" data-suffix="">5</span></strong><span class="ledger__label">Clear stages</span><span class="ledger__desc">From first sketch to key handover.</span></div>
+          <div class="ledger__item" data-reveal style="--d:2"><span class="ledger__idx">03</span><strong class="ledger__val"><span data-ticker="100" data-suffix="%">100%</span></strong><span class="ledger__label">Open cost plan</span><span class="ledger__desc">Itemised before construction begins.</span></div>
+          <div class="ledger__item" data-reveal style="--d:3"><span class="ledger__idx">04</span><strong class="ledger__val"><span data-ticker="6" data-suffix="+">6+</span></strong><span class="ledger__label">Service areas</span><span class="ledger__desc">Greater Jakarta and surrounding cities.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--arch" aria-labelledby="pilihan">
+      <div class="container">
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">01</span> Portfolio</p>
+            <h2 id="pilihan">Selected projects</h2>
+            <p class="lead">Homes, commercial spaces, interiors and renovations that we designed, built, or both.</p>
+          </div>
           <a class="btn btn--secondary" href="../en/projects/">All projects</a>
         </div>
-        <div class="cards" data-pf-home data-root="../" data-pf-href="../en/projects/stories/" data-limit="6"></div>
+        <hr class="arch-rule" data-draw-line aria-hidden="true">
+        <div class="cards cards--monograph" data-pf-home data-root="../" data-pf-href="../en/projects/stories/" data-limit="6"></div>
+        <div class="pf-index" data-pf-index hidden>
+          <div class="pf-index__head">
+            <p class="eyebrow">Project index</p>
+            <span class="pf-index__count" data-pf-index-count></span>
+          </div>
+          <div class="pf-index__wrap">
+            <ol class="pf-index__list" data-pf-index-list></ol>
+            <figure class="pf-index__preview" aria-hidden="true">
+              <img src="../assets/img/placeholder/4x3.svg" width="800" height="600" alt="" data-pf-index-img>
+              <figcaption data-pf-index-cap></figcaption>
+            </figure>
+          </div>
+        </div>
         <div class="empty-state" data-pf-none><h3>Projects coming soon</h3><p>We are preparing our project documentation. In the meantime, tell us about your plans.</p><a class="btn btn--primary" href="https://wa.me/62XXXXXXXXXX?text=Hello%20doing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Discuss a project</a> <a class="btn" href="../en/contact/">Send a project brief</a></div>
       </div>
     </section>
 
-    <section class="section section--surface" aria-labelledby="proses-ringkas">
+    <section class="section section--surface section--arch" aria-labelledby="proses-ringkas">
       <div class="container">
-        <div class="section__head">
-          <div><p class="eyebrow">Design &amp; Build</p><h2 id="proses-ringkas">One door, five steps</h2></div>
+        <div class="section__head section__head--arch" data-reveal>
+          <div>
+            <p class="eyebrow"><span class="idx-tag">02</span> Design &amp; Build</p>
+            <h2 id="proses-ringkas">One door, five steps</h2>
+          </div>
           <a class="link-arrow" href="../en/process/">See the full process →</a>
         </div>
-        <ol class="steps">
-        <li><h3>Consultation</h3><p>We listen to your needs, your site and your budget. Free and without obligation.</p></li>
-        <li><h3>Design</h3><p>Concept, working drawings and 3D visuals, developed together with our site team.</p></li>
-        <li><h3>Cost plan &amp; permits</h3><p>A detailed cost plan per work item and the building permit (PBG) before we build.</p></li>
-        <li><h3>Construction</h3><p>Our own team builds it, with a progress report every week.</p></li>
-        <li><h3>Handover</h3><p>Keys, as-built drawings and a maintenance period after completion.</p></li>
-        </ol>
+        <div class="arch-steps" data-arch-steps>
+          <div class="arch-steps__rail" aria-hidden="true"><span class="arch-steps__fill" data-step-fill></span></div>
+          <ol class="steps steps--arch">
+        <li class="arch-step is-active" data-step-item data-step-no="01" data-step-title="Consultation" data-step-out="Brief summary, initial site analysis and indicative budget range." data-step-dur="1–2 weeks"><button type="button" class="arch-step__btn" aria-pressed="true"><span class="arch-step__no">01</span><span class="arch-step__head"><h3>Consultation</h3><span class="arch-step__dur">1–2 weeks</span></span><p>We listen to your needs, your site and your budget. Free and without obligation.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="02" data-step-title="Design" data-step-out="Massing concept, spatial layout, 3D visuals and full working drawings (DED)." data-step-dur="2–4 months"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">02</span><span class="arch-step__head"><h3>Design</h3><span class="arch-step__dur">2–4 months</span></span><p>Concept, working drawings and 3D visuals, developed together with our site team.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="03" data-step-title="Cost plan &amp;amp; permits" data-step-out="Itemised open cost plan, S-curve schedule and PBG permit filing." data-step-dur="1–3 months"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">03</span><span class="arch-step__head"><h3>Cost plan &amp; permits</h3><span class="arch-step__dur">1–3 months</span></span><p>A detailed cost plan per work item and the building permit (PBG) before we build.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="04" data-step-title="Construction" data-step-out="Built by our own site team, with weekly progress and photo reports." data-step-dur="6–12 months"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">04</span><span class="arch-step__head"><h3>Construction</h3><span class="arch-step__dur">6–12 months</span></span><p>Our own team builds it, with a progress report every week.</p></button></li>
+        <li class="arch-step" data-step-item data-step-no="05" data-step-title="Handover" data-step-out="Handover certificate (BAST), as-built drawings and maintenance period." data-step-dur="6-mo warranty"><button type="button" class="arch-step__btn" aria-pressed="false"><span class="arch-step__no">05</span><span class="arch-step__head"><h3>Handover</h3><span class="arch-step__dur">6-mo warranty</span></span><p>Keys, as-built drawings and a maintenance period after completion.</p></button></li>
+          </ol>
+          <div class="arch-steps__detail" aria-live="polite" data-step-detail>
+            <span class="arch-steps__dtag" data-step-dno>01 · Consultation</span>
+            <p class="arch-steps__dtext" data-step-dout>Brief summary, initial site analysis and indicative budget range.</p>
+            <span class="arch-steps__ddur" data-step-ddur>1–2 weeks</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -278,20 +334,31 @@
       </div>
     </section>
 
-    <section class="statement" aria-label="Studio statement">
-      <div class="container">
+    <section class="statement statement--arch" aria-label="Studio statement">
+      <div class="container statement__inner" data-reveal>
+        <div class="statement__meta" aria-hidden="true">
+          <span>+</span>
+          <span>STUDIO PRINCIPLE</span>
+          <span>+</span>
+        </div>
+        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
         <p>A good drawing is only finished when <em>the building stands</em>.</p>
+        <div class="statement__foot" aria-hidden="true">
+          <span>do/ing architecture</span>
+          <span>DESIGN · RESEARCH · BUILD</span>
+        </div>
       </div>
     </section>
 
-    <section class="section" aria-labelledby="cta">
-      <div class="container grid">
-        <div class="span-5">
+    <section class="section section--arch" aria-labelledby="cta">
+      <div class="container grid cta-arch">
+        <div class="span-5" data-reveal>
+          <p class="eyebrow"><span class="idx-tag">03</span> Start a project</p>
           <h2 id="cta">Let’s talk about your project</h2>
           <p class="lead">Tell us your plans on WhatsApp or with this short form. We reply on the same working day.</p>
           <a class="btn btn--primary btn--lg" href="https://wa.me/62XXXXXXXXXX?text=Hello%20doing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Chat on WhatsApp</a>
         </div>
-        <div class="span-7">
+        <div class="span-7" data-reveal style="--d:1">
           <form class="form" action="../form/brief.php" method="post" data-brief
             data-ok="Thank you. We have received your brief."
             data-fail="Sorry, your brief could not be sent. Please contact us on WhatsApp."
@@ -375,8 +442,8 @@
   </footer>
 
   <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=Hello%20doing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project." aria-label="Chat with doing architecture on WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg><span>WhatsApp</span></a>
-  <script src="../assets/js/site.js?v=202612060818" defer></script>
+  <script src="../assets/js/site.js?v=202612071102" defer></script>
   <script src="../assets/data/portfolio.js" defer></script>
-  <script src="../assets/js/portfolio.js?v=202612060818" defer></script>
+  <script src="../assets/js/portfolio.js?v=202612071102" defer></script>
 </body>
 </html>

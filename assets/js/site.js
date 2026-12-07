@@ -498,4 +498,105 @@
 
   /* 7. Tombol cetak / unduh PDF (profil perusahaan) */
   document.addEventListener("click", function (e) { if (e.target.closest("[data-print]")) { e.preventDefault(); window.print(); } });
+
+  /* 9. Gerak arsitektural, progres gulir, ticker angka, & 5 langkah interaktif */
+  (function () {
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) document.documentElement.classList.add("has-motion");
+
+    // 9a. Garis progres gulir + header.is-scrolled + paralaks hero halus
+    var bar = document.querySelector("[data-scroll-bar]");
+    var header = document.querySelector(".site-header");
+    var parallax = reduced ? null : document.querySelector("[data-parallax] img");
+    var raf = 0;
+    var paintScroll = function () {
+      raf = 0;
+      var y = window.scrollY || window.pageYOffset || 0;
+      var doc = document.documentElement;
+      var max = Math.max(1, doc.scrollHeight - window.innerHeight);
+      if (bar) bar.style.transform = "scaleX(" + Math.min(1, Math.max(0, y / max)).toFixed(4) + ")";
+      if (header) header.classList.toggle("is-scrolled", y > 12);
+      if (parallax && y < window.innerHeight * 1.2) {
+        parallax.style.transform = "translate3d(0," + (y * 0.14).toFixed(1) + "px,0) scale(1.04)";
+      }
+    };
+    var onScroll = function () { if (!raf) raf = window.requestAnimationFrame(paintScroll); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    paintScroll();
+
+    // 9b. Reveal satu kali + gambar garis rambut (IntersectionObserver)
+    var revealNodes = Array.prototype.slice.call(document.querySelectorAll("[data-reveal], [data-draw-line], .reveal-line"));
+    if (revealNodes.length) {
+      if (reduced || !("IntersectionObserver" in window)) {
+        revealNodes.forEach(function (el) { el.classList.add("is-visible"); });
+      } else {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) {
+              en.target.classList.add("is-visible");
+              io.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+        revealNodes.forEach(function (el) { io.observe(el); });
+      }
+    }
+
+    // 9c. Ticker angka studio (halus, sekali jalan)
+    var tickers = Array.prototype.slice.call(document.querySelectorAll("[data-ticker]"));
+    if (tickers.length && !reduced && "IntersectionObserver" in window) {
+      var tio = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var el = en.target;
+          tio.unobserve(el);
+          var target = parseInt(el.getAttribute("data-ticker"), 10);
+          var suffix = el.getAttribute("data-suffix") || "";
+          if (isNaN(target) || target <= 1) { el.textContent = (isNaN(target) ? "" : target) + suffix; return; }
+          var start = performance.now(), dur = target >= 50 ? 900 : 550;
+          var step = function (now) {
+            var t = Math.min(1, (now - start) / dur);
+            var eased = 1 - Math.pow(1 - t, 3);
+            el.textContent = Math.round(eased * target) + suffix;
+            if (t < 1) window.requestAnimationFrame(step);
+            else el.textContent = target + suffix;
+          };
+          window.requestAnimationFrame(step);
+        });
+      }, { threshold: 0.4 });
+      tickers.forEach(function (el) { tio.observe(el); });
+    }
+
+    // 9d. 5 langkah Design & Build interaktif (klik / hover menampilkan deliverable & durasi)
+    document.querySelectorAll("[data-arch-steps]").forEach(function (wrap) {
+      var items = Array.prototype.slice.call(wrap.querySelectorAll("[data-step-item]"));
+      var fill = wrap.querySelector("[data-step-fill]");
+      var dNo = wrap.querySelector("[data-step-dno]");
+      var dOut = wrap.querySelector("[data-step-dout]");
+      var dDur = wrap.querySelector("[data-step-ddur]");
+      if (!items.length) return;
+      var activate = function (idx) {
+        items.forEach(function (li, i) {
+          var on = i === idx;
+          li.classList.toggle("is-active", on);
+          li.classList.toggle("is-passed", i <= idx);
+          var btn = li.querySelector(".arch-step__btn");
+          if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+        var cur = items[idx];
+        if (fill) fill.style.transform = "scaleX(" + ((idx + 1) / items.length).toFixed(4) + ")";
+        if (dNo) dNo.textContent = (cur.getAttribute("data-step-no") || "") + " · " + (cur.getAttribute("data-step-title") || "");
+        if (dOut) dOut.textContent = cur.getAttribute("data-step-out") || "";
+        if (dDur) dDur.textContent = cur.getAttribute("data-step-dur") || "";
+      };
+      items.forEach(function (li, idx) {
+        var btn = li.querySelector(".arch-step__btn");
+        if (!btn) return;
+        btn.addEventListener("click", function () { activate(idx); });
+        btn.addEventListener("mouseenter", function () { if (window.matchMedia("(hover: hover)").matches) activate(idx); });
+      });
+      activate(0);
+    });
+  })();
 })();
