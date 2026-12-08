@@ -25,7 +25,7 @@ page("perencanaan/jadwal", "Jadwal & Kurva S",
      '<div data-d3="jadwal"></div>\n      <section class="panel"><div data-forms="JDW"></div></section>')
 bp.shell("D3", "perencanaan/kalender", "Kalender, jadwal harian & material",
          "Kalender proyek dari jadwal mingguan dan harian (format LEIS), breakdown material per pekerjaan AHSP, dan ringkasan hari apa harus membeli material apa.",
-         '<div data-kalender></div>', scripts=["assets/kalender.js"], styles=["assets/css/d3-biaya.css", "assets/css/kalender.css"],
+         '<div data-kalender></div>', scripts=["assets/plus-biaya.js", "assets/kalender.js"], styles=["assets/css/d3-biaya.css", "assets/css/kalender.css"],
          subnav=D3_SUBNAV, libs=["material:riil", "ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"])
 page("perencanaan/pengawasan", "Pengawasan berkala",
      "Rencana titik periksa (RPB) dan laporan pengawasan berkala (LPB). Butir tidak sesuai dapat langsung dijadikan NCR.",

@@ -9,13 +9,16 @@ bp.OUT = os.path.join(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".."
 D4_SUBNAV = bp.SUBNAV["D4"]
 
 PAGES = [
-    ("konstruksi/material", "Permintaan material", "MR", "Permintaan material ke Pengadaan: isi otomatis dari kebutuhan periode, lalu buat PO setelah disetujui."),
+    ("konstruksi/material", "Permintaan material", "MR", "Permintaan material ke Pengadaan: isi otomatis dari Kalender & material (RAB, AHSP proyek, dan jadwal), lalu buat PO setelah disetujui."),
     ("konstruksi/inspeksi", "Inspeksi", "LPI", "Laporan pemeriksaan sesuai RPB; butir tidak sesuai dapat langsung dijadikan NCR."),
     ("konstruksi/ncr", "Ketidaksesuaian (NCR)", "NCR", "Temuan, akar penyebab, tindakan koreksi, dan dampak biaya/waktu."),
     ("konstruksi/perubahan", "Perubahan pekerjaan (CCO)", "CCO", "Usulan pekerjaan tambah/kurang; setelah disetujui dapat diterapkan ke RAB."),
     ("konstruksi/berita-acara", "Berita acara", "BA", "Mulai kerja, serah terima sebagian, BAST-1, BAST-2, dan pemeriksaan kemajuan."),
 ]
 for folder, title, typ, intro in PAGES:
+    # MR: kebutuhan material dihitung kalender.js (RAB × AHSP proyek × jadwal); material:riil untuk satuan beli
+    mr = typ == "MR"
     bp.shell("D4", folder, title, intro, f'<div data-forms="{typ}"></div>',
-             scripts=["assets/d4-mutu.js"], styles=["assets/css/d4-mutu.css"], subnav=D4_SUBNAV)
+             scripts=(["assets/kalender.js"] if mr else []) + ["assets/d4-mutu.js"], styles=["assets/css/d4-mutu.css"], subnav=D4_SUBNAV,
+             libs=["material:riil"] if mr else ())
 print("OK d4-mutu")

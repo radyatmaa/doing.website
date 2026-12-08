@@ -79,6 +79,12 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
 - RAPL: `portal/konstruksi/rapl/` (deck akses D3, subnav `SUBNAV["D4"]`; entri subnav ke-3 = deck akses, link disembunyikan bila tidak berhak). `perencanaan/rapl/` hanya pengalihan.
 - Hapus RAB: `Saver` opsi `del` (CEO), memanggil `S.resetData("rab")`; server `reset_project_data`/`save_project_data` menolak hapus/kosongkan RAB bila bukan CEO.
 
+- Kategori AHSP tambahan: registri di pustaka `ahsp:index` = `{sets:[{key,label,short,purpose:"RAB"|"RAP",desc,source}]}`; isi di pustaka master `ahsp:<KEY>`, salinan proyek di data proyek `ahsp:<KEY>`. Kode `^[A-Z][A-Z0-9]{1,15}$`, kode bawaan dicadangkan. `S.PSETS` / `S.AHSP_META` / `S.AHSP_SETS` diperbarui di tempat oleh `S.refreshAhspSets()`; `S.ahspSetsFor("RAB"|"RAP")`, `S.addAhspSet`, `S.removeAhspSet` (Head/CEO). Jangan menulis daftar set secara keras; ambil dari `S.PSETS` (d3-biaya memakai `syncSets()`).
+- Alur RAB → Kalender → MR: `DAKalender.mats(from, to)` (kalender.js) dipakai MR di `konstruksi/material/`; RAB/RAP menyalin analisa dari master otomatis saat kode diketik (`autoPull` di d3-biaya.js). Lihat `docs/alur-master-perencanaan-konstruksi.md`.
+- Minggu jadwal: data proyek `weeks` dibuat `S.weeksFrom(tanggalMulai, n)`; tanggal mulai = MC0/W0 (progres 0%), W1 = 7 hari pertama. `DACalc.weekOf/dayOf` memakai `weeks[0].start` (bukan lagi `project.start`).
+- Kalender: realisasi dari LH (`lhMap`), pengurangan pesanan PO/MR (`deductOrders`), `DAKalender.mats(from, to, excludeMrId)`, tab `#biaya` memakai `DAPlus.rapl()` (plus-biaya.js dimuat di halaman kalender).
+- Sub menu/tab bertumpuk (flex-wrap, tanpa gulir samping) diatur di akhir `portal/assets/portal.css`; jangan menambah `overflow-x: auto` pada navigasi.
+
 ### Masih perlu diisi atau dicek pemilik
 
 - Alamat, telepon, WhatsApp, email (di `_build/build_public.py`), foto asli, data legalitas, tautan media sosial / Google Business Profile (`sameAs`).

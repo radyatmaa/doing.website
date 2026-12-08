@@ -1194,3 +1194,27 @@ body { background: var(--surface); color: var(--ink); -webkit-font-smoothing: an
   .content > header, .content > .core, .content > .pd, .content > .panel, .content > .fx { animation: none !important; }
   .ui-cmd, .ui-cmdbtn { display: none !important; }
 }
+
+/* ---------- Sub menu & tab: semua terlihat, bertumpuk (tanpa geser ke samping) ----------
+   Berlaku untuk sub menu deck (.subnav), tab halaman (.tabs, .fx-tabs, .dc-tabs, .lk-tabs) dan chip (.d4l-chips).
+   Item membungkus ke baris berikutnya; item terpilih = blok hitam + teks putih (selalu terlihat tanpa menggulir). */
+body .subnav, body .subnav ul, body .tabs [role="tablist"], body .fx-tabs, body .dc-tabs, body .lk-tabs, body .d4l-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; scroll-snap-type: none; border-bottom: 0; padding-bottom: 0;
+}
+body .subnav { display: block; margin: 0 0 var(--s3, 20px); padding: 0 0 12px; border-bottom: 1px solid #d6d6d2; }
+body .tabs [role="tablist"], body .fx-tabs, body .dc-tabs, body .lk-tabs { margin-bottom: 14px; }
+body .subnav li { flex: 0 0 auto; }
+body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; white-space: normal; line-height: 1.25;
+  font-size: 13.5px; font-weight: 500; color: #3a3a3a; background: #fff;
+  border: 1px solid #cfcfcb; border-radius: 6px; scroll-snap-align: none;
+}
+body .subnav a:hover, body .tabs [role="tab"]:hover, body .fx-tabs button:hover, body .dc-tabs button:hover, body .lk-tabs button:hover { border-color: #0e0e0e; color: #0e0e0e; background: #fff; }
+body .subnav a[aria-current="page"], body .tabs [role="tab"][aria-selected="true"], body .fx-tabs button[aria-selected="true"],
+body .dc-tabs button[aria-selected="true"], body .lk-tabs button[aria-selected="true"] {
+  background: #0e0e0e; color: #fff; border-color: #0e0e0e; font-weight: 600;
+}
+body .d4l-chip { flex: 0 0 auto; }
+@media (max-width: 860px) {
+  body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button { min-height: 44px; }
+}

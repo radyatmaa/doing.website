@@ -94,6 +94,22 @@
   var SETLONG = SETTAB;
   var AH = { set: "PUPR" };
   var SETSHORT = { PUPR: "PUPR CK", DKI: "Jakarta", RABSENDIRI: "RAB sendiri", DOING: "RAP do/ing", PROYEK: "Sendiri" };
+  var RABLIST = ["PUPR", "DKI", "RABSENDIRI", "PROYEK"], RAPLIST = ["DOING", "PROYEK"], RABDEFLIST = ["PUPR", "DKI", "RABSENDIRI"];
+  /* kategori AHSP tambahan dari Master data (S.AHSP_META custom): ikut tab AHSP, pilihan set RAB/RAP, datalist, DHSP */
+  function syncSets() {
+    if (S.refreshAhspSets) S.refreshAhspSets();
+    var base = { PUPR: 1, DKI: 1, RABSENDIRI: 1, DOING: 1, PROYEK: 1 };
+    [ASETS, AGROUP[0].k, AGROUP[1].k, RABLIST, RAPLIST, RABDEFLIST].forEach(function (L) { for (var i = L.length - 1; i >= 0; i--) if (!base[L[i]]) L.splice(i, 1); });
+    Object.keys(RABSET).forEach(function (k) { if (!base[k]) delete RABSET[k]; }); Object.keys(RAPSET).forEach(function (k) { if (!base[k]) delete RAPSET[k]; });
+    (S.PSETS || []).forEach(function (k) {
+      var m = (S.AHSP_META || {})[k]; if (!m || !m.custom) return;
+      SETTAB[k] = m.label; SETSHORT[k] = m.short || k; ASETS.push(k);
+      if (m.purpose === "RAP") { AGROUP[1].k.push(k); RAPLIST.push(k); RAPSET[k] = 1; }
+      else { AGROUP[0].k.push(k); RABLIST.push(k); RABDEFLIST.push(k); RABSET[k] = 1; }
+    });
+  }
+  syncSets();
+  if (S.on) S.on("lib", function (e) { if (e && (e.name === "ahsp:index" || e.name === "*")) syncSets(); });
   function ahspSets(proj) { var o = {}; ASETS.forEach(function (k) { o[k] = (MM ? S.masterAhsp(k) : S.ahsp(k, proj)) || {}; }); return o; }
   function hashDec(keepHash) { try { return decodeURIComponent(keepHash ? location.hash : location.hash.slice(1)); } catch (e) { return ""; } }
   function HG() { return MM ? S.masterHarga() : S.harga(); }
@@ -113,9 +129,21 @@
   }
   function diffBadge(d) { return d === "diff" ? ' <span class="badge badge--warn" title="Versi master berbeda dari salinan di proyek">master berubah</span>' : d === "gone" ? ' <span class="badge badge--neutral" title="Analisa ini sudah tidak ada di master">tidak di master</span>' : ""; }
   function emptyAhspHint(extra) { return '<p class="fx-emptylist">Belum ada AHSP di proyek ini — panggil dari master.' + (extra || "") + "</p>"; }
-  function RABOPT(st) { return ["PUPR", "DKI", "RABSENDIRI", "PROYEK"].map(function (k) { return '<option value="' + k + '"' + (st === k ? " selected" : "") + ">" + esc(SETSHORT[k]) + "</option>"; }).join(""); }
-  function setRap(it) { return it.ahspRapSet === "PROYEK" ? "PROYEK" : "DOING"; }
+  function RABOPT(st) { return RABLIST.map(function (k) { return '<option value="' + k + '"' + (st === k ? " selected" : "") + ">" + esc(SETSHORT[k]) + "</option>"; }).join(""); }
+  function setRap(it) { return RAPSET[it.ahspRapSet] ? it.ahspRapSet : "DOING"; }
+  function RAPOPT(st) { return RAPLIST.map(function (k) { return '<option value="' + k + '"' + (st === k ? " selected" : "") + ">" + esc(k === "DOING" ? "Doing" : k === "PROYEK" ? "Sendiri" : SETSHORT[k]) + "</option>"; }).join(""); }
   function rapCode(it) { return it.ahspRap || it.ahsp || ""; }
+  /* kode AHSP diketik di RAB/RAP tetapi belum ada di proyek: salin otomatis dari master (plus analisa penunjangnya)
+     agar RAB, RAP, Kalender, dan Permintaan Material memakai analisa yang sama. cb(true) bila tersalin. */
+  function autoPull(st, code, proj, cb) {
+    if (!code || !S.pullAhsp || !S.atLeast("Team Leader")) { cb(false); return; }
+    S.loadLibs([st === "PROYEK" ? "ahsp:ANALISIS" : "ahsp:" + st]).then(function () {
+      var M = S.masterAhsp(st) || {};
+      if (!M[code]) { cb(false); return; }
+      var r = S.pullAhsp(st, [code], {}, proj);
+      cb(!!(r.added || r.linked));
+    }, function () { cb(false); });
+  }
   function usageMap(set, rab) {
     var m = {};
     allItems(rab).forEach(function (it) {
@@ -1064,7 +1092,7 @@
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div>';
       h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Harga satuan mengacu AHSP resmi (PUPR, Pemprov DKI) atau AHSP RAB sendiri. Biaya pelaksanaan internal disusun di <a href="../rap/">RAP</a>; biaya nyata di lapangan tercatat di <a href="../../konstruksi/rapl/">RAPL</a>.</p>' +
-        (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + ["PUPR", "DKI", "RABSENDIRI"].map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
+        (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + RABDEFLIST.map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
         '<p class="muted small">Tiap item tetap boleh memakai set lain (kolom Kode AHSP).</p></div><div data-sum></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
       h += '<div class="dc-tools">' + ioBar(true, !rab.length) + "</div>";
@@ -1073,7 +1101,7 @@
       rab.forEach(function (sec, si) { h += secHtml(sec, si); });
       if (!ro) h += '<div class="dc-addsec"><input class="dc-in" data-a="secname" placeholder="Nama seksi baru (mis. PEKERJAAN PERSIAPAN)" aria-label="Nama seksi baru"><button type="button" class="btn btn--primary" data-act="secadd">+ Seksi</button></div>';
       if (!totalAhsp(AS)) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>') ;
-      ["PUPR", "DKI", "RABSENDIRI", "PROYEK"].forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + "</option>"; }).join("") + "</datalist>"; });
+      RABLIST.forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + "</option>"; }).join("") + "</datalist>"; });
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); paint(); filter();
     }
     function paint() {
@@ -1146,7 +1174,12 @@
         var st = setRab(L.it), code = L.it.ahsp; inpA.setAttribute("list", "dl-ahsp-" + st);
         var a = $(".dc-lnk", tr); if (a) a.remove();
         if (code && AS[st][code]) { inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>'); fillHs(L.it, code, st); }
-        else if (code) toast("Kode AHSP " + code + " belum ada di " + SETTAB[st] + " (buat dulu di halaman AHSP).", "info");
+        else if (code) autoPull(st, code, sv.projectCode, function (ok) {
+          if (!ok) { toast("Kode AHSP " + code + " belum ada di " + SETTAB[st] + " proyek maupun master (buat dulu di halaman AHSP).", "info"); return; }
+          AS[st] = S.ahsp(st, sv.projectCode) || {};
+          if (L.it.ahsp === code) { fillHs(L.it, code, st); inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>'); }
+          paint(); sv.mark(); toast("Analisa " + code + " disalin dari master " + SETTAB[st] + " ke proyek.", "ok");
+        });
         paint(); sv.mark(); return;
       }
       if (t.getAttribute("data-a") === "ahspSet") { var rw = t.closest("tr"); $('[data-a="ahsp"]', rw).setAttribute("list", "dl-ahsp-" + t.value); }
@@ -1330,7 +1363,7 @@
     function rapCell(it, ro) {
       var st = setRap(it), code = rapCode(it), ok = !!(AS[st] || {})[code];
       if (ro) return td(esc((st === "PROYEK" ? "Sendiri " : "Doing ") + (code || "—")), "ctr");
-      return '<td class="dc-ahc"><select class="dc-in dc-ss" data-f="ahspRapSet" aria-label="Set AHSP RAP"><option value="DOING"' + (st === "DOING" ? " selected" : "") + '>Doing</option><option value="PROYEK"' + (st === "PROYEK" ? " selected" : "") + '>Sendiri</option></select><input class="dc-in dc-s" list="dl-rap-' + st + '" data-f="ahspRap" value="' + esc(code) + '" aria-label="Kode AHSP RAP">' +
+      return '<td class="dc-ahc"><select class="dc-in dc-ss" data-f="ahspRapSet" aria-label="Set AHSP RAP">' + RAPOPT(st) + '</select><input class="dc-in dc-s" list="dl-rap-' + st + '" data-f="ahspRap" value="' + esc(code) + '" aria-label="Kode AHSP RAP">' +
         ' <button type="button" class="dc-x" data-act="rapone" title="Terapkan AHSP ini ke HS material/jasa RAP item ini" aria-label="Terapkan AHSP ke RAP">↧</button>' + (ok ? ' <a class="dc-lnk" href="../ahsp/#' + st + ":" + encodeURIComponent(code) + '" title="Buka analisa">↗</a>' : "") + "</td>";
     }
     function applyOne(it) {
@@ -1391,7 +1424,7 @@
       }
       if (!Object.keys(AS.DOING).length && !Object.keys(AS.PROYEK).length) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>');
       h += '<section class="dc-card dc-btl" data-btl>' + btlHtml() + "</section>";
-      ["DOING", "PROYEK"].forEach(function (st) { h += '<datalist id="dl-rap-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + "</option>"; }).join("") + "</datalist>"; });
+      RAPLIST.forEach(function (st) { h += '<datalist id="dl-rap-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + "</option>"; }).join("") + "</datalist>"; });
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); $(".dc-f", ed) && ($(".dc-f", ed).value = fs); paint(); filter();
     }
     function paint() {
@@ -1420,6 +1453,13 @@
       $$("tr.dc-item", ed).forEach(function (tr) { tr.hidden = !!((s && tr.getAttribute("data-q").indexOf(s) < 0) || (fs && tr.getAttribute("data-st") !== fs)); });
       $$("tr.dc-ag", ed).forEach(function (tr) { tr.hidden = !!(s || fs); });
     }
+    ed.addEventListener("change", function (e) {   // kode AHSP RAP selesai diketik: salin dari master bila belum ada di proyek
+      var t = e.target, f = t.getAttribute("data-f"); if (f !== "ahspRap" && f !== "ahspRapSet") return;
+      var tr = t.closest("tr"); if (!tr || tr.dataset.s == null) return;
+      var it = rab[+tr.dataset.s].subs[+tr.dataset.b].items[+tr.dataset.i], st = setRap(it), code = rapCode(it);
+      if (!code || AS[st][code]) return;
+      autoPull(st, code, sv.projectCode, function (ok) { if (ok) { AS[st] = S.ahsp(st, sv.projectCode) || {}; paint(); sv.mark(); toast("Analisa RAP " + code + " disalin dari master " + SETTAB[st] + " ke proyek.", "ok"); } });
+    });
     ed.addEventListener("input", function (e) {
       var t = e.target;
       if (t.classList.contains("dc-q")) { q = t.value; filter(); return; }
@@ -1856,6 +1896,7 @@
   /* ---------------- inisialisasi halaman ---------------- */
   var started = false;
   function init() {
+    syncSets();
     var root = $("[data-d3]"); if (!root || started) return; started = true;
     var key = root.getAttribute("data-d3"), ed = $('[data-dc="editor"]', root);
     if (key === "ahsp-master") { MM = true; key = "ahsp"; }

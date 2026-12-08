@@ -509,17 +509,11 @@ function da_ssg_default_base_routes(): array {
         ['id' => 'studio/', 'en' => 'en/studio/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
         ['id' => 'jurnal/', 'en' => 'en/journal/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
         ['id' => 'kontak/', 'en' => 'en/contact/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
-        ['id' => 'proyek/rumah-lorem/', 'en' => 'en/projects/rumah-lorem/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
-        ['id' => 'proyek/flat-ipsum/', 'en' => 'en/projects/flat-ipsum/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
-        ['id' => 'proyek/komersial-dolor/', 'en' => 'en/projects/komersial-dolor/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
-        ['id' => 'proyek/renovasi-consectetur/', 'en' => 'en/projects/renovasi-consectetur/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
         ['id' => 'layanan/jasa-design-and-build/', 'en' => 'en/services/design-and-build/', 'prio' => '0.9', 'lastmod' => '2026-12-03'],
         ['id' => 'layanan/jasa-arsitek/', 'en' => 'en/services/architectural-design/', 'prio' => '0.9', 'lastmod' => '2026-12-03'],
         ['id' => 'layanan/kontraktor-rumah/', 'en' => 'en/services/house-construction/', 'prio' => '0.9', 'lastmod' => '2026-12-03'],
         ['id' => 'layanan/renovasi-rumah/', 'en' => 'en/services/house-renovation/', 'prio' => '0.9', 'lastmod' => '2026-12-03'],
         ['id' => 'layanan/desain-interior/', 'en' => 'en/services/interior-design/', 'prio' => '0.9', 'lastmod' => '2026-12-03'],
-        ['id' => 'jurnal/lima-hal-sebelum-membangun-rumah/', 'en' => 'en/journal/five-things-before-building-a-house/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
-        ['id' => 'jurnal/kenapa-kami-memotret-lapangan/', 'en' => 'en/journal/why-we-photograph-the-site/', 'prio' => '0.7', 'lastmod' => '2026-12-03'],
         ['id' => 'proyek/kabar/', 'en' => 'en/projects/stories/', 'prio' => '0.6', 'lastmod' => '2026-12-03'],
         ['id' => 'jurnal/baca/', 'en' => 'en/journal/read/', 'prio' => '0.4', 'lastmod' => '2026-12-03'],
     ];
@@ -723,21 +717,9 @@ TXT;
         ]));
         $llms .= "- [{$t}]({$url})" . ($meta !== '' ? ": {$meta}" : '') . "\n";
     }
-    $staticProjs = [
-        ['Rumah Lorem', DA_SITE_URL . '/proyek/rumah-lorem/', 'Rumah, Design & Build, Jakarta Selatan, 2025'],
-        ['Flat Ipsum', DA_SITE_URL . '/proyek/flat-ipsum/', 'Interior, Desain, Jakarta Pusat, 2024'],
-        ['Komersial Dolor', DA_SITE_URL . '/proyek/komersial-dolor/', 'Komersial, Build, Tangerang Selatan, 2025'],
-        ['Renovasi Consectetur', DA_SITE_URL . '/proyek/renovasi-consectetur/', 'Renovasi, Design & Build, Bekasi, 2023'],
-    ];
-    foreach ($staticProjs as [$nm, $u, $desc]) {
-        if (!isset($seenProj[$u])) {
-            $llms .= "- [{$nm}]({$u}): {$desc}\n";
-        }
-    }
+    // V1.0: tanpa proyek/jurnal contoh statis; daftar hanya dari CMS (status tayang).
 
-    $llms .= "\n## Jurnal\n"
-           . "- [Lima hal yang perlu disiapkan sebelum membangun rumah](https://www.doing-architecture.com/jurnal/lima-hal-sebelum-membangun-rumah/): Dokumen lahan, daftar kebutuhan, anggaran, waktu, dan siapa yang bertanggung jawab — lima hal yang menghemat biaya bila disiapkan dari awal.\n"
-           . "- [Catatan lapangan: kenapa kami memotret proyek setiap hari](https://www.doing-architecture.com/jurnal/kenapa-kami-memotret-lapangan/): Foto harian menjadi bukti progres untuk klien, catatan pekerjaan yang akan tertutup, dan bahan belajar tim.\n";
+    $llms .= "\n## Jurnal\n";
 
     foreach ($jurItems as $it) {
         $slug = (string)$it['slug'];

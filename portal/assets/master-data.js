@@ -5,8 +5,8 @@
   var S = window.DAStore, C = window.DACalc, root = document.querySelector("[data-master]");
   if (!S || !root) return;
   var esc = S.fmt.esc, kind = root.getAttribute("data-master"), nf = function (n, d) { return S.fmt.num(n, d || 0); };
-  var PAGE = 50, SETS = ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
-  var SETN = {}; SETS.forEach(function (k) { SETN[k] = (S.AHSP_META[k] || {}).label || k; });
+  var PAGE = 50, SETS = S.PSETS;   // termasuk kategori AHSP tambahan (diperbarui di tempat oleh DAStore)
+  var SETN = new Proxy({}, { get: function (o, k) { return (S.AHSP_META[k] || {}).label || k; } });
   var GN = { bahan: "Bahan", jasa: "Upah (jasa)", sewa: "Sewa alat" };
   function codeKey(c) { return String(c).split(".").map(function (x) { return ("0000" + x).slice(-4); }).join("."); }
   function nComp(a) { var n = 0; ((a && a.groups) || []).forEach(function (g) { n += (g.rows || []).length; }); return n; }

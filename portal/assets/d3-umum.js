@@ -87,6 +87,7 @@
       if (k.plan > 0) s += '<rect x="' + (+X(j + 0.5) - bw / 2).toFixed(1) + '" y="' + YB(k.plan) + '" width="' + bw.toFixed(1) + '" height="' + (T + ph - YB(k.plan)).toFixed(1) + '" fill="#c9c9c9"><title>W' + k.w + ": bobot " + numFmt(k.plan, 2) + "%</title></rect>";
       if (pw / n >= (nar ? 24 : 22) || j % 2 === 0) s += '<text x="' + X(j + 0.5) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + FS + '" fill="#111">W' + k.w + "</text>";
     });
+    s += '<text x="' + X(0) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + (FS - 1) + '" fill="#111">MC0</text>';
     var pts = [X(0) + "," + Y(0)];
     ks.forEach(function (k, j) { pts.push(X(j + 1) + "," + Y(k.cum)); });
     s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round"/>';
@@ -117,21 +118,23 @@
   /* tabel seksi × minggu (layar: .table; laporan: .rtable) */
   function secTable(snap, report) {
     var n = snap.weeks, cls = report ? "rtable rtable--gantt" : "table d3-sectable", h = "";
-    h += '<div class="' + (report ? "rtable-wrap" : "table-wrap") + '"><table class="' + cls + '"><thead><tr><th>No</th><th>Seksi pekerjaan</th><th>Bobot %</th>';
-    for (var w = 1; w <= n; w++) h += "<th>W" + w + "</th>";
+    var wk = weeksArr();
+    h += '<div class="' + (report ? "rtable-wrap" : "table-wrap") + '"><table class="' + cls + '"><thead><tr><th>No</th><th>Seksi pekerjaan</th><th>Bobot %</th><th title="Tanggal mulai, progres 0%">MC0' + (wk[0] ? '<br><span class="d3-wd">' + esc(F.dateShort(wk[0].start)) + "</span>" : "") + "</th>";
+    for (var w = 1; w <= n; w++) h += "<th>W" + w + (wk[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wk[w - 1].end)) + "</span>" : "") + "</th>";
     h += "<th>Σ</th></tr>";
-    if (report) { h += '<tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th>'; for (w = 1; w <= n; w++) h += "<th>[" + (3 + w) + "]</th>"; h += "<th>[" + (4 + n) + "]</th></tr>"; }
+    if (report) { h += '<tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th><th>[4]</th>'; for (w = 1; w <= n; w++) h += "<th>[" + (4 + w) + "]</th>"; h += "<th>[" + (5 + n) + "]</th></tr>"; }
     h += "</thead><tbody>";
     snap.rows.forEach(function (r) {
-      h += "<tr><td class=\"ctr\">" + esc(r.no) + "</td><td>" + esc(r.name) + '</td><td class="num">' + numFmt(r.bobot, 3) + "</td>";
+      h += "<tr><td class=\"ctr\">" + esc(r.no) + "</td><td>" + esc(r.name) + '</td><td class="num">' + numFmt(r.bobot, 3) + "</td><td></td>";
       r.weekly.forEach(function (v) { h += '<td class="num' + (v > 0 ? " d3-on" : "") + '">' + (v > 0 ? numFmt(v, 2) : "") + "</td>"; });
       h += '<td class="num">' + numFmt(sum(r.weekly), 3) + "</td></tr>";
     });
     h += "</tbody><tfoot>";
-    h += '<tr><td colspan="2">RENCANA per minggu</td><td class="num">' + numFmt(sum(snap.rows.map(function (r) { return r.bobot; })), 3) + "</td>" + snap.kurvaS.map(function (k) { return '<td class="num">' + numFmt(k.plan, 2) + "</td>"; }).join("") + '<td class="num">' + numFmt(sum(snap.kurvaS.map(function (k) { return k.plan; })), 2) + "</td></tr>";
-    h += '<tr><td colspan="3">KUMULATIF RENCANA</td>' + snap.kurvaS.map(function (k) { return '<td class="num">' + numFmt(k.cum, 2) + "</td>"; }).join("") + "<td></td></tr>";
-    h += '<tr><td colspan="3">KUMULATIF REALISASI</td>' + snap.kurvaS.map(function (k, i) { var v = realCum(snap, i); return '<td class="num">' + (v == null ? "" : numFmt(v, 2)) + "</td>"; }).join("") + "<td></td></tr>";
-    h += '<tr><td colspan="3">DEVIASI (realisasi − rencana)</td>' + snap.kurvaS.map(function (k, i) { var v = realCum(snap, i); return '<td class="num">' + (v == null ? "" : numFmt(v - k.cum, 2)) + "</td>"; }).join("") + "<td></td></tr>";
+    h += '<tr><td colspan="2">RENCANA per minggu</td><td class="num">' + numFmt(sum(snap.rows.map(function (r) { return r.bobot; })), 3) + '</td><td class="num">0</td>' + snap.kurvaS.map(function (k) { return '<td class="num">' + numFmt(k.plan, 2) + "</td>"; }).join("") + '<td class="num">' + numFmt(sum(snap.kurvaS.map(function (k) { return k.plan; })), 2) + "</td></tr>";
+    var r0 = snap.real && snap.real.some(function (v) { return v != null; });
+    h += '<tr><td colspan="3">KUMULATIF RENCANA</td><td class="num">' + numFmt(0, 2) + "</td>" + snap.kurvaS.map(function (k) { return '<td class="num">' + numFmt(k.cum, 2) + "</td>"; }).join("") + "<td></td></tr>";
+    h += '<tr><td colspan="3">KUMULATIF REALISASI</td><td class="num">' + (r0 ? numFmt(0, 2) : "") + "</td>" + snap.kurvaS.map(function (k, i) { var v = realCum(snap, i); return '<td class="num">' + (v == null ? "" : numFmt(v, 2)) + "</td>"; }).join("") + "<td></td></tr>";
+    h += '<tr><td colspan="3">DEVIASI (realisasi − rencana)</td><td class="num">' + (r0 ? numFmt(0, 2) : "") + "</td>" + snap.kurvaS.map(function (k, i) { var v = realCum(snap, i); return '<td class="num">' + (v == null ? "" : numFmt(v - k.cum, 2)) + "</td>"; }).join("") + "<td></td></tr>";
     return h + "</tfoot></table></div>";
   }
 
@@ -722,7 +725,14 @@
     if (!J.open) { J.open = {}; if (J.rab[0]) J.open[J.rab[0].no] = true; }
     var bmap = new Map(); items.forEach(function (it) { bmap.set(it.ref, it.bobotCalc); });
     var edit = S.atLeast("Team Leader"), dis = edit ? "" : " disabled", wks = weeksArr();
-    var h = '<section class="panel"><div class="panel__head"><h2>Kurva S</h2></div><div id="d3-viz"></div><div id="d3-secs"></div></section>';
+    var w0 = wks[0] ? wks[0].start : "", wl = wks[wks.length - 1], used = lastUsedWeek(items);
+    var h = '<section class="panel d3-waktu"><div class="panel__head"><h2>Waktu pelaksanaan</h2></div>' +
+      '<div class="d3-wform"><label>Tanggal mulai (MC0 / W0)<input type="date" class="input" data-d3f="start" value="' + esc(w0) + '"' + dis + "></label>" +
+      '<label>Jumlah minggu<input type="number" inputmode="numeric" class="input" data-d3f="weeks" min="' + Math.max(1, used) + '" max="260" value="' + n + '"' + dis + "></label>" +
+      '<div class="btn-row"><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="1"' + dis + '>+ 1 minggu</button><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="4"' + dis + '>+ 4 minggu</button><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="-1"' + (edit && n > Math.max(1, used) ? "" : " disabled") + ">− 1 minggu</button></div></div>" +
+      (w0 ? '<p class="small">MC0 (progres 0%) = <strong>' + esc(F.date(w0)) + "</strong>. W1 = " + esc(F.dateShort(wks[0].start)) + " – " + esc(F.dateShort(wks[0].end)) + " (7 hari pertama sejak mulai), W2 = " + (wks[1] ? esc(F.dateShort(wks[1].start)) + " – " + esc(F.dateShort(wks[1].end)) : "—") + ", dan seterusnya. Selesai W" + n + ": <strong>" + esc(F.date(wl.end)) + "</strong>.</p>" : "") +
+      '<p class="muted small">Ubah tanggal mulai, maka tanggal semua minggu ikut bergeser; rencana bobot per minggu tidak berubah. Minggu yang sudah berisi rencana (sampai W' + used + ") tidak bisa dihapus.</p></section>";
+    h += '<section class="panel"><div class="panel__head"><h2>Kurva S</h2></div><div id="d3-viz"></div><div id="d3-secs"></div></section>';
     h += '<section class="panel"><div class="panel__head"><h2>Editor rencana mingguan</h2><div class="btn-row"><button type="button" class="btn btn--sm" data-d3act="openall">Buka semua seksi</button><button type="button" class="btn btn--sm" data-d3act="closeall">Tutup semua</button></div></div>' +
       '<p class="muted small">Isi <strong>minggu mulai</strong> dan <strong>durasi</strong> lalu tekan “Sebar rata” (bobot item dibagi rata), atau ketik bobot (%) per minggu langsung pada sel. Jumlah per item idealnya sama dengan bobot item; bila tidak, Kurva S tetap diskalakan ke bobot item dan baris diberi peringatan. Perubahan tersimpan otomatis.' + (edit ? "" : " Peran Anda hanya dapat melihat.") + '</p><p id="d3-msg" class="d3-msg" aria-live="polite"></p>';
     J.rab.forEach(function (sec, si) {
@@ -730,7 +740,7 @@
       (sec.subs || []).forEach(function (sub) { (sub.items || []).forEach(function (it) { cnt++; var b = bmap.get(it) || 0, s = sum(it.plan); bob += b; if (s) { sch++; if (Math.abs(s - b) > 0.001) bad++; } }); });
       h += '<details class="d3-sec" data-sec="' + esc(sec.no) + '"' + (J.open[sec.no] ? " open" : "") + '><summary><strong>' + esc(sec.no) + ". " + esc(sec.name) + '</strong> <span class="muted small">bobot ' + F.num(bob, 2) + "% · " + sch + "/" + cnt + " item terjadwal</span>" + (cnt - sch ? " " + badge("warn", cnt - sch + " belum") : "") + (bad ? " " + badge("warn", bad + " ≠ bobot") : "") + "</summary>";
       h += '<div class="table-wrap"><table class="table d3-plan"><thead><tr><th>Kode</th><th>Uraian</th><th>Bobot %</th><th>Mulai</th><th>Durasi</th><th>Aksi</th>';
-      for (var w = 1; w <= n; w++) h += '<th class="d3-wh" title="' + (wks[w - 1] ? esc(F.dateShort(wks[w - 1].start) + " – " + F.dateShort(wks[w - 1].end)) : "") + '">W' + w + "</th>";
+      for (var w = 1; w <= n; w++) h += '<th class="d3-wh" title="' + (wks[w - 1] ? esc(F.dateShort(wks[w - 1].start) + " – " + F.dateShort(wks[w - 1].end)) : "") + '">W' + w + (wks[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wks[w - 1].start)) + "</span>" : "") + "</th>";
       h += "<th>Σ</th></tr></thead><tbody>";
       (sec.subs || []).forEach(function (sub, bi) {
         if (sub.name) h += '<tr class="d3-subrow"><td colspan="' + (n + 7) + '"><strong>' + esc(sub.no) + " " + esc(sub.name) + "</strong></td></tr>";
@@ -748,6 +758,18 @@
     h += "</section>";
     root.innerHTML = h;
     refreshViz();
+  }
+  function lastUsedWeek(items) { var u = 0; items.forEach(function (it) { (it.plan || []).forEach(function (v, i) { if (+v) u = Math.max(u, i + 1); }); }); return u; }
+  function setWeeks(start, n) {
+    if (!S.atLeast("Team Leader")) return;
+    var used = lastUsedWeek(C.rabItems(J.rab || []));
+    function say(t, bad) { msg(t, bad); if (window.DAUI && DAUI.toast) DAUI.toast(t, bad ? "warn" : "ok"); }
+    if (n < used) { say("Minggu W" + (n + 1) + "–W" + used + " masih berisi rencana. Kosongkan dulu rencana di minggu itu.", true); renderJadwal(J.root); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start || "")) { say("Isi tanggal mulai.", true); return; }
+    if (J.timer) flush();
+    var ok = S.setData("weeks", S.weeksFrom(start, n), J.projectCode || S.current());
+    renderJadwal(J.root);
+    say(ok ? "Waktu pelaksanaan disimpan: " + n + " minggu, mulai " + F.date(start) + "." : "Gagal menyimpan.", !ok);
   }
   function itemOf(tr) { return J.rab[+tr.getAttribute("data-si")].subs[+tr.getAttribute("data-bi")].items[+tr.getAttribute("data-ii")]; }
   function flush() {
@@ -771,10 +793,16 @@
       var v = t.value === "" ? 0 : +t.value; plan[+t.getAttribute("data-w")] = v < 0 || isNaN(v) ? 0 : v; it.plan = plan;
       afterEdit(tr);
     });
+    root.addEventListener("change", function (e) {
+      var f = e.target.getAttribute && e.target.getAttribute("data-d3f"); if (!f) return;
+      var sIn = root.querySelector('[data-d3f="start"]'), nIn = root.querySelector('[data-d3f="weeks"]');
+      setWeeks(sIn.value, Math.max(1, Math.min(260, Math.round(+nIn.value || nW()))));
+    });
     root.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("d3-sec")) J.open[d.getAttribute("data-sec")] = d.open; }, true);
     root.addEventListener("click", function (e) {
       var b = e.target.closest("[data-d3act]"); if (!b || !root.contains(b)) return;
       var act = b.getAttribute("data-d3act"), n = nW();
+      if (act === "wkadd") { var w0 = (weeksArr()[0] || {}).start || S.today(); setWeeks(w0, n + (+b.getAttribute("data-n") || 0)); return; }
       if (act === "openall" || act === "closeall") { root.querySelectorAll("details.d3-sec").forEach(function (d) { d.open = act === "openall"; J.open[d.getAttribute("data-sec")] = d.open; }); return; }
       var tr = b.closest("tr"); if (!tr) return;
       var it = itemOf(tr), bob = +tr.getAttribute("data-bobot"), plan = zeros(n);

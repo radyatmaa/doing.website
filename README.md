@@ -25,6 +25,8 @@ Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 - 2FA diminta saat masuk dari **perangkat yang belum dikenal**. Perangkat yang sudah lolos 2FA diingat 30 hari (diperpanjang tiap dipakai). Daftar perangkat bisa dilihat dan dilupakan di menu **Keamanan**.
 - Mengganti kata sandi (dan mereset sandi orang lain) memerlukan kode 2FA bila 2FA aktif. Mengganti sandi membuat perangkat tepercaya lain dilupakan.
 - Kalender & material memakai AHSP master bila analisa belum dipanggil ke proyek; editor AHSP master tidak lagi tampil "(0)" saat data baru dimuat.
+- Kategori AHSP sendiri dapat ditambah Head/CEO di Master data › AHSP master; kode AHSP di RAB/RAP otomatis tersalin dari master; MR terisi dari Kalender & material. Sub menu tampil bertumpuk tanpa gulir samping. Kajian alur: `docs/alur-master-perencanaan-konstruksi.md`.
+- Jadwal: tanggal mulai (MC0/W0) dan tambah minggu; Kalender membaca Laporan Harian, mengurangi pesanan berjalan, membuat MR satu klik, dan membandingkan RAP vs RAPL per minggu.
 
 **Company profile sebagai buku A5 yang bisa dibalik** (halaman Profil perusahaan)
 - Kiri: judul dan tombol **Unduh company profile (PDF)**. Kanan: buku A5 tegak yang terbuka dan tertutup dengan animasi balik halaman. Halaman bisa diklik, digeser dengan jari/mouse, atau dibalik dengan tombol panah.

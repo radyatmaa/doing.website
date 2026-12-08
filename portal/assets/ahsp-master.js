@@ -29,7 +29,8 @@
       '</div><div class="am-actions mi-io"><button type="button" class="btn btn--sm" data-act="expx" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor Excel</button>' +
       (canEdit() ? '<button type="button" class="btn btn--sm" data-act="imp" data-k="' + esc(k) + '">Impor Excel/CSV</button>' : "") +
       '<button type="button" class="btn btn--sm" data-act="tpl">Unduh template</button>' +
-      '<button type="button" class="btn btn--sm btn--ghost" data-act="exp" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor CSV</button></div></article>';
+      '<button type="button" class="btn btn--sm btn--ghost" data-act="exp" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor CSV</button>' +
+      (m.custom && canEdit() ? '<button type="button" class="btn btn--sm btn--danger" data-act="catdel" data-k="' + esc(k) + '">Hapus kategori</button>' : "") + "</div></article>";
   }
   /* panel database biaya do/ing 2026: muat data awal dari server (Head & CEO) */
   var seedMsg = "", seedBusy = false;
@@ -52,15 +53,43 @@
     S.seedMaster(mode).then(function (r) {
       seedBusy = false;
       seedMsg = (r.loaded && r.loaded.length ? "Dimuat: " + r.loaded.length + " pustaka (" + r.versi + ")." : "Tidak ada yang dimuat.") + (r.skipped && r.skipped.length ? " Sudah terisi, dilewati: " + r.skipped.join(", ") + "." : "");
-      return S.loadLibs(["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"]);
+      return S.loadLibs(["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"].concat(S.PSETS.filter(function (k) { return (S.AHSP_META[k] || {}).custom; }).map(function (k) { return "ahsp:" + k; })));
     }).then(function () { render(); }, function (er) { seedBusy = false; seedMsg = "Gagal: " + ((er && er.message) || "server tidak terjangkau"); render(); });
+  }
+  /* kategori AHSP tambahan: Head & CEO membuat set baru (mis. AHSP Bali, AHSP hemat). Muncul di AHSP master, AHSP proyek,
+     pilihan set RAB/RAP, dan cadangan material Kalender. */
+  var catMsg = "";
+  function catPanel() {
+    var cs = S.PSETS.filter(function (k) { return (S.AHSP_META[k] || {}).custom; });
+    var h = '<section class="panel am-cat" id="am-cat"><h2>Kategori AHSP tambahan</h2>' +
+      '<p class="muted small">Tambahkan set AHSP milik perusahaan selain lima set bawaan. Setiap kategori baru langsung tersedia di AHSP master, AHSP proyek (Panggil dari master), pilihan set di RAB atau RAP, dan perhitungan material Kalender.</p>';
+    h += cs.length ? '<p class="small">' + S.fmt.num(cs.length) + " kategori tambahan: " + cs.map(function (k) { return "<strong>" + esc(S.AHSP_META[k].label) + "</strong> (" + esc(k) + ", " + esc(S.AHSP_META[k].purpose) + ")"; }).join(" · ") + "</p>" : '<p class="muted small">Belum ada kategori tambahan.</p>';
+    if (canEdit()) {
+      h += '<form class="am-catform" data-catform novalidate><div class="am-catgrid">' +
+        '<label>Nama kategori<input class="input" name="label" maxlength="80" required placeholder="mis. AHSP Bali 2026"></label>' +
+        '<label>Kode<input class="input" name="key" maxlength="16" required pattern="[A-Za-z][A-Za-z0-9]{1,15}" autocapitalize="characters" placeholder="mis. BALI"></label>' +
+        '<label>Nama singkat<input class="input" name="short" maxlength="24" placeholder="mis. Bali"></label>' +
+        '<label>Dipakai untuk<select class="input" name="purpose"><option value="RAB">RAB (harga penawaran)</option><option value="RAP">RAP (biaya pelaksanaan)</option></select></label>' +
+        '<label class="am-catwide">Keterangan<input class="input" name="desc" maxlength="400" placeholder="Untuk apa set ini dipakai"></label>' +
+        '<label class="am-catwide">Sumber<input class="input" name="source" maxlength="200" placeholder="mis. SK Gubernur Bali No. …, atau Disusun sendiri"></label></div>' +
+        '<div class="am-actions"><button type="submit" class="btn btn--sm btn--primary">Tambah kategori</button></div></form>' +
+        '<p class="muted small">Kode 2–16 huruf/angka tanpa spasi, tidak bisa diubah setelah dibuat. Isi analisa lewat Impor Excel/CSV atau sunting langsung.</p>';
+    } else h += '<p class="muted small">Kategori baru dibuat oleh Head atau CEO.</p>';
+    if (catMsg) h += '<p class="dc-msg" role="status">' + esc(catMsg) + "</p>";
+    return h + "</section>";
+  }
+  function groups() {
+    var o = ORDER.map(function (g) { return { t: g.t, sub: g.sub, k: g.k.slice() }; });
+    S.PSETS.forEach(function (k) { var m = S.AHSP_META[k]; if (m && m.custom) o[m.purpose === "RAP" ? 1 : 0].k.push(k); });
+    return o;
   }
   function render() {
     var h = seedPanel();
-    ORDER.forEach(function (g) {
+    groups().forEach(function (g) {
       h += '<section class="am-group" aria-label="' + esc(g.t) + '"><h2>' + esc(g.t) + '</h2><p class="muted small">' + esc(g.sub) + '</p><div class="am-grid">' +
         g.k.map(card).join("") + "</div></section>";
     });
+    h += catPanel();
     h += '<section class="panel am-note"><h3>Cara kerja master AHSP</h3><ul>' +
       "<li>Master adalah <strong>acuan</strong> perusahaan. Analisa di sini tidak mengubah proyek mana pun.</li>" +
       "<li>Di proyek, buka Perencanaan &rsaquo; AHSP lalu <strong>Panggil dari master</strong> untuk menyalin analisa ke proyek; salinan itu disunting di proyek.</li>" +
@@ -152,11 +181,24 @@
       else if (a === "exp") exportSet(b.getAttribute("data-k"), false);
       else if (a === "expx") exportSet(b.getAttribute("data-k"), true);
       else if (a === "tpl") AF.template("template-ahsp.xlsx");
+      else if (a === "catdel" && canEdit()) {
+        var dk = b.getAttribute("data-k"), dm = S.AHSP_META[dk] || {};
+        ask("Hapus kategori " + (dm.label || dk) + " beserta " + S.fmt.num(S.masterAhspInfo(dk).count) + " analisa di master? Salinan yang sudah dipanggil proyek tetap ada di proyek masing-masing.", { title: "Hapus kategori AHSP", okLabel: "Hapus", danger: true })
+          .then(function (ok) { if (!ok) return; catMsg = S.removeAhspSet(dk) ? "Kategori " + dk + " dihapus." : "Gagal menghapus kategori."; render(); });
+      }
       else if (a === "imp" && canEdit()) { imp = { set: b.getAttribute("data-k"), text: "", fname: "", mode: "merge", skip: true, res: null, all: false, msg: "" }; renderImp(); var p = document.getElementById("am-imp"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }
       else if (!imp) return;
       else if (a === "impclose") { imp = null; renderImp(); }
       else if (a === "check") check();
       else if (a === "apply") applyImp();
+    });
+    root.addEventListener("submit", function (e) {
+      var f = e.target.closest("[data-catform]"); if (!f) return; e.preventDefault();
+      var v = function (n) { return (f.elements[n] && f.elements[n].value) || ""; };
+      var r = S.addAhspSet({ label: v("label"), key: v("key"), short: v("short"), purpose: v("purpose"), desc: v("desc"), source: v("source") });
+      catMsg = r.ok ? "Kategori " + r.key + " ditambahkan. Isi analisanya lewat Impor Excel/CSV atau tombol Lihat / sunting master." : r.error;
+      render(); if (r.ok) toast("Kategori AHSP " + r.key + " ditambahkan.");
+      var p = document.getElementById("am-cat"); if (p && !r.ok) p.scrollIntoView({ block: "nearest" });
     });
     root.addEventListener("input", function (e) { if (imp && e.target.getAttribute("data-mi") === "paste") imp.text = e.target.value; });
     root.addEventListener("change", function (e) {

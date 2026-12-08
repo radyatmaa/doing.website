@@ -34,3 +34,9 @@
   .am-group { margin-bottom: var(--s2, 16px); }
   .am-grid { gap: 12px; }
 }
+/* kategori AHSP tambahan */
+.am-catform { margin-top: 12px; }
+.am-catgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.am-catgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.am-catgrid .input { font-size: 16px; min-height: 44px; }
+.am-catwide { grid-column: 1 / -1; }

@@ -13,10 +13,11 @@ require_once __DIR__ . '/master.php';
 
 /** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
 function da_lib_key_ok(string $k): bool {
-    if (in_array($k, ['harga', 'harga:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
+    if (in_array($k, ['harga', 'harga:index', 'ahsp:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
         return true;
     }
-    return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k);
+    // ahsp:<KODE> = kategori AHSP tambahan yang dibuat Head/CEO (terdaftar di ahsp:index)
+    return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k) || (bool)preg_match('/^ahsp:[A-Z][A-Z0-9]{1,15}\z/D', $k);
 }
 
 /** Batas ukuran satu pustaka (hasil json_encode). Total badan permintaan dibatasi da_read_json (12 MB). */
@@ -38,6 +39,22 @@ function da_lib_validate(string $key, mixed $data): string {
             $kode = is_array($c) ? (string)($c['kode'] ?? '') : '';
             if (!preg_match('/^[A-Z0-9_]{2,32}\z/D', $kode) || isset($seen[$kode])) {
                 throw new RuntimeException('Kode kota tidak valid atau ganda.', 400);
+            }
+            $seen[$kode] = true;
+        }
+    } elseif ($key === 'ahsp:index') {
+        $sets = $data['sets'] ?? null;
+        if (!is_array($sets) || count($sets) > 40) {
+            throw new RuntimeException('Daftar kategori AHSP tidak valid (maks. 40 kategori).', 400);
+        }
+        $seen = [];
+        $reserved = ['PUPR', 'DKI', 'RABSENDIRI', 'DOING', 'PROYEK', 'ANALISIS', 'INDEX'];
+        foreach ($sets as $c) {
+            $kode = is_array($c) ? (string)($c['key'] ?? '') : '';
+            $label = is_array($c) ? trim((string)($c['label'] ?? '')) : '';
+            if (!preg_match('/^[A-Z][A-Z0-9]{1,15}\z/D', $kode) || isset($seen[$kode]) || in_array($kode, $reserved, true)
+                || $label === '' || mb_strlen($label) > 80 || !in_array((string)($c['purpose'] ?? ''), ['RAB', 'RAP'], true)) {
+                throw new RuntimeException('Kategori AHSP tidak valid, ganda, atau memakai kode bawaan.', 400);
             }
             $seen[$kode] = true;
         }
@@ -163,6 +180,7 @@ if ($method === 'GET') {
         'ahsp:DKI'   => null,
         'ahsp:RABSENDIRI' => null,
         'ahsp:ANALISIS' => null,
+        'ahsp:index' => null,
         'harga:index' => null,
         'material:riil' => null,
     ];
@@ -177,6 +195,9 @@ if ($method === 'GET') {
     $stLibAll->execute();
     foreach ($stLibAll->fetchAll() as $r) {
         $k = (string)$r['lib_key'];
+        if (!array_key_exists($k, $library) && preg_match('/^ahsp:[A-Z][A-Z0-9]{1,15}\z/D', $k)) {
+            $library[$k] = null;   // kategori AHSP tambahan
+        }
         if ($r['data_json'] === null) {
             if (array_key_exists($k, $library)) {
                 $library[$k] = ['__lazy' => true, 'n' => (int)($libMeta[$k]['n'] ?? 0), 'bytes' => (int)$r['len'],
