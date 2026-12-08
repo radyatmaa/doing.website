@@ -8,6 +8,34 @@ Situs publik dan portal manajemen proyek untuk **do/ing architecture** (Do/ing A
 
 Teknologinya HTML, CSS, dan JavaScript biasa, ditambah PHP 8.3 + SQLite di server. Tidak ada framework, npm, atau CDN.
 
+## Pembaruan terbaru (7–8 Desember 2026)
+
+Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
+
+**Keamanan portal** (PR #17)
+- Saat pertama masuk, setiap akun **wajib mengganti kata sandi** sebelum bisa memakai portal.
+- Kata sandi harus memuat huruf kecil, huruf besar, angka, dan simbol. Daftar periksanya tampil langsung saat mengetik.
+- **Verifikasi dua langkah (2FA)** dengan aplikasi authenticator (scan kode QR), plus 10 kode cadangan. CEO mengatur kebijakannya di **Akses & akun**: tidak wajib, wajib untuk CEO & Head (bawaan), atau wajib untuk semua akun. CEO juga bisa mereset 2FA seseorang.
+- Terlalu sering salah kata sandi membuat akun terkunci 15 menit, dan terus berlipat sampai paling lama 24 jam.
+- Saat kata sandi, 2FA, atau peran diubah, sesi di perangkat lain otomatis keluar. Sesi juga keluar setelah 2 jam tidak dipakai.
+- Akun non-CEO wajib punya divisi. Akun tanpa divisi hanya bisa membuka Dashboard.
+- Data sensitif (gaji, NIK, NPWP, rekening, BPJS, data klien) **dienkripsi** di basis data.
+- **Cadangan terenkripsi otomatis setiap hari pukul 23.59 WIB**, disimpan 7 hari. Panelnya ada di **Akses & akun → Cadangan & enkripsi**.
+- Penting: simpan salinan berkas kunci `da.key` di tempat aman di luar server. Tanpa kunci itu, data terenkripsi dan cadangan tidak bisa dibuka. Langkahnya ada di [`docs/launch-checklist.md`](docs/launch-checklist.md) bagian 7.
+
+**Kenyamanan portal** (PR #14–#16)
+- Tampilan portal diseragamkan dengan gaya hitam-putih situs publik, dengan ikon garis yang rapi di semua menu.
+- **Pencarian cepat**: tekan `Ctrl+K` (Mac: `Cmd+K`) atau `/` untuk langsung melompat ke halaman, proyek, atau dokumen.
+- **Urutan menu bisa diatur sendiri**: seret gagang titik-titik di menu samping (atau `Alt+↑`/`Alt+↓`). Urutan disimpan per akun, jadi ikut ke perangkat lain. Ada tombol "Kembalikan urutan bawaan".
+- Menu Perusahaan kini selalu tampil lengkap (tanpa tombol "tampilkan lebih banyak").
+- Kolom CAPTCHA di halaman masuk kini membuka keyboard huruf di HP, karena kodenya berisi huruf dan angka.
+
+**Situs publik** (PR #9–#13)
+- Beranda baru bergaya gambar kerja arsitektur hitam-putih: hero penuh layar, angka studio yang berhitung, portofolio bergaya monograf, dan 5 langkah Design & Build yang bisa diklik.
+- Gaya yang sama diterapkan ke semua halaman publik ID dan EN (Proyek, Layanan, Proses, Studio, Jurnal, Kontak, 404).
+- Pop-up profil tim di halaman Studio menjadi "Studio Dossier": bisa berpindah antar anggota, ganti foto hitam-putih/warna, dan punya tautan langsung per orang (`#tim=<id>`).
+- Penulisan merek diseragamkan menjadi **do/ing architecture** di seluruh situs, portal, logo, dan dokumen.
+
 Gambaran lengkap fitur dan arsitektur ada di [`docs/tentang-proyek.md`](docs/tentang-proyek.md). Riwayat versi ada di [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -46,11 +74,13 @@ docs/                   Dokumentasi
 
 Versi 1.0 dirilis **tanpa data contoh**: tidak ada proyek, AHSP, DHSP, harga dasar, klien, atau isi portofolio dan jurnal. Setelah tayang:
 
-1. Masuk ke `/portal/` dengan akun CEO awal, lalu **ganti kata sandinya**.
-2. Buat akun tim di **Akses & akun**.
-3. Impor AHSP, DHSP, dan harga Bahan/Upah/Sewa per kota dari Excel di **Master data**. Setiap halaman impor punya tombol **Unduh template**.
-4. Buat proyek di **Daftar proyek**.
-5. Isi portofolio, jurnal, tim, dan unggah **company profile (PDF)** di **Jurnal & situs**.
+1. Masuk ke `/portal/` dengan akun CEO awal. Portal akan langsung meminta **kata sandi baru**.
+2. Pasang 2FA dengan aplikasi authenticator di HP. Untuk CEO dan Head, portal memintanya otomatis. Kebijakan 2FA tim diatur di **Akses & akun**.
+3. Buka **Akses & akun → Cadangan & enkripsi**: pastikan kunci berstatus *Di luar folder web*, lalu unduh dan simpan salinan `da.key`.
+4. Buat akun tim di **Akses & akun**. Setiap akun selain CEO harus punya divisi.
+5. Impor AHSP, DHSP, dan harga Bahan/Upah/Sewa per kota dari Excel di **Master data**. Setiap halaman impor punya tombol **Unduh template**.
+6. Buat proyek di **Daftar proyek**.
+7. Isi portofolio, jurnal, tim, dan unggah **company profile (PDF)** di **Jurnal & situs**.
 
 ## Unggah ke Hostinger
 
@@ -58,6 +88,7 @@ Versi 1.0 dirilis **tanpa data contoh**: tidak ada proyek, AHSP, DHSP, harga das
 2. Pilih PHP 8.3. Atur `upload_max_filesize` dan `post_max_size` minimal **20M** agar company profile dan impor Excel besar bisa diunggah.
 3. Pastikan folder `portal/api/data/` bisa ditulis server.
 4. Aktifkan SSL di hPanel. `.htaccess` sudah mengalihkan semua alamat ke `https://www.doing-architecture.com`.
+5. Pindahkan kunci enkripsi ke folder `.doing-secrets/` di **luar** `public_html`, dan pasang cron cadangan harian (jam `59 16 * * *` bila server memakai UTC). Jangan pernah mengunggah ulang atau menghapus `.doing-secrets/` saat memperbarui situs.
 
 Daftar periksa lengkap ada di [`docs/launch-checklist.md`](docs/launch-checklist.md).
 
@@ -76,5 +107,5 @@ Daftar periksa lengkap ada di [`docs/launch-checklist.md`](docs/launch-checklist
 | [`docs/panduan-pengembangan-portal.md`](docs/panduan-pengembangan-portal.md) | Panduan teknis mengembangkan portal |
 | [`docs/konsep-format-laporan.md`](docs/konsep-format-laporan.md) | Spesifikasi format laporan dan keterhubungannya |
 | [`docs/launch-checklist.md`](docs/launch-checklist.md) | Langkah sebelum dan sesudah tayang |
-| [`CLAUDE.md`](CLAUDE.md) | Brief awal dan keputusan pemilik |
+| [`CLAUDE.md`](CLAUDE.md) | Catatan untuk Claude: keadaan proyek sekarang, aturan kerja, dan keputusan pemilik |
 | [`_build/README.md`](_build/README.md) | Penjelasan skrip build |
