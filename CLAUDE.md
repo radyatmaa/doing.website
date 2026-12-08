@@ -2,7 +2,7 @@
 
 Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekarang dan berlaku di atas brief awal (bagian 1–10). Bagian 1–10 adalah brief prototipe awal (3 Des 2026) dan disimpan sebagai riwayat keputusan.
 
-## 0. Keadaan sekarang (diperbarui 8 Des 2026)
+## 0. Keadaan sekarang (diperbarui 8 Des 2026, master data AHSP)
 
 **Status:** v1.0 sudah dirilis (PR #7–#8), lalu ditambah PR #9–#17. Portal **bukan mock lagi**: login sungguhan, server PHP 8.3 + SQLite, data tersimpan, akses berjenjang dijaga di server. Rilis tanpa data contoh. Bagian 6 ("mock") dan bagian 9 ("di luar cakupan") sudah tidak berlaku.
 
@@ -48,10 +48,17 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
   - enkripsi AES-256-GCM (`crypto.php`, `seccrypt.php`) untuk gaji, NIK, NPWP, rekening, BPJS, dan data klien;
   - cadangan terenkripsi harian 23.59 WIB, disimpan 7 hari (`backup.php`, panel di D11 "Cadangan & enkripsi"). Detail di `docs/tentang-proyek.md` dan `docs/launch-checklist.md` bagian 7.
 
+### Master data AHSP & harga (database biaya do/ing 2026)
+
+- Data awal: `portal/data/seed/*.json.gz` dari `_build/tools/import_cost_db.py` (Excel v4 DA_01–DA_05). Dimuat ke `library_data` lewat `data.php` aksi `seed_master` (Head/CEO), logika di `portal/api/master.php`.
+- Set: `ahsp:PUPR` = AHSP PUPR Cipta Karya (RAB), `ahsp:DKI` = AHSP Jakarta (RAB), `ahsp:DOING` = AHSP RAP do/ing (RAP, kode tambahan Jakarta berawalan `JKT-`, `rabRef` = pasangan RAB). `harga` = Jabodetabek, `harga:SMG|SBY|SKB`, `material:riil` = satuan beli lapangan.
+- AHSP master besar **tidak** ikut bootstrap (`__lazy`), dimuat per halaman lewat `<body data-libs>` / `DAStore.loadLib`. Jangan simpan pustaka besar di localStorage (batas ±5 MB).
+- Master diubah langsung hanya Head & CEO; peran lain lewat usulan (`master_proposals`, `master-usulan.js`), disetujui TL/Head/CEO.
+
 ### Masih perlu diisi atau dicek pemilik
 
 - Alamat, telepon, WhatsApp, email (di `_build/build_public.py`), foto asli, data legalitas, tautan media sosial / Google Business Profile (`sameAs`).
-- Data AHSP, DHSP, harga dasar, akun tim, company profile PDF.
+- Setelah unggah: Head/CEO menekan **Muat database biaya do/ing 2026** di Master data › AHSP master. Akun tim, company profile PDF.
 - Lihat daftar lengkap di `docs/launch-checklist.md` dan `docs/tentang-proyek.md` bagian 7.
 
 ---

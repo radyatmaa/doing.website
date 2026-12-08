@@ -12,6 +12,13 @@ Teknologinya HTML, CSS, dan JavaScript biasa, ditambah PHP 8.3 + SQLite di serve
 
 Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 
+**Master data AHSP & harga dari database biaya do/ing 2026**
+- Database biaya Excel v4 (DA_01–DA_05) sudah dikemas di portal. Head atau CEO cukup menekan **Master data › AHSP master › Muat database biaya do/ing 2026** sekali setelah unggah.
+- Isinya: AHSP PUPR Cipta Karya (2.818 analisa, untuk RAB resmi), AHSP Jakarta (2.227, untuk RAB Jakarta), AHSP RAP do/ing (3.436, koefisien tenaga lebih rendah, overhead 4%), harga Bahan/Upah/Sewa untuk Jabodetabek, Semarang, Surabaya, dan Sukabumi, serta 442 material riil lapangan (zak, batang, rit).
+- Koefisien tetap per analisa; harga ikut kota proyek. Saat proyek memanggil harga kota, bisa ditambah **tambahan harga lokasi (%)** untuk bahan, upah, dan sewa. Tiap kota juga punya isian "tambahan kota" bawaan.
+- **Head dan CEO** menyunting koefisien dan harga master langsung. **Team Leader dan Staff** mengajukan usulan material baru atau harga baru (di Harga dasar per kota, atau di Perencanaan › Bahan, Jasa & Sewa). Usulan masuk master setelah disetujui Team Leader, Head, atau CEO. Team Leader tidak bisa menyetujui usulannya sendiri.
+- Untuk memperbarui data dari Excel versi baru: lihat `_build/README.md` (alat `import_cost_db.py`).
+
 **Keamanan portal** (PR #17)
 - Saat pertama masuk, setiap akun **wajib mengganti kata sandi** sebelum bisa memakai portal.
 - Kata sandi harus memuat huruf kecil, huruf besar, angka, dan simbol. Daftar periksanya tampil langsung saat mengetik.

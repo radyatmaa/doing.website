@@ -6,7 +6,7 @@
   if (!S || !root) return;
   var esc = S.fmt.esc, kind = root.getAttribute("data-master"), nf = function (n, d) { return S.fmt.num(n, d || 0); };
   var PAGE = 50, SETS = ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
-  var SETN = { PUPR: "AHSP PUPR", DKI: "AHSP Pemprov DKI", RABSENDIRI: "AHSP sendiri (RAB)", DOING: "AHSP Pelaksanaan DA", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
+  var SETN = {}; SETS.forEach(function (k) { SETN[k] = (S.AHSP_META[k] || {}).label || k; });
   var GN = { bahan: "Bahan", jasa: "Upah (jasa)", sewa: "Sewa alat" };
   function codeKey(c) { return String(c).split(".").map(function (x) { return ("0000" + x).slice(-4); }).join("."); }
   function nComp(a) { var n = 0; ((a && a.groups) || []).forEach(function (g) { n += (g.rows || []).length; }); return n; }
@@ -90,6 +90,7 @@
     }
     function reloadKota(k, cb) { if (k && k !== "DEFAULT" && lst[k] !== "ok") lst[k] = "err"; loadKota(k, cb); }
     function canE() { return S.canMaster(); }
+    function pct(v) { var x = I.num(String(v || "").replace("%", "")); return isNaN(x) ? 0 : Math.max(-50, Math.min(200, Math.round(x * 100) / 100)); }
     function strip(H) { return { basis: H.basis || "", bahan: H.bahan || [], jasa: H.jasa || H.upah || [], sewa: H.sewa || [] }; }
     function cur() { return S.masterHarga(st.kota) || { bahan: [], jasa: [], sewa: [], basis: "" }; }
     function cityOf(k) { return S.masterHargaIndex().filter(function (c) { return c.kode === k; })[0]; }
@@ -124,22 +125,24 @@
     /* ---- daftar kota ---- */
     function renderCities() {
       var cs = S.masterHargaIndex(), e = canE(), ce = st.cityEdit && cityOf(st.cityEdit), h = '<section class="panel"><h2>Daftar kota</h2>' +
-        '<p class="muted small">Harga bahan, upah, dan sewa berbeda per kota. Kota bawaan sudah terisi; tambahkan kota lain lalu isi lewat import CSV atau penyuntingan.</p>' +
-        '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Kota</th><th>Provinsi</th><th>Tahun</th><th class="num">Baris</th><th></th></tr></thead><tbody>' +
-        '<tr' + (st.kota === "DEFAULT" ? ' class="is-hl"' : "") + "><td>DEFAULT</td><td>" + esc(S.defaultKota()) + "</td><td></td><td></td><td class=\"num\">" + nf(S.hargaCount(S.masterHarga())) + '</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="DEFAULT">Buka</button></td></tr>';
+        '<p class="muted small">Harga bahan, upah, dan sewa berbeda per kota. Kota bawaan sudah terisi; tambahkan kota lain lalu isi lewat import CSV atau penyuntingan. ' +
+        '<strong>Tambahan kota</strong> adalah persen yang otomatis ditawarkan saat proyek memanggil harga kota itu (mis. lokasi terpencil, ongkos angkut).</p>' +
+        '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Kota</th><th>Provinsi</th><th>Tahun</th><th class="num">Baris</th><th class="num">Tambahan kota</th><th></th></tr></thead><tbody>' +
+        '<tr' + (st.kota === "DEFAULT" ? ' class="is-hl"' : "") + "><td>DEFAULT</td><td>" + esc(S.defaultKota()) + "</td><td></td><td></td><td class=\"num\">" + nf(S.hargaCount(S.masterHarga())) + '</td><td class="num">—</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="DEFAULT">Buka</button></td></tr>';
       cs.forEach(function (c) {
         h += "<tr" + (st.kota === c.kode ? ' class="is-hl"' : "") + "><td>" + esc(c.kode) + "</td><td>" + esc(c.nama) + "</td><td>" + esc(c.provinsi || "") + "</td><td>" + esc(c.tahun || "") + '</td><td class="num">' +
-          (c.n ? nf(c.n) : '<span class="muted">kosong</span>') + '</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="' + esc(c.kode) + '">Buka</button>' +
+          (c.n ? nf(c.n) : '<span class="muted">kosong</span>') + '</td><td class="num">' + (+c.tambahan ? nf(c.tambahan, 2) + "%" : "0%") + '</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="' + esc(c.kode) + '">Buka</button>' +
           (e ? ' <button type="button" class="btn btn--sm" data-act="cedit" data-k="' + esc(c.kode) + '">Info</button> <button type="button" class="btn btn--sm" data-act="cdel" data-k="' + esc(c.kode) + '">Hapus</button>' : "") + "</td></tr>";
       });
-      if (!cs.length) h += '<tr><td colspan="6" class="dc-empty">Belum ada kota tambahan.' + (e ? " Tambahkan di bawah." : "") + "</td></tr>";
+      if (!cs.length) h += '<tr><td colspan="7" class="dc-empty">Belum ada kota tambahan.' + (e ? " Tambahkan di bawah." : "") + "</td></tr>";
       h += "</tbody></table></div>";
       if (e) {
-        var v = ce || { kode: "", nama: "", provinsi: "", tahun: "" };
+        var v = ce || { kode: "", nama: "", provinsi: "", tahun: "", tambahan: 0 };
         h += '<details class="dc-add" ' + (ce ? "open" : "") + "><summary>" + (ce ? "Ubah info kota " + esc(ce.kode) : "+ Tambah kota") + '</summary><div class="dc-addgrid">' +
           '<label>Kode<input class="dc-in" data-a="kode" maxlength="32" autocapitalize="characters" value="' + esc(v.kode) + '"' + (ce ? " readonly" : ' placeholder="mis. BDG"') + '></label>' +
           '<label>Kota<input class="dc-in" data-a="nama" value="' + esc(v.nama) + '"></label><label>Provinsi<input class="dc-in" data-a="prov" value="' + esc(v.provinsi || "") + '"></label>' +
           '<label>Tahun<input class="dc-in" data-a="tahun" inputmode="numeric" maxlength="4" value="' + esc(v.tahun || "") + '"></label>' +
+          '<label>Tambahan kota (%)<input class="dc-in" data-a="tambahan" inputmode="decimal" value="' + esc(+v.tambahan ? I.numStr(v.tambahan) : "") + '" placeholder="0"></label>' +
           '<button type="button" class="btn btn--primary" data-act="' + (ce ? "csave" : "addcity") + '">' + (ce ? "Simpan info" : "Tambah") + "</button>" +
           (ce ? '<button type="button" class="btn" data-act="ccancel">Batal</button>' : "") + "</div></details>";
       }
@@ -149,7 +152,7 @@
 
     /* ---- editor harga per kota ---- */
     function renderEditor() {
-      var ld = isLoaded(st.kota), H = cur(), e = canE() && ld, rows = H[st.tab] || [], s = st.q.trim().toLowerCase(), idx = [], sc = st.kota !== "DEFAULT" && !S.hargaCount(H);
+      var ld = isLoaded(st.kota), H = cur(), e = canE() && ld, pr = !canE() && ld && S.atLeast("Staff"), rows = H[st.tab] || [], s = st.q.trim().toLowerCase(), idx = [], sc = st.kota !== "DEFAULT" && !S.hargaCount(H);
       rows.forEach(function (r, i) { if (!s || ((r.code || "") + " " + (r.name || "") + " " + (r.unit || "") + " " + (r.src || "") + " " + (r.note || "")).toLowerCase().indexOf(s) >= 0) idx.push(i); });
       var k = st.sk, d = st.sd;
       idx.sort(function (a, b) {
@@ -190,15 +193,16 @@
         return '<th' + (cls ? ' class="' + cls + '"' : "") + ' aria-sort="' + (st.sk === key ? (st.sd > 0 ? "ascending" : "descending") : "none") + '"><button type="button" class="mi-sort" data-act="sort" data-k="' + key + '">' + label + (st.sk === key ? (st.sd > 0 ? " ▲" : " ▼") : "") + "</button></th>";
       }
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode, uraian, satuan, sumber…" aria-label="Cari harga" value="' + esc(st.q) + '"><span class="muted small">' + nf(idx.length) + " dari " + nf(rows.length) + " baris</span></div>" +
-        '<div class="dc-twrap"><table class="dc-table mi-table"><thead><tr>' + th("code", "Kode") + th("name", "Uraian") + th("unit", "Sat") + th("price", "Harga (Rp)", "num") + "<th>Sumber / catatan</th>" + (e ? "<th></th>" : "") + "</tr></thead><tbody>";
-      if (!idx.length) h += '<tr><td colspan="' + (e ? 6 : 5) + '" class="dc-empty">' + (rows.length ? "Tidak ada baris yang cocok." : "Belum ada data.") + "</td></tr>";
+        '<div class="dc-twrap"><table class="dc-table mi-table"><thead><tr>' + th("code", "Kode") + th("name", "Uraian") + th("unit", "Sat") + th("price", "Harga (Rp)", "num") + "<th>Sumber / catatan</th>" + (e || pr ? "<th></th>" : "") + "</tr></thead><tbody>";
+      if (!idx.length) h += '<tr><td colspan="' + (e || pr ? 6 : 5) + '" class="dc-empty">' + (rows.length ? "Tidak ada baris yang cocok." : "Belum ada data.") + "</td></tr>";
       idx.slice(st.pg * PAGEH, st.pg * PAGEH + PAGEH).forEach(function (i) {
         var r = rows[i], sn = [r.src, r.note].filter(Boolean).join(" · ");
         h += "<tr" + (ed === r ? ' class="is-hl"' : "") + "><td>" + esc(r.code) + "</td><td>" + esc(r.name) + '</td><td class="ctr">' + esc(r.unit || "") + '</td><td class="num">' + nf(r.price, 2) + "</td><td>" + esc(sn) + "</td>" +
-          (e ? '<td class="mi-ops"><button type="button" class="btn btn--sm" data-act="rowedit" data-i="' + i + '">Sunting</button> <button type="button" class="btn btn--sm" data-act="rowdel" data-i="' + i + '">Hapus</button></td>' : "") + "</tr>";
+          (e ? '<td class="mi-ops"><button type="button" class="btn btn--sm" data-act="rowedit" data-i="' + i + '">Sunting</button> <button type="button" class="btn btn--sm" data-act="rowdel" data-i="' + i + '">Hapus</button></td>'
+             : pr ? '<td class="mi-ops"><button type="button" class="btn btn--sm" data-act="propose" data-i="' + i + '">Usulkan harga</button></td>' : "") + "</tr>";
       });
       h += "</tbody></table></div>" + pager(st.pg, pages) +
-        (e ? "" : '<p class="muted small">Penyuntingan harga dasar hanya untuk Team Leader ke atas. Harga di proyek disunting di halaman proyek (Perencanaan › Bahan, Jasa &amp; Sewa).</p>') + "</section>";
+        (e ? "" : '<p class="muted small">Harga dasar master disunting langsung oleh Head dan CEO. Peran lain mengajukan <a href="#usulan">usulan material atau harga baru</a> yang disetujui Team Leader, Head, atau CEO. Harga di proyek disunting di halaman proyek (Perencanaan › Bahan, Jasa &amp; Sewa).</p>') + "</section>";
       keepFocus(eMount, function () { eMount.innerHTML = h; });
     }
 
@@ -260,7 +264,7 @@
           st.msg = "Import selesai ke " + kName(tk) + ": " + nf(r.cnt.add) + " baru, " + nf(r.cnt.upd) + " diperbarui" + (im.mode === "replace" ? ", " + nf(r.cnt.del) + " dihapus" : "") + ".";
           toast("Harga " + kName(tk) + " diimpor."); st.kota = tk; st.pg = 0;
           st.imp = { open: false, text: "", fname: "", kota: "", mode: im.mode, defG: im.defG, res: null, all: false, msg: "" };
-        } else im.msg = cerr || "Tidak dapat menyimpan (hanya Team Leader ke atas, atau penyimpanan peramban penuh).";
+        } else im.msg = cerr || "Tidak dapat menyimpan (hanya Head dan CEO, atau penyimpanan peramban penuh).";
         renderAll();
       };
       if (im.mode === "replace") ask("Ganti kelompok " + Object.keys(r.groups).map(function (g) { return GN[g]; }).join(", ") + " di " + kName(tk) + " dengan isi berkas? " + nf(r.cnt.del) + " baris yang tidak ada di berkas akan dihapus.", { title: "Ganti harga kota", okLabel: "Ganti" }).then(function (ok) { if (ok) go(); });
@@ -274,7 +278,7 @@
 
     function renderAll() { renderCities(); renderEditor(); renderImport(); }
     function inputVal(sel) { var el = root.querySelector(sel); return el ? el.value : ""; }
-    root.innerHTML = '<div data-m="cities"></div><div data-m="editor"></div><div data-m="import"></div>';
+    root.innerHTML = '<div data-m="cities"></div><div data-usulan id="usulan"></div><div data-m="editor"></div><div data-m="import"></div>';
     cMount = root.querySelector('[data-m="cities"]'); eMount = root.querySelector('[data-m="editor"]'); iMount = root.querySelector('[data-m="import"]');
 
     root.addEventListener("input", function (e) {
@@ -312,13 +316,14 @@
       else if (a === "impclose") { st.imp.open = false; renderImport(); }
       else if (a === "check") runCheck();
       else if (a === "apply") apply();
+      else if (a === "propose") { var pr0 = (cur()[g] || [])[ri]; if (pr0) document.dispatchEvent(new CustomEvent("da:propose", { detail: { kind: "ubah", kota: st.kota, group: g, row: pr0 } })); }
       else if (!canE()) return;
       else if (a === "addcity") {
         var gv = function (n) { return (cMount.querySelector('[data-a="' + n + '"]') || {}).value || ""; }, kode = gv("kode").trim().toUpperCase();
         if (!/^[A-Z0-9_]{2,32}$/.test(kode) || !gv("nama").trim()) st.msg = "Kode (2–32 huruf/angka/garis bawah) dan nama kota wajib diisi.";
         else if (cityOf(kode) || kode === "DEFAULT") st.msg = "Kode " + kode + " sudah ada.";
         else if (S.masterHargaIndex().length >= 500) st.msg = "Maksimum 500 kota.";
-        else st.msg = S.setMasterHargaIndex(S.masterHargaIndex().concat([{ kode: kode, nama: gv("nama").trim(), provinsi: gv("prov").trim(), tahun: gv("tahun").trim(), updated: "", n: 0 }])) ? (lst[kode] = "ok", "Kota " + kode + " ditambahkan. Buka lalu isi harganya.") : "Tidak dapat menyimpan (hanya Team Leader ke atas).";
+        else st.msg = S.setMasterHargaIndex(S.masterHargaIndex().concat([{ kode: kode, nama: gv("nama").trim(), provinsi: gv("prov").trim(), tahun: gv("tahun").trim(), updated: "", n: 0, tambahan: pct(gv("tambahan")) }])) ? (lst[kode] = "ok", "Kota " + kode + " ditambahkan. Buka lalu isi harganya.") : "Tidak dapat menyimpan (hanya Head dan CEO).";
         renderAll();
       }
       else if (a === "cedit") { st.cityEdit = k; st.msg = ""; renderCities(); }
@@ -326,7 +331,7 @@
       else if (a === "csave") {
         var gv2 = function (n) { return (cMount.querySelector('[data-a="' + n + '"]') || {}).value || ""; };
         if (!gv2("nama").trim()) st.msg = "Nama kota wajib diisi.";
-        else { st.msg = S.setMasterHargaIndex(S.masterHargaIndex().map(function (c) { return c.kode === st.cityEdit ? Object.assign({}, c, { nama: gv2("nama").trim(), provinsi: gv2("prov").trim(), tahun: gv2("tahun").trim() }) : c; })) ? "Info kota disimpan." : "Tidak dapat menyimpan."; st.cityEdit = null; }
+        else { st.msg = S.setMasterHargaIndex(S.masterHargaIndex().map(function (c) { return c.kode === st.cityEdit ? Object.assign({}, c, { nama: gv2("nama").trim(), provinsi: gv2("prov").trim(), tahun: gv2("tahun").trim(), tambahan: pct(gv2("tambahan")) }) : c; })) ? "Info kota disimpan." : "Tidak dapat menyimpan."; st.cityEdit = null; }
         renderAll();
       }
       else if (a === "cdel") {
@@ -363,7 +368,7 @@
           var o = st.edit && st.edit.g === g && st.edit.i >= 0 ? H[g][st.edit.i] : {};
           o.code = code; o.name = v("name"); o.unit = v("unit"); o.price = price; o.note = v("note") || null; if (v("src")) o.src = v("src"); else delete o.src;
           if (st.edit && st.edit.i >= 0) H[g][st.edit.i] = o; else H[g].push(o);
-          if (commit(st.kota, H)) { st.err = ""; st.edit = { g: g, i: -1 }; } else st.err = cerr || "Tidak dapat menyimpan (hanya Team Leader ke atas, atau penyimpanan peramban penuh).";
+          if (commit(st.kota, H)) { st.err = ""; st.edit = { g: g, i: -1 }; } else st.err = cerr || "Tidak dapat menyimpan (hanya Head dan CEO, atau penyimpanan peramban penuh).";
         }
         renderAll();
       }

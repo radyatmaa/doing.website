@@ -941,6 +941,18 @@ function da_ensure_schema(PDO $db): void {
             updated_by TEXT NOT NULL DEFAULT 'sistem',
             updated_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS master_proposals (
+            id TEXT PRIMARY KEY,
+            status TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            data_json TEXT NOT NULL,
+            created_by TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            reviewed_by TEXT,
+            reviewed_at TEXT,
+            note TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_mprop_status ON master_proposals(status, created_at);
         CREATE TABLE IF NOT EXISTS login_locks (
             ukey TEXT PRIMARY KEY,
             fails INTEGER NOT NULL DEFAULT 0,

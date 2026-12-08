@@ -1,0 +1,95 @@
+{
+ "versi": "DA-2026.v4",
+ "dibuat": "2026-12-08",
+ "files": {
+  "harga": {
+   "file": "harga-DEFAULT.json.gz",
+   "n": 4779,
+   "bytes": 765360,
+   "sha256": "59ebbc3df25aa7ee01228e6614a6e69078c9fc2a116be0d1b144e4ab41a00a51"
+  },
+  "harga:SMG": {
+   "file": "harga-SMG.json.gz",
+   "n": 4779,
+   "bytes": 793451,
+   "sha256": "7aa8aa278462bd519860366fbf1c6fb289d5f59db4b3d21dc1cbbd486fc95f32"
+  },
+  "harga:SBY": {
+   "file": "harga-SBY.json.gz",
+   "n": 4779,
+   "bytes": 732039,
+   "sha256": "d4ca41279c129af42837b2d56015c756fea598e8d2fdc7655dcee4378e990886"
+  },
+  "harga:SKB": {
+   "file": "harga-SKB.json.gz",
+   "n": 4779,
+   "bytes": 687750,
+   "sha256": "24106e972486294279130186cba20b3d41e64e41123bff626f24b31143790577"
+  },
+  "ahsp:PUPR": {
+   "file": "ahsp-PUPR.json.gz",
+   "n": 2818,
+   "bytes": 2715304,
+   "sha256": "73c7e5f0ad8e297aefe3f3a66d783aa37fba90cc0821e3c294053639869f57b0",
+   "label": "AHSP PUPR Cipta Karya 2026 (RAB resmi)"
+  },
+  "ahsp:DKI": {
+   "file": "ahsp-DKI.json.gz",
+   "n": 2227,
+   "bytes": 2104606,
+   "sha256": "6e25bdb758dca0b44d38e4f54bfc09ac14007f63942c5ad2a4bbcfb888128c2b",
+   "label": "AHSP Bangun Jakarta 2026 (RAB Jakarta)"
+  },
+  "ahsp:DOING": {
+   "file": "ahsp-DOING.json.gz",
+   "n": 3436,
+   "bytes": 3478548,
+   "sha256": "6e418b21935e4046b9036f83add247adfa4d300bb6c51b2ec2d9596cef3151dd",
+   "label": "AHSP RAP do/ing 2026"
+  },
+  "material:riil": {
+   "file": "material-riil.json.gz",
+   "n": 442,
+   "bytes": 143589,
+   "sha256": "a7f695442599a99ec11399671946e099b837a34e649fe5acc7999dac4aaf535b"
+  }
+ },
+ "kota": [
+  {
+   "kode": "SMG",
+   "nama": "Semarang",
+   "provinsi": "JAWA TENGAH",
+   "tahun": 2026,
+   "n": 4779,
+   "tambahan": 0,
+   "catatan": "Kota Semarang. IKK: BPS 2025; UMK 2026. Item utama = Perwal Kota Semarang No. 55/2025 (TA 2026)"
+  },
+  {
+   "kode": "SBY",
+   "nama": "Surabaya",
+   "provinsi": "JAWA TIMUR",
+   "tahun": 2026,
+   "n": 4779,
+   "tambahan": 0,
+   "catatan": "Kota Surabaya. IKK: BPS 2025 (kota acuan = 100); UMK 2026"
+  },
+  {
+   "kode": "SKB",
+   "nama": "Sukabumi",
+   "provinsi": "JAWA BARAT",
+   "tahun": 2026,
+   "n": 4779,
+   "tambahan": 0,
+   "catatan": "Kabupaten Sukabumi. IKK: BPS 2025; UMK 2026; harga dari BoQ DA LEIS 2026 bila ada"
+  }
+ ],
+ "kotaDefault": {
+  "nama": "JABODETABEK",
+  "wilayah": "DKI Jakarta & Bodetabek",
+  "provinsi": "DKI JAKARTA / JAWA BARAT / BANTEN",
+  "sumber": "IKK: BPS 2025 Kota Jakarta Selatan; UMP DKI 2026. Harga dasar = Bangun Jakarta 2026 + riset",
+  "ikk": 112.28,
+  "faktorBahan": 1.0,
+  "faktorUpah": 1.0
+ }
+}
