@@ -29,6 +29,7 @@ body = '''      <div id="pd-app" class="pd">
             <div id="pd-recent"></div>
           </section>
         </div>
+        <div id="pd-kalender"></div>
         <section class="panel" aria-labelledby="h-pd-photo">
           <h2 id="h-pd-photo">Foto lapangan terbaru</h2>
           <div class="pd-photos" id="pd-photos"><p class="muted">Memuat foto…</p></div>
@@ -37,4 +38,5 @@ body = '''      <div id="pd-app" class="pd">
 
 bp.shell("D0", "proyek/dashboard", "Dashboard proyek",
          "Kondisi proyek aktif: progres, tagihan, biaya, risiko lapangan, dan dokumen yang perlu tindakan Anda.", body,
-         scripts=bp.PLUS_SC + ["assets/proyek-dash.js"], styles=["assets/css/core.css", "assets/css/proyek-dash.css"])
+         scripts=bp.PLUS_SC + ["assets/proyek-dash.js", "assets/kalender.js"], styles=["assets/css/core.css", "assets/css/proyek-dash.css", "assets/css/kalender.css"],
+         libs=["material:riil"])

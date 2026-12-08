@@ -18,6 +18,15 @@ Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 - Pengunjung hanya memuat gambar halaman yang sedang dilihat, bukan PDF utuh, jadi tetap cepat walau PDF beresolusi tinggi. PDF utuh hanya diunduh lewat tombol unduh.
 - Selama PDF belum diunggah, buku berisi 8 halaman dari teks profil yang sudah ada di situs.
 
+**Kalender proyek, jadwal harian & kebutuhan material** (mengikuti format BoQ LEIS)
+- Menu baru **Perencanaan › Kalender & material**, dengan lima tab: Kalender, Jadwal mingguan, Jadwal harian, Breakdown material, Ringkasan belanja.
+- **Jadwal mingguan** diambil dari rencana mingguan di Jadwal & Kurva S (kolom Mulai, Selesai, Durasi, W1…Wn seperti LEIS).
+- **Jadwal harian**: atur mingguan dulu, lalu tandai hari kerjanya. Ketuk sel: kosong → x (rencana) → ✓ (selesai). Ada kolom Hari kerja dan Cek jadwal (OK / Belum dijadwalkan), tombol "Isi otomatis minggu ini", dan pilihan hari kerja (bawaan Senin–Sabtu).
+- **Kalender** bulanan: tiap tanggal menampilkan pekerjaan dan tanda 🛒 bila ada belanja. Pilih tanggal untuk melihat pekerjaan, volume hari itu, dan material yang dipakai; pekerjaan bisa ditandai selesai.
+- **Breakdown material**: kebutuhan per item RAB = volume × koefisien bahan AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB), termasuk bahan pekerjaan penunjang. Total proyek ditampilkan juga dalam satuan beli pasar (zak, batang, rit) dari daftar material riil.
+- **Ringkasan belanja**: hari apa harus membeli material apa untuk 1–4 minggu ke depan (atau jumlah hari bebas). Tanggal beli = tanggal dipakai dikurangi waktu kirim (bawaan 1 hari). Pola beli bisa tiap hari, sekali seminggu, atau sekaligus. Bisa dicetak/PDF.
+- **Dashboard proyek** menampilkan kartu "Kalender proyek · minggu ini" dan jadwal belanja 7 hari ke depan.
+
 **Master data AHSP & harga dari database biaya do/ing 2026**
 - Database biaya Excel v4 (DA_01–DA_05) sudah dikemas di portal. Head atau CEO cukup menekan **Master data › AHSP master › Muat database biaya do/ing 2026** sekali setelah unggah.
 - Isinya: AHSP PUPR Cipta Karya (2.818 analisa, untuk RAB resmi), AHSP Jakarta (2.227, untuk RAB Jakarta), AHSP RAP do/ing (3.436, koefisien tenaga lebih rendah, overhead 4%), harga Bahan/Upah/Sewa untuk Jabodetabek, Semarang, Surabaya, dan Sukabumi, serta 442 material riil lapangan (zak, batang, rit).
