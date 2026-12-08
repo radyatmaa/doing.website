@@ -1,5 +1,13 @@
 # Catatan perubahan
 
+## Setelah v1.0 (7–8 Des 2026)
+- Keamanan portal: wajib ganti kata sandi, aturan sandi kuat, 2FA dengan kode cadangan, kunci akun setelah salah berulang, sesi keluar otomatis, enkripsi data sensitif, cadangan terenkripsi harian 23.59 WIB (PR #17).
+- Kolom CAPTCHA membuka keyboard huruf di HP (PR #16).
+- Urutan menu samping bisa diatur per pengguna, menu Perusahaan selalu tampil penuh (PR #15).
+- Tampilan portal monokrom, ikon garis, pencarian cepat `Ctrl+K` (PR #14).
+- Penulisan merek diseragamkan menjadi "do/ing architecture" (PR #13).
+- Situs publik bergaya gambar kerja arsitektur hitam-putih, termasuk pop-up tim "Studio Dossier" (PR #9–#12).
+
 ## V1.0 — Portal internal siap rilis
 - Portal internal tanpa data demo: tidak ada proyek, harga, AHSP, klien, atau dokumen contoh. Pemilik mengisi data bersih lewat impor Excel.
 - Keadaan kosong di seluruh halaman proyek ("Belum ada proyek. Buat proyek di Daftar proyek.").

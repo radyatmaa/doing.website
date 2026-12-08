@@ -1,6 +1,64 @@
-# CLAUDE.md — Prototipe website doing architecture
+# CLAUDE.md — website & portal do/ing architecture
 
-Brief untuk Claude Code. Baca seluruhnya sebelum menulis kode. Bahasa antarmuka dan isi: **Bahasa Indonesia**. Semua foto dan teks masih **dummy** (gambar placeholder + lorem ipsum).
+Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekarang dan berlaku di atas brief awal (bagian 1–10). Bagian 1–10 adalah brief prototipe awal (3 Des 2026) dan disimpan sebagai riwayat keputusan.
+
+## 0. Keadaan sekarang (diperbarui 8 Des 2026)
+
+**Status:** v1.0 sudah dirilis (PR #7–#8), lalu ditambah PR #9–#17. Portal **bukan mock lagi**: login sungguhan, server PHP 8.3 + SQLite, data tersimpan, akses berjenjang dijaga di server. Rilis tanpa data contoh. Bagian 6 ("mock") dan bagian 9 ("di luar cakupan") sudah tidak berlaku.
+
+**Pemilik:** tim inti do/ing architecture (Head kontraktor & bisnis, Head desain & riset). Pemilik **bukan programmer**: jelaskan dengan bahasa sederhana, tulis dokumen dalam Bahasa Indonesia yang lugas. Pemilik juga memakai bahasa Inggris.
+
+**Merek:** selalu tulis **do/ing architecture** (huruf kecil, dengan garis miring) di teks, judul, logo, dan metadata. `alternateName` di JSON-LD boleh tetap memuat variasi lain untuk pencarian.
+
+**Dokumen acuan** (baca sesuai kebutuhan):
+- `README.md`: ringkasan, pembaruan terbaru, cara unggah ke Hostinger.
+- `docs/tentang-proyek.md`: fitur per modul, arsitektur, hak akses, enkripsi & cadangan.
+- `docs/panduan-pengembangan-portal.md`: panduan teknis portal.
+- `docs/launch-checklist.md`: langkah sebelum/sesudah tayang, kunci enkripsi, cron, pemulihan cadangan.
+- `_build/README.md`: skrip build mana menghasilkan halaman apa.
+- `CHANGELOG.md`: riwayat versi.
+
+### Aturan kerja
+
+1. **Jangan menyunting HTML hasil build.** Ubah skrip di `_build/` (atau `_templates/`), lalu jalankan `python3 _build/build_all.py`. Build memberi nomor versi baru (`?v=`) agar cache browser tidak tertahan.
+2. Tetap tanpa framework, npm, maupun CDN. Satu-satunya permintaan ke luar: cuaca Open-Meteo di bilah atas portal.
+3. CSP `script-src 'self'`: **tidak boleh ada skrip inline** di halaman.
+4. Sebelum selesai, periksa: semua skrip build lulus, `php -l` untuk berkas PHP yang diubah, `node --check` untuk berkas JS yang diubah.
+5. **Jangan pernah commit** kunci enkripsi (`da.key`, `.da.key`, `.doing-secrets/`), cadangan (`doing-backups/`, `portal/api/data/backups/`), atau basis data (`*.sqlite`). Semuanya sudah ada di `.gitignore`.
+6. Kerjakan di branch baru dan buka pull request. Jangan push langsung ke `main` (Hostinger bisa menarik dari `main`).
+7. Jangan mengarang angka: harga, AHSP, tarif pajak/BPJS, dan data legal diisi pemilik. Selama kosong, tampilkan keadaan kosong.
+8. Badge status portal selalu warna **plus teks**. Portal tetap mobile-first (target sentuh 44 px, input 16 px). Situs publik tidak boleh disentuh saat mengubah portal, dan sebaliknya, kecuali diminta.
+
+### Gaya tampilan sekarang
+
+- **Situs publik** (PR #9–#12): gaya gambar kerja arsitektur hitam-putih. Hero gelap `#0e0e0e` dengan grid tipis, stempel lembar (`SHEET 01`–`07`), garis rambut yang tergambar, strip angka studio (ledger) beranimasi, kartu proyek bergaya monograf, band pernyataan dan CTA gelap. Animasi hanya `transform`/`opacity`, aktif lewat `html.has-motion`, dan menghormati `prefers-reduced-motion`.
+- **Studio → Tim**: pop-up "Studio Dossier" (berpindah antar anggota, toggle hitam-putih/warna, tautan `#tim=<id>`). Data tim diisi dari portal (D10 › Tim Studio).
+- **Portal** (PR #14): monokrom selaras situs publik, ikon garis SVG 16×16 di semua menu, halaman aktif ditandai blok hitam, pencarian cepat `Ctrl+K`/`Cmd+K`/`/` di `ui.js` (tetap menghormati hak akses). Tata letak cetak A4 tidak diubah.
+
+### Fitur portal terbaru
+
+- **Urutan menu per pengguna** (PR #15): seret gagang `.navdrag` atau `Alt+↑/↓`. Disimpan di browser (`portal_nav_order:<username>`) dan di server (`users.nav_order_json`, `auth.php` `action=save_nav_order`). Menu Perusahaan selalu tampil penuh.
+- **CAPTCHA masuk** (PR #16): huruf + angka, kolom memakai `inputmode="text"` agar HP membuka keyboard QWERTY.
+- **Keamanan** (PR #17), semua dijaga di server (`portal/api/auth.php`, `db.php`):
+  - wajib ganti kata sandi sebelum memakai portal; aturan sandi: huruf kecil, besar, angka, simbol;
+  - 2FA TOTP dengan QR lokal (`portal/assets/qr.js`) dan 10 kode cadangan; kebijakan `off` / `leaders` (CEO & Head, bawaan) / `all`, diatur CEO di D11; CEO bisa mereset 2FA;
+  - batas percobaan masuk per IP dan per akun: kunci 15 menit, berlipat sampai 24 jam;
+  - versi sesi: sesi lain keluar saat sandi, 2FA, atau peran berubah; sesi keluar setelah 2 jam menganggur;
+  - akun non-CEO wajib punya divisi; akun tanpa divisi hanya melihat Dashboard;
+  - enkripsi AES-256-GCM (`crypto.php`, `seccrypt.php`) untuk gaji, NIK, NPWP, rekening, BPJS, dan data klien;
+  - cadangan terenkripsi harian 23.59 WIB, disimpan 7 hari (`backup.php`, panel di D11 "Cadangan & enkripsi"). Detail di `docs/tentang-proyek.md` dan `docs/launch-checklist.md` bagian 7.
+
+### Masih perlu diisi atau dicek pemilik
+
+- Alamat, telepon, WhatsApp, email (di `_build/build_public.py`), foto asli, data legalitas, tautan media sosial / Google Business Profile (`sameAs`).
+- Data AHSP, DHSP, harga dasar, akun tim, company profile PDF.
+- Lihat daftar lengkap di `docs/launch-checklist.md` dan `docs/tentang-proyek.md` bagian 7.
+
+---
+
+# Brief prototipe awal (3 Des 2026, sebagian sudah digantikan bagian 0)
+
+Bahasa antarmuka dan isi: **Bahasa Indonesia**.
 
 ## 1. Konteks
 
@@ -140,7 +198,7 @@ Di versi produksi nanti, portal pindah ke `portal.doing-architecture.com` dengan
 ### 404
 Pesan singkat + tautan ke Beranda dan Proyek.
 
-## 6. Portal internal (mock)
+## 6. Portal internal (mock — sudah digantikan, lihat bagian 0)
 
 **Aturan mock:**
 
@@ -193,7 +251,7 @@ Kerjakan per tahap. Setelah tiap tahap, berhenti dan tunjukkan hasilnya sebelum 
 - [ ] Pemilih peran di portal mengubah menu yang tampil, dan setiap halaman portal ber-`noindex`.
 - [ ] Total ukuran situs publik (tanpa portal) di bawah 1 MB.
 
-## 9. Di luar cakupan (jangan dikerjakan sekarang)
+## 9. Di luar cakupan (brief awal — sudah tidak berlaku, lihat bagian 0)
 
 - Login sungguhan, server, database, dan penyimpanan data.
 - Pengiriman form, integrasi WhatsApp API, dan hitungan pajak/EV yang sungguhan.
@@ -209,7 +267,7 @@ Spesifikasi lengkap logika portal (aliran data antar-deck, status, rumus, aturan
 4. Halaman EN memakai teks Inggris sungguhan. Teks umum ID juga draf sungguhan; cerita proyek & testimoni tetap lorem sampai ada data asli.
 5. Ada halaman **Layanan** untuk SEO: `/layanan/` (Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain interior) + versi `/en/services/`.
 6. Tidak ada kalkulator biaya.
-7. Tidak ada portal klien untuk sementara.
+7. Tidak ada portal klien untuk sementara. *(Kemudian berubah: portal klien `/klien/` ada sejak PR #6.)*
 8. Akun portal: CEO boleh membuat CEO lain (serah/bagi wewenang setara). Akun yang dibuat Head harus disetujui CEO sebelum aktif. Head melihat D11 terbatas untuk mengajukan akun timnya.
 9. Proyek renovasi punya bagian **Sebelum & sesudah** (contoh: `/proyek/renovasi-consectetur/`).
 10. Belum ada Google Business Profile / media sosial; situs disiapkan dengan JSON-LD, robots.txt ramah bot AI, `llms.txt`, dan `llms-full.txt`. Isi `sameAs` saat profil sudah ada.
