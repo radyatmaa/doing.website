@@ -157,7 +157,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <h2 id="h-sf">Company profile (PDF)</h2>
         <div id="sf-denied" class="pf-denied" hidden><p>Hanya CEO dan Head yang bisa mengelola company profile.</p></div>
         <div id="sf-app" hidden>
-          <p class="pf-help">PDF ini dipakai tombol <strong>Unduh company profile</strong> di Beranda, Studio, halaman Profil perusahaan, dan footer situs publik. Hanya PDF, maks. 20 MB. Bila belum ada PDF, tombol membuka halaman profil HTML.</p>
+          <p class="pf-help">PDF ini dipakai tombol <strong>Unduh company profile</strong> di Beranda, Studio, halaman Profil perusahaan, dan footer situs publik. Hanya PDF, maks. 20 MB. Selama belum ada unggahan, situs memakai company profile bawaan (48 halaman, Desember 2026).</p>
           <p class="pf-help">Setelah diunggah, setiap halaman PDF otomatis diubah menjadi gambar untuk <strong>flipbook</strong> (buku A5 yang bisa dibalik) di halaman Profil perusahaan. Biarkan halaman portal ini terbuka sampai muncul tulisan “Selesai”. Susun PDF dengan ukuran A5 tegak.</p>
           <p id="sf-current" class="muted small" role="status">Memuat…</p>
           <p id="sf-pages" class="muted small"></p>

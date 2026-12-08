@@ -33,10 +33,10 @@
     box.textContent = "";
     var rm = $("sf-del"), pick = $("sf-pick"), rb = $("sf-rebuild"), pg = $("sf-pages");
     if (!info) {
-      box.textContent = "Belum ada berkas. Tombol unduh di situs publik memakai halaman profil HTML sampai PDF diunggah.";
+      box.textContent = "Belum ada berkas unggahan. Situs memakai company profile bawaan (48 halaman, Desember 2026) sampai PDF baru diunggah.";
       rm.hidden = true; pick.textContent = "Pilih PDF…";
       if (rb) rb.hidden = true;
-      if (pg) pg.textContent = "Flipbook memakai halaman contoh dari teks profil sampai PDF diunggah.";
+      if (pg) pg.textContent = "Flipbook memakai company profile bawaan.";
       return;
     }
     if (rb) rb.hidden = !isHead();
@@ -167,7 +167,7 @@
       call(fd).then(function () { render(null); msg("Company profile dihapus.", true); }).catch(function (e) { msg(e.message, false); });
     };
     if (window.DAUI && DAUI.confirm) {
-      var p = DAUI.confirm("Berkas PDF dihapus dari situs. Tombol unduh kembali ke halaman profil HTML.", { title: "Hapus company profile?", okLabel: "Hapus", danger: true });
+      var p = DAUI.confirm("PDF unggahan dihapus. Situs kembali memakai company profile bawaan.", { title: "Hapus company profile?", okLabel: "Hapus", danger: true });
       if (p && p.then) p.then(function (ok) { if (ok) go(); }); else if (p) go();
     } else if (window.confirm("Hapus company profile PDF dari situs?")) go();
   });

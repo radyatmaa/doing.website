@@ -86,17 +86,22 @@
     apply();
   }
 
-  /* 2b. Tombol "Unduh company profile (PDF)": tautan bawaan ke halaman profil HTML;
-         bila PDF sudah diunggah dari portal (assets/data/site-files.json), tautan diganti ke PDF. */
+  /* 2b. Tombol "Unduh company profile (PDF)": tautan bawaan ke halaman profil HTML.
+         Sumber PDF: yang diunggah dari portal (assets/data/site-files.json); bila belum ada,
+         company profile bawaan di repo (assets/company-profile/profile.json). */
   var dl = document.querySelectorAll("[data-profile-dl]");
   if (dl.length && window.fetch) {
     var cssLink = document.querySelector('link[rel="stylesheet"][href*="assets/css/site.css"]');
     var rootPath = cssLink ? cssLink.getAttribute("href").split("assets/css/")[0] : "/";
-    fetch(rootPath + "assets/data/site-files.json", { credentials: "same-origin", cache: "no-cache" })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    var getJson = function (u) {
+      return fetch(rootPath + u, { credentials: "same-origin", cache: "no-cache" })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    };
+    getJson("assets/data/site-files.json")
+      .then(function (j) { return (j && j.companyProfile) ? j : getJson("assets/company-profile/profile.json"); })
       .then(function (j) {
         var f = j && j.companyProfile;
-        var url = f && typeof f.url === "string" && /^assets\/files\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";
+        var url = f && typeof f.url === "string" && /^assets\/(files|company-profile)\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";
         dl.forEach(function (a) {
           if (!url) return;
           a.href = rootPath + url + (f.updated ? "?v=" + encodeURIComponent(String(f.updated).replace(/\D/g, "")) : "");

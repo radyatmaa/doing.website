@@ -1,8 +1,9 @@
 /* do/ing architecture — Flipbook company profile (A5 tegak), tanpa pustaka luar.
    Sumber halaman:
    1. Gambar JPEG per halaman yang dibuat portal dari PDF (assets/data/site-files.json → companyProfile.pages).
-      Gambar dimuat malas: hanya halaman di sekitar halaman yang sedang terbuka.
-   2. Bila belum ada, halaman HTML cadangan di dalam [data-fb-src] (dibuat oleh _build/build_public.py).
+   2. Bila belum ada: company profile bawaan di repo (assets/company-profile/profile.json).
+   3. Bila keduanya tidak ada: halaman HTML cadangan di dalam [data-fb-src] (dibuat oleh _build/build_public.py).
+   Gambar dimuat malas: hanya halaman di sekitar halaman yang sedang terbuka.
    Interaksi: klik/ketuk halaman kanan = maju, kiri = mundur; seret untuk membalik; tombol panah; keyboard ←/→. */
 (function () {
   "use strict";
@@ -35,7 +36,7 @@
   function validPages(p) {
     if (!p || typeof p !== "object") return null;
     var n = parseInt(p.count, 10), w = parseInt(p.w, 10), h = parseInt(p.h, 10);
-    if (typeof p.dir !== "string" || !/^assets\/files\/[A-Za-z0-9_-]+$/.test(p.dir)) return null;
+    if (typeof p.dir !== "string" || !/^assets\/(files\/[A-Za-z0-9_-]+|company-profile)$/.test(p.dir)) return null;
     if (!(n >= 1 && n <= 300 && w > 0 && h > 0)) return null;
     return { dir: p.dir, count: n, w: w, h: h, v: String(p.v || "").replace(/\D/g, "") };
   }
@@ -252,12 +253,20 @@
   }
   var fallback = htmlPages();
   if (!window.fetch) { start(fallback); return; }
-  var timer = setTimeout(function () { start(fallback); }, 2500);
-  fetch(base + "assets/data/site-files.json", { credentials: "same-origin", cache: "no-cache" })
-    .then(function (r) { return r.ok ? r.json() : null; })
+  var timer = setTimeout(function () { start(fallback); }, 4000);
+  function getJson(u) {
+    return fetch(base + u, { credentials: "same-origin", cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  }
+  function pagesOf(j) { return validPages(j && j.companyProfile && j.companyProfile.pages); }
+  getJson("assets/data/site-files.json")
     .then(function (j) {
+      // PDF dari portal tanpa gambar halaman (belum dibuat) → jangan pakai bawaan yang isinya bisa berbeda.
+      if (j && j.companyProfile) return pagesOf(j);
+      return getJson("assets/company-profile/profile.json").then(pagesOf);
+    })
+    .then(function (p) {
       clearTimeout(timer);
-      var p = validPages(j && j.companyProfile && j.companyProfile.pages);
       if (p && !started) start(imagePages(p), Math.max(0.4, Math.min(1.2, p.w / p.h)));
       else start(fallback);
     })

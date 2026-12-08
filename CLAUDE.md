@@ -35,7 +35,7 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
 - **Studio → Tim**: pop-up "Studio Dossier" (berpindah antar anggota, toggle hitam-putih/warna, tautan `#tim=<id>`). Data tim diisi dari portal (D10 › Tim Studio).
 - **Portal** (PR #14): monokrom selaras situs publik, ikon garis SVG 16×16 di semua menu, halaman aktif ditandai blok hitam, pencarian cepat `Ctrl+K`/`Cmd+K`/`/` di `ui.js` (tetap menghormati hak akses). Tata letak cetak A4 tidak diubah.
 
-- **Profil perusahaan** (`/profil-perusahaan/`, `/en/company-profile/`): flipbook A5 di kanan, tombol unduh PDF di kiri. Aset khusus halaman ini: `assets/css/flipbook.css`, `assets/js/flipbook.js`. Sumber halaman: `assets/data/site-files.json` → `companyProfile.pages` (JPEG `assets/files/company-profile-pages/p-001.jpg` …), atau 8 halaman HTML cadangan dari `company_profile()` di `build_public.py`.
+- **Profil perusahaan** (`/profil-perusahaan/`, `/en/company-profile/`): flipbook A5 di kanan, tombol unduh PDF di kiri. Aset khusus halaman ini: `assets/css/flipbook.css`, `assets/js/flipbook.js`. Sumber halaman, berurutan: unggahan portal `assets/data/site-files.json` → `companyProfile.pages` (JPEG `assets/files/company-profile-pages/p-001.jpg` …); bawaan di repo `assets/company-profile/profile.json` (PDF Desember 2026, 48 halaman, dibuat ulang dengan `_build/tools/company_profile_default.py`); terakhir 8 halaman HTML cadangan dari `company_profile()` di `build_public.py`.
 
 ### Fitur portal terbaru
 
