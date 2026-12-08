@@ -12,6 +12,12 @@ Teknologinya HTML, CSS, dan JavaScript biasa, ditambah PHP 8.3 + SQLite di serve
 
 Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 
+**Company profile sebagai buku A5 yang bisa dibalik** (halaman Profil perusahaan)
+- Kiri: judul dan tombol **Unduh company profile (PDF)**. Kanan: buku A5 tegak yang terbuka dan tertutup dengan animasi balik halaman. Halaman bisa diklik, digeser dengan jari/mouse, atau dibalik dengan tombol panah.
+- Cara mengisi: di portal, buka **Jurnal & Situs › Company profile (PDF)**, lalu unggah PDF (ukuran A5 tegak, maks. 20 MB). Portal otomatis mengubah setiap halaman PDF menjadi gambar untuk buku ini. Biarkan halaman portal terbuka sampai muncul tulisan "Selesai".
+- Pengunjung hanya memuat gambar halaman yang sedang dilihat, bukan PDF utuh, jadi tetap cepat walau PDF beresolusi tinggi. PDF utuh hanya diunduh lewat tombol unduh.
+- Company profile Desember 2026 (48 halaman) sudah terpasang sebagai isi bawaan di `assets/company-profile/` (PDF dikompres dari 27,8 MB menjadi 13,9 MB agar di bawah batas unggah 20 MB). PDF yang diunggah lewat portal otomatis menggantikannya.
+
 **Kalender proyek, jadwal harian & kebutuhan material** (mengikuti format BoQ LEIS)
 - Menu baru **Perencanaan › Kalender & material**, dengan lima tab: Kalender, Jadwal mingguan, Jadwal harian, Breakdown material, Ringkasan belanja.
 - **Jadwal mingguan** diambil dari rencana mingguan di Jadwal & Kurva S (kolom Mulai, Selesai, Durasi, W1…Wn seperti LEIS).

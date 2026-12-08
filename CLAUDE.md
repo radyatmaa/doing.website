@@ -35,7 +35,11 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
 - **Studio → Tim**: pop-up "Studio Dossier" (berpindah antar anggota, toggle hitam-putih/warna, tautan `#tim=<id>`). Data tim diisi dari portal (D10 › Tim Studio).
 - **Portal** (PR #14): monokrom selaras situs publik, ikon garis SVG 16×16 di semua menu, halaman aktif ditandai blok hitam, pencarian cepat `Ctrl+K`/`Cmd+K`/`/` di `ui.js` (tetap menghormati hak akses). Tata letak cetak A4 tidak diubah.
 
+- **Profil perusahaan** (`/profil-perusahaan/`, `/en/company-profile/`): flipbook A5 di kanan, tombol unduh PDF di kiri. Aset khusus halaman ini: `assets/css/flipbook.css`, `assets/js/flipbook.js`. Sumber halaman, berurutan: unggahan portal `assets/data/site-files.json` → `companyProfile.pages` (JPEG `assets/files/company-profile-pages/p-001.jpg` …); bawaan di repo `assets/company-profile/profile.json` (PDF Desember 2026, 48 halaman, dibuat ulang dengan `_build/tools/company_profile_default.py`); terakhir 8 halaman HTML cadangan dari `company_profile()` di `build_public.py`.
+
 ### Fitur portal terbaru
+
+- **Company profile → flipbook** (D10): setelah PDF diunggah, `portal/assets/site-files.js` merender tiap halaman menjadi JPEG lebar 1000 px di browser pengunggah memakai pdf.js 4.10.38 (legacy build, disalin lokal ke `portal/assets/vendor/pdfjs/`, Apache-2.0, dimuat hanya saat dibutuhkan), lalu mengirimnya ke `site-files.php` (`action=page`, `action=pages_done`). Tombol "Buat ulang halaman flipbook" untuk PDF lama.
 
 - **Urutan menu per pengguna** (PR #15): seret gagang `.navdrag` atau `Alt+↑/↓`. Disimpan di browser (`portal_nav_order:<username>`) dan di server (`users.nav_order_json`, `auth.php` `action=save_nav_order`). Menu Perusahaan selalu tampil penuh.
 - **CAPTCHA masuk** (PR #16): huruf + angka, kolom memakai `inputmode="text"` agar HP membuka keyboard QWERTY.

@@ -3,8 +3,13 @@
  * do/ing architecture — berkas situs publik (saat ini: company profile PDF).
  * GET                       → info berkas saat ini (perlu login).
  * POST action=upload (multipart: file, csrf)  → ganti company profile. Hanya PDF (cek %PDF-), maks. 20 MB.
- * POST action=delete (csrf) → hapus company profile.
- * Berkas: assets/files/company-profile.pdf · manifes: assets/data/site-files.json (ditulis atomik).
+ * POST action=delete (csrf) → hapus company profile (beserta gambar halaman flipbook).
+ * POST action=page (multipart: file JPEG, n, csrf) → simpan gambar halaman ke-n untuk flipbook.
+ * POST action=pages_done (count, w, h, csrf) → umumkan gambar halaman di manifes (flipbook publik).
+ *   Gambar halaman dibuat di browser pengunggah (portal/assets/vendor/pdfjs) sehingga pengunjung
+ *   situs cukup memuat JPEG kecil per halaman, bukan PDF utuh.
+ * Berkas: assets/files/company-profile.pdf · halaman: assets/files/company-profile-pages/p-001.jpg …
+ * Manifes: assets/data/site-files.json (ditulis atomik).
  * Akses tulis: tingkat Head ke atas (CEO/Head).
  */
 declare(strict_types=1);
@@ -13,6 +18,9 @@ require_once __DIR__ . '/db.php';
 
 const DA_SF_MAX_BYTES = 20 * 1024 * 1024;
 const DA_SF_REL_PDF = 'assets/files/company-profile.pdf';
+const DA_SF_REL_PAGES = 'assets/files/company-profile-pages';
+const DA_SF_PAGE_MAX_BYTES = 4 * 1024 * 1024;
+const DA_SF_MAX_PAGES = 300;
 
 $siteRoot = realpath(__DIR__ . '/../..');
 if ($siteRoot === false) {
@@ -22,6 +30,32 @@ if ($siteRoot === false) {
 $filesDir = $siteRoot . '/assets/files';
 $pdfPath = $filesDir . '/company-profile.pdf';
 $manifestPath = $siteRoot . '/assets/data/site-files.json';
+$pagesDir = $siteRoot . '/' . DA_SF_REL_PAGES;
+
+function da_sf_page_name(int $n): string {
+    return sprintf('p-%03d.jpg', $n);
+}
+
+/** Hapus gambar halaman; bila $keep > 0, halaman 1..$keep dipertahankan. */
+function da_sf_clear_pages(string $dir, int $keep = 0): void {
+    if (!is_dir($dir)) {
+        return;
+    }
+    foreach ((array)glob($dir . '/p-*.jpg') as $f) {
+        if (!is_string($f)) {
+            continue;
+        }
+        if ($keep > 0 && preg_match('/p-(\d{3})\.jpg$/', $f, $m) && (int)$m[1] <= $keep) {
+            continue;
+        }
+        @unlink($f);
+    }
+    foreach ((array)glob($dir . '/.page-*.tmp') as $f) {
+        if (is_string($f)) {
+            @unlink($f);
+        }
+    }
+}
 
 function da_sf_read_manifest(string $path): array {
     if (!is_file($path)) {
@@ -62,6 +96,7 @@ function da_sf_info(string $manifestPath, string $pdfPath): ?array {
         'name' => (string)($cp['name'] ?? 'company-profile.pdf'),
         'size' => (int)($cp['size'] ?? filesize($pdfPath)),
         'updated' => (string)($cp['updated'] ?? ''),
+        'pages' => is_array($cp['pages'] ?? null) ? $cp['pages'] : null,
         'by' => da_sf_uploader(),
     ];
 }
@@ -102,12 +137,80 @@ if ($action === 'delete') {
     if (!da_sf_write_manifest($manifestPath, ['companyProfile' => null])) {
         da_json(['ok' => false, 'message' => 'Gagal memperbarui manifes situs. Berkas tidak dihapus.'], 500);
     }
+    da_sf_clear_pages($pagesDir);
     if (is_file($pdfPath) && !@unlink($pdfPath)) {
         da_audit($db, (string)$user['username'], 'site.profile.delete', DA_SF_REL_PDF, ['note' => 'manifes dikosongkan, berkas gagal dihapus']);
         da_json(['ok' => false, 'message' => 'Tautan di situs sudah dilepas, tetapi berkas PDF gagal dihapus dari server.'], 500);
     }
     da_audit($db, (string)$user['username'], 'site.profile.delete', DA_SF_REL_PDF, []);
     da_json(['ok' => true, 'companyProfile' => null]);
+}
+
+if ($action === 'page' || $action === 'pages_done') {
+    $cur = da_sf_read_manifest($manifestPath)['companyProfile'] ?? null;
+    if (!is_array($cur) || !is_file($pdfPath)) {
+        da_json(['ok' => false, 'message' => 'Unggah PDF company profile terlebih dahulu.'], 409);
+    }
+}
+
+if ($action === 'page') {
+    $n = (int)($_POST['n'] ?? 0);
+    if ($n < 1 || $n > DA_SF_MAX_PAGES) {
+        da_json(['ok' => false, 'message' => 'Nomor halaman tidak valid.'], 400);
+    }
+    $f = $_FILES['file'] ?? null;
+    if (!is_array($f) || (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        da_json(['ok' => false, 'message' => 'Gambar halaman ' . $n . ' tidak diterima server.'], 400);
+    }
+    $tmp = (string)($f['tmp_name'] ?? '');
+    $size = (int)($f['size'] ?? 0);
+    if ($tmp === '' || !is_uploaded_file($tmp) || $size <= 0 || $size > DA_SF_PAGE_MAX_BYTES) {
+        da_json(['ok' => false, 'message' => 'Gambar halaman ' . $n . ' kosong atau terlalu besar.'], 400);
+    }
+    $img = @getimagesize($tmp);
+    if (!is_array($img) || ($img[2] ?? 0) !== IMAGETYPE_JPEG || $img[0] < 50 || $img[1] < 50 || $img[0] > 4000 || $img[1] > 4000) {
+        da_json(['ok' => false, 'message' => 'Gambar halaman ' . $n . ' bukan JPEG yang valid.'], 400);
+    }
+    if (!is_dir($pagesDir) && !@mkdir($pagesDir, 0755, true)) {
+        da_json(['ok' => false, 'message' => 'Folder halaman flipbook tidak dapat dibuat di server.'], 500);
+    }
+    $staged = $pagesDir . '/.page-' . bin2hex(random_bytes(6)) . '.tmp';
+    if (!@move_uploaded_file($tmp, $staged)) {
+        da_json(['ok' => false, 'message' => 'Gagal menyimpan gambar halaman (izin folder assets/files).'], 500);
+    }
+    @chmod($staged, 0644);
+    if (!@rename($staged, $pagesDir . '/' . da_sf_page_name($n))) {
+        @unlink($staged);
+        da_json(['ok' => false, 'message' => 'Gagal menyimpan gambar halaman ' . $n . '.'], 500);
+    }
+    da_json(['ok' => true, 'n' => $n]);
+}
+
+if ($action === 'pages_done') {
+    $count = (int)($_POST['count'] ?? 0);
+    $w = (int)($_POST['w'] ?? 0);
+    $h = (int)($_POST['h'] ?? 0);
+    if ($count < 1 || $count > DA_SF_MAX_PAGES || $w < 50 || $h < 50 || $w > 4000 || $h > 4000) {
+        da_json(['ok' => false, 'message' => 'Data halaman tidak valid.'], 400);
+    }
+    for ($i = 1; $i <= $count; $i++) {
+        if (!is_file($pagesDir . '/' . da_sf_page_name($i))) {
+            da_json(['ok' => false, 'message' => 'Gambar halaman ' . $i . ' belum ada di server. Ulangi pembuatan halaman.'], 409);
+        }
+    }
+    da_sf_clear_pages($pagesDir, $count);
+    $cur['pages'] = [
+        'dir' => DA_SF_REL_PAGES,
+        'count' => $count,
+        'w' => $w,
+        'h' => $h,
+        'v' => gmdate('YmdHis'),
+    ];
+    if (!da_sf_write_manifest($manifestPath, ['companyProfile' => $cur])) {
+        da_json(['ok' => false, 'message' => 'Gambar halaman tersimpan tetapi manifes situs gagal ditulis.'], 500);
+    }
+    da_audit($db, (string)$user['username'], 'site.profile.pages', DA_SF_REL_PAGES, ['count' => $count]);
+    da_json(['ok' => true, 'companyProfile' => da_sf_info($manifestPath, $pdfPath)]);
 }
 
 if ($action !== 'upload') {
@@ -169,6 +272,7 @@ $info = [
     'updated' => gmdate('c'),
 ];
 // Manifes publik tanpa nama pengguna; pengunggah hanya dicatat di log audit.
+// Halaman flipbook lama tidak dipakai lagi: browser pengunggah akan membuat yang baru (action=page).
 if (!da_sf_write_manifest($manifestPath, ['companyProfile' => $info])) {
     da_json(['ok' => false, 'message' => 'PDF tersimpan tetapi manifes situs gagal ditulis.'], 500);
 }
