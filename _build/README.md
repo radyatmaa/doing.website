@@ -9,7 +9,7 @@ Python 3 standar, tanpa paket tambahan. Jalankan dari folder `_build/`, argumen 
 | `build_core.py` | D0 Dashboard, D1 Data, D2 CRM, D11 Akses |
 | `build_ops.py` | D5 Pengadaan, D6 Finance, D7 HR, D8 Administrasi, D9 Serah terima |
 | `build_d3_biaya.py` | D3 RAB, RAP, DHSP, AHSP |
-| `build_d3_umum.py` | D3 Ringkasan, Kontrak, Jadwal/Kurva S, Pengawasan, Dokumen |
+| `build_d3_umum.py` | D3 Ringkasan, Kontrak, Jadwal/Kurva S, Kalender & material (kalender.js), Pengawasan, Dokumen |
 | `build_d4_progres.py` | D4 Ringkasan, Input lapangan, Harian, Absensi, Mingguan, Bulanan, Opname |
 | `build_d4_mutu.py` | D4 Material, Inspeksi, NCR, Perubahan, Berita acara |
 | `build_d10.py` | D10 Jurnal + editor portofolio + halaman cerita publik (jalankan **setelah** build_public.py) |

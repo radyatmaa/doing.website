@@ -2,7 +2,7 @@
 
 Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekarang dan berlaku di atas brief awal (bagian 1–10). Bagian 1–10 adalah brief prototipe awal (3 Des 2026) dan disimpan sebagai riwayat keputusan.
 
-## 0. Keadaan sekarang (diperbarui 8 Des 2026, master data AHSP)
+## 0. Keadaan sekarang (diperbarui 8 Des 2026, master data AHSP + kalender & material)
 
 **Status:** v1.0 sudah dirilis (PR #7–#8), lalu ditambah PR #9–#17. Portal **bukan mock lagi**: login sungguhan, server PHP 8.3 + SQLite, data tersimpan, akses berjenjang dijaga di server. Rilis tanpa data contoh. Bagian 6 ("mock") dan bagian 9 ("di luar cakupan") sudah tidak berlaku.
 
@@ -54,6 +54,11 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
 - Set: `ahsp:PUPR` = AHSP PUPR Cipta Karya (RAB), `ahsp:DKI` = AHSP Jakarta (RAB), `ahsp:DOING` = AHSP RAP do/ing (RAP, kode tambahan Jakarta berawalan `JKT-`, `rabRef` = pasangan RAB). `harga` = Jabodetabek, `harga:SMG|SBY|SKB`, `material:riil` = satuan beli lapangan.
 - AHSP master besar **tidak** ikut bootstrap (`__lazy`), dimuat per halaman lewat `<body data-libs>` / `DAStore.loadLib`. Jangan simpan pustaka besar di localStorage (batas ±5 MB).
 - Master diubah langsung hanya Head & CEO; peran lain lewat usulan (`master_proposals`, `master-usulan.js`), disetujui TL/Head/CEO.
+
+### Kalender, jadwal harian & material (format BoQ LEIS)
+
+- Halaman `perencanaan/kalender` (build di `build_d3_umum.py`) + kartu `#pd-kalender` di Dashboard proyek; logika di `portal/assets/kalender.js`, gaya `assets/css/kalender.css`.
+- Data proyek `harian` = `{marks:{wbs:{tanggal:1 rencana|2 selesai}}, lead, ahead, pola, workdays}`. Sumber volume: `plan[]` mingguan di RAB; AHSP dari set proyek (RAP do/ing → AHSP RAB). Satuan beli dari pustaka `material:riil`.
 
 ### Masih perlu diisi atau dicek pemilik
 
