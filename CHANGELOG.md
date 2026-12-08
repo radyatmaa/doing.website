@@ -1,6 +1,7 @@
 # Catatan perubahan
 
 ## Setelah v1.0 (7–8 Des 2026)
+- Situs: tombol "Unduh company profile (PDF)" di Beranda, Studio, dan footer diganti "Company profile" yang membuka halaman Profil perusahaan (unduh PDF ada di sana). Section Company profile di Studio kini langsung menampilkan flipbook.
 - Jadwal & Kurva S: panel Waktu pelaksanaan dengan tanggal mulai (MC0/W0, progres 0%) dan tombol tambah/kurangi minggu. W1 = 7 hari pertama sejak tanggal mulai; tanggal minggu berikutnya mengikuti. Tabel seksi × minggu memuat kolom MC0 dan tanggal tiap minggu.
 - Kalender & material: hari dengan Laporan Harian otomatis bertanda selesai dengan volume LH, sisa volume dibagi ke rencana ke depan; ringkasan belanja dikurangi PO dan MR berjalan; tombol buat MR dari rentang belanja; tab Biaya mingguan (RAP rencana vs RAPL nyata).
 - Sitemap/llms buatan server tidak lagi memuat proyek dan jurnal contoh (Rumah Lorem dkk.).

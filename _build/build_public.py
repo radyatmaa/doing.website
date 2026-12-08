@@ -271,7 +271,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
-        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if lang == "id" else "Download company profile (PDF)"}</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
+        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">Company profile</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -490,7 +490,7 @@ def home(lang):
             <div class="btn-row" data-reveal style="--d:2">
               <a class="btn btn--light-solid" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
               <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
-              <a class="btn btn--light" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
+              <a class="btn btn--light" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}">Company profile</a>
             </div>
           </div>
           <a class="hero__scroll" href="#ledger" aria-label="{"Gulir ke bawah" if L else "Scroll down"}"><span>{"Gulir" if L else "Scroll"}</span><span aria-hidden="true">↓</span></a>
@@ -959,17 +959,17 @@ def studio(lang):
         </ul>
       </div>
     </section>
-    <section class="cta-band--arch" aria-labelledby="profil">
-      <div class="container statement__inner" data-reveal>
-        <div class="statement__meta" aria-hidden="true"><span>+</span><span>{"DOKUMEN STUDIO" if L else "STUDIO DOCUMENT"}</span><span>+</span></div>
-        <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
-        <h2 id="profil">Company profile</h2>
-        <p class="lead">{"Ringkasan studio, layanan, dan cara kerja kami dalam satu berkas." if L else "A summary of our studio, services and way of working in one file."}</p>
-        <div class="btn-row">
-          <a class="btn btn--light-solid" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
-          <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
+    <section class="section section--line" aria-labelledby="profil">
+      <div class="container cp cp--embed">
+        <div class="cp__text">
+          <p class="eyebrow">{"Dokumen studio · A5" if L else "Studio document · A5"}</p>
+          <h2 id="profil">Company profile</h2>
+          <p class="lead">{"Ringkasan studio, layanan, dan cara kerja kami. Balik halamannya di sini, atau buka laman profil perusahaan untuk mengunduh PDF." if L else "A summary of our studio, services and way of working. Turn the pages here, or open the company profile page to download the PDF."}</p>
+          <p class="cp__actions"><a class="btn btn--primary" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}">Company profile</a>
+            <a class="btn btn--secondary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a></p>
+          <p class="cp__hint muted">{"Klik atau geser halaman untuk membalik. Di keyboard: tombol panah kiri/kanan." if L else "Click or drag a page to turn it. On a keyboard: left/right arrow keys."}</p>
         </div>
-      </div>
+{flipbook_block(lang, d)}      </div>
     </section>'''
     title = "Tentang do/ing architecture — studio Design &amp; Build Jakarta" if L else "About do/ing architecture — Design &amp; Build studio, Jakarta"
     desc = ("Profil do/ing architecture: arti nama Do/ing, pendekatan kerja, tim, dan nilai studio Design &amp; Build di Jakarta Selatan."
@@ -978,7 +978,9 @@ def studio(lang):
     about = {"@context": "https://schema.org", "@type": "AboutPage", "url": SITE + "/" + path, "inLanguage": lang, "about": {"@id": ORG_ID}, "name": plain(title)}
     team_scripts = (f'  <script src="{rel(d, "assets/data/team.js")}" defer></script>\n'
                     f'  <script src="{rel(d, "assets/js/team.js")}?v={V}" defer></script>\n')
-    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["studio"][1 - i], ld=(breadcrumb_ld(bc), about, org_ld(lang)), extra_scripts=team_scripts))
+    team_scripts += f'  <script src="{rel(d, "assets/js/flipbook.js")}?v={V}" defer></script>\n'   # flipbook di section Company profile
+    write(path, page(lang, path, title, desc, body, current=path, alt_path=PAIRS["studio"][1 - i], ld=(breadcrumb_ld(bc), about, org_ld(lang)), extra_scripts=team_scripts,
+                     extra_head=f'  <link rel="stylesheet" href="{rel(d, "assets/css/flipbook.css")}?v={V}">\n'))
 
 # ------------------------------------------------------------------ JURNAL
 def art_card(d, lang, a):
@@ -1247,7 +1249,7 @@ def _ssg_template(lang):
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
-        <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}" data-profile-dl>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
+        <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}">Company profile</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -1761,16 +1763,12 @@ def scope_selector(d, lang):
       </div>
     </section>"""
 
-def company_profile(lang):
+def flipbook_block(lang, d):
+    """Flipbook company profile (A5). Dipakai di halaman Profil perusahaan dan section Company profile di Studio.
+    Halaman HTML cadangan tampil sampai PDF diunggah dari portal (D10 › Company profile)."""
     L = lang == "id"; i = 0 if L else 1
-    path = "profil-perusahaan/" if L else "en/company-profile/"
-    alt = "en/company-profile/" if L else "profil-perusahaan/"
-    d = path.count("/")
-    svc = "\n".join(f'          <li><h3>{s["name"][i]}</h3><p>{s["lead"][i]}</p></li>' for s in SERVICES)
-    steps = "\n".join(f'          <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
-    prom = "\n".join(f'          <li><strong>{p[i]}.</strong> {p[2 + i]}</li>' for p in PROMISES)
-    logo = f'{rel(d, "assets/img/logo.svg")}?v={V}'
     year = time.strftime("%Y")
+    logo = f'{rel(d, "assets/img/logo.svg")}?v={V}'
     # Halaman cadangan flipbook (A5): dipakai sampai PDF diunggah dari portal (D10 › Company profile).
     # Tanpa JS, halaman-halaman ini tampil berjajar dan bisa digeser.
     first = lambda t: re.split(r"(?<=\.)\s", t, maxsplit=1)[0]   # kalimat pertama saja agar muat di A5
@@ -1789,6 +1787,27 @@ def company_profile(lang):
         + fbp(7, f'<p class="fb-page__kicker">05</p><h2>{"Kontak" if L else "Contact"}</h2><p>{T[lang]["address"]}</p><p>{EMAIL}<br>{PHONE}<br>WhatsApp {WA_DISPLAY}</p><p>{SITE.replace("https://", "")}</p>')
         + fbp(8, f'<img class="fb-page__logo" src="{logo}" alt="" width="190" height="26"><p class="fb-page__foot">{SITE.replace("https://", "")}</p>', "fb-page--back")
     )
+    return f'''      <div class="fb no-print" data-flipbook data-lang="{lang}" data-root="{rel(d, "")}" tabindex="0" role="region" aria-roledescription="{"buku" if L else "book"}" aria-label="{"Company profile do/ing architecture, bisa dibalik" if L else "do/ing architecture company profile, page-turning book"}">
+        <div class="fb__stage"><div class="fb__book" data-fb-book></div></div>
+        <div class="fb__src" data-fb-src>
+{fb_pages}        </div>
+        <div class="fb__nav" hidden data-fb-nav>
+          <button class="fb__btn" type="button" data-fb-prev aria-label="{"Halaman sebelumnya" if L else "Previous page"}">&larr;</button>
+          <span class="fb__status" data-fb-status aria-live="polite"></span>
+          <button class="fb__btn" type="button" data-fb-next aria-label="{"Halaman berikutnya" if L else "Next page"}">&rarr;</button>
+        </div>
+      </div>
+'''
+
+def company_profile(lang):
+    L = lang == "id"; i = 0 if L else 1
+    path = "profil-perusahaan/" if L else "en/company-profile/"
+    alt = "en/company-profile/" if L else "profil-perusahaan/"
+    d = path.count("/")
+    svc = "\n".join(f'          <li><h3>{s["name"][i]}</h3><p>{s["lead"][i]}</p></li>' for s in SERVICES)
+    steps = "\n".join(f'          <li><h3>{s[i][0]}</h3><p>{s[i][1]}</p></li>' for s in HOME["steps"])
+    prom = "\n".join(f'          <li><strong>{p[i]}.</strong> {p[2 + i]}</li>' for p in PROMISES)
+    fb_block = flipbook_block(lang, d)
     body = f"""    <section class="cp container" aria-labelledby="cp-title">
       <div class="cp__text">
         <p class="eyebrow">Company profile · A5</p>
@@ -1803,17 +1822,7 @@ def company_profile(lang):
         </dl>
         <p class="cp__hint muted no-print">{"Klik atau geser halaman untuk membalik. Di keyboard: tombol panah kiri/kanan." if L else "Click or drag a page to turn it. On a keyboard: left/right arrow keys."}</p>
       </div>
-      <div class="fb no-print" data-flipbook data-lang="{lang}" data-root="{rel(d, "")}" tabindex="0" role="region" aria-roledescription="{"buku" if L else "book"}" aria-label="{"Company profile do/ing architecture, bisa dibalik" if L else "do/ing architecture company profile, page-turning book"}">
-        <div class="fb__stage"><div class="fb__book" data-fb-book></div></div>
-        <div class="fb__src" data-fb-src>
-{fb_pages}        </div>
-        <div class="fb__nav" hidden data-fb-nav>
-          <button class="fb__btn" type="button" data-fb-prev aria-label="{"Halaman sebelumnya" if L else "Previous page"}">&larr;</button>
-          <span class="fb__status" data-fb-status aria-live="polite"></span>
-          <button class="fb__btn" type="button" data-fb-next aria-label="{"Halaman berikutnya" if L else "Next page"}">&rarr;</button>
-        </div>
-      </div>
-    </section>
+{fb_block}    </section>
     <article class="profile container" aria-labelledby="ringkasan">
       <header class="profile__head"><h2 id="ringkasan">{"Ringkasan profil" if L else "Profile summary"}</h2></header>
       <section><h2>{"Tentang kami" if L else "About us"}</h2><p>{HOME["hero_sub"][i]}</p><p>{HOME["statement"][i]}</p></section>
