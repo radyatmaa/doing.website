@@ -73,7 +73,7 @@ Menu dibagi dua: **Perusahaan** (lintas proyek) dan **Proyek** (mengikuti proyek
 | Menu | Fitur |
 |---|---|
 | Dashboard proyek | Progres, Kurva S, biaya, dokumen menunggu |
-| Perencanaan | Kontrak · **RAB** · **RAP** · **RAPL** · AHSP · DHSP · Bahan, Jasa & Sewa · Jadwal & Kurva S · Teknik (gambar, MAR, RFI, EOT) · Pengawasan · Dokumen unggah |
+| Perencanaan | Kontrak · **RAB** · **RAP** · **RAPL** · AHSP · DHSP · Bahan, Jasa & Sewa · Jadwal & Kurva S · **Kalender & material** (kalender, jadwal harian, breakdown material, ringkasan belanja) · Teknik (gambar, MAR, RFI, EOT) · Pengawasan · Dokumen unggah |
 | Konstruksi | Laporan harian (dirancang untuk HP di lapangan), absensi, mingguan, bulanan, opname, permintaan material, inspeksi, NCR, perubahan (CCO), berita acara |
 | Pengadaan | PO & penerimaan, stok, waste & material on site |
 | Finance | Tagihan & cost control, paket tagihan termin, pajak, arus kas & earned value, kas kecil, **laporan keuangan proyek** |
@@ -89,6 +89,8 @@ Menu dibagi dua: **Perusahaan** (lintas proyek) dan **Proyek** (mengikuti proyek
 | **RAB** | Kontrak / tender dengan klien | AHSP resmi (PUPR, DKI) atau RAB sendiri |
 | **RAP** | Acuan pelaksanaan internal, termasuk biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi) | AHSP sendiri (analisis doing) |
 | **RAPL** | Realisasi riil di lapangan | Pengeluaran nyata: pembelian, upah, mandor, kas kecil, dan realisasi manual |
+
+**Kalender & material** (`portal/assets/kalender.js`, data proyek `harian`): jadwal harian disusun dari rencana mingguan (tanda x = rencana, ✓ = selesai per item WBS per tanggal). Minggu yang belum ditandai harian dibagi rata ke hari kerja sebagai perkiraan. Kebutuhan material per tanggal = volume hari itu × koefisien bahan AHSP proyek; tanggal beli = tanggal pakai − waktu kirim, digabung sesuai pola beli.
 
 RAPL menampilkan RAB, RAP, realisasi, selisih, dan persen terserap per item WBS, lalu margin terhadap nilai kontrak.
 

@@ -25,7 +25,7 @@ SUBNAV = {
  "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga")]),
  "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB (kontrak/tender)", "perencanaan/rab"), ("RAP (acuan pelaksanaan)", "perencanaan/rap"),
        ("RAPL (realisasi lapangan)", "perencanaan/rapl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
-       ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
+       ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Kalender & material", "perencanaan/kalender"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
  "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
  "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
        ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
