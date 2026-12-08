@@ -646,13 +646,23 @@
     if (res.projectData && typeof res.projectData === "object" && activeCode) hydrated[activeCode] = true;
 
     if (res.library && typeof res.library === "object") {
-      ["harga", "harga:index", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI", "ahsp:ANALISIS"].forEach(function (name) {
+      LIBNAMES.forEach(function (name) {
         if (Object.prototype.hasOwnProperty.call(res.library, name)) {
-          if (res.library[name] != null) save("da_lib:" + name, res.library[name]);
-          else del("da_lib:" + name);
+          var v = res.library[name];
+          if (v && v.__lazy) {   // pustaka besar: tidak disimpan di localStorage (batas ±5 MB); dimuat lewat loadLib()
+            del("da_lib:" + name);
+            var was = lazyMeta[name]; lazyMeta[name] = v;
+            if (!was || was.at !== v.at) setMem(name, undefined);
+            save("da_libmeta:" + name, { at: v.at, by: v.by, n: v.n, lazy: true });
+          } else {
+            delete lazyMeta[name]; setMem(name, undefined);
+            if (v != null) save("da_lib:" + name, v); else del("da_lib:" + name);
+          }
         }
       });
     }
+    if (res.libMeta && typeof res.libMeta === "object") save("da_libmeta_all", res.libMeta);
+    if (Array.isArray(res.masterProposals)) save("da_mprop", res.masterProposals);
 
     if (res.projectData && typeof res.projectData === "object" && activeCode) {
       var prefix = "da_pd:" + activeCode + ":";
@@ -799,9 +809,9 @@
         } catch (e) {}
       }
       return sync({ initial: true }).then(function () {
+        var need = ((document.body && document.body.getAttribute("data-libs")) || "").split(/\s+/).filter(Boolean);
         var np = projGet(currentCode());
-        if (np && np.dataFile) return readyProj(np);
-        return true;
+        return Promise.all([loadLibs(need), np && np.dataFile ? readyProj(np) : true]).then(function () { return true; });
       }).catch(function () { return true; });
     });
     return readyPromise;
@@ -836,17 +846,17 @@
      PROYEK (data proyek, independen dari master setelah dipanggil):
        ahsp:PUPR · ahsp:DKI · ahsp:RABSENDIRI · ahsp:DOING · ahspProyek (= salinan ANALISIS; kunci set "PROYEK") · harga
      Kunci set lama tetap (PUPR, DOING, PROYEK) agar referensi RAB/RAP tidak putus. Master hanya dipakai ketika proyek memanggilnya. */
-  var AHSP_SETS = { PUPR: "AHSP PUPR", DKI: "AHSP Pemprov DKI", RABSENDIRI: "AHSP sendiri (RAB)",
-                    DOING: "AHSP Pelaksanaan DA", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
+  var AHSP_SETS = { PUPR: "AHSP PUPR Cipta Karya (resmi)", DKI: "AHSP Jakarta (Bangun Jakarta)", RABSENDIRI: "AHSP sendiri (RAB)",
+                    DOING: "AHSP RAP do/ing", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
   var AHSP_META = {
     PUPR: { key: "PUPR", label: AHSP_SETS.PUPR, short: "PUPR", purpose: "RAB", scope: "global", lib: "ahsp:PUPR", pkey: "ahsp:PUPR",
-      desc: "Acuan umum penyusunan RAB: harga satuan dengan biaya umum dan keuntungan.", source: "Permen PUPR (pustaka bawaan portal)" },
+      desc: "AHSP resmi Bidang Cipta Karya untuk RAB/tender: koefisien resmi, biaya umum dan keuntungan 10%. Harga komponen mengikuti harga kota proyek.", source: "SE Dirjen Bina Konstruksi 47/SE/Dk/2026 (database biaya do/ing 2026)" },
     DKI: { key: "DKI", label: AHSP_SETS.DKI, short: "DKI", purpose: "RAB", scope: "global", lib: "ahsp:DKI", pkey: "ahsp:DKI",
-      desc: "Analisa harga satuan acuan Pemerintah Provinsi DKI Jakarta untuk RAB.", source: "Pemprov DKI Jakarta (impor CSV di Master data)" },
+      desc: "AHSP Bangun Jakarta untuk RAB proyek di Jakarta: koefisien DCKTRP DKI, biaya umum dan keuntungan 15%.", source: "Bangun Jakarta 2026, DCKTRP DKI (database biaya do/ing 2026)" },
     RABSENDIRI: { key: "RABSENDIRI", label: AHSP_SETS.RABSENDIRI, short: "RAB sendiri", purpose: "RAB", scope: "global", lib: "ahsp:RABSENDIRI", pkey: "ahsp:RABSENDIRI",
       desc: "Analisa harga satuan milik perusahaan untuk menyusun harga penawaran (RAB).", source: "Disusun sendiri oleh do/ing architecture (impor CSV di Master data)" },
     DOING: { key: "DOING", label: AHSP_SETS.DOING, short: "Pelaksanaan DA", purpose: "RAP", scope: "global", lib: "ahsp:DOING", pkey: "ahsp:DOING",
-      desc: "Analisa biaya pelaksanaan do/ing architecture untuk RAP (tanpa overhead dan keuntungan).", source: "do/ing architecture (kunci lama: DOING / RAP V1)" },
+      desc: "Biaya pelaksanaan do/ing untuk RAP: koefisien tenaga lebih rendah dari resmi (produktivitas pasar), bahan & alat sama, overhead 4%. Selisih RAB − RAP = margin.", source: "AHSP PUPR CK + tambahan Jakarta, faktor tenaga dari BoQ LEIS (database biaya do/ing 2026)" },
     PROYEK: { key: "PROYEK", label: AHSP_SETS.PROYEK, short: "Analisis sendiri", purpose: "RAP", scope: "global", lib: "ahsp:ANALISIS", pkey: "ahspProyek",
       desc: "Templat analisa biaya pelaksanaan hasil analisis sendiri untuk RAP. Setiap proyek memanggil dan menyunting salinannya sendiri.", source: "Disusun tim perusahaan (templat kosong sampai diisi)" }
   };
@@ -868,47 +878,130 @@
     if (/^harga:[A-Z0-9_]{2,32}$/.test(name) && name.indexOf("\n") < 0) return null;   // kota belum terisi
     return null;
   }
-  function lib(name) { var o = load("da_lib:" + name, undefined); return o !== undefined ? o : libBase(name); }
-  function canMaster() { return atLeast("Team Leader"); }
+  /* pustaka besar (AHSP master, material riil): hanya di memori halaman, dimuat dari server dengan loadLib(name) */
+  var LIBNAMES = ["harga", "harga:index", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI", "ahsp:ANALISIS", "material:riil"];
+  var memLib = {}, memView = {}, lazyMeta = {}, libLoading = {};
+  function setMem(name, v) { if (v === undefined) delete memLib[name]; else memLib[name] = v; delete memView[name]; }
+  function isLazy(name) { return !!lazyMeta[name]; }
+  function libLoaded(name) { return !isLazy(name) || memLib[name] !== undefined; }
+  function lib(name) {
+    if (memLib[name] !== undefined) { if (memView[name] === undefined) memView[name] = clone(memLib[name]); return memView[name]; }   // satu salinan kerja per versi (pustaka besar: hindari clone MB tiap panggilan)
+    if (isLazy(name)) return name.indexOf("ahsp:") === 0 ? {} : null;   // belum dimuat: anggap kosong (halaman memanggil loadLib dulu)
+    var o = load("da_lib:" + name, undefined); return o !== undefined ? o : libBase(name);
+  }
+  function libStore(name, val) {   // simpan lokal: memori untuk pustaka besar, localStorage untuk yang kecil
+    if (isLazy(name) || /^harga:(?!index$)[A-Z0-9_]+$/.test(name) || (name.indexOf("ahsp:") === 0 && JSON.stringify(val || {}).length > 262144)) {
+      setMem(name, clone(val)); lazyMeta[name] = lazyMeta[name] || { __lazy: true, at: nowIso() }; del("da_lib:" + name); return true;
+    }
+    return save("da_lib:" + name, val);
+  }
+  function libPrev(name) { return memLib[name] !== undefined ? clone(memLib[name]) : load("da_lib:" + name, undefined); }
+  /* muat pustaka besar dari server. Resolve {ok, data, error}. Dipanggil otomatis oleh ready() untuk <body data-libs="..."> */
+  function loadLib(name) {
+    if (!isLazy(name) || memLib[name] !== undefined) return Promise.resolve({ ok: true, data: lib(name) });
+    if (libLoading[name]) return libLoading[name];
+    if (!window.fetch || !session().username) return Promise.resolve({ ok: false, error: "Belum masuk." });
+    libLoading[name] = fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent(name)), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (res) { return res.json(); })
+      .then(function (j) {
+        delete libLoading[name];
+        if (!j || !j.ok) return { ok: false, error: (j && j.message) || "Gagal memuat pustaka." };
+        setMem(name, j.data == null ? (name.indexOf("ahsp:") === 0 ? {} : null) : j.data);
+        emit("lib", { name: name, loaded: true });
+        return { ok: true, data: lib(name) };
+      })
+      .catch(function () { delete libLoading[name]; return { ok: false, error: "Server tidak terjangkau; pustaka master belum termuat." }; });
+    return libLoading[name];
+  }
+  function loadLibs(names) { return Promise.all((names || []).filter(function (n) { return LIBNAMES.indexOf(n) >= 0; }).map(loadLib)); }
+  function libMeta(name) { var all = load("da_libmeta_all", {}) || {}; return all[name] || null; }
+  /* Head & CEO menyunting master langsung. Team Leader & Staff mengajukan usulan harga (disetujui TL/Head/CEO). */
+  function canMaster() { return atLeast("Head"); }
   function setLib(name, val) {
     if (!canMaster()) return false;
-    var prev = load("da_lib:" + name, undefined);
-    var ok = save("da_lib:" + name, val);
+    var prev = libPrev(name);
+    var big = isLazy(name) && prev && typeof prev === "object" && name.indexOf("ahsp:") === 0;
+    var ok = libStore(name, val);
     if (ok) {
       save("da_libmeta:" + name, { at: nowIso() });
       audit("Ubah pustaka " + name, "");
-      queueMutation("save_lib", { name: name, data: val });
+      if (big) queueAhspPatch(name, prev, val); else queueMutation("save_lib", { name: name, data: val });
       if (window.DAUndo) DAUndo.push({ label: "Ubah " + libLabel(name),
         undo: function () {
-          if (prev === undefined) { del("da_lib:" + name); queueMutation("reset_lib", { name: name }); }
-          else { save("da_lib:" + name, prev); queueMutation("save_lib", { name: name, data: prev }); }
+          if (prev === undefined) { del("da_lib:" + name); setMem(name, undefined); queueMutation("reset_lib", { name: name }); }
+          else if (big) { libStore(name, prev); queueAhspPatch(name, val, prev); }
+          else { libStore(name, prev); queueMutation("save_lib", { name: name, data: prev }); }
           emit("lib", { name: name, undo: true }); emit("data", { key: libKey(name), undo: true });
         },
         redo: function () {
-          save("da_lib:" + name, val); queueMutation("save_lib", { name: name, data: val });
+          libStore(name, val); if (big) queueAhspPatch(name, prev, val); else queueMutation("save_lib", { name: name, data: val });
           emit("lib", { name: name }); emit("data", { key: libKey(name) });
         } });
       emit("lib", { name: name }); emit("data", { key: libKey(name) });
     }
     return ok;
   }
+  /* kirim hanya analisa yang berubah (pustaka AHSP master bisa >3 MB) */
+  function queueAhspPatch(name, a, b) {
+    a = a || {}; b = b || {}; var n = 0;
+    // bandingkan isi yang berarti (uraian, satuan, overhead, kode & koefisien komponen); harga/jumlah hasil hitung ulang tidak dihitung sebagai perubahan
+    Object.keys(b).forEach(function (k) { if (!a[k] || ahspSig(a[k]) !== ahspSig(b[k])) { queueMutation("patch_lib", { key: name, code: k, item: b[k] }); n++; } });
+    Object.keys(a).forEach(function (k) { if (!(k in b)) { queueMutation("patch_lib", { key: name, code: k, item: null }); n++; } });
+    return n;
+  }
+  /* ubah SATU baris harga master (Head/CEO). kode kota DEFAULT = kota bawaan. row null = hapus. */
+  function patchHarga(kode, group, code, row) {
+    if (!canMaster()) return false;
+    var key = !kode || kode === "DEFAULT" ? "harga" : "harga:" + kode, H = normHarga(clone(lib(key)) || emptyHarga()), rows = H[group] || [], i = -1;
+    rows.forEach(function (r, j) { if (String(r.code).toLowerCase() === String(code).toLowerCase()) i = j; });
+    if (row) { if (i >= 0) rows[i] = Object.assign({}, rows[i], row, { code: code }); else rows.push(Object.assign({}, row, { code: code })); }
+    else if (i >= 0) rows.splice(i, 1);
+    H[group] = rows; if (group === "jasa") H.upah = rows; delete H.upah;
+    save("da_lib:" + key, H); save("da_libmeta:" + key, { at: nowIso() });
+    queueMutation("patch_lib", { key: key, group: group, code: code, row: row || null });
+    emit("lib", { name: key }); emit("data", { key: libKey(key) });
+    return true;
+  }
+  /* ---- usulan material / harga baru (perlu persetujuan Team Leader, Head, atau CEO) ---- */
+  function proposals() { return load("da_mprop", []) || []; }
+  function canApprove(p) { return atLeast("Team Leader") && (!p || atLeast("Head") || !sameUser(p.by, session().username)); }
+  function proposeHarga(o) {   // o = {kind:'baru'|'ubah', group, row:{code,name,unit,cat,src,note}, prices:{DEFAULT:..}, reason}
+    return postDataApi(Object.assign({ action: "propose_master" }, o)).then(function (r) { if (r.proposals) save("da_mprop", r.proposals); emit("proposals", {}); return r; });
+  }
+  function reviewProposal(id, approve, note) {
+    return postDataApi({ action: "review_master", id: id, decision: approve ? "approve" : "reject", note: note || "" }).then(function (r) {
+      if (r.proposals) save("da_mprop", r.proposals);
+      emit("proposals", {});
+      return sync({}).then(function () { emit("lib", { name: "harga" }); return r; }, function () { return r; });
+    });
+  }
+  /* muat data awal database biaya do/ing (Head/CEO). mode 'fill' = hanya pustaka kosong; 'replace' = timpa. */
+  function seedMaster(mode, keys) {
+    return postDataApi({ action: "seed_master", mode: mode || "fill", keys: keys || null }).then(function (r) {
+      memLib = {}; memView = {}; return sync({}).then(function () { emit("lib", { name: "*" }); return r; }, function () { return r; });
+    });
+  }
   function libKey(name) { return "lib:" + name; }
   function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa (master)" : name.indexOf("harga:") === 0 ? "harga kota " + name.slice(6) : AHSP_SETS[name.split(":")[1] === "ANALISIS" ? "PROYEK" : name.split(":")[1]] || name; }
   function resetLib(name) {
     if (!canMaster()) return false;
-    del("da_lib:" + name); del("da_libmeta:" + name);
+    del("da_lib:" + name); del("da_libmeta:" + name); setMem(name, undefined);
     audit("Kembalikan pustaka " + name, "");
     queueMutation("reset_lib", { name: name });
     emit("lib", { name: name }); emit("data", { key: libKey(name) });
     return true;
   }
-  function libEdited(name) { return load("da_lib:" + name, undefined) !== undefined; }
+  function libEdited(name) { return isLazy(name) || memLib[name] !== undefined || load("da_lib:" + name, undefined) !== undefined; }
 
   /* ---- master ---- */
   function normHarga(h) { h = h || emptyHarga(); h.bahan = h.bahan || []; h.sewa = h.sewa || []; h.jasa = h.jasa || h.upah || []; h.upah = h.jasa; h.basis = h.basis || ""; return h; }
   function masterAhsp(set) { return lib(mkey(set || "PUPR")) || {}; }
   function setMasterAhsp(set, val) { return setLib(mkey(set), val); }
-  function masterAhspInfo(set) { var A = masterAhsp(set), m = load("da_libmeta:" + mkey(set), null); return ahspStat(A, libEdited(mkey(set)), (m && m.at) || ""); }
+  function masterAhspInfo(set) {
+    var k = mkey(set), m = load("da_libmeta:" + k, null);
+    if (isLazy(k) && memLib[k] === undefined) { var z = lazyMeta[k]; return { count: z.n || 0, filled: z.n || 0, edited: true, updated: z.at || (m && m.at) || "", lazy: true, versi: z.versi || "" }; }
+    return Object.assign(ahspStat(masterAhsp(set), libEdited(k), (m && m.at) || ""), { versi: ((libMeta(k) || {}).versi) || "" });
+  }
   function masterHarga(kode) {
     if (!kode || kode === "DEFAULT") return normHarga(lib("harga"));
     var h = lib("harga:" + kode); return h ? normHarga(h) : null;   // null = belum dimuat / kosong
@@ -934,7 +1027,7 @@
         if (j.data == null) return { ok: true, data: cached, empty: true };
         return outboxGetAll().then(function (ops) {
           var pend = (ops || []).some(function (o) { return o && o.action === "save_lib" && o.payload && o.payload.name === "harga:" + kode; });
-          if (!pend) save("da_lib:harga:" + kode, j.data);   // simpanan tertunda di outbox lebih baru daripada server
+          if (!pend) { setMem("harga:" + kode, j.data); lazyMeta["harga:" + kode] = lazyMeta["harga:" + kode] || { __lazy: true }; del("da_lib:harga:" + kode); }   // simpanan tertunda di outbox lebih baru daripada server; harga kota hanya di memori (hemat localStorage)
           return { ok: true, data: masterHarga(kode), pending: pend };
         });
       })
@@ -1021,12 +1114,17 @@
     var r = { added: 0, skipped: 0, overwritten: 0, missing: 0 };
     if (!canSeed()) { r.denied = true; return r; }
     var M = masterAhsp(set), P = ahspOf(set, code), list = codes === "all" ? Object.keys(M) : (codes || []);
-    list.forEach(function (c) {
+    var want = {}, q = list.slice();
+    while (q.length) {   // ikutkan analisa penunjang (komponen HSP.n yang menaut ke analisa lain) agar breakdown material lengkap
+      var c0 = q.shift(); if (want[c0]) continue; want[c0] = list.indexOf(c0) >= 0 ? 1 : 2;
+      ((M[c0] && M[c0].groups) || []).forEach(function (g) { (g.rows || []).forEach(function (x) { if (x.link && M[x.link] && !want[x.link]) q.push(x.link); }); });
+    }
+    Object.keys(want).forEach(function (c) {
       if (!M[c]) { r.missing++; return; }
-      if (P[c]) { if (!o.overwrite) { r.skipped++; return; } r.overwritten++; } else r.added++;
+      if (P[c]) { if (!o.overwrite || want[c] === 2) { if (want[c] === 1) r.skipped++; return; } r.overwritten++; } else if (want[c] === 1) r.added++; else r.linked = (r.linked || 0) + 1;
       var a = clone(M[c]); a.src = { set: mkey(set).slice(5), at: nowIso(), by: session().username || "" }; P[c] = a;
     });
-    if (r.added + r.overwritten) setAhsp(set, P, code);
+    if (r.added + r.overwritten + (r.linked || 0)) setAhsp(set, P, code);
     return r;
   }
   /* panggil harga dasar kota ke proyek. Mengembalikan Promise {ok, added, updated, count, reason}. */
@@ -1037,7 +1135,13 @@
       if (!lr || !lr.ok) return { ok: false, reason: (lr && lr.error) || "Data harga kota belum termuat." };
       var src = lr.data;
       if (!src || !hargaCount(src)) return { ok: false, reason: "Data harga kota ini masih kosong." };
-      var stamp = { kota: kode, at: nowIso() }, out, added = 0, updated = 0;
+      var stamp = { kota: kode, at: nowIso() }, out, added = 0, updated = 0, tb = o.tambahan || {};
+      /* tambahan harga lokasi (%) per kelompok: diterapkan sekali saat memanggil; dicatat di src */
+      if (["bahan", "jasa", "sewa"].some(function (g) { return +tb[g]; })) {
+        src = clone(src);
+        ["bahan", "jasa", "sewa"].forEach(function (g) { var f = 1 + (+tb[g] || 0) / 100; if (f !== 1) (src[g] || []).forEach(function (r) { r.price = Math.round((+r.price || 0) * f * 100) / 100; }); });
+        stamp.tambahan = { bahan: +tb.bahan || 0, jasa: +tb.jasa || 0, sewa: +tb.sewa || 0 };
+      }
       if (o.mode === "merge") {
         out = harga(code); delete out.upah;
         ["bahan", "jasa", "sewa"].forEach(function (g) {
@@ -1049,7 +1153,7 @@
         out.basis = out.basis || src.basis;
       } else { out = clone(src); delete out.upah; added = hargaCount(src); }
       out.src = stamp;
-      return { ok: setHarga(out, code), added: added, updated: updated, count: hargaCount(out) };
+      return { ok: setHarga(out, code), added: added, updated: updated, count: hargaCount(out), tambahan: !!stamp.tambahan };
     });
   }
 
@@ -2021,6 +2125,8 @@
     masterAhsp: masterAhsp, setMasterAhsp: setMasterAhsp, masterAhspInfo: masterAhspInfo, masterHarga: masterHarga, setMasterHarga: setMasterHarga, resetMasterHarga: resetMasterHarga,
     masterHargaIndex: masterHargaIndex, setMasterHargaIndex: setMasterHargaIndex, loadMasterHarga: loadMasterHarga, defaultKota: defaultKota,
     pullAhsp: pullAhsp, pullHarga: pullHarga,
+    loadLib: loadLib, loadLibs: loadLibs, libLoaded: libLoaded, libMeta: libMeta, patchHarga: patchHarga, seedMaster: seedMaster,
+    proposals: proposals, canApprove: canApprove, proposeHarga: proposeHarga, reviewProposal: reviewProposal,
     load: load, save: save, del: del, uid: uid, today: todayIso, now: nowIso, base: base, apiUrl: apiUrl,
     on: on, emit: emit, clone: clone, fmt: fmt, sameUser: sameUser,
     session: session, rank: rank, atLeast: atLeast, users: users, TIERS: TIERS, audit: audit,

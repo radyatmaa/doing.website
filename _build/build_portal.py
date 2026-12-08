@@ -120,13 +120,14 @@ NAV_ICONS = {
 
 BRAND_MARK = '<svg class="topbar__mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff"/><path d="M14.5 6L9.5 18" stroke="#0e0e0e" stroke-width="2.6" stroke-linecap="round"/></svg>'
 
-def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=(), min_tier=None):
+def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=None, styles=(), min_tier=None, libs=()):
     """Kerangka halaman deck portal.
     code    : kode deck, mis. "D3" (menentukan menu aktif & hak akses)
     folder  : folder di bawah portal/, boleh bertingkat, mis. "perencanaan/rab"
     scripts : file JS tambahan relatif ke portal/, mis. ["assets/d4-progres.js"]. store.js, portal.js, report.js,
               forms.js SELALU dimuat (jangan dicantumkan). Data seed proyek dimuat otomatis oleh DAStore.ready() lewat api/data.php.
     styles  : file CSS tambahan relatif ke portal/, mis. ["assets/css/d4.css"]
+    libs    : pustaka master besar yang dimuat sebelum halaman tampil, mis. ["ahsp:PUPR", "material:riil"] (lihat DAStore.loadLib)
     subnav  : daftar (label, folder) untuk tab sub-halaman di dalam deck (opsional)
     """
     P = "../" * (folder.count("/") + 1)          # jalur ke folder portal/
@@ -181,7 +182,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <script src="{P}assets/forms.js?v={V}" defer></script>
   <script src="{P}assets/topbar.js?v={V}" defer></script>
 {extra}</head>
-<body data-deck="{code}" data-base="{P}" data-scope="{"perusahaan" if grp == "Perusahaan" else "proyek"}"{f' data-min-tier="{min_tier}"' if min_tier else ""}>
+<body data-deck="{code}" data-base="{P}" data-scope="{"perusahaan" if grp == "Perusahaan" else "proyek"}"{f' data-min-tier="{min_tier}"' if min_tier else ""}{f' data-libs="{" ".join(libs)}"' if libs else ""}>
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
     <a class="topbar__brand" href="{P}dashboard/">{BRAND_MARK}<span class="topbar__word">do<span>/</span>ing <span class="topbar__sub">portal</span></span></a>

@@ -17,9 +17,9 @@ body = f'''      <div class="am" data-ahsp-master>
       </div>
 {NOJS}'''
 bp.shell("D1", "data/ahsp", "AHSP master",
-         "Pustaka analisa harga satuan acuan perusahaan: tiga set untuk RAB dan dua untuk RAP. Proyek memanggil analisa dari sini lalu menyuntingnya sendiri; master tidak otomatis masuk proyek.",
+         "Pustaka analisa harga satuan acuan perusahaan: AHSP PUPR Cipta Karya dan AHSP Jakarta untuk RAB, AHSP RAP do/ing untuk RAP. Koefisien tetap per analisa, harga mengikuti kota proyek. Proyek memanggil analisa dari sini lalu menyuntingnya sendiri; master tidak otomatis masuk proyek.",
          body, scripts=["assets/xlsx.js", "assets/d3-biaya.js", "assets/master-import.js", "assets/ahsp-master.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
-         subnav=bp.SUBNAV["D1"], doc_title="AHSP master")
+         subnav=bp.SUBNAV["D1"], doc_title="AHSP master", libs=["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"])
 
 body = f'''      <div class="am" data-master="dhsp">
         <p class="muted">Memuat daftar pekerjaan…</p>
@@ -28,14 +28,14 @@ body = f'''      <div class="am" data-master="dhsp">
 bp.shell("D1", "data/dhsp", "DHSP master",
          "Daftar item pekerjaan yang diturunkan dari AHSP master. Hanya baca; harga satuan proyek dihitung dari AHSP dan harga di proyek itu sendiri.",
          body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/master-data.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
-         subnav=bp.SUBNAV["D1"], doc_title="DHSP master")
+         subnav=bp.SUBNAV["D1"], doc_title="DHSP master", libs=["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"])
 
 body = f'''      <div class="am" data-master="harga">
         <p class="muted">Memuat harga dasar…</p>
       </div>
 {NOJS}'''
 bp.shell("D1", "data/harga", "Harga dasar per kota",
-         "Harga dasar bahan, upah (jasa), dan sewa alat per kota di Indonesia. Kota bawaan sudah terisi; kota lain ditambah dan diisi lewat impor Excel/CSV atau penyuntingan. Proyek memanggil harga kota dari halaman Bahan, Jasa & Sewa.",
-         body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/master-data.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
+         "Harga dasar bahan, upah (jasa), dan sewa alat per kota: Jabodetabek (bawaan), Semarang, Surabaya, Sukabumi, dan kota lain yang ditambahkan. Head dan CEO menyunting langsung; peran lain mengusulkan material atau harga baru untuk disetujui. Proyek memanggil harga kota dari halaman Bahan, Jasa & Sewa.",
+         body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/master-data.js", "assets/master-usulan.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
          subnav=bp.SUBNAV["D1"], doc_title="Harga dasar per kota")
 print("D1 AHSP master, DHSP master, Harga dasar selesai")
