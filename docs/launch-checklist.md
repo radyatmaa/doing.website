@@ -47,7 +47,7 @@ Muncul di band "Legalitas & jaminan" beranda dan halaman Profil perusahaan (PDF)
 ## 6. Portal v1.0 (data kosong)
 - [ ] Unggah seluruh folder situs ke Hostinger (termasuk `portal/`, tanpa `_build/`)
 - [ ] Atur PHP ke versi **8.3** di hPanel
-- [ ] `post_max_size` ≥ **12M** dan `upload_max_filesize` ≥ 12M (batas impor Excel dan unggah foto)
+- [ ] `post_max_size` ≥ **20M** dan `upload_max_filesize` ≥ 20M (company profile PDF dan impor Excel boleh sampai 20 MB; foto sampai 12 MB)
 - [ ] Izin tulis (PHP) untuk `portal/api/data/` (SQLite dan unggahan dibuat di sini); pastikan `.htaccess` di folder itu aktif
 - [ ] Masuk dengan akun CEO awal, lalu **ganti kata sandi awal** kedua akun CEO di Profil
 - [ ] Impor data AHSP/DHSP/harga bersih dari Excel di Master data (portal kosong sampai ini dilakukan)
