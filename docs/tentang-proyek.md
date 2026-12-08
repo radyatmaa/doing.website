@@ -153,6 +153,8 @@ portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
    upload.php    foto & berkas
    site-files.php company profile (PDF)
    clients.php / client.php  registri klien & portal klien
+   crypto.php / seccrypt.php  enkripsi AES-256-GCM (kunci da.key) untuk field sensitif
+   backup.php    cadangan harian terenkripsi (cron CLI, pseudo-cron, manual CEO)
 ```
 
 **Membangun halaman:**
@@ -168,12 +170,39 @@ portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
 - Sesi memakai cookie httpOnly dan token CSRF.
 - Batas percobaan login, header keamanan, dan CSP `script-src 'self'` (tanpa skrip inline).
 - Folder data diblokir dari publik.
+- Data sensitif terenkripsi di basis data dan cadangan harian terenkripsi (lihat bagian "Enkripsi data dan cadangan harian" di bawah).
 
 **Excel:**
 - `xlsx.js` membaca dan menulis `.xlsx` tanpa pustaka luar (ZIP + OOXML).
 - Ada batas ukuran 20 MB dan perlindungan zip bomb.
 
 **Satu-satunya permintaan ke luar:** cuaca lokasi proyek di bilah atas portal (Open-Meteo, tanpa kunci API).
+
+## Enkripsi data dan cadangan harian
+
+**Data yang dienkripsi (AES-256-GCM, di basis data):**
+- Karyawan (KAR): gaji pokok, tunjangan, NPWP, PTKP, BPJS TK/Kes, bank, rekening, NIK.
+- Pekerja proyek (PKJ): NIK dan nomor BPJS.
+- Penggajian (GAJI): daftar gaji per orang (`rows`) sebagai satu blok. Total (`total`, `totalBersih`, `totalPph21`, `totalBpjs`) tetap terbaca karena dipakai laporan keuangan.
+- Registri klien: NIK/KTP, NPWP, HP, alamat. Pencarian sama-persis (NIK, NPWP, HP) lewat indeks HMAC; pencarian sebagian (mis. empat digit) pada kolom itu tidak didukung.
+- Nilai tampil terdekripsi hanya untuk pengguna yang berhak (aturan penggajian: CEO, Head ke atas, divisi HR/Finance). Pengguna lain tidak menerima field itu sama sekali.
+- Data lama (teks biasa) tetap terbaca dan otomatis dienkripsi sekali saat portal pertama dibuka setelah pembaruan (atau jalankan `php backup.php --migrate`).
+- Tidak dienkripsi: berkas unggahan di disk (hanya ikut terenkripsi di dalam cadangan), email, nama, catatan.
+
+**Kunci (`da.key`):**
+- Dicari berurutan: variabel lingkungan `DA_SECRET_KEY`, `<induk public_html>/.doing-secrets/da.key` (disarankan, di luar folder web), lalu `portal/api/data/.da.key` (cadangan, dalam folder yang diblokir).
+- Dibuat otomatis saat pertama dipakai. Panel Akses → "Cadangan & enkripsi" memberi peringatan bila kunci masih di dalam folder web.
+- **Tanpa kunci, data terenkripsi dan semua cadangan tidak bisa dibuka.** Unduh `da.key` lewat File Manager, simpan di pengelola kata sandi atau penyimpanan lain yang bukan server ini. Jangan kirim lewat email biasa.
+- Mengganti kunci memerlukan dekripsi ulang seluruh data; jangan menghapus atau mengganti file kunci.
+
+**Cadangan harian:**
+- Isi: salinan basis data, berkas unggahan portal, dan `assets/data/*.js` + `site-files.json`, dikemas lalu dienkripsi menjadi `backup-YYYYMMDD-HHMM.dab`. Foto publik di `assets/uploads/` tidak ikut; cadangkan lewat File Manager atau cadangan Hostinger.
+- Lokasi: `<induk public_html>/doing-backups/` (di luar folder web) bila bisa ditulis, kalau tidak `portal/api/data/backups/` (diblokir `.htaccess`).
+- Cadangan disimpan 7 hari, lalu dihapus otomatis (dijalankan setelah setiap cadangan berhasil).
+- Jadwal 23:59 WIB lewat cron. Bila cron belum dipasang, portal menjalankan cadangan sendiri pada lalu lintas pertama setelah 23:59 WIB (hari itu belum ada cadangan), setelah respons dikirim.
+- CEO dapat menekan "Cadangkan sekarang" dan mengunduh cadangan di Akses → "Cadangan & enkripsi". Semua tercatat di log audit.
+
+**Memulihkan:** lihat bagian "Cadangan dan enkripsi" di `docs/launch-checklist.md` (perintah `php backup.php --restore`). Pemulihan tidak pernah menimpa data aktif otomatis.
 
 ## 6. Prinsip desain
 

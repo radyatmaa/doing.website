@@ -53,3 +53,49 @@ Muncul di band "Legalitas & jaminan" beranda dan halaman Profil perusahaan (PDF)
 - [ ] Impor data AHSP/DHSP/harga bersih dari Excel di Master data (portal kosong sampai ini dilakukan)
 - [ ] Buat proyek pertama di Daftar proyek; pastikan halaman proyek tidak lagi menampilkan "Belum ada proyek"
 - [ ] `robots.txt` memuat `Disallow: /portal/`; semua halaman portal `noindex`
+
+## 7. Cadangan dan enkripsi (wajib sebelum data asli dimasukkan)
+
+**Ringkasan:** data sensitif dienkripsi di basis data; cadangan terenkripsi dibuat setiap hari pukul 23:59 WIB dan disimpan 7 hari ("Cadangan disimpan 7 hari, lalu dihapus otomatis").
+
+### 7.1 Kunci enkripsi
+- [ ] Buka portal sebagai CEO sekali (kunci `da.key` dibuat otomatis). Cek Akses → "Cadangan & enkripsi": kunci harus berstatus **Di luar folder web**.
+- [ ] Bila masih "Di dalam folder web": lewat File Manager buat folder `.doing-secrets` **di samping** `public_html` (satu tingkat di atas, bukan di dalamnya), pindahkan `public_html/portal/api/data/.da.key` ke `.doing-secrets/da.key` (nama berkas tetap `da.key`), izin folder 700 dan berkas 600. Muat ulang panel.
+- [ ] **Unduh salinan `da.key`** (File Manager → klik kanan → Download) dan simpan di tempat aman yang bukan server ini (pengelola kata sandi, atau flashdisk di brankas). Tanpa kunci, data terenkripsi dan semua cadangan tidak bisa dibuka lagi.
+- [ ] Jangan mengunggah ulang atau menghapus `.doing-secrets/` saat memperbarui situs. Unggah hanya isi `public_html`.
+
+### 7.2 Cron Hostinger (cadangan 23:59 WIB)
+Cron bersifat disarankan. Tanpa cron, cadangan tetap jalan otomatis saat ada yang membuka portal setelah 23:59, tetapi bisa terlambat bila portal sepi.
+
+1. hPanel → **Advanced** → **Cron Jobs** → buat cron baru, jenis PHP / custom.
+2. Perintah (sesuaikan `<user>` dan `<domain>`; lihat jalur sebenarnya di File Manager atau di bagian PHP hPanel):
+   ```
+   /usr/bin/php /home/<user>/domains/<domain>/public_html/portal/api/backup.php
+   ```
+   Contoh: `/usr/bin/php /home/u123456789/domains/doing-architecture.com/public_html/portal/api/backup.php`
+3. Jadwal: `59 23 * * *` (menit 59, jam 23, setiap hari) **bila server berzona WIB**. Server Hostinger umumnya berzona **UTC**; setara 23:59 WIB adalah **16:59 UTC**, jadi pakai `59 16 * * *`.
+4. Cara memeriksa zona server: buat cron sementara `date >> /home/<user>/cron-tes.txt` dengan jadwal tiap menit, lihat isi berkas (mis. `UTC`/`WIB`, dan jamnya), lalu hapus cron itu. Atau di SSH: `date`.
+5. Setelah cron berjalan sekali, panel "Cadangan & enkripsi" menampilkan **Cron aktif** dan waktu jalan terakhir. Bila tetap "Cron belum terdeteksi", periksa jalur PHP dan jalur berkas.
+6. Uji manual lebih dulu: tekan "Cadangkan sekarang" di panel, atau jalankan perintah cron lewat SSH; berkas `backup-…dab` harus muncul di `doing-backups/`.
+
+### 7.3 Pemeriksaan rutin
+- [ ] Setiap minggu: panel menunjukkan cadangan terakhir kurang dari 26 jam. Peringatan merah muncul bila lebih lama.
+- [ ] Unduh satu cadangan berkala (tombol Unduh, khusus CEO) dan simpan di luar server.
+- [ ] Setelah kenaikan versi PHP atau pemindahan hosting: jalankan cadangan manual dan uji pemulihan (7.4).
+
+### 7.4 Memulihkan cadangan (manual, aman)
+Pemulihan tidak pernah menimpa data aktif secara otomatis. Perlu akses SSH atau cron sekali pakai, dan berkas `da.key` yang sama.
+1. Siapkan kunci: bila server baru, letakkan `da.key` cadangan Anda di `<induk public_html>/.doing-secrets/da.key` (atau set `DA_SECRET_KEY`).
+2. Ekstrak ke folder kosong di luar situs:
+   ```
+   /usr/bin/php /home/<user>/domains/<domain>/public_html/portal/api/backup.php --restore /home/<user>/domains/<domain>/doing-backups/backup-YYYYMMDD-HHMM.dab --to /home/<user>/pulih
+   ```
+   Hasil: `portal.sqlite`, `uploads/`, `site-data/`, `manifest.json`. Pesan "kunci salah atau berkas rusak" berarti `da.key` tidak cocok.
+3. Hentikan penulisan: unggah `public_html/portal/` dalam keadaan tidak dipakai (beri tahu tim), atau ganti nama sementara `portal/api/data/portal.sqlite` menjadi `portal.sqlite.lama` untuk berjaga-jaga.
+4. Salin `pulih/portal.sqlite` ke `public_html/portal/api/data/portal.sqlite`; hapus berkas `portal.sqlite-wal` dan `portal.sqlite-shm` di folder itu bila ada.
+5. Salin isi `pulih/uploads/` ke `public_html/portal/api/data/uploads/`.
+6. Salin isi `pulih/site-data/` ke `public_html/assets/data/`.
+7. Buka portal, masuk, dan periksa: daftar proyek, satu dokumen Penggajian (angka terbaca), registri klien. Bila ada yang salah, kembalikan `portal.sqlite.lama`.
+8. Hapus folder `pulih` setelah selesai (isinya tidak terenkripsi).
+
+Perintah lain: `php backup.php` (cadangan sekarang), `php backup.php --status`, `php backup.php --migrate` (enkripsi ulang data lama, aman diulang).

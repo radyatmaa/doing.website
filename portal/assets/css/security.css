@@ -1,0 +1,162 @@
+/* =========================================================
+   do/ing architecture — Keamanan akun (security.css)
+   Layar wajib ganti sandi / pasang 2FA, daftar periksa sandi,
+   langkah 2FA, kode cadangan, panel Keamanan akun, kebijakan 2FA.
+   Memakai token & komponen portal.css (lembar gambar kerja di
+   halaman masuk, .btn, .field, .badge). Hitam-putih; status tetap
+   warna + teks. Gerak mengikuti --ease; reduced-motion dihormati
+   oleh aturan global portal.css.
+   ========================================================= */
+
+/* ---------- Layar wajib (layar penuh, tidak bisa ditutup) ---------- */
+.sec-gate {
+  position: fixed; inset: 0; z-index: 150;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: var(--s3) var(--s2) calc(var(--s3) + env(safe-area-inset-bottom, 0px));
+}
+body.sec-gate-open { overflow: hidden; }
+.sec-gate__shell { animation: portalFadeUp .28s var(--ease, ease) both; }
+.sec-gate.is-done .sec-gate__shell { opacity: .5; transition: opacity .2s var(--ease, ease); }
+.sec-gate .login-head h1:focus { outline: none; }
+.sec-gate__panel { padding: var(--s3); }
+.sec-gate__foot { margin: var(--s2) 0 0; text-align: center; }
+.sec-gate .login-brand { pointer-events: none; }
+
+/* Penanda langkah: garis bawah seperti tab, angka tabular */
+.sec-progress { list-style: none; display: flex; gap: 0; margin: 12px 0 0; padding: 0; counter-reset: sp; }
+.sec-progress li {
+  flex: 1; counter-increment: sp; padding: 6px 0; font-size: 12px; font-weight: 600; letter-spacing: .04em;
+  color: var(--ink-muted); border-bottom: 2px solid var(--line);
+  transition: color .15s var(--ease, ease), border-color .15s var(--ease, ease);
+}
+.sec-progress li::before { content: counter(sp) ". "; font-variant-numeric: tabular-nums; }
+.sec-progress li.is-cur { color: #0e0e0e; border-bottom-color: #0e0e0e; }
+.sec-progress li.is-done { color: #0e0e0e; border-bottom-color: #0e0e0e; }
+.sec-progress li.is-done::before { content: "✓ "; }
+
+/* ---------- Form & tombol teks ---------- */
+.sec-form { display: grid; gap: var(--s2); }
+.sec-form .form-msg { margin: 0; }
+.sec-linkbtn {
+  font: inherit; font-size: 13.5px; color: var(--ink); background: none; border: 0; padding: 0 4px;
+  min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.sec-linkbtn:hover { color: #000; text-decoration-thickness: 2px; }
+.sec-linkbtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+
+/* Kolom kode sekali pakai: besar, rata tengah, angka tabular */
+.field input.sec-otp, .ui-modal__body input.sec-otp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 22px; letter-spacing: .3em; text-align: center; font-variant-numeric: tabular-nums;
+  min-height: 52px;
+}
+.field input.sec-otp::placeholder { color: #b4b4b0; letter-spacing: .3em; }
+
+/* Tombol terkunci sampai syarat terpenuhi: jelas redup, tanpa efek hover */
+.sec-gate .btn:disabled, .sec-form .btn:disabled, .sec-l2 .btn:disabled, .sec-codes-wrap .btn:disabled,
+.ui-modal__btns .btn:disabled, #user-form .btn:disabled, #keamanan .btn:disabled {
+  opacity: .38; cursor: not-allowed; transform: none;
+}
+.sec-gate .btn--primary:disabled:hover, .sec-form .btn--primary:disabled:hover, .sec-l2 .btn--primary:disabled:hover,
+.sec-codes-wrap .btn--primary:disabled:hover, .ui-modal__btns .btn--primary:disabled:hover, #user-form .btn--primary:disabled:hover, #keamanan .btn--primary:disabled:hover {
+  background: #0e0e0e; border-color: #0e0e0e; color: #fff;
+}
+
+/* ---------- Daftar periksa kata sandi (✓/✗ + teks) ---------- */
+.pwc { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.pwc__item { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--ink-muted); min-height: 24px; transition: color .15s var(--ease, ease); }
+.pwc__mark {
+  flex: none; width: 18px; height: 18px; display: inline-grid; place-items: center;
+  border: 1px solid #b4b4b0; border-radius: 50%; color: #8f8f8f; background: #fff;
+  transition: background-color .15s var(--ease, ease), border-color .15s var(--ease, ease), color .15s var(--ease, ease);
+}
+.pwc__mark svg { width: 11px; height: 11px; }
+.pwc__item.is-ok { color: #0e0e0e; }
+.pwc__item.is-ok .pwc__mark { background: #0e0e0e; border-color: #0e0e0e; color: #fff; }
+.ui-modal__body .pwc { grid-template-columns: 1fr; }
+
+/* ---------- Langkah pasang 2FA ---------- */
+.sec-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.sec-steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.sec-steps > li + li { border-top: 1px solid #eeeeec; padding-top: var(--s2); }
+.sec-steps__n {
+  width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid #0e0e0e; border-radius: 4px;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.sec-steps strong { display: block; font-size: 14.5px; margin: 3px 0 2px; }
+.sec-steps p { margin: 0; }
+.sec-steps .sec-form { margin-top: 10px; }
+.sec-qr {
+  margin: 10px 0 0; display: inline-block; padding: 8px; background: #fff;
+  border: 1px solid #0e0e0e; border-radius: 4px; box-shadow: 4px 4px 0 rgba(14,14,14,.12);
+  animation: portalFadeUp .28s var(--ease, ease) both;
+}
+.sec-qr svg { display: block; width: 196px; height: auto; max-width: 100%; }
+.sec-qr p { margin: 0; max-width: 220px; }
+.sec-manual { margin-top: 10px; font-size: 13.5px; }
+.sec-manual summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+.sec-manual summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
+.sec-secret { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.sec-secret code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: .06em;
+  background: #f5f5f4; border: 1px solid var(--line); border-radius: 4px; padding: 6px 10px; overflow-wrap: anywhere; user-select: all;
+}
+
+/* ---------- Kode cadangan ---------- */
+.sec-codes-wrap { display: grid; gap: 12px; animation: portalFadeUp .28s var(--ease, ease) both; }
+.sec-codes-wrap .form-msg, .sec-codes-wrap p { margin: 0; }
+.sec-h3 { font-size: 15px; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sec-h3:focus { outline: none; }
+.sec-codes {
+  list-style: none; margin: 0; padding: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px;
+  border: 1px dashed #8f8f8f; border-radius: 4px; background: #fafaf9; counter-reset: rc;
+}
+.sec-codes li { counter-increment: rc; display: flex; align-items: baseline; gap: 8px; }
+.sec-codes li::before { content: counter(rc, decimal-leading-zero); font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.sec-codes code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: .04em; }
+.sec-confirm { min-height: 44px; }
+
+/* ---------- Login: langkah 2FA ---------- */
+.sec-l2 { animation: portalFadeUp .28s var(--ease, ease) both; }
+.sec-l2 > p { margin: 0; }
+.sec-l2__alt { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- Panel "Keamanan akun" ---------- */
+.sec-panel { display: grid; }
+.sec-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: 14px 0; border-top: 1px solid #eeeeec; }
+.sec-row:first-child { border-top: 0; padding-top: 4px; }
+.sec-row p { margin: 4px 0 0; }
+.sec-row .btn-row { flex: none; justify-content: flex-end; }
+
+/* ---------- D11: kebijakan 2FA & akun tanpa divisi ---------- */
+.sec-policy { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.sec-opt {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; min-height: 44px; cursor: pointer;
+  border: 1px solid #c8c8c3; border-radius: 6px; background: #fff;
+  transition: border-color .15s var(--ease, ease), background-color .15s var(--ease, ease);
+}
+.sec-opt input { margin: 3px 0 0; width: 18px; height: 18px; accent-color: #0e0e0e; flex: none; }
+.sec-opt > span { display: grid; gap: 2px; }
+.sec-opt:hover { border-color: #0e0e0e; }
+.sec-opt:has(input:checked) { border-color: #0e0e0e; background: #fafaf9; box-shadow: inset 3px 0 0 #0e0e0e; }
+.sec-opt:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.table tbody tr.is-nodiv td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.sec-edit fieldset .check { min-height: 32px; }
+
+/* ---------- Ponsel ---------- */
+@media (max-width: 640px) {
+  .sec-gate { padding: var(--s2) 12px calc(var(--s2) + env(safe-area-inset-bottom, 0px)); }
+  .sec-gate__panel { padding: var(--s2); }
+  .pwc { grid-template-columns: 1fr; }
+  .sec-row { flex-direction: column; align-items: stretch; }
+  .sec-row .btn-row { justify-content: stretch; }
+  .sec-codes { grid-template-columns: 1fr 1fr; gap: 6px 8px; padding: 10px; }
+  .sec-codes code { font-size: 14px; }
+  .sec-qr svg { width: 180px; }
+}
+@media (max-width: 360px) { .sec-codes { grid-template-columns: 1fr; } }
+@media (hover: none) { .sec-opt:hover { border-color: #c8c8c3; } }
+@media (prefers-reduced-motion: reduce) {
+  .sec-gate__shell, .sec-qr, .sec-codes-wrap, .sec-l2 { animation: none; }
+}
+@media print { .sec-gate { position: static; } }

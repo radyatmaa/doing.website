@@ -7,6 +7,7 @@
  *   GET  ?action=list[&project=KODE]      daftar (NIK/NPWP tersamar) + ringkasan portal klien per proyek
  *   GET  ?action=get&id=ID                 satu klien lengkap (audit client_view_pii)
  *   GET  ?action=by_project&project=KODE   {id,nama,hp,email} klien yang tertaut ke proyek
+ *   GET  ?action=find&by=nik|npwp|hp&q=…    cari SAMA-PERSIS lewat indeks buta HMAC (kolom terenkripsi; tanpa pencarian sebagian)
  *   POST {action:save, csrf, client:{...}} tambah/ubah (client.id kosong = baru)
  *   POST {action:link, csrf, clientId, project, linked} tautkan/lepas satu proyek (sumber kebenaran = projects_json)
  *   POST {action:delete, csrf, id}         hapus (Head/CEO)
@@ -14,6 +15,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/seccrypt.php';
 set_exception_handler(function (Throwable $e): void {
     error_log('clients.php: ' . $e->getMessage());
     if (!headers_sent()) { http_response_code(500); header('Content-Type: application/json; charset=utf-8'); }
@@ -65,6 +67,10 @@ if (!$hasLead) {
     catch (Throwable $e) { if (stripos($e->getMessage(), 'duplicate column') === false) throw $e; }   // balapan antar-permintaan
 }
 
+// kolom indeks buta + migrasi enkripsi sekali jalan untuk data klien lama (idempoten)
+sec_ensure_client_columns($db);
+sec_migrate_clients($db);
+
 function cr_text(mixed $v, int $max): string {
     $s = is_scalar($v) ? (string)$v : '';
     $s = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $s) ?? '';
@@ -102,7 +108,18 @@ function cr_can_access(array $user, array $row): bool {
     return false;
 }
 
+/** Baris klien dengan kolom terenkripsi didekripsi (nilai lama tanpa awalan dibaca apa adanya). */
+function cr_dec_row(array $row): array {
+    foreach (SEC_CLIENT_FIELDS as $c) {
+        if (array_key_exists($c, $row)) {
+            $row[$c] = sec_client_dec($row[$c], $c);
+        }
+    }
+    return $row;
+}
+
 function cr_public(array $row, bool $full): array {
+    $row = cr_dec_row($row);
     $o = [
         'id' => (string)$row['id'],
         'jenis' => (string)$row['jenis'],
@@ -206,7 +223,7 @@ if ($method === 'GET') {
         $pm = cr_portal_map($db, [$proj]);
         foreach (cr_visible($db, $user) as $r) {
             if (!in_array($proj, cr_projects($r), true)) continue;
-            $items[] = ['id' => (string)$r['id'], 'nama' => (string)$r['nama'], 'jenis' => (string)$r['jenis'], 'hp' => (string)$r['hp'], 'email' => (string)$r['email'],
+            $items[] = ['id' => (string)$r['id'], 'nama' => (string)$r['nama'], 'jenis' => (string)$r['jenis'], 'hp' => sec_client_dec($r['hp'], 'hp'), 'email' => (string)$r['email'],
                 'portal' => isset($pm[$proj]) ? $pm[$proj] : ['active' => 0, 'total' => 0, 'expires' => '', 'lastView' => '']];
         }
         da_json(['ok' => true, 'items' => $items]);
@@ -222,6 +239,24 @@ if ($method === 'GET') {
         }
         da_audit($db, $actor, 'client_view_pii', (string)$row['id'], []);
         da_json(['ok' => true, 'item' => cr_public($row, true)]);
+    }
+
+    if ($action === 'find') {
+        $by = (string)($_GET['by'] ?? '');
+        $col = ['nik' => 'nik_idx', 'npwp' => 'npwp_idx', 'hp' => 'hp_idx'][$by] ?? '';
+        $q = cr_text($_GET['q'] ?? '', 40);
+        if ($col === '' || $q === '') da_json(['ok' => false, 'message' => 'Parameter pencarian tidak valid.'], 400);
+        if ($by === 'hp') $q = cr_phone($q);
+        $h = sec_blind($q);
+        $items = [];
+        if ($h !== '') {
+            $st = $db->prepare("SELECT * FROM clients WHERE $col = ?");
+            $st->execute([$h]);
+            foreach ($st->fetchAll() as $r) {
+                if (cr_can_access($user, $r)) $items[] = cr_public($r, false);
+            }
+        }
+        da_json(['ok' => true, 'items' => $items]);
     }
 
     da_json(['ok' => false, 'message' => 'Aksi tidak dikenal.'], 400);
@@ -303,25 +338,43 @@ if ($action === 'save') {
     if ($existing && (string)($existing['lead_id'] ?? '') !== '') $leadId = (string)$existing['lead_id'];
 
     $now = da_now();
+    $alamat = cr_text($c['alamat'] ?? '', 400);
+    $alamatProyek = cr_text($c['alamatProyek'] ?? $c['alamat_proyek'] ?? '', 400);
+    $nikIdx = sec_blind($nik);
+    $npwpIdx = sec_blind($npwp);
+    $hpIdx = sec_blind($hp);
+    // NIK/NPWP/HP/alamat disimpan terenkripsi; kolom *_idx = indeks buta HMAC untuk pencarian sama-persis
     $vals = [
-        $jenis, $nama, $nik, $npwp,
+        $jenis, $nama, sec_client_enc($nik, 'nik'), sec_client_enc($npwp, 'npwp'),
         cr_text($c['perusahaan'] ?? '', 120), cr_text($c['jabatan'] ?? '', 80),
-        $hp, $hp2, $email,
-        cr_text($c['alamat'] ?? '', 400), cr_text($c['alamatProyek'] ?? $c['alamat_proyek'] ?? '', 400),
+        sec_client_enc($hp, 'hp'), sec_client_enc($hp2, 'hp2'), $email,
+        sec_client_enc($alamat, 'alamat'), sec_client_enc($alamatProyek, 'alamat_proyek'),
         cr_text($c['catatan'] ?? '', 1500),
         json_encode($codes, JSON_UNESCAPED_UNICODE),
     ];
+    $idx = [$nikIdx, $npwpIdx, $hpIdx];
+    // klien lain dengan NIK/NPWP/HP yang sama (peringatan, tidak memblokir)
+    $dups = [];
+    foreach ([['nik', 'nik_idx', $nikIdx], ['npwp', 'npwp_idx', $npwpIdx], ['hp', 'hp_idx', $hpIdx]] as [$lbl, $col, $h]) {
+        if ($h === '') continue;
+        $stD = $db->prepare("SELECT id, nama FROM clients WHERE $col = ? AND id <> ?");
+        $stD->execute([$h, $id]);
+        foreach ($stD->fetchAll() as $d) $dups[] = ['field' => $lbl, 'id' => (string)$d['id'], 'nama' => (string)$d['nama']];
+    }
+    $nikChanged = !$existing || $nik !== sec_client_dec($existing['nik'], 'nik');
     if ($existing) {
-        $st = $db->prepare('UPDATE clients SET jenis=?, nama=?, nik=?, npwp=?, perusahaan=?, jabatan=?, hp=?, hp2=?, email=?, alamat=?, alamat_proyek=?, catatan=?, projects_json=?, lead_id=?, updated_by=?, updated_at=? WHERE id=?');
-        $st->execute(array_merge($vals, [$leadId, $actor, $now, $id]));
+        $st = $db->prepare('UPDATE clients SET jenis=?, nama=?, nik=?, npwp=?, perusahaan=?, jabatan=?, hp=?, hp2=?, email=?, alamat=?, alamat_proyek=?, catatan=?, projects_json=?, nik_idx=?, npwp_idx=?, hp_idx=?, lead_id=?, updated_by=?, updated_at=? WHERE id=?');
+        $st->execute(array_merge($vals, $idx, [$leadId, $actor, $now, $id]));
     } else {
         $id = 'KL-' . bin2hex(random_bytes(6));
-        $st = $db->prepare('INSERT INTO clients (jenis, nama, nik, npwp, perusahaan, jabatan, hp, hp2, email, alamat, alamat_proyek, catatan, projects_json, lead_id, id, created_by, created_at, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $st->execute(array_merge($vals, [$leadId, $id, $actor, $now, $actor, $now]));
+        $st = $db->prepare('INSERT INTO clients (jenis, nama, nik, npwp, perusahaan, jabatan, hp, hp2, email, alamat, alamat_proyek, catatan, projects_json, nik_idx, npwp_idx, hp_idx, lead_id, id, created_by, created_at, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $st->execute(array_merge($vals, $idx, [$leadId, $id, $actor, $now, $actor, $now]));
     }
     // jangan simpan NIK/NPWP penuh di audit log
-    da_audit($db, $actor, 'client_save', $id, ['baru' => !$existing, 'dariCrm' => $leadId !== '', 'projects' => $codes, 'nikDiubah' => !$existing || $nik !== (string)$existing['nik']]);
-    da_json(['ok' => true, 'item' => cr_public(cr_fetch($db, $id) ?? [], false), 'message' => 'Data klien disimpan.']);
+    da_audit($db, $actor, 'client_save', $id, ['baru' => !$existing, 'dariCrm' => $leadId !== '', 'projects' => $codes, 'nikDiubah' => $nikChanged]);
+    $resp = ['ok' => true, 'item' => cr_public(cr_fetch($db, $id) ?? [], false), 'message' => 'Data klien disimpan.'];
+    if ($dups) $resp['duplicates'] = $dups;
+    da_json($resp);
 }
 
 if ($action === 'link') {

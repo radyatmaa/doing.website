@@ -575,6 +575,7 @@
       '<div class="ui-acct__head"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div>" +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Profil &amp; Tanda Tangan</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Password</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="security"><span class="ui-acct__lbl">' + ico('<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>') + 'Keamanan Akun (2FA)</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="sync"><span class="ui-acct__lbl">' + ico('<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>') + 'Sinkronkan Sekarang</span><span class="ui-acct__badge" data-acct-pending hidden>0</span></button>' +
       '<hr class="ui-acct__sep">' +
       '<button type="button" class="ui-acct__item ui-acct__item--danger" role="menuitem" data-acct="logout"><span class="ui-acct__lbl">' + ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>') + 'Keluar</span></button>' +
@@ -784,6 +785,7 @@
       closeAcct();
       if (act === "profile") profile();
       else if (act === "chpass" && window.DAPortal && DAPortal.openChangePassword) DAPortal.openChangePassword();
+      else if (act === "security" && window.DAPortal && DAPortal.openSecurity) DAPortal.openSecurity();
       else if (act === "sync") triggerManualSync();
       else if (act === "logout") {
         if (window.DAPortal && DAPortal.logout) DAPortal.logout();

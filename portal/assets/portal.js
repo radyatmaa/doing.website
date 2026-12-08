@@ -63,6 +63,8 @@
       division: String(u.division || ""),
       projects: Array.isArray(u.projects) ? u.projects.slice() : [],
       mustChangePass: !!u.mustChangePass,
+      totpEnabled: !!u.totpEnabled,
+      divisionMissing: !!u.divisionMissing,
       active: u.active !== undefined ? !!u.active : (u.status || "active") === "active",
       status: u.status || (u.active === false ? "inactive" : "active"),
       showOnStudio: typeof u.showOnStudio === "boolean" ? u.showOnStudio : undefined,
@@ -110,6 +112,9 @@
       division: String(user.division || ""),
       projects: projects,
       mustChangePass: !!user.mustChangePass,
+      need2faSetup: !!user.need2faSetup,
+      totpEnabled: !!user.totpEnabled,
+      twofaRequired: !!user.twofaRequired,
       showOnStudio: typeof user.showOnStudio === "boolean" ? user.showOnStudio : undefined,
       studioRole: String(user.studioRole || ""),
       studioBio: String(user.studioBio || ""),
@@ -141,6 +146,7 @@
   function allowedDecks(s) {
     if (!s) return [];
     if (s.tier === "CEO") return DECKS.slice();
+    if (!s.division) return ["D0"];   // divisi belum diisi CEO: hanya Dashboard (sama dengan da_user_can_deck)
     var own = DIV_DECKS[s.division] || [];
     var list = ["D0"].concat(own, ["D10"]);
     if (s.tier === "Head") list.push("D11");
@@ -155,7 +161,7 @@
   function canManage(s, target) {
     if (!s || !target || sameUser(target.username, s.username)) return false;
     if (s.tier === "CEO") return true;
-    if (s.tier === "Head") return target.division === s.division && rank(target.tier) > rank(s.tier);
+    if (s.tier === "Head") return !!s.division && target.division === s.division && rank(target.tier) > rank(s.tier);
     return false;
   }
   function statusOf(u) { return u.status || (u.active ? "active" : "inactive"); }
@@ -316,6 +322,7 @@
     var reason = q.get("reason");
     if (reason === "timeout") show(msg, "Sesi Anda berakhir otomatis karena 30 menit tidak aktif. Silakan masuk kembali.", false);
     else if (reason === "expired") show(msg, "Sesi Anda telah berakhir. Silakan masuk kembali.", false);
+    else if (reason === "revoked") show(msg, "Sesi Anda diakhiri karena perubahan keamanan akun (kata sandi, 2FA, atau peran). Silakan masuk kembali.", false);
 
     if (form) form.addEventListener("submit", async function (e) {
       e.preventDefault();
@@ -351,6 +358,11 @@
           loadCaptcha();
           return;
         }
+        if (srv.data.need2fa) {
+          form.password.value = "";
+          start2fa(uRaw);
+          return;
+        }
         if (srv.status === 400 && srv.data.captchaError) {
           show(msg, srv.data.message || "Jawaban verifikasi (CAPTCHA) salah. Silakan coba lagi.", false);
           loadCaptcha();
@@ -384,6 +396,75 @@
       }
     });
 
+    /* Langkah 2: kode 2FA (TOTP atau kode cadangan). Sesi baru dibuat setelah kode benar. */
+    var f2 = $("#login-2fa-form"), h2 = $("#h-login"), c2 = $("#l2-code"), m2 = $("#l2-msg"), b2 = $("#l2-submit"),
+      t2 = $("#l2-toggle"), k2 = $("#l2-back"), lab2 = $("#l2-label"), hint2 = $("#l2-hint"), useRecovery = false;
+    function set2faMode(rec) {
+      useRecovery = rec;
+      if (!c2) return;
+      c2.value = "";
+      c2.setAttribute("inputmode", rec ? "text" : "numeric");
+      c2.setAttribute("autocomplete", rec ? "off" : "one-time-code");
+      c2.setAttribute("maxlength", rec ? "11" : "6");
+      c2.setAttribute("placeholder", rec ? "XXXXX-XXXXX" : "000000");
+      if (rec) c2.removeAttribute("pattern"); else c2.setAttribute("pattern", "[0-9]*");
+      c2.setAttribute("autocapitalize", rec ? "characters" : "off");
+      if (lab2) lab2.textContent = rec ? "Kode cadangan" : "Kode 6 digit";
+      if (hint2) hint2.textContent = rec ? "Masukkan salah satu kode cadangan yang Anda simpan saat memasang 2FA. Setiap kode hanya berlaku sekali." : "Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit untuk akun ini.";
+      if (t2) t2.textContent = rec ? "Pakai kode dari aplikasi" : "Pakai kode cadangan";
+      sync2();
+      try { c2.focus(); } catch (e) {}
+    }
+    function sync2() {
+      if (!c2 || !b2) return;
+      var v = c2.value;
+      if (!useRecovery) { var d = v.replace(/\D/g, "").slice(0, 6); if (d !== v) c2.value = d; }
+      b2.disabled = useRecovery ? v.replace(/[^A-Za-z0-9]/g, "").length !== 10 : c2.value.length !== 6;
+    }
+    function back2fa(text) {
+      if (f2) f2.hidden = true;
+      if (form) form.hidden = false;
+      if (h2) h2.textContent = "Masuk dengan akun";
+      hideMsg(m2);
+      if (text) show(msg, text, false);
+      callServerAuth({ action: "login_2fa_cancel" });
+      loadCaptcha();
+      try { form.password.focus(); } catch (e) {}
+    }
+    function start2fa(uname) {
+      if (!f2) { show(msg, "Akun ini memakai 2FA, tetapi halaman masuk belum diperbarui. Muat ulang halaman.", false); return; }
+      if (form) form.hidden = true;
+      f2.hidden = false;
+      if (h2) h2.textContent = "Verifikasi dua langkah";
+      hideMsg(msg); hideMsg(m2);
+      var who = $("#l2-user"); if (who) who.textContent = uname;
+      set2faMode(false);
+    }
+    if (c2) c2.addEventListener("input", sync2);
+    if (t2) t2.addEventListener("click", function () { hideMsg(m2); set2faMode(!useRecovery); });
+    if (k2) k2.addEventListener("click", function () { back2fa(""); });
+    if (f2) f2.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      sync2();
+      if (b2.disabled) return;
+      var old = b2.textContent;
+      b2.disabled = true; b2.textContent = "Memeriksa…";
+      hideMsg(m2);
+      var srv = await callServerAuth({ action: "login_2fa", code: c2.value.trim() });
+      b2.textContent = old;
+      if (!srv || !srv.serverAvailable || !srv.data) { show(m2, "Server tidak terjangkau. Coba lagi.", false); sync2(); return; }
+      if (srv.data.ok && srv.data.user) {
+        setSession(srv.data.user, srv.data.csrf || "");
+        audit(srv.data.user.username, "Masuk", "Login berhasil (server + CAPTCHA + 2FA)");
+        window.location.href = "dashboard/";
+        return;
+      }
+      if (srv.data.restart || srv.status === 429) { back2fa(srv.data.message || "Silakan masuk ulang."); return; }
+      show(m2, srv.data.message || "Kode salah.", false);
+      c2.value = ""; sync2();
+      try { c2.focus(); } catch (e2) {}
+    });
+
     verifyServerSession().then(function (srv) {
       var cur = $("#current-session");
       if (srv && srv.serverAvailable && srv.data && srv.data.ok === true && srv.data.user) {
@@ -398,76 +479,463 @@
     });
   }
 
-  /* ---------- 7. Ganti kata sandi (async server-only) ---------- */
+  /* ---------- 7. Keamanan akun: kebijakan sandi, ganti sandi, 2FA, sesi ---------- */
+  var ICO_YES = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>';
+  var ICO_NO = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+  var ICO_SHIELD = '<svg class="login-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/></svg>';
+  var BRAND_MARK = '<svg class="topbar__mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff"/><path d="M14.5 6L9.5 18" stroke="#0e0e0e" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  var uidSeq = 0;
+  function uid(p) { uidSeq += 1; return (p || "sec") + "-" + uidSeq; }
+
+  /* Syarat kata sandi — sama dengan da_password_problems() di server. */
+  function pwRules(pw, ctx) {
+    var has = pw.length > 0, rules = [
+      { k: "len", t: "Minimal 8 karakter", ok: pw.length >= 8 },
+      { k: "lower", t: "Huruf kecil (a–z)", ok: /[a-z]/.test(pw) },
+      { k: "upper", t: "Huruf besar (A–Z)", ok: /[A-Z]/.test(pw) },
+      { k: "digit", t: "Angka (0–9)", ok: /[0-9]/.test(pw) },
+      { k: "sym", t: "Simbol, mis. ! @ # ?", ok: /[^A-Za-z0-9]/.test(pw) }
+    ];
+    var un = ctx.username ? String(ctx.username()).trim() : "";
+    rules.push({ k: "user", t: "Tidak memuat nama pengguna", ok: has && (!un || pw.toLowerCase().indexOf(un.toLowerCase()) < 0) });
+    if (ctx.current) rules.push({ k: "cur", t: "Berbeda dari kata sandi saat ini", ok: has && pw !== ctx.current.value });
+    if (ctx.confirm) rules.push({ k: "rep", t: "Konfirmasi sama persis", ok: has && pw === ctx.confirm.value });
+    return rules;
+  }
+
+  /* Daftar periksa langsung (✓/✗ + teks, aria-live) untuk setiap kolom kata sandi baru.
+     opts: username() → string, current: <input> sandi lama, confirm: <input> ulangi, submit: tombol yang dikunci. */
+  function attachPwChecklist(input, opts) {
+    opts = opts || {};
+    var list = document.createElement("ul");
+    list.className = "pwc";
+    list.id = uid("pwc");
+    list.setAttribute("aria-live", "polite");
+    list.setAttribute("aria-label", "Syarat kata sandi");
+    var anchor = input.closest(".pw-wrap") || input;
+    anchor.insertAdjacentElement("afterend", list);
+    var prevDesc = input.getAttribute("aria-describedby");
+    input.setAttribute("aria-describedby", (prevDesc ? prevDesc + " " : "") + list.id);
+    var items = {};
+    function render() {
+      var rules = pwRules(input.value, opts), allOk = true;
+      rules.forEach(function (r) {
+        var li = items[r.k];
+        if (!li) {
+          li = document.createElement("li");
+          li.className = "pwc__item";
+          li.innerHTML = '<span class="pwc__mark"></span><span class="pwc__txt"></span><span class="visually-hidden pwc__sr"></span>';
+          li.querySelector(".pwc__txt").textContent = r.t;
+          list.appendChild(li);
+          items[r.k] = li;
+          li._ok = null;
+        }
+        if (li._ok !== r.ok) {
+          li._ok = r.ok;
+          li.classList.toggle("is-ok", r.ok);
+          li.querySelector(".pwc__mark").innerHTML = r.ok ? ICO_YES : ICO_NO;
+          li.querySelector(".pwc__sr").textContent = r.ok ? " — terpenuhi" : " — belum";
+        }
+        if (!r.ok) allOk = false;
+      });
+      var extra = opts.extraValid ? opts.extraValid() : true;
+      if (opts.submit) opts.submit.disabled = !(allOk && extra);
+      return allOk;
+    }
+    [input, opts.confirm, opts.current, opts.usernameInput].forEach(function (el) {
+      if (el) el.addEventListener("input", render);
+    });
+    render();
+    return { valid: function () { return pwRules(input.value, opts).every(function (r) { return r.ok; }); }, render: render };
+  }
+
+  function pwFieldHtml(id, label, ac, extra) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label>' +
+      '<div class="pw-wrap"><input id="' + id + '" type="password" autocomplete="' + ac + '" required' + (extra || "") + '>' +
+      '<button class="pw-toggle" type="button" data-pw-toggle="' + id + '" aria-label="Tampilkan kata sandi" aria-pressed="false">' + EYE_SHOW + '</button></div></div>';
+  }
+  function codeFieldHtml(id, label) {
+    return '<div class="field"><label for="' + id + '">' + label + '</label>' +
+      '<input id="' + id + '" class="sec-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" spellcheck="false" placeholder="000000" required></div>';
+  }
+  function setMsg(el, text, ok) {
+    if (!el) return;
+    if (!text) { el.hidden = true; el.textContent = ""; return; }
+    el.hidden = false; el.textContent = text;
+    el.className = "form-msg " + (ok ? "form-msg--ok" : "form-msg--bad");
+  }
+  function busyBtn(btn, label) {
+    if (!btn) return function () {};
+    var old = btn.innerHTML, wasDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.classList.add("is-busy");
+    btn.innerHTML = '<span class="ui-spin" aria-hidden="true"></span> ' + esc(label || "Memproses…");
+    return function () { btn.classList.remove("is-busy"); btn.innerHTML = old; btn.disabled = wasDisabled; };
+  }
+  function srvMsg(srv, fallback) {
+    if (!srv || !srv.serverAvailable || !srv.data) return "Server tidak terjangkau. Coba lagi.";
+    return srv.data.message || fallback;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand("copy"); ta.remove();
+      return Promise.resolve(ok);
+    } catch (e) { return Promise.resolve(false); }
+  }
+  function downloadText(name, text) {
+    var blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function toast(msg, kind) { if (window.DAUI && DAUI.toast) DAUI.toast(msg, kind || "ok"); }
+
+  /* qr.js dimuat hanya saat memasang 2FA (versi cache sama dengan portal.js). */
+  var qrPromise = null;
+  function loadQr() {
+    if (window.DAQR) return Promise.resolve(window.DAQR);
+    if (qrPromise) return qrPromise;
+    qrPromise = new Promise(function (resolve, reject) {
+      var me = document.querySelector('script[src*="assets/portal.js"]');
+      var q = me ? (me.getAttribute("src").split("?")[1] || "") : "";
+      var sc = document.createElement("script");
+      sc.src = base() + "assets/qr.js" + (q ? "?" + q : "");
+      sc.onload = function () { window.DAQR ? resolve(window.DAQR) : reject(new Error("qr")); };
+      sc.onerror = function () { qrPromise = null; reject(new Error("qr")); };
+      document.head.appendChild(sc);
+    });
+    return qrPromise;
+  }
+
+  /* Langkah pasang 2FA (dipakai layar wajib & panel Keamanan akun).
+     host: elemen kosong. opts.onDone(user) dipanggil setelah kode cadangan disimpan. */
+  function renderTotpSetup(host, opts) {
+    opts = opts || {};
+    host.innerHTML = '<p class="muted" aria-live="polite"><span class="ui-spin" aria-hidden="true"></span> Menyiapkan kode QR…</p>';
+    Promise.all([callServerAuth({ action: "totp_begin", csrf: getCsrf() }), loadQr().catch(function () { return null; })]).then(function (arr) {
+      var srv = arr[0], QR = arr[1];
+      if (!srv || !srv.serverAvailable || !srv.data || !srv.data.ok) {
+        host.innerHTML = '<p class="form-msg form-msg--bad" role="alert"></p><div class="btn-row"><button type="button" class="btn" data-retry>Coba lagi</button></div>';
+        host.querySelector(".form-msg").textContent = srvMsg(srv, "Gagal menyiapkan 2FA.");
+        host.querySelector("[data-retry]").addEventListener("click", function () { renderTotpSetup(host, opts); });
+        return;
+      }
+      var d = srv.data, codeId = uid("totp-code");
+      var grouped = String(d.secret).replace(/(.{4})/g, "$1 ").trim();
+      host.innerHTML =
+        '<ol class="sec-steps">' +
+        '<li><span class="sec-steps__n" aria-hidden="true">1</span><div><strong>Pasang aplikasi autentikator</strong><p class="muted small">Mis. Google Authenticator, Microsoft Authenticator, atau 2FAS di ponsel Anda.</p></div></li>' +
+        '<li><span class="sec-steps__n" aria-hidden="true">2</span><div><strong>Pindai kode QR</strong>' +
+        '<figure class="sec-qr" data-qr></figure>' +
+        '<details class="sec-manual"><summary>Tidak bisa memindai? Ketik kode manual</summary>' +
+        '<p class="muted small">Akun: <strong>' + esc(d.account) + '</strong> · Jenis: berbasis waktu</p>' +
+        '<div class="sec-secret"><code data-secret>' + esc(grouped) + '</code><button type="button" class="btn btn--sm" data-copy-secret>Salin</button></div></details></div></li>' +
+        '<li><span class="sec-steps__n" aria-hidden="true">3</span><div><strong>Masukkan kode 6 digit</strong>' +
+        '<form class="sec-form" data-verify novalidate>' + codeFieldHtml(codeId, "Kode dari aplikasi") +
+        '<p class="form-msg" role="alert" hidden></p>' +
+        '<button type="submit" class="btn btn--primary btn--block" disabled>Verifikasi &amp; aktifkan</button></form></div></li>' +
+        '</ol>';
+      var fig = host.querySelector("[data-qr]");
+      if (QR) {
+        try { fig.appendChild(QR.svg(d.uri, { scale: 4, label: "Kode QR untuk aplikasi autentikator" })); }
+        catch (e) { fig.innerHTML = '<p class="muted small">Kode QR gagal dibuat. Pakai kode manual di bawah.</p>'; }
+      } else {
+        fig.innerHTML = '<p class="muted small">Kode QR gagal dimuat. Pakai kode manual di bawah.</p>';
+      }
+      host.querySelector("[data-copy-secret]").addEventListener("click", function () {
+        copyText(d.secret).then(function (ok) { toast(ok ? "Kode disalin." : "Salin manual kode di atas.", ok ? "ok" : "warn"); });
+      });
+      var form = host.querySelector("[data-verify]"), inp = form.querySelector("input"), btn = form.querySelector("button[type=submit]"), msg = form.querySelector(".form-msg");
+      inp.addEventListener("input", function () {
+        var v = inp.value.replace(/\D/g, "").slice(0, 6);
+        if (v !== inp.value) inp.value = v;
+        btn.disabled = v.length !== 6;
+      });
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (inp.value.length !== 6) return;
+        setMsg(msg, "");
+        var done = busyBtn(btn, "Memeriksa…");
+        var r = await callServerAuth({ action: "totp_enable", csrf: getCsrf(), code: inp.value });
+        done();
+        if (!r || !r.data || !r.data.ok) {
+          if (r && r.data && r.data.restart) { renderTotpSetup(host, opts); toast(r.data.message, "warn"); return; }
+          setMsg(msg, srvMsg(r, "Kode salah."), false);
+          inp.select();
+          return;
+        }
+        if (r.data.user) setSession(r.data.user);
+        audit(r.data.user ? r.data.user.username : "", "Aktifkan 2FA", "");
+        renderRecoveryCodes(host, r.data.recoveryCodes || [], r.data.user, opts.onDone, true);
+      });
+    });
+  }
+
+  /* Tampilkan 10 kode cadangan sekali, dengan salin/unduh. Tombol lanjut aktif setelah dicentang. */
+  function renderRecoveryCodes(host, codes, user, onDone, fresh) {
+    var chkId = uid("rc-ok");
+    host.innerHTML =
+      '<div class="sec-codes-wrap">' +
+      '<p class="form-msg form-msg--ok" role="status">' + (fresh ? "2FA aktif." : "Kode cadangan baru dibuat; kode lama tidak berlaku.") + '</p>' +
+      '<h3 class="sec-h3">Simpan kode cadangan</h3>' +
+      '<p class="muted small">Pakai satu kode bila ponsel tidak ada. Setiap kode hanya berlaku sekali dan hanya ditampilkan sekarang.</p>' +
+      '<ol class="sec-codes">' + codes.map(function (c) { return "<li><code>" + esc(c) + "</code></li>"; }).join("") + '</ol>' +
+      '<div class="btn-row"><button type="button" class="btn btn--sm" data-rc-copy>Salin semua</button><button type="button" class="btn btn--sm" data-rc-dl>Unduh .txt</button></div>' +
+      '<label class="check sec-confirm" for="' + chkId + '"><input type="checkbox" id="' + chkId + '"> Saya sudah menyimpan kode cadangan</label>' +
+      '<button type="button" class="btn btn--primary btn--block" data-rc-done disabled>Lanjut</button></div>';
+    var text = "Kode cadangan 2FA — do/ing architecture\nAkun: " + (user ? user.username : "") + "\nDibuat: " + new Date().toLocaleString("id-ID") + "\n\n" + codes.join("\n") + "\n\nSetiap kode hanya berlaku sekali.\n";
+    host.querySelector("[data-rc-copy]").addEventListener("click", function () {
+      copyText(codes.join("\n")).then(function (ok) { toast(ok ? "Kode cadangan disalin." : "Salin manual kode di atas.", ok ? "ok" : "warn"); });
+    });
+    host.querySelector("[data-rc-dl]").addEventListener("click", function () {
+      downloadText("kode-cadangan-2fa-" + (user ? user.username : "akun") + ".txt", text);
+    });
+    var cb = host.querySelector("#" + chkId), go = host.querySelector("[data-rc-done]");
+    cb.addEventListener("change", function () { go.disabled = !cb.checked; });
+    go.addEventListener("click", function () { if (cb.checked && onDone) onDone(user); });
+    // Di dalam modal: sembunyikan tombol bawaan agar kode tidak tertutup sebelum disimpan.
+    var mb = host.closest(".ui-modal") && host.closest(".ui-modal").querySelector(".ui-modal__btns");
+    if (mb) mb.hidden = true;
+    var h = host.querySelector(".sec-h3"); if (h) { h.setAttribute("tabindex", "-1"); try { h.focus(); } catch (e) {} }
+  }
+
+  /* Form ganti kata sandi (layar wajib & modal). onOk(user) setelah server menerima. */
+  function renderPasswordForm(host, s, opts) {
+    opts = opts || {};
+    var ids = { cur: uid("pw-cur"), nw: uid("pw-new"), rep: uid("pw-rep") };
+    host.innerHTML = '<form class="sec-form" novalidate>' +
+      pwFieldHtml(ids.cur, "Kata sandi saat ini", "current-password") +
+      pwFieldHtml(ids.nw, "Kata sandi baru", "new-password") +
+      pwFieldHtml(ids.rep, "Ulangi kata sandi baru", "new-password") +
+      '<p class="form-msg" role="alert" hidden></p>' +
+      '<button type="submit" class="btn btn--primary btn--block"' + (opts.submitBtn ? " hidden" : "") + ' disabled>' + esc(opts.submitLabel || "Simpan kata sandi") + '</button></form>';
+    var form = host.querySelector("form"), cur = form.querySelector("#" + ids.cur), nw = form.querySelector("#" + ids.nw),
+      rep = form.querySelector("#" + ids.rep), msg = form.querySelector(".form-msg");
+    // Di dalam modal DAUI, tombol utama modal menjadi tombol kirim (Enter di modal memicu tombol utama).
+    var btn = opts.submitBtn || form.querySelector("button[type=submit]");
+    bindPasswordToggles(form);
+    var chk = attachPwChecklist(nw, { username: function () { return s.username; }, current: cur, confirm: rep, submit: btn,
+      extraValid: function () { return cur.value.length > 0; } });
+    form.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (!chk.valid() || !cur.value) return;
+      setMsg(msg, "");
+      var done = busyBtn(btn, "Menyimpan…");
+      var srv = await callServerAuth({ action: "change_password", csrf: getCsrf(), currentPassword: cur.value, newPassword: nw.value });
+      done();
+      chk.render();
+      if (!srv || !srv.data || !srv.data.ok) { setMsg(msg, srvMsg(srv, "Gagal memperbarui kata sandi."), false); return; }
+      if (srv.data.user) setSession(srv.data.user);
+      audit(s.username, "Ganti kata sandi", "Pembaruan kata sandi server");
+      if (opts.onOk) opts.onOk(srv.data.user || {}, srv.data.message);
+    });
+    setTimeout(function () { try { cur.focus(); } catch (e) {} }, 30);
+  }
+
+  /* ---- Layar wajib (tidak bisa ditutup): ganti kata sandi → pasang 2FA → portal ---- */
+  function showGate(s, flags) {
+    var steps = [];
+    if (flags.mustChangePass) steps.push("pw");
+    if (flags.need2faSetup) steps.push("2fa");
+    if (!steps.length) return;
+    var old = document.getElementById("sec-gate");
+    if (old) old.remove();
+    Array.prototype.forEach.call(document.body.children, function (el) {
+      if (el.tagName !== "SCRIPT") { el.setAttribute("inert", ""); el.setAttribute("aria-hidden", "true"); }
+    });
+    document.body.classList.add("sec-gate-open");
+    document.body.setAttribute("data-access-denied", "1");
+    var gate = document.createElement("div");
+    gate.id = "sec-gate";
+    gate.className = "sec-gate login-page";
+    gate.setAttribute("role", "dialog");
+    gate.setAttribute("aria-modal", "true");
+    gate.setAttribute("aria-labelledby", "sec-gate-h");
+    document.body.appendChild(gate);
+    var idx = 0;
+    function finish() {
+      gate.classList.add("is-done");
+      window.location.href = base() + "dashboard/";
+    }
+    function render() {
+      var step = steps[idx];
+      var total = steps.length;
+      var title = step === "pw" ? "Ganti kata sandi sekarang" : "Pasang verifikasi dua langkah";
+      var why = step === "pw"
+        ? "Akun Anda masih memakai kata sandi awal atau baru direset, jadi portal terkunci sampai kata sandi diganti."
+        : "Peran Anda wajib memakai 2FA. Portal terbuka setelah kode dari ponsel terverifikasi.";
+      gate.innerHTML =
+        '<div class="login-shell sec-gate__shell">' +
+        '<div class="login-sheetbar" aria-hidden="true"><span>' + ICO_SHIELD + ' KEAMANAN AKUN' + (total > 1 ? " · LANGKAH " + (idx + 1) + " DARI " + total : "") + '</span><span>do/ing</span></div>' +
+        '<header class="login-head">' +
+        '<span class="login-brand">' + BRAND_MARK + '<span>do/ing architecture</span></span>' +
+        '<h1 id="sec-gate-h" tabindex="-1">' + title + '</h1>' +
+        '<p class="muted small">' + why + '</p>' +
+        (total > 1 ? '<ol class="sec-progress" aria-label="Langkah">' + steps.map(function (st, i) {
+          return '<li class="' + (i < idx ? "is-done" : i === idx ? "is-cur" : "") + '"' + (i === idx ? ' aria-current="step"' : "") + '>' + (st === "pw" ? "Kata sandi" : "2FA") + '</li>';
+        }).join("") + '</ol>' : "") +
+        '</header>' +
+        '<div class="login-box login-box--single"><section class="panel sec-gate__panel" data-gate-body></section></div>' +
+        '<p class="sec-gate__foot muted small">Masuk sebagai <strong>' + esc(s.name || s.username) + '</strong> · <button type="button" class="sec-linkbtn" data-gate-logout>Keluar</button></p>' +
+        '</div>';
+      gate.querySelector("[data-gate-logout]").addEventListener("click", doLogout);
+      var body = gate.querySelector("[data-gate-body]");
+      if (step === "pw") {
+        renderPasswordForm(body, s, {
+          submitLabel: steps.length > 1 ? "Simpan dan lanjutkan" : "Simpan dan masuk ke portal",
+          onOk: function (user) {
+            toast("Kata sandi diperbarui.");
+            if (user && user.need2faSetup && steps.indexOf("2fa") < 0) steps.push("2fa");
+            if (user && !user.need2faSetup) steps = steps.filter(function (x) { return x !== "2fa"; });
+            idx += 1;
+            if (idx >= steps.length) finish(); else render();
+          }
+        });
+      } else {
+        renderTotpSetup(body, { onDone: finish });
+      }
+      var h = gate.querySelector("#sec-gate-h");
+      if (h && idx > 0) { try { h.focus({ preventScroll: true }); } catch (e) {} }
+      gate.scrollTop = 0;
+    }
+    render();
+  }
+
+  /* Modal ganti kata sandi (menu Akun) */
   function openChangePassword() {
     var s = getSession();
     if (!s || !window.DAUI) return;
-    var pwField = function (id, label, ac) {
-      return '<div class="field" style="margin-bottom:12px"><label for="' + id + '">' + label + '</label>' +
-        '<div class="pw-wrap"><input id="' + id + '" type="password" autocomplete="' + ac + '" required>' +
-        '<button class="pw-toggle" type="button" data-pw-toggle="' + id + '" aria-label="Tampilkan kata sandi" aria-pressed="false">' + EYE_SHOW + '</button></div></div>';
-    };
-    var body = pwField("cp-old", "Kata sandi saat ini", "current-password") +
-      pwField("cp-new", "Kata sandi baru (min. 8 karakter)", "new-password") +
-      pwField("cp-rep", "Ulangi kata sandi baru", "new-password") +
-      '<p id="cp-status" class="form-msg" role="status" hidden></p>' +
-      '<p id="cp-err" class="form-msg form-msg--bad" role="alert" hidden></p>';
-
     DAUI.modal({
       title: "Ganti kata sandi",
-      body: body,
+      body: '<p class="muted small">Setelah diganti, sesi di perangkat lain otomatis keluar.</p><div data-cp-host></div>',
       dismiss: false,
-      onOpen: function (wrap) { bindPasswordToggles(wrap); },
+      onOpen: function (wrap, close) {
+        renderPasswordForm(wrap.querySelector("[data-cp-host]"), s, {
+          submitBtn: wrap.querySelector(".ui-modal__btns .btn--primary"),
+          onOk: function () { toast("Kata sandi diperbarui. Sesi lain sudah dikeluarkan."); if (close) close(true); }
+        });
+      },
       buttons: [
         { label: "Batal", value: false },
-        {
-          label: "Simpan kata sandi",
-          primary: true,
-          value: async function (wrap, btn) {
-            var oldPw = wrap.querySelector("#cp-old").value;
-            var newPw = wrap.querySelector("#cp-new").value;
-            var repPw = wrap.querySelector("#cp-rep").value;
-            var errEl = wrap.querySelector("#cp-err");
-            var okEl = wrap.querySelector("#cp-status");
-            var fail = function (t) { errEl.textContent = t; errEl.hidden = false; okEl.hidden = true; };
-            errEl.hidden = true;
-            if (!oldPw || !newPw) { fail("Semua kolom wajib diisi."); return undefined; }
-            if (newPw.length < 8) { fail("Kata sandi baru minimal 8 karakter."); return undefined; }
-            if (newPw.toLowerCase() === s.username.toLowerCase()) { fail("Kata sandi baru tidak boleh sama dengan nama pengguna."); return undefined; }
-            if (newPw !== repPw) { fail("Konfirmasi kata sandi baru tidak cocok."); return undefined; }
+        { label: "Simpan kata sandi", primary: true, value: function (w) {
+          var f = w.querySelector("form.sec-form");
+          if (f) { if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event("submit", { cancelable: true })); }
+          return undefined;
+        } }
+      ]
+    });
+  }
 
-            var origLabel = btn ? btn.textContent : "";
-            if (btn) { btn.classList.add("is-busy"); btn.innerHTML = '<span class="ui-spin" aria-hidden="true"></span> Menyimpan…'; }
-            try {
-              var srv = await callServerAuth({
-                action: "change_password",
-                csrf: getCsrf(),
-                currentPassword: oldPw,
-                newPassword: newPw
+  /* Modal sandi + kode untuk aksi 2FA sensitif (matikan / buat ulang kode cadangan). */
+  function askPasswordAndCode(title, intro, okLabel, danger) {
+    var pid = uid("sp"), cid = uid("sc");
+    return new Promise(function (resolve) {
+      DAUI.modal({
+        title: title,
+        body: '<p class="muted small">' + esc(intro) + '</p>' + pwFieldHtml(pid, "Kata sandi saat ini", "current-password") +
+          '<div style="height:12px"></div>' +
+          '<div class="field"><label for="' + cid + '">Kode 2FA atau kode cadangan</label><input id="' + cid + '" class="sec-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="11" spellcheck="false" required></div>' +
+          '<p class="form-msg form-msg--bad" role="alert" hidden data-err></p>',
+        dismiss: false,
+        onOpen: function (w) { bindPasswordToggles(w); setTimeout(function () { var i = w.querySelector("#" + pid); if (i) i.focus(); }, 30); },
+        buttons: [
+          { label: "Batal", value: false },
+          { label: okLabel, primary: !danger, danger: !!danger, value: function (w) {
+            var pw = w.querySelector("#" + pid).value, code = w.querySelector("#" + cid).value.trim(), err = w.querySelector("[data-err]");
+            if (!pw || !code) { err.textContent = "Isi kata sandi dan kode."; err.hidden = false; return undefined; }
+            return Promise.resolve({ password: pw, code: code, wrap: w });
+          } }
+        ]
+      }).then(resolve);
+    });
+  }
+
+  /* Panel "Keamanan akun": kata sandi, 2FA, sesi lain. */
+  async function openSecurity() {
+    var s = getSession();
+    if (!s || !window.DAUI) return;
+    var srv = await callServerAuth({ action: "security_status", csrf: getCsrf() });
+    if (!srv || !srv.data || !srv.data.ok) { toast(srvMsg(srv, "Gagal memuat status keamanan."), "bad"); return; }
+    var u = srv.data.user;
+    setSession(u);
+    var tf = u.totpEnabled
+      ? '<span class="badge badge--ok">2FA aktif</span>'
+      : (u.twofaRequired ? '<span class="badge badge--bad">Belum aktif · wajib</span>' : '<span class="badge badge--warn">Belum aktif</span>');
+    var body =
+      '<div class="sec-panel">' +
+      '<section class="sec-row"><div><h3 class="sec-h3">Kata sandi</h3><p class="muted small">Ganti berkala. Sesi di perangkat lain ikut keluar.</p></div>' +
+      '<div class="btn-row"><button type="button" class="btn btn--sm" data-sec="pw">Ganti kata sandi</button></div></section>' +
+      '<section class="sec-row"><div><h3 class="sec-h3">Verifikasi dua langkah (2FA) ' + tf + '</h3><p class="muted small">' +
+      (u.totpEnabled ? "Masuk butuh kode dari aplikasi autentikator. Kode cadangan tersisa: <strong>" + esc(u.recoveryLeft) + "</strong>." : "Tambahkan kode dari ponsel saat masuk, agar kata sandi saja tidak cukup.") +
+      '</p></div><div class="btn-row">' +
+      (u.totpEnabled
+        ? '<button type="button" class="btn btn--sm" data-sec="regen">Buat ulang kode cadangan</button><button type="button" class="btn btn--sm btn--danger" data-sec="off">Matikan 2FA</button>'
+        : '<button type="button" class="btn btn--sm btn--primary" data-sec="on">Aktifkan 2FA</button>') +
+      '</div></section>' +
+      '<section class="sec-row"><div><h3 class="sec-h3">Sesi</h3><p class="muted small">Keluarkan akun ini dari semua browser dan perangkat lain. Sesi ini tetap masuk.</p></div>' +
+      '<div class="btn-row"><button type="button" class="btn btn--sm" data-sec="others">Keluarkan semua sesi lain</button></div></section>' +
+      '</div>';
+    DAUI.modal({
+      title: "Keamanan akun",
+      wide: true,
+      body: body,
+      dismiss: false,
+      onOpen: function (wrap, close) {
+        wrap.addEventListener("click", async function (e) {
+          var b = e.target.closest("[data-sec]");
+          if (!b) return;
+          var act = b.getAttribute("data-sec");
+          if (act === "pw") { if (close) close(false); openChangePassword(); return; }
+          if (act === "others") {
+            var ok = await DAUI.confirm("Semua sesi lain akun ini akan keluar. Lanjutkan?", { title: "Keluarkan sesi lain", okLabel: "Keluarkan" });
+            if (!ok) return;
+            var r = await callServerAuth({ action: "logout_others", csrf: getCsrf() });
+            toast(srvMsg(r, "Gagal."), r && r.data && r.data.ok ? "ok" : "bad");
+            return;
+          }
+          if (act === "on") {
+            if (close) close(false);
+            DAUI.modal({
+              title: "Aktifkan 2FA", wide: true, dismiss: "__keep", body: '<div data-totp-host></div>',
+              onOpen: function (w2, close2) {
+                renderTotpSetup(w2.querySelector("[data-totp-host]"), { onDone: function () { if (close2) close2(true); toast("2FA aktif."); openSecurity(); } });
+              },
+              buttons: [{ label: "Batal", value: false }]
+            });
+            return;
+          }
+          if (act === "off" || act === "regen") {
+            var isOff = act === "off";
+            var ans = await askPasswordAndCode(isOff ? "Matikan 2FA" : "Buat ulang kode cadangan",
+              isOff ? "Masukkan kata sandi dan kode dari aplikasi untuk mematikan 2FA." : "Kode cadangan lama langsung tidak berlaku.",
+              isOff ? "Matikan 2FA" : "Buat kode baru", isOff);
+            if (!ans) return;
+            var r2 = await callServerAuth({ action: isOff ? "totp_disable" : "totp_regen_codes", csrf: getCsrf(), password: ans.password, code: ans.code });
+            if (!r2 || !r2.data || !r2.data.ok) { toast(srvMsg(r2, "Gagal."), "bad"); return; }
+            if (r2.data.user) setSession(r2.data.user);
+            if (close) close(false);
+            if (isOff) {
+              toast(r2.data.message || "2FA dimatikan.", "ok");
+              if (r2.data.user && r2.data.user.need2faSetup) { window.location.reload(); return; }
+              openSecurity();
+            } else {
+              DAUI.modal({
+                title: "Kode cadangan baru", dismiss: "__keep", body: '<div data-rc-host></div>',
+                onOpen: function (w3, close3) {
+                  renderRecoveryCodes(w3.querySelector("[data-rc-host]"), r2.data.recoveryCodes || [], r2.data.user, function () { if (close3) close3(true); }, false);
+                },
+                buttons: []
               });
-              if (!srv || !srv.serverAvailable || !srv.data) {
-                fail("Server tidak terjangkau. Gagal memperbarui kata sandi.");
-                return undefined;
-              }
-              if (!srv.data.ok) {
-                fail(srv.data.message || "Gagal memperbarui kata sandi.");
-                return undefined;
-              }
-              var curSess = load(K.session, null);
-              if (curSess) { curSess.mustChangePass = false; save(K.session, curSess); }
-              var tip = $("#sec-pass-tip"); if (tip) tip.remove();
-              audit(s.username, "Ganti kata sandi", "Pembaruan kata sandi server");
-              okEl.className = "form-msg form-msg--ok";
-              okEl.textContent = srv.data.message || "Kata sandi berhasil diperbarui.";
-              okEl.hidden = false;
-              DAUI.toast("Kata sandi berhasil diperbarui.", "ok");
-              return true;
-            } finally {
-              if (btn) { btn.classList.remove("is-busy"); btn.textContent = origLabel || "Simpan kata sandi"; }
             }
           }
-        }
-      ]
+        });
+      },
+      buttons: [{ label: "Tutup", value: false }]
     });
   }
 
@@ -529,7 +997,9 @@
       var raw = load(K.session, null);
       clearSession();
       if (window.DAStore && DAStore.clearLocalCache) DAStore.clearLocalCache();
-      var reason = (raw && raw.lastActive && (Date.now() - raw.lastActive) > IDLE_MS) ? "?reason=timeout" : (raw ? "?reason=expired" : "");
+      var srvReason = srv.data && srv.data.reason;
+      var reason = srvReason === "revoked" ? "?reason=revoked" : srvReason === "idle" ? "?reason=timeout"
+        : (raw && raw.lastActive && (Date.now() - raw.lastActive) > IDLE_MS) ? "?reason=timeout" : (raw || srvReason ? "?reason=expired" : "");
       window.location.href = base() + reason;
       return false;
     }
@@ -541,6 +1011,17 @@
       clearSession();
       window.location.href = base();
       return false;
+    }
+
+    // Wajib ganti kata sandi / pasang 2FA: layar penuh yang tidak bisa ditutup. Server juga menolak semua API lain.
+    if (srv.data.restricted || srvUser.mustChangePass || srvUser.need2faSetup) {
+      showGate(s, { mustChangePass: !!srvUser.mustChangePass, need2faSetup: !!srvUser.need2faSetup });
+      return false;
+    }
+    // Kebijakan berubah di tengah sesi (mis. CEO mewajibkan 2FA): muat ulang agar layar wajib tampil.
+    if (window.DAStore && DAStore.on) {
+      var reloading = false;
+      DAStore.on("restricted", function () { if (!reloading) { reloading = true; window.location.reload(); } });
     }
 
     // Pemantau aktivitas & auto-logout idle 30 menit
@@ -580,22 +1061,16 @@
       b.addEventListener("click", openChangePassword);
     });
 
-    // Saran keamanan lembut bila masih memakai kata sandi awal
-    if (s.mustChangePass && !sessionStorage.getItem("da_tip_dismissed")) {
+    // Akun non-CEO tanpa divisi: hanya Dashboard sampai CEO mengisi divisinya.
+    if (s.tier !== "CEO" && !s.division) {
       var mainEl = $("#isi");
-      if (mainEl) {
+      if (mainEl && !$("#sec-div-tip")) {
         var tip = document.createElement("div");
-        tip.id = "sec-pass-tip";
+        tip.id = "sec-div-tip";
         tip.className = "sec-tip";
-        tip.innerHTML = '<span><strong>Saran keamanan:</strong> Anda masih memakai kata sandi awal. Ganti kata sandi Anda agar akun lebih aman.</span>' +
-          '<span class="btn-row"><button type="button" class="btn btn--sm btn--primary" id="tip-chpw">Ganti kata sandi</button>' +
-          '<button type="button" class="btn btn--sm" id="tip-close">Nanti</button></span>';
+        tip.setAttribute("role", "status");
+        tip.innerHTML = '<span><strong>Divisi belum diisi.</strong> Akses Anda sementara hanya Dashboard. Minta CEO mengisi divisi akun Anda.</span>';
         mainEl.insertBefore(tip, mainEl.firstChild);
-        $("#tip-chpw", tip).addEventListener("click", openChangePassword);
-        $("#tip-close", tip).addEventListener("click", function () {
-          try { sessionStorage.setItem("da_tip_dismissed", "1"); } catch (e) {}
-          tip.remove();
-        });
       }
     }
 
@@ -1348,11 +1823,13 @@
     renderProjectCheckboxes();
     if (window.DAStore && DAStore.on) DAStore.on("projects", renderProjectCheckboxes);
 
+    var twofaPolicy = "leaders";
     async function refreshServerUsers() {
       var srv = await callServerAuth({ action: "list_users", csrf: getCsrf() });
       if (srv && srv.serverAvailable && srv.data && srv.data.ok && Array.isArray(srv.data.users)) {
         serverUsers = srv.data.users.map(sanitizeUser).filter(Boolean);
         setUsers(serverUsers);
+        if (srv.data.policy) { twofaPolicy = srv.data.policy; paintPolicy(); }
       }
       renderUsers();
       renderPending();
@@ -1360,8 +1837,16 @@
       return srv;
     }
 
-    if (!tiers.length) {
+    var headNoDiv = s.tier === "Head" && !s.division;
+    if (!tiers.length || headNoDiv) {
       $("#user-form-panel").hidden = true;
+      if (headNoDiv && root && !$("#sec-headdiv-tip")) {
+        var hd = document.createElement("p");
+        hd.id = "sec-headdiv-tip";
+        hd.className = "sec-tip";
+        hd.textContent = "Divisi akun Anda belum diisi. Anda belum bisa mengajukan atau mengelola akun sampai CEO mengisi divisi Anda.";
+        root.insertBefore(hd, root.firstChild);
+      }
     } else {
       form.tier.innerHTML = tiers.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("");
       var syncDiv = function () { form.division.disabled = form.tier.value === "CEO"; };
@@ -1370,6 +1855,12 @@
         .map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("");
       if (!isCEO) form.division.value = s.division;
       syncDiv();
+      var createBtn = form.querySelector('button[type="submit"]');
+      var createChk = attachPwChecklist(form.password, {
+        username: function () { return form.username.value; },
+        usernameInput: form.username,
+        submit: createBtn
+      });
       $("#creator-rule").textContent = isCEO
         ? "Sebagai CEO, Anda boleh membuat akun CEO (menyerahkan/membagi wewenang setara), Head, Team Leader, dan Staff di semua divisi. Akun langsung aktif."
         : "Sebagai Head " + s.division + ", Anda boleh mengajukan akun Team Leader dan Staff di divisi " + s.division + ". Akun baru aktif setelah disetujui CEO.";
@@ -1464,7 +1955,7 @@
         var tier = form.tier.value, div = tier === "CEO" ? "" : form.division.value;
         if (!/^[A-Za-z0-9._-]{4,32}$/.test(uname)) { show(msg, "Nama pengguna 4–32 karakter: huruf, angka, titik, minus, garis bawah.", false); return; }
         if (serverUsers.some(function (u) { return sameUser(u.username, uname); })) { show(msg, "Nama pengguna sudah dipakai.", false); return; }
-        if (form.password.value.length < 8) { show(msg, "Kata sandi minimal 8 karakter.", false); return; }
+        if (!createChk.valid()) { show(msg, "Kata sandi awal belum memenuhi semua syarat.", false); form.password.focus(); return; }
         if (tiers.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
         if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
         if (window.DASign && !newSig) { show(msg, "Tambahkan tanda tangan anggota baru dulu.", false); $("#u-sig-btn").focus(); return; }
@@ -1516,7 +2007,8 @@
           form.reset(); if (!isCEO) form.division.value = s.division; syncDiv();
           await refreshServerUsers();
         } finally {
-          if (btnSub) { btnSub.disabled = false; btnSub.textContent = "Buat akun"; }
+          if (btnSub) { btnSub.textContent = "Buat akun"; }
+          createChk.render();
         }
       });
     }
@@ -1540,7 +2032,8 @@
 
     function renderUsers() {
       var list = serverUsers.filter(function (u) { return isCEO || u.division === s.division || sameUser(u.username, s.username); });
-      $("#user-count").textContent = list.length + " akun";
+      var missing = list.filter(function (u) { return u.tier !== "CEO" && !u.division; }).length;
+      $("#user-count").textContent = list.length + " akun" + (missing ? " · " + missing + " tanpa divisi" : "");
       $("#user-rows").innerHTML = list.map(function (u) {
         var st = statusOf(u);
         var status = { active: '<span class="badge badge--ok">Aktif</span>', inactive: '<span class="badge badge--bad">Nonaktif</span>',
@@ -1572,9 +2065,21 @@
         var avatar = u.studioPhoto
           ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">'
           : '';
-        return "<tr><td><div class=\"u-name-cell\">" + avatar + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></div></div></td>" +
-          "<td>" + esc(u.tier) + "</td><td>" + esc(u.division || "Semua") + "</td><td>" + esc((u.projects || []).join(", ") || "—") + "</td>" +
-          "<td>" + status + "</td><td>" + sigCell + "</td><td>" + studioCell + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
+        var noDiv = u.tier !== "CEO" && !u.division;
+        var divCell = u.tier === "CEO" ? '<span class="muted">Semua</span>'
+          : noDiv ? '<span class="badge badge--warn">Divisi belum diisi</span>' : esc(u.division);
+        var needs2fa = twofaPolicy === "all" || (twofaPolicy === "leaders" && (u.tier === "CEO" || u.tier === "Head"));
+        var tfCell = u.totpEnabled ? '<span class="badge badge--ok">Aktif</span>'
+          : needs2fa ? '<span class="badge badge--bad">Belum · wajib</span>' : '<span class="badge badge--neutral">Belum</span>';
+        if (isCEO && !sameUser(u.username, s.username)) {
+          actions = actions.replace(/<span class="muted small">—<\/span>$/, "");
+          var extra = '<button type="button" class="btn btn--sm" data-act="edit" data-u="' + esc(u.username) + '">Ubah</button>' +
+            (u.totpEnabled ? '<button type="button" class="btn btn--sm" data-act="reset2fa" data-u="' + esc(u.username) + '">Reset 2FA</button>' : "");
+          actions = actions.indexOf('<div class="btn-row">') === 0 ? actions.replace('<div class="btn-row">', '<div class="btn-row">' + extra) : '<div class="btn-row">' + extra + "</div>";
+        }
+        return "<tr" + (noDiv ? ' class="is-nodiv"' : "") + "><td><div class=\"u-name-cell\">" + avatar + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></div></div></td>" +
+          "<td>" + esc(u.tier) + "</td><td>" + divCell + "</td><td>" + esc((u.projects || []).join(", ") || "—") + "</td>" +
+          "<td>" + status + "</td><td>" + tfCell + "</td><td>" + sigCell + "</td><td>" + studioCell + "</td><td class=\"small\">" + esc(u.createdBy) + "<br>" + esc(u.createdAt) + "</td><td>" + actions + "</td></tr>";
       }).join("");
     }
 
@@ -1730,6 +2235,64 @@
 
       if (!canManage(s, u)) return;
 
+      if (act === "reset2fa" && isCEO) {
+        var ok2 = await DAUI.confirm("2FA " + u.username + " akan dihapus dan semua sesinya keluar. Bila peran itu wajib 2FA, ia harus memasang ulang saat masuk.", { title: "Reset 2FA", okLabel: "Reset 2FA", danger: true });
+        if (!ok2) return;
+        btn.disabled = true;
+        try {
+          var r2 = await callServerAuth({ action: "reset_2fa", csrf: getCsrf(), username: u.username });
+          if (!r2 || !r2.data || !r2.data.ok) { toast(srvMsg(r2, "Gagal mereset 2FA."), "bad"); return; }
+          audit(s.username, "Reset 2FA", u.username);
+          toast(r2.data.message || "2FA direset.");
+          await refreshServerUsers();
+        } finally { btn.disabled = false; }
+        return;
+      }
+
+      if (act === "edit" && isCEO) {
+        var tierOpts = TIERS.map(function (t) { return '<option' + (t === u.tier ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("");
+        var divOpts = '<option value=""' + (u.division ? "" : " selected") + '>— Pilih divisi —</option>' + DIVISIONS.map(function (d) { return '<option' + (d === u.division ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("");
+        var projAll = (u.projects || []).indexOf("*") >= 0;
+        var projHtml = '<label class="check"><input type="checkbox" data-proj="*"' + (projAll ? " checked" : "") + '> Semua proyek</label>' +
+          PROJ().map(function (p) { return '<label class="check"><input type="checkbox" data-proj="' + esc(p.code) + '"' + ((u.projects || []).indexOf(p.code) >= 0 ? " checked" : "") + "> " + esc(p.code + " · " + p.name) + "</label>"; }).join("");
+        DAUI.modal({
+          title: "Ubah akun " + u.username,
+          wide: true,
+          dismiss: false,
+          body: '<div class="form sec-edit">' +
+            '<div class="field field--full"><label for="ue-name">Nama lengkap</label><input id="ue-name" type="text" value="' + esc(u.name) + '"></div>' +
+            '<div class="field"><label for="ue-tier">Tingkat</label><select id="ue-tier">' + tierOpts + '</select></div>' +
+            '<div class="field"><label for="ue-div">Divisi</label><select id="ue-div">' + divOpts + '</select><span class="hint">Wajib untuk semua akun selain CEO.</span></div>' +
+            '<fieldset class="field field--full"><legend>Akses proyek</legend>' + projHtml + '</fieldset>' +
+            '<p class="muted small field--full">Mengubah tingkat atau divisi mengeluarkan semua sesi akun ini agar hak akses baru langsung berlaku.</p>' +
+            '<p id="ue-err" class="form-msg form-msg--bad" role="alert" hidden></p></div>',
+          onOpen: function (w) {
+            var t = w.querySelector("#ue-tier"), d = w.querySelector("#ue-div");
+            var sync = function () { d.disabled = t.value === "CEO"; };
+            t.addEventListener("change", sync); sync();
+          },
+          buttons: [
+            { label: "Batal", value: false },
+            { label: "Simpan", primary: true, value: async function (w, mbtn) {
+              var er = w.querySelector("#ue-err"), tier = w.querySelector("#ue-tier").value, div = w.querySelector("#ue-div").value;
+              er.hidden = true;
+              if (tier !== "CEO" && !div) { er.textContent = "Pilih divisi akun."; er.hidden = false; return undefined; }
+              var projs = Array.prototype.map.call(w.querySelectorAll("[data-proj]:checked"), function (c) { return c.getAttribute("data-proj"); });
+              if (projs.indexOf("*") >= 0) projs = ["*"];
+              var done = busyBtn(mbtn, "Menyimpan…");
+              var r3 = await callServerAuth({ action: "update_user", csrf: getCsrf(), username: u.username, name: w.querySelector("#ue-name").value.trim(), tier: tier, division: tier === "CEO" ? "" : div, projects: projs });
+              done();
+              if (!r3 || !r3.data || !r3.data.ok) { er.textContent = srvMsg(r3, "Gagal menyimpan."); er.hidden = false; return undefined; }
+              audit(s.username, "Ubah akun", u.username + " → " + tier + (div && tier !== "CEO" ? " · " + div : ""));
+              toast(r3.data.message || "Akun diperbarui.");
+              await refreshServerUsers();
+              return true;
+            } }
+          ]
+        });
+        return;
+      }
+
       if (act === "toggle") {
         if (statusOf(u) === "active" && u.tier === "CEO" && activeCEOs(serverUsers) <= 1) {
           if (window.DAUI) DAUI.alert("Harus ada minimal satu CEO aktif.", { title: "Tidak dapat dinonaktifkan" });
@@ -1758,15 +2321,18 @@
 
       if (act === "reset") {
         if (!window.DAUI) return;
-        var body = '<div class="field"><label for="rp-pw">Kata sandi baru untuk ' + esc(u.username) + ' (min. 8 karakter)</label>' +
-          '<div class="pw-wrap"><input id="rp-pw" type="password" autocomplete="new-password" required>' +
-          '<button class="pw-toggle" type="button" data-pw-toggle="rp-pw" aria-label="Tampilkan kata sandi" aria-pressed="false">' + EYE_SHOW + '</button></div></div>' +
+        var body = '<p class="muted small">' + esc(u.username) + ' wajib mengganti kata sandi ini saat masuk. Semua sesinya langsung keluar.</p>' +
+          pwFieldHtml("rp-pw", "Kata sandi baru untuk " + esc(u.username), "new-password") +
           '<p id="rp-err" class="form-msg form-msg--bad" role="alert" hidden></p>';
+        var rpChk = null;
         DAUI.modal({
           title: "Reset kata sandi",
           body: body,
           dismiss: false,
-          onOpen: function (w) { bindPasswordToggles(w); },
+          onOpen: function (w) {
+            bindPasswordToggles(w);
+            rpChk = attachPwChecklist(w.querySelector("#rp-pw"), { username: function () { return u.username; }, submit: w.querySelector(".ui-modal__btns .btn--primary") });
+          },
           buttons: [
             { label: "Batal", value: false },
             {
@@ -1776,7 +2342,7 @@
                 var v = w.querySelector("#rp-pw").value;
                 var er = w.querySelector("#rp-err");
                 er.hidden = true;
-                if (v.length < 8) { er.textContent = "Kata sandi minimal 8 karakter."; er.hidden = false; return undefined; }
+                if (!rpChk || !rpChk.valid()) { er.textContent = "Kata sandi belum memenuhi semua syarat."; er.hidden = false; return undefined; }
                 var oldTxt = mbtn ? mbtn.textContent : "";
                 if (mbtn) { mbtn.classList.add("is-busy"); mbtn.innerHTML = '<span class="ui-spin" aria-hidden="true"></span> Menyimpan…'; }
                 try {
@@ -1797,6 +2363,7 @@
                   return true;
                 } finally {
                   if (mbtn) { mbtn.classList.remove("is-busy"); mbtn.textContent = oldTxt || "Simpan sandi baru"; }
+                  setTimeout(function () { if (rpChk) rpChk.render(); }, 0);   // modal mengaktifkan ulang tombol setelah selesai
                 }
               }
             }
@@ -1842,7 +2409,7 @@
           : '<span class="badge badge--warn">Menunggu CEO</span>';
         var av = u.studioPhoto ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">' : '';
         var studioTag = u.showOnStudio ? '<div style="margin-top:4px"><span class="badge badge--info">Tampil di /studio/ setelah disetujui</span></div>' : '';
-        return "<tr><td><div class=\"u-name-cell\">" + av + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span>" + studioTag + "</div></div></td><td>" + esc(u.tier) + " · " + esc(u.division) +
+        return "<tr><td><div class=\"u-name-cell\">" + av + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span>" + studioTag + "</div></div></td><td>" + esc(u.tier) + " · " + (u.division ? esc(u.division) : (u.tier === "CEO" ? "Semua" : '<span class="badge badge--warn">Divisi belum diisi</span>')) +
           "</td><td>" + esc(u.createdBy) + "<br><span class=\"muted small\">" + esc(u.createdAt) + "</span></td><td>" + btns + "</td></tr>";
       }).join("") : '<tr><td colspan="4" class="muted">Tidak ada pengajuan akun.</td></tr>';
     }
@@ -1884,6 +2451,40 @@
       if (el) el.innerHTML = rows || '<tr><td colspan="4" class="muted">Belum ada aktivitas tercatat.</td></tr>';
     }
 
+    /* Kebijakan wajib 2FA (CEO) */
+    function paintPolicy() {
+      var box = $("#twofa-policy");
+      if (!box) return;
+      $all('input[name="twofa-policy"]', box).forEach(function (r) { r.checked = r.value === twofaPolicy; });
+      var b = $("#twofa-policy-save"); if (b) b.disabled = true;
+    }
+    var polBox = $("#twofa-policy");
+    if (polBox && isCEO) {
+      polBox.addEventListener("change", function () {
+        var sel = $('input[name="twofa-policy"]:checked', polBox), b = $("#twofa-policy-save");
+        if (b) b.disabled = !sel || sel.value === twofaPolicy;
+      });
+      var pSave = $("#twofa-policy-save");
+      if (pSave) pSave.addEventListener("click", async function () {
+        var sel = $('input[name="twofa-policy"]:checked', polBox);
+        if (!sel) return;
+        var done = busyBtn(pSave, "Menyimpan…");
+        var r = await callServerAuth({ action: "set_twofa_policy", csrf: getCsrf(), policy: sel.value });
+        done();
+        var pm = $("#twofa-policy-msg");
+        if (!r || !r.data || !r.data.ok) { setMsg(pm, srvMsg(r, "Gagal menyimpan kebijakan."), false); return; }
+        twofaPolicy = r.data.policy;
+        setMsg(pm, r.data.message || "Kebijakan disimpan.", true);
+        audit(s.username, "Ubah kebijakan 2FA", twofaPolicy);
+        paintPolicy();
+        renderUsers();
+        // Kebijakan baru bisa langsung mewajibkan CEO ini memasang 2FA.
+        callServerAuth({ action: "security_status", csrf: getCsrf() }).then(function (st) {
+          if (st && st.data && st.data.user && st.data.user.need2faSetup) window.location.reload();
+        });
+      });
+    }
+
     if (window.DAStore && DAStore.on) {
       DAStore.on("sync", function () { serverUsers = getUsers(); renderUsers(); renderPending(); renderAudit(); });
       DAStore.on("data", function () { renderAudit(); });
@@ -1905,7 +2506,9 @@
     csrf: getCsrf,
     logout: doLogout,
     bindPasswordToggles: bindPasswordToggles,
-    openChangePassword: openChangePassword
+    openChangePassword: openChangePassword,
+    openSecurity: openSecurity,
+    attachPwChecklist: attachPwChecklist
   };
 
   /* ---------- 13. Mulai ---------- */

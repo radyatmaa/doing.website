@@ -36,24 +36,9 @@ function sm_live(array $d): bool {
     return ($d['status'] ?? '') !== 'dikembalikan';
 }
 
-/** Akses deck per divisi (salinan peta data.php; CEO / divisi kosong = semua). */
+/** Akses deck per divisi: satu aturan dengan da_user_can_deck (db.php). Divisi kosong (non-CEO) = hanya D0. */
 function sm_can_deck(array $user, string $deck): bool {
-    if (da_tier_level((string)($user['tier'] ?? '')) >= 5) {
-        return true;
-    }
-    $div = trim((string)($user['division'] ?? ''));
-    if ($div === '') {
-        return true;
-    }
-    $map = [
-        'Desain'       => ['D0', 'D3', 'D10'],
-        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
-        'Finance'      => ['D0', 'D5', 'D6', 'D10'],
-        'HR'           => ['D0', 'D7', 'D10'],
-        'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
-    ];
-    // Sama persis dengan da_user_can_deck (data.php): divisi tak dikenal = D0 + D10.
-    return in_array($deck, $map[$div] ?? ['D0', 'D10'], true);
+    return da_user_can_deck($user, $deck);
 }
 
 /** Proyek yang boleh diakses: kode => data proyek. */

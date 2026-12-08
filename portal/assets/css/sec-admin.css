@@ -1,0 +1,23 @@
+/* Panel "Cadangan & enkripsi" (sec-admin.js). Memakai token portal.css; hitam-putih, badge tetap warna + teks. */
+.sb .sb-status { min-height: 1.5em; margin: 0 0 var(--s1); }
+.sb .sb-key, .sb .sb-warn { display: flex; gap: var(--s1); align-items: flex-start; margin: 0 0 var(--s1); padding: 12px var(--s2); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: var(--radius); background: var(--surface); animation: sb-in .2s var(--ease, ease) both; }
+.sb .sb-warn { border-left-color: var(--bad); background: #fff; border-color: var(--bad); }
+.sb .sb-ico { flex: none; margin-top: 1px; }
+.sb .sb-ico path, .sb .sb-ico circle { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sb .sb-dl { margin: var(--s2) 0; display: grid; gap: 0; }
+.sb .sb-dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--s1) var(--s2); padding: 10px 0; border-top: 1px solid var(--line); }
+.sb .sb-dl dt { color: var(--ink-muted); font-size: 13px; }
+.sb .sb-dl dd { margin: 0; overflow-wrap: anywhere; }
+.sb .sb-h3 { margin: var(--s2) 0 var(--s1); }
+.sb .sb-list li { min-height: 44px; }
+.sb .sb-list .btn { min-height: 44px; min-width: 44px; }
+.sb .panel__head .btn { min-height: 44px; }
+.sb .btn[disabled] { opacity: .6; cursor: progress; }
+@keyframes sb-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 600px) {
+  .sb .sb-dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .sb .panel__head .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb .sb-key, .sb .sb-warn { animation: none; }
+}

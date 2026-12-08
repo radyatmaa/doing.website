@@ -13,7 +13,8 @@ $user = da_require_auth();
 
 $userLv = da_tier_level((string)$user['tier']);
 $isAdminDiv = strcasecmp(trim((string)($user['division'] ?? '')), 'Administrasi') === 0;
-if ($userLv < 4 && !($userLv >= 2 && $isAdminDiv)) {
+$hasDiv = trim((string)($user['division'] ?? '')) !== '';
+if (!($userLv >= 5 || ($userLv === 4 && $hasDiv)) && !($userLv >= 2 && $isAdminDiv)) {
     da_json(['ok' => false, 'message' => 'Hanya CEO, Head, atau divisi Administrasi yang dapat mengakses data leads.'], 403);
 }
 
