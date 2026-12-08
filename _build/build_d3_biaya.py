@@ -15,20 +15,23 @@ STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css"]
 PLUS = ["assets/plus-biaya.js"]   # BTL (RAP) dan RAPL
 
 
-def page(key, folder, title, intro, doc_type, extra=()):
+MASTER_LIBS = ["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"]   # AHSP master besar: dimuat saat halaman perlu "Panggil dari master"
+
+
+def page(key, folder, title, intro, doc_type, extra=(), libs=(), after=""):
     docs = f'''
         <section class="dc-docs" data-dc="docs" aria-label="Dokumen {doc_type} untuk persetujuan dan PDF">
           <div data-forms="{doc_type}"></div>
         </section>''' if doc_type else ""
     body = f'''      <div class="dc" data-d3="{key}">
         <div data-dc="editor"><p class="muted">Memuat data proyek…</p></div>{docs}
-      </div>
+      </div>{after}
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
-    bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=D3_SUBNAV, doc_title=title)
+    bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=D3_SUBNAV, doc_title=title, libs=libs)
 
 
 page("rab", "perencanaan/rab", "Rencana Anggaran Biaya (RAB)",
-     "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR, DKI) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB")
+     "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR Cipta Karya, Jakarta) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB")
 page("rap", "perencanaan/rap", "Rencana Anggaran Pelaksanaan (RAP)",
      "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP", PLUS)
 page("rapl", "perencanaan/rapl", "Realisasi lapangan (RAPL)",
@@ -36,7 +39,8 @@ page("rapl", "perencanaan/rapl", "Realisasi lapangan (RAPL)",
 page("dhsp", "perencanaan/dhsp", "DHSP — Daftar Harga Satuan Pekerjaan",
      "Rekap harga satuan per item pekerjaan proyek ini, dihitung hanya dari AHSP dan harga yang ada di proyek: HS RAB, HS RAP, selisih, dan kode AHSP. Simpan sebagai dokumen untuk persetujuan dan PDF.", "DHSP")
 page("harga", "perencanaan/harga", "Bahan, Jasa & Sewa (harga satuan dasar)",
-     "Daftar harga bahan, jasa (tenaga), dan sewa alat milik proyek ini, dipakai semua analisa AHSP di proyek. Panggil harga dasar kota dari master, lalu sesuaikan untuk proyek.", None)
+     "Daftar harga bahan, jasa (tenaga), dan sewa alat milik proyek ini, dipakai semua analisa AHSP di proyek. Panggil harga dasar kota dari master (dengan tambahan harga lokasi bila perlu), lalu sesuaikan untuk proyek. Material atau harga baru untuk master diusulkan di bawah.", None,
+     extra=["assets/master-usulan.js"], after='\n      <div data-usulan id="usulan"></div>')
 page("ahsp", "perencanaan/ahsp", "Analisa Harga Satuan Pekerjaan (AHSP)",
-     "AHSP proyek: salinan dari master (PUPR, DKI, RAB sendiri, Pelaksanaan DA) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP")
+     "AHSP proyek: salinan dari master (PUPR Cipta Karya, Jakarta, RAB sendiri, RAP do/ing) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP", libs=MASTER_LIBS)
 print("D3 biaya selesai")

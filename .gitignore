@@ -10,6 +10,7 @@ portal/api/data/*.json
 assets/uploads/*
 !assets/uploads/.gitkeep
 _build/leis_in/
+_build/costdb_in/
 *.bak
 __pycache__/
 

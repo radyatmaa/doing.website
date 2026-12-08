@@ -19,5 +19,9 @@ Python 3 standar, tanpa paket tambahan. Jalankan dari folder `_build/`, argumen 
 Cukup: `python3 build_all.py ..` (dari `_build/`) atau `python3 _build/build_all.py` (dari folder situs).
 Setiap build memberi nomor versi baru (`?v=`) pada file portal supaya browser tidak memakai versi lama.
 
+**Database biaya (Master data):** `tools/import_cost_db.py` mengubah Excel v4 (DA_01–DA_05) menjadi `portal/data/seed/*.json.gz` + `manifest.json`
+(diblokir `.htaccess`, dibaca server saat Head/CEO menekan "Muat database biaya"). Taruh kelima Excel di `_build/costdb_in/` (tidak di-commit) lalu
+`python3 -I _build/tools/import_cost_db.py`. Skrip memeriksa: harga tiap kota terisi, kode ganda diberi akhiran `#2`. Setelah membuat ulang, Head/CEO memakai "Muat ulang & timpa master".
+
 Excel BoQ tidak disimpan di repo. Untuk ekstrak ulang, salin `261130_BoQ - LEIS.xlsx` ke `_build/leis_in/boq.xlsx`
 lalu `python3 -I tools/extract_leis.py` (lihat bagian atas skrip untuk path).

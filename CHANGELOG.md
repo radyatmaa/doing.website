@@ -2,6 +2,7 @@
 
 ## Setelah v1.0 (7–8 Des 2026)
 - Profil perusahaan: flipbook A5 tegak (buka/tutup, klik, seret, keyboard) dengan tombol unduh di kiri. Gambar halaman dibuat portal dari PDF (pdf.js lokal di `portal/assets/vendor/pdfjs`) dan dimuat malas di situs.
+- Master data: database biaya do/ing 2026 (AHSP PUPR CK, AHSP Jakarta, AHSP RAP do/ing, harga 4 kota, material riil) bisa dimuat sekali klik; tambahan harga lokasi saat memanggil harga kota; master disunting langsung hanya oleh Head & CEO; usulan material/harga baru dengan persetujuan Team Leader/Head/CEO; AHSP master besar dimuat saat dibutuhkan dan disimpan per analisa.
 - Keamanan portal: wajib ganti kata sandi, aturan sandi kuat, 2FA dengan kode cadangan, kunci akun setelah salah berulang, sesi keluar otomatis, enkripsi data sensitif, cadangan terenkripsi harian 23.59 WIB (PR #17).
 - Kolom CAPTCHA membuka keyboard huruf di HP (PR #16).
 - Urutan menu samping bisa diatur per pengguna, menu Perusahaan selalu tampil penuh (PR #15).

@@ -9,10 +9,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/seccrypt.php';
 require_once __DIR__ . '/backup.php';
+require_once __DIR__ . '/master.php';
 
 /** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
 function da_lib_key_ok(string $k): bool {
-    if (in_array($k, ['harga', 'harga:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS'], true)) {
+    if (in_array($k, ['harga', 'harga:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
         return true;
     }
     return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k);
@@ -102,6 +103,9 @@ if ($method === 'GET') {
         if (!da_lib_key_ok($lk)) {
             da_json(['ok' => false, 'message' => 'Kunci pustaka tidak valid.'], 400);
         }
+        if (extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
+            ob_start('ob_gzhandler');   // AHSP master bisa beberapa MB; gzip memangkasnya ~90%
+        }
         $stLib = $db->prepare('SELECT data_json, updated_at FROM library_data WHERE lib_key = ? LIMIT 1');
         $stLib->execute([$lk]);
         $rowLib = $stLib->fetch();
@@ -159,12 +163,26 @@ if ($method === 'GET') {
         'ahsp:RABSENDIRI' => null,
         'ahsp:ANALISIS' => null,
         'harga:index' => null,
+        'material:riil' => null,
     ];
     $brand = new stdClass();
     $signatures = new stdClass();
 
-    foreach ($db->query('SELECT lib_key, data_json FROM library_data')->fetchAll() as $r) {
+    // Pustaka besar (AHSP, material riil) hanya dikirim sebagai penanda; klien memuatnya lewat action=lib bila perlu.
+    $libMeta = da_libmeta_all($db);
+    $stLibAll = $db->prepare("SELECT lib_key, updated_at, updated_by, length(data_json) AS len,
+        CASE WHEN lib_key = 'material:riil' OR (lib_key LIKE 'ahsp:%' AND length(data_json) > " . (int)DA_LIB_LAZY_BYTES . ") THEN NULL ELSE data_json END AS data_json
+        FROM library_data WHERE lib_key <> 'libmeta'");
+    $stLibAll->execute();
+    foreach ($stLibAll->fetchAll() as $r) {
         $k = (string)$r['lib_key'];
+        if ($r['data_json'] === null) {
+            if (array_key_exists($k, $library)) {
+                $library[$k] = ['__lazy' => true, 'n' => (int)($libMeta[$k]['n'] ?? 0), 'bytes' => (int)$r['len'],
+                                'at' => (string)$r['updated_at'], 'by' => (string)($r['updated_by'] ?? ''), 'versi' => (string)($libMeta[$k]['versi'] ?? '')];
+            }
+            continue;
+        }
         $decoded = json_decode((string)$r['data_json'], true);
         if ($k === 'brand' && is_array($decoded)) {
             $brand = empty($decoded) ? new stdClass() : $decoded;
@@ -273,6 +291,8 @@ if ($method === 'GET') {
         'projects'      => $allProjects,
         'activeProject' => $activeProject,
         'library'       => $library,
+        'libMeta'       => empty($libMeta) ? new stdClass() : $libMeta,
+        'masterProposals' => da_proposals_list($db),
         'projectData'   => empty($projectData) ? new stdClass() : $projectData,
         'docsGlobal'    => $docsGlobal,
         'docsProject'   => $docsProject,
@@ -574,8 +594,8 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
         }
 
         case 'save_lib': {
-            if ($userLv < 3) {
-                throw new RuntimeException('Pustaka master AHSP/harga hanya dapat diubah Team Leader ke atas.', 403);
+            if ($userLv < 4) {
+                throw new RuntimeException('Master AHSP/harga hanya dapat diubah langsung oleh Head atau CEO. Ajukan usulan harga untuk disetujui.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
             if (!da_lib_key_ok($libKey) || !array_key_exists('data', $op)) {
@@ -598,22 +618,30 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             $libJson = da_lib_validate($libKey, $op['data']);
             $db->prepare('REPLACE INTO library_data (lib_key, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?)')
                ->execute([$libKey, $libJson, $user['username'], $now]);
+            da_libmeta_set($db, $libKey, $libJson, $user['username'], $now);
             da_audit($db, $user['username'], 'Ubah pustaka ' . $libKey, '');
             return ['ok' => true, 'key' => $libKey];
         }
 
         case 'reset_lib': {
-            if ($userLv < 3) {
-                throw new RuntimeException('Pustaka master AHSP/harga hanya dapat direset Team Leader ke atas.', 403);
+            if ($userLv < 4) {
+                throw new RuntimeException('Pustaka master AHSP/harga hanya dapat direset Head atau CEO.', 403);
             }
             $libKey = (string)($op['key'] ?? $op['libKey'] ?? $op['name'] ?? '');
             if (!da_lib_key_ok($libKey)) {
                 throw new RuntimeException('Kunci pustaka tidak valid.', 400);
             }
             $db->prepare('DELETE FROM library_data WHERE lib_key = ?')->execute([$libKey]);
+            da_libmeta_set($db, $libKey, null, $user['username'], $now);
             da_audit($db, $user['username'], 'Kembalikan pustaka ' . $libKey, '');
             return ['ok' => true, 'key' => $libKey];
         }
+
+        case 'seed_master':
+        case 'patch_lib':
+        case 'propose_master':
+        case 'review_master':
+            return da_master_op($db, $user, $op, $userLv, $now);
 
         case 'save_doc': {
             if ($userLv < 2) {

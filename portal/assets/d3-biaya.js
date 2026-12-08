@@ -42,7 +42,7 @@
   function r2(x) { return Math.round((+x || 0) * 100) / 100; }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function canEdit() { return S.atLeast("Team Leader"); }
+  function canEdit() { return MM ? S.canMaster() : S.atLeast("Team Leader"); }   // master: Head & CEO; proyek: Team Leader ke atas
   function isHead() { return S.atLeast("Head"); }
   function nm(it) { return String(it.name || "").replace(/^-\s*/, ""); }
   function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -90,10 +90,10 @@
   var AGROUP = [{ t: "Untuk RAB", k: ["PUPR", "DKI", "RABSENDIRI"] }, { t: "Untuk RAP (pelaksanaan)", k: ["DOING", "PROYEK"] }];
   var RABSET = { PUPR: 1, DKI: 1, RABSENDIRI: 1, PROYEK: 1 }, RAPSET = { DOING: 1, PROYEK: 1 };
   var MM = false;   // mode master (halaman data/ahsp/)
-  var SETTAB = { PUPR: "AHSP PUPR", DKI: "AHSP Pemprov DKI", RABSENDIRI: "AHSP sendiri (RAB)", DOING: "AHSP Pelaksanaan DA", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
+  var SETTAB = { PUPR: "AHSP PUPR CK", DKI: "AHSP Jakarta", RABSENDIRI: "AHSP sendiri (RAB)", DOING: "AHSP RAP do/ing", PROYEK: "AHSP Pelaksanaan analisis sendiri" };
   var SETLONG = SETTAB;
   var AH = { set: "PUPR" };
-  var SETSHORT = { PUPR: "PUPR", DKI: "DKI", RABSENDIRI: "RAB sendiri", DOING: "Doing", PROYEK: "Sendiri" };
+  var SETSHORT = { PUPR: "PUPR CK", DKI: "Jakarta", RABSENDIRI: "RAB sendiri", DOING: "RAP do/ing", PROYEK: "Sendiri" };
   function ahspSets(proj) { var o = {}; ASETS.forEach(function (k) { o[k] = (MM ? S.masterAhsp(k) : S.ahsp(k, proj)) || {}; }); return o; }
   function hashDec(keepHash) { try { return decodeURIComponent(keepHash ? location.hash : location.hash.slice(1)); } catch (e) { return ""; } }
   function HG() { return MM ? S.masterHarga() : S.harga(); }
@@ -201,13 +201,16 @@
       cities.map(function (c) { return '<option value="' + esc(c.kode) + '"' + (c.n ? "" : " disabled") + ">" + esc(c.nama) + (c.provinsi ? ", " + esc(c.provinsi) : "") + (c.n ? " — " + nf(c.n) + " baris" : " — kosong, data menyusul") + "</option>"; }).join("");
     var p = DAUI.modal({ title: "Panggil harga dasar kota", wide: false, dismiss: null,
       body: '<div class="dc-pull"><label class="dc-lab" for="ph-kota">Kota</label><select id="ph-kota" class="dc-in" data-ph="kota">' + opts + "</select>" +
+        '<fieldset class="dc-fs"><legend class="dc-lab">Tambahan harga lokasi (%)</legend><p class="muted small">Untuk lokasi yang lebih mahal (ongkos angkut, daerah terpencil). Harga kota dikali (1 + %) saat dipanggil. Kosongkan bila tidak ada.</p>' +
+        '<div class="dc-addgrid"><label>Bahan<input class="dc-in" data-ph="tb-bahan" inputmode="decimal" placeholder="0"></label><label>Upah<input class="dc-in" data-ph="tb-jasa" inputmode="decimal" placeholder="0"></label><label>Sewa alat<input class="dc-in" data-ph="tb-sewa" inputmode="decimal" placeholder="0"></label></div></fieldset>' +
         '<fieldset class="dc-fs"><legend class="dc-lab">Cara</legend><label class="dc-chk"><input type="radio" name="ph-mode" value="merge" checked> Gabung: tambah yang belum ada, perbarui harga kode yang sama</label>' +
         '<label class="dc-chk"><input type="radio" name="ph-mode" value="replace"> Ganti seluruh harga proyek</label></fieldset>' +
         '<p class="muted small">Harga di proyek ini menjadi salinan sendiri; perubahan master tidak ikut otomatis.</p><p class="dc-msg" data-ph="err" hidden role="alert"></p></div>',
       buttons: [{ label: "Batal", value: null }, { label: "Panggil harga", primary: true, value: function (w) {
         var kota = $('[data-ph="kota"]', w).value, mode = ($('input[name="ph-mode"]:checked', w) || {}).value || "merge", err = $('[data-ph="err"]', w);
+        var tb = {}; ["bahan", "jasa", "sewa"].forEach(function (g) { tb[g] = num($('[data-ph="tb-' + g + '"]', w).value || "0"); });
         function run() {
-          return S.pullHarga(kota, { mode: mode }).then(function (r) {
+          return S.pullHarga(kota, { mode: mode, tambahan: tb }).then(function (r) {
             if (!r.ok) { err.textContent = r.reason || "Gagal menyimpan."; err.hidden = false; return undefined; }
             return { kota: kota, mode: mode, r: r };
           });
@@ -218,9 +221,15 @@
         }
         return run();
       } }] });
+    var pw = $$(".ui-modal").pop();
+    if (pw) {   // kota dengan "tambahan kota" di master: isi otomatis tambahan bahan/upah/sewa
+      var fillTb = function () { var k = $('[data-ph="kota"]', pw).value, c = cities.filter(function (x) { return x.kode === k; })[0], v = c && +c.tambahan ? String(c.tambahan).replace(".", ",") : "";
+        ["bahan", "jasa", "sewa"].forEach(function (g) { $('[data-ph="tb-' + g + '"]', pw).value = v; }); };
+      pw.addEventListener("change", function (e) { if (e.target.getAttribute("data-ph") === "kota") fillTb(); });
+    }
     p.then(function (res) {
       if (!res) return; var r = res.r;
-      var t = "Harga " + (res.kota === "DEFAULT" ? "default" : res.kota) + " dipanggil: " + nf(r.count) + " baris" + (res.mode === "merge" ? " (" + r.added + " ditambah, " + r.updated + " diperbarui)" : "") + ".";
+      var t = "Harga " + (res.kota === "DEFAULT" ? "default" : res.kota) + " dipanggil: " + nf(r.count) + " baris" + (res.mode === "merge" ? " (" + r.added + " ditambah, " + r.updated + " diperbarui)" : "") + (r.tambahan ? " dengan tambahan lokasi" : "") + ".";
       toast(t, "ok"); if (done) done(t);
     });
   }
@@ -321,7 +330,8 @@
       h += '<div class="dc-card"><label class="dc-lab" for="dh-basis">Dasar harga (sumber/SE/wilayah)</label>' +
         (ro ? '<p>' + esc(dh.basis || "—") + "</p>" : '<input id="dh-basis" class="dc-in" data-bf="basis" value="' + esc(dh.basis) + '" placeholder="mis. SE Bina Konstruksi … Kab. …">') +
         '<p class="muted small">Harga ini milik proyek ini saja dan dipakai semua analisa AHSP di proyek. Master perusahaan tidak berubah; ambil harga dasar kota dengan tombol di bawah.</p>' +
-        (dh.src ? '<p class="small"><span class="badge badge--neutral">dari ' + (dh.src.kota === "DEFAULT" ? "harga default master" : "harga kota " + esc(dh.src.kota)) + (dh.src.at ? " · " + esc(fromDate(dh.src.at)) : "") + "</span></p>" : "") + "</div>";
+        (dh.src ? '<p class="small"><span class="badge badge--neutral">dari ' + (dh.src.kota === "DEFAULT" ? "harga default master" : "harga kota " + esc(dh.src.kota)) + (dh.src.at ? " · " + esc(fromDate(dh.src.at)) : "") + "</span>" +
+          (dh.src.tambahan ? ' <span class="badge badge--info">tambahan lokasi: bahan ' + nf(dh.src.tambahan.bahan, 2) + "%, upah " + nf(dh.src.tambahan.jasa, 2) + "%, sewa " + nf(dh.src.tambahan.sewa, 2) + "%</span>" : "") + "</p>" : "") + "</div>";
       h += '<div class="dc-tools">' + (ro ? "" : '<button type="button" class="btn btn--primary btn--sm" data-act="pullh">Panggil harga dasar kota</button>') + ioBar(true, !hargaTotal()) + "</div>";
       if (!hargaTotal()) h += '<p class="fx-emptylist">Belum ada harga di proyek ini — panggil harga dasar kota dari master' + (ro ? "." : ", atau tambah baris manual.") + "</p>";
       h += '<div class="dc-tabs" role="tablist">' + TABS.map(function (k) {

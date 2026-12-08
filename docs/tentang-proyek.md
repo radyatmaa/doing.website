@@ -100,6 +100,10 @@ RAPL menampilkan RAB, RAP, realisasi, selisih, dan persen terserap per item WBS,
 
 - **Master data** adalah pustaka acuan: AHSP, daftar pekerjaan (DHSP), dan harga dasar per kota. Isinya baru dipakai ketika proyek memanggilnya.
 - Saat dipanggil, proyek menyimpan **salinannya sendiri**, yang boleh diubah tanpa memengaruhi master. DHSP proyek hanya berasal dari AHSP proyek tersebut.
+- Isi awal master = database biaya do/ing 2026 (Excel v4), dimuat Head/CEO dari **AHSP master › Muat database**. Set: AHSP PUPR Cipta Karya & AHSP Jakarta (RAB), AHSP RAP do/ing (RAP; tiap analisa menyimpan pasangan RAB-nya di `rabRef`). Komponen `HSP.n` (pekerjaan penunjang) menaut ke analisa lain lewat `link` dan ikut terpanggil ke proyek.
+- Harga master per kota: Jabodetabek (bawaan), Semarang, Surabaya, Sukabumi. Saat memanggil harga kota, proyek bisa memberi **tambahan harga lokasi (%)** per kelompok; tercatat di `harga.src.tambahan`.
+- Hak ubah master: **Head & CEO** langsung (server: `save_lib`, `patch_lib`, level ≥ 4). Staff ke atas mengajukan **usulan** (`propose_master`, tabel `master_proposals`); Team Leader/Head/CEO menyetujui (`review_master`), Team Leader tidak untuk usulannya sendiri. Persetujuan menulis harga ke tiap kota yang diisi; material baru mendapat kode berikutnya di kategorinya (mis. `A.90`).
+- Pustaka AHSP master (2–3,5 MB per set) tidak ikut bootstrap: halaman yang memerlukannya memuatnya lewat `data.php?action=lib` (atribut `<body data-libs>`), disimpan di memori halaman, bukan localStorage. Suntingan master dikirim per analisa (`patch_lib`).
 
 ### 3.4 Dokumen dan persetujuan
 

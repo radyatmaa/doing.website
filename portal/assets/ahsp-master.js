@@ -7,7 +7,7 @@
   var S = DAStore, esc = S.fmt.esc, edRoot = document.querySelector("[data-d3]");
   var ORDER = [{ t: "Untuk RAB", sub: "Menyusun harga penawaran (umum, berlaku untuk seluruh perusahaan).", k: ["PUPR", "DKI", "RABSENDIRI"] },
                { t: "Untuk RAP (pelaksanaan)", sub: "Biaya pelaksanaan / execution cost.", k: ["DOING", "PROYEK"] }];
-  var canEdit = function () { return S.atLeast("Team Leader"); };
+  var canEdit = function () { return S.canMaster(); };   // Head & CEO
 
   function when(iso) {
     if (!iso) return "Tidak tercatat";
@@ -31,8 +31,32 @@
       '<button type="button" class="btn btn--sm" data-act="tpl">Unduh template</button>' +
       '<button type="button" class="btn btn--sm btn--ghost" data-act="exp" data-k="' + esc(k) + '"' + (inf.count ? "" : " disabled") + '>Ekspor CSV</button></div></article>';
   }
+  /* panel database biaya do/ing 2026: muat data awal dari server (Head & CEO) */
+  var seedMsg = "", seedBusy = false;
+  function seedPanel() {
+    var any = ["PUPR", "DKI", "DOING"].some(function (k) { return S.masterAhspInfo(k).count > 0; }), cities = S.masterHargaIndex().length, hb = S.hargaCount(S.masterHarga());
+    var h = '<section class="panel am-seed"><h2>Database biaya do/ing 2026</h2>' +
+      '<p class="muted small">Data dari berkas Excel DA_01–DA_05 (v4): AHSP PUPR Cipta Karya 2.818 analisa, AHSP Jakarta 2.227, AHSP RAP do/ing 3.436, harga Bahan/Upah/Sewa 4.779 baris untuk Jabodetabek (bawaan), Semarang, Surabaya, dan Sukabumi, serta 442 material riil lapangan (satuan beli zak/batang/rit) untuk daftar belanja.</p>' +
+      '<dl class="am-meta"><dt>Status</dt><dd>' + (any ? '<span class="badge badge--ok">Sudah dimuat</span>' : '<span class="badge badge--neutral">Belum dimuat</span>') + "</dd>" +
+      "<dt>Harga kota bawaan</dt><dd>" + S.fmt.num(hb) + " baris · " + esc(S.defaultKota()) + "</dd><dt>Kota lain</dt><dd>" + S.fmt.num(cities) + "</dd></dl>";
+    if (canEdit()) {
+      h += '<div class="am-actions"><button type="button" class="btn btn--sm btn--primary" data-act="seed"' + (seedBusy ? " disabled" : "") + ">" + (any ? "Lengkapi yang masih kosong" : "Muat database biaya do/ing 2026") + "</button>" +
+        (any ? '<button type="button" class="btn btn--sm btn--danger" data-act="reseed"' + (seedBusy ? " disabled" : "") + ">Muat ulang &amp; timpa master</button>" : "") + "</div>" +
+        '<p class="muted small">Proyek yang sudah memanggil analisa atau harga tidak ikut berubah; proyek memakai salinannya sendiri.</p>';
+    } else if (!any) h += '<p class="muted small">Minta Head atau CEO memuat database ini.</p>';
+    if (seedMsg) h += '<p class="dc-msg" role="status">' + esc(seedMsg) + "</p>";
+    return h + "</section>";
+  }
+  function runSeed(mode) {
+    seedBusy = true; seedMsg = "Memuat database… (±10 MB, bisa 10–30 detik)"; render();
+    S.seedMaster(mode).then(function (r) {
+      seedBusy = false;
+      seedMsg = (r.loaded && r.loaded.length ? "Dimuat: " + r.loaded.length + " pustaka (" + r.versi + ")." : "Tidak ada yang dimuat.") + (r.skipped && r.skipped.length ? " Sudah terisi, dilewati: " + r.skipped.join(", ") + "." : "");
+      return S.loadLibs(["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"]);
+    }).then(function () { render(); }, function (er) { seedBusy = false; seedMsg = "Gagal: " + ((er && er.message) || "server tidak terjangkau"); render(); });
+  }
   function render() {
-    var h = "";
+    var h = seedPanel();
     ORDER.forEach(function (g) {
       h += '<section class="am-group" aria-label="' + esc(g.t) + '"><h2>' + esc(g.t) + '</h2><p class="muted small">' + esc(g.sub) + '</p><div class="am-grid">' +
         g.k.map(card).join("") + "</div></section>";
@@ -40,7 +64,8 @@
     h += '<section class="panel am-note"><h3>Cara kerja master AHSP</h3><ul>' +
       "<li>Master adalah <strong>acuan</strong> perusahaan. Analisa di sini tidak mengubah proyek mana pun.</li>" +
       "<li>Di proyek, buka Perencanaan &rsaquo; AHSP lalu <strong>Panggil dari master</strong> untuk menyalin analisa ke proyek; salinan itu disunting di proyek.</li>" +
-      "<li>Hanya Team Leader ke atas yang dapat menyunting master.</li></ul>" +
+      "<li>Koefisien dan harga master disunting langsung oleh <strong>Head dan CEO</strong>. Peran lain mengusulkan material/harga baru di <a href=\"../harga/#usulan\">Harga dasar per kota</a>; usulan disetujui Team Leader, Head, atau CEO.</li>" +
+      "<li>RAP do/ing menyimpan pasangan RAB-nya (PUPR CK atau Jakarta) sehingga margin RAB − RAP terlihat per analisa.</li></ul>" +
       '<h3>Format impor</h3><p>Satu berkas Excel .xlsx atau CSV (koma, titik koma, atau tab), atau tempelan dari Excel, per set, satu baris per komponen analisa. Baris pertama berisi judul kolom:</p><ul>' +
       "<li><code>kode_analisa</code>, <code>uraian_analisa</code>, <code>satuan_analisa</code></li>" +
       "<li><code>kelompok</code> komponen: upah, bahan, atau alat</li>" +
@@ -113,7 +138,7 @@
       r.A.forEach(function (A) { if (A.st === "add" || A.st === "upd") M[A.code] = build(A, old[A.code]); });
       if (S.setMasterAhsp(set, M)) {
         toast("AHSP " + S.AHSP_META[set].label + " diimpor."); imp = null;
-      } else imp.msg = "Tidak dapat menyimpan (hanya Team Leader ke atas, atau penyimpanan peramban penuh).";
+      } else imp.msg = "Tidak dapat menyimpan (hanya Head dan CEO).";
       render(); renderImp();
     };
     if (imp.mode === "replace") ask("Ganti seluruh isi " + S.AHSP_META[set].label + " dengan berkas ini? " + S.fmt.num(r.cnt.del) + " analisa lama yang tidak ada di berkas akan dihapus.", { title: "Ganti AHSP master", okLabel: "Ganti" }).then(function (ok) { if (ok) go(); });
@@ -122,7 +147,9 @@
   function bindImport() {
     root.addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]"); if (!b) return; var a = b.getAttribute("data-act");
-      if (a === "exp") exportSet(b.getAttribute("data-k"), false);
+      if (a === "seed" && canEdit()) runSeed("fill");
+      else if (a === "reseed" && canEdit()) ask("Timpa AHSP PUPR CK, AHSP Jakarta, AHSP RAP do/ing, harga 4 kota, dan material riil di master dengan database biaya do/ing 2026? Suntingan master sesudah pemuatan pertama akan hilang (proyek tidak terpengaruh).", { title: "Muat ulang master", okLabel: "Timpa", danger: true }).then(function (ok) { if (ok) runSeed("replace"); });
+      else if (a === "exp") exportSet(b.getAttribute("data-k"), false);
       else if (a === "expx") exportSet(b.getAttribute("data-k"), true);
       else if (a === "tpl") AF.template("template-ahsp.xlsx");
       else if (a === "imp" && canEdit()) { imp = { set: b.getAttribute("data-k"), text: "", fname: "", mode: "merge", skip: true, res: null, all: false, msg: "" }; renderImp(); var p = document.getElementById("am-imp"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }
