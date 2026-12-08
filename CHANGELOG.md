@@ -1,6 +1,7 @@
 # Catatan perubahan
 
 ## Setelah v1.0 (7–8 Des 2026)
+- Profil perusahaan: flipbook A5 tegak (buka/tutup, klik, seret, keyboard) dengan tombol unduh di kiri. Gambar halaman dibuat portal dari PDF (pdf.js lokal di `portal/assets/vendor/pdfjs`) dan dimuat malas di situs.
 - Keamanan portal: wajib ganti kata sandi, aturan sandi kuat, 2FA dengan kode cadangan, kunci akun setelah salah berulang, sesi keluar otomatis, enkripsi data sensitif, cadangan terenkripsi harian 23.59 WIB (PR #17).
 - Kolom CAPTCHA membuka keyboard huruf di HP (PR #16).
 - Urutan menu samping bisa diatur per pengguna, menu Perusahaan selalu tampil penuh (PR #15).

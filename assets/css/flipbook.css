@@ -1,0 +1,118 @@
+/* do/ing architecture — Profil perusahaan: flipbook A5 (hanya dimuat di halaman ini).
+   Kiri: judul + tombol unduh. Kanan: buku A5 tegak yang bisa dibuka/ditutup, diklik, dan digeser.
+   Animasi hanya transform/opacity; prefers-reduced-motion mematikan transisi. */
+
+.cp {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s6);
+  align-items: center; padding-top: var(--s8); padding-bottom: var(--s8);
+}
+.cp__text h1 { font-size: clamp(36px, 5vw, 60px); letter-spacing: -0.03em; }
+.cp__actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s4) 0 var(--s3); }
+.cp__actions [hidden] { display: none !important; }
+.cp__meta { display: flex; gap: var(--s4); margin: 0 0 var(--s2); padding: var(--s2) 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+.cp__meta div { display: grid; gap: 2px; }
+.cp__meta dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-muted); }
+.cp__meta dd { margin: 0; font-weight: 600; }
+.cp__hint { font-size: 14px; margin: 0; }
+
+/* ---------- Buku ---------- */
+.fb { --fb-ar: 0.7048; position: relative; outline: none; min-width: 0; }
+.fb:focus-visible { outline: 2px solid var(--ink); outline-offset: 8px; }
+.fb__stage {
+  perspective: 2400px; display: flex; justify-content: center; align-items: center;
+  padding: var(--s3) 0; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.fb__book {
+  position: relative; width: min(100%, calc(76vh * var(--fb-ar) * 2));
+  aspect-ratio: calc(var(--fb-ar) * 2); transform-style: preserve-3d;
+  transition: transform .7s cubic-bezier(.2, .7, .2, 1); cursor: grab;
+}
+.fb__book.is-closed-front { transform: translateX(-25%); }
+.fb__book.is-closed-back { transform: translateX(25%); }
+.fb__book.is-dragging { cursor: grabbing; }
+.fb__leaf {
+  position: absolute; top: 0; left: 50%; width: 50%; height: 100%;
+  transform-origin: 0 50%; transform-style: preserve-3d; transform: rotateY(0deg);
+  transition: transform .75s cubic-bezier(.3, .1, .2, 1);
+  will-change: transform;
+}
+.fb__leaf[hidden] { display: none; }
+.fb__leaf.is-flipped { transform: rotateY(-180deg); }
+.fb__leaf.is-live { transition: none; }
+.fb__face {
+  position: absolute; inset: 0; overflow: hidden; background: #fff;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 12px 32px -12px rgba(0,0,0,.35);
+}
+.fb__face--back { transform: rotateY(180deg); }
+.fb__face img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; -webkit-user-drag: none; }
+/* Lipatan tengah (spine) dan bayangan saat halaman dibalik */
+.fb__face::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  transition: opacity .75s cubic-bezier(.3, .1, .2, 1);
+}
+.fb__face--front::after { background: linear-gradient(90deg, rgba(0,0,0,.22), rgba(0,0,0,0) 9%), linear-gradient(90deg, rgba(0,0,0,0) 60%, rgba(0,0,0,.18)); opacity: var(--fb-sf, 0); }
+.fb__face--back::after { background: linear-gradient(270deg, rgba(0,0,0,.22), rgba(0,0,0,0) 9%), linear-gradient(270deg, rgba(0,0,0,0) 60%, rgba(0,0,0,.18)); opacity: var(--fb-sb, 0); }
+.fb__face--front::before, .fb__face--back::before {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 6%; z-index: 1; pointer-events: none;
+}
+.fb__face--front::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.16), rgba(0,0,0,0)); }
+.fb__face--back::before { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.16), rgba(0,0,0,0)); }
+.fb__face--blank { background: #fafafa; }
+.fb__loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--ink-muted); }
+
+.fb__nav { display: flex; align-items: center; justify-content: center; gap: var(--s2); margin-top: var(--s1); }
+.fb__nav[hidden] { display: none; }
+.fb__btn {
+  width: 44px; height: 44px; border: 2px solid var(--ink); background: #fff; color: var(--ink);
+  font: inherit; font-size: 18px; cursor: pointer; border-radius: var(--radius, 0);
+}
+.fb__btn:hover:not(:disabled) { background: var(--ink); color: #fff; }
+.fb__btn:disabled { opacity: .3; cursor: default; }
+.fb__status { min-width: 12em; text-align: center; font-size: 14px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- Halaman HTML cadangan (sebelum PDF diunggah) ---------- */
+.fb__src { display: flex; gap: var(--s2); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: var(--s2); }
+.fb__src > .fb-page { flex: 0 0 min(72vw, 300px); aspect-ratio: 148 / 210; scroll-snap-align: start; border: 1px solid var(--line); }
+.fb.is-ready .fb__src { display: none; }
+.fb-page {
+  position: relative; width: 100%; height: 100%; background: #fff; color: var(--ink);
+  container-type: inline-size; overflow: hidden;
+}
+.fb-page__in { position: absolute; inset: 9cqw 9cqw 12cqw; display: flex; flex-direction: column; font-size: 4.3cqw; line-height: 1.45; }
+.fb-page h2 { font-size: 8.5cqw; letter-spacing: -0.02em; margin: 0 0 5cqw; }
+.fb-page p { margin: 0 0 3.5cqw; }
+.fb-page__kicker { font-size: 3.4cqw; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); }
+.fb-page__no { position: absolute; bottom: 5cqw; right: 7cqw; font-size: 3.2cqw; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.fb-page__list { margin: 0; padding: 0 0 0 5cqw; display: grid; gap: 2.6cqw; }
+.fb-page__list strong { display: block; }
+.fb-page--dense .fb-page__in { font-size: 3.55cqw; line-height: 1.38; }
+.fb-page--dense .fb-page__list { gap: 2cqw; }
+.fb-page--cover .fb-page__in, .fb-page--back .fb-page__in { justify-content: space-between; }
+.fb-page--cover { background: #fff; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 8cqw 8cqw; }
+.fb-page--cover .fb-page__logo { width: 62cqw; height: auto; }
+.fb-page--cover .fb-page__kicker { margin-top: auto; }
+.fb-page--cover .fb-page__title { font-size: 11cqw; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 8cqw; }
+.fb-page__foot { font-size: 3.4cqw; color: var(--ink-muted); margin: 0; border-top: 1px solid var(--ink); padding-top: 2.5cqw; }
+.fb-page--quote .fb-page__in { justify-content: center; }
+.fb-page__quote { font-size: 8cqw; line-height: 1.15; letter-spacing: -0.02em; font-weight: 600; }
+.fb-page--back { background: #0e0e0e; color: #fff; }
+.fb-page--back .fb-page__in { justify-content: flex-end; }
+.fb-page--back .fb-page__logo { width: 48cqw; height: auto; filter: invert(1); margin-bottom: 6cqw; }
+.fb-page--back .fb-page__foot { color: #bbb; border-color: #fff; }
+.fb-page--cover .fb-page__no, .fb-page--back .fb-page__no { display: none; }
+
+@media (max-width: 960px) {
+  .cp { grid-template-columns: 1fr; gap: var(--s4); padding-top: var(--s6); padding-bottom: var(--s6); }
+  .fb__book { width: min(100%, calc(70vh * var(--fb-ar) * 2)); }
+}
+@media (max-width: 520px) {
+  .fb { margin: 0 calc(-1 * var(--gutter, 16px)); }
+  .fb__stage { padding: var(--s2) 6px; }
+  .cp__actions .btn--lg { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb__book, .fb__leaf, .fb__face::after { transition: none !important; }
+}
+@media print { .fb { display: none !important; } .cp { display: block; padding: 0; } }
+.cp ~ .profile { max-width: calc(var(--maxw, 1200px) + 2 * var(--gutter, 24px)); }

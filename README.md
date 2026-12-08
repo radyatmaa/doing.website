@@ -12,6 +12,12 @@ Teknologinya HTML, CSS, dan JavaScript biasa, ditambah PHP 8.3 + SQLite di serve
 
 Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 
+**Company profile sebagai buku A5 yang bisa dibalik** (halaman Profil perusahaan)
+- Kiri: judul dan tombol **Unduh company profile (PDF)**. Kanan: buku A5 tegak yang terbuka dan tertutup dengan animasi balik halaman. Halaman bisa diklik, digeser dengan jari/mouse, atau dibalik dengan tombol panah.
+- Cara mengisi: di portal, buka **Jurnal & Situs › Company profile (PDF)**, lalu unggah PDF (ukuran A5 tegak, maks. 20 MB). Portal otomatis mengubah setiap halaman PDF menjadi gambar untuk buku ini. Biarkan halaman portal terbuka sampai muncul tulisan "Selesai".
+- Pengunjung hanya memuat gambar halaman yang sedang dilihat, bukan PDF utuh, jadi tetap cepat walau PDF beresolusi tinggi. PDF utuh hanya diunduh lewat tombol unduh.
+- Selama PDF belum diunggah, buku berisi 8 halaman dari teks profil yang sudah ada di situs.
+
 **Keamanan portal** (PR #17)
 - Saat pertama masuk, setiap akun **wajib mengganti kata sandi** sebelum bisa memakai portal.
 - Kata sandi harus memuat huruf kecil, huruf besar, angka, dan simbol. Daftar periksanya tampil langsung saat mengetik.
