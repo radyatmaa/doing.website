@@ -178,7 +178,7 @@
     var has = function (k) { return ps.some(function (p) { return p[k] != null; }); };
     var hasBill = has("billed"), hasCost = has("cost"), hasOver = has("outstanding") || has("overdue");
     var active = ps.filter(function (p) { return p.status !== "arsip"; }).length;
-    var kpi = [["Proyek aktif", String(active), "dari " + ps.length + " proyek yang bisa Anda akses"], ["Total nilai kontrak", rp(t.value), "gabungan semua proyek"]];
+    var kpi = [["Proyek berjalan", String(active), "dari " + ps.length + " proyek yang bisa Anda akses"], ["Total nilai kontrak", rp(t.value), "gabungan semua proyek"]];
     if (hasOver) kpi.push(["Piutang berjalan", t.outstanding != null ? rp(t.outstanding) : "—", t.overdue != null ? "jatuh tempo: " + rp(t.overdue) : "tagihan belum dibayar"]);
     kpi.push(["Perlu persetujuan", String(t.pending || 0), "dokumen menunggu di semua proyek"]);
     $("#dash-kpi").innerHTML = kpi.map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
@@ -251,11 +251,18 @@
     v.forEach(function (d) { by[d.data.jenis] = (by[d.data.jenis] || 0) + 1; });
     $("#vnd-kpi").innerHTML = [["Total entri", v.length], ["Supplier", by.Supplier || 0], ["Subkon", by.Subkon || 0], ["Mandor", by.Mandor || 0]].map(function (k) {
       return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + k[1] + "</span></div>"; }).join("");
-    var dh = S.data("dhsp") || {}, nd = ["upah", "bahan", "sewa"].reduce(function (a, k) { return a + ((dh[k] || []).length); }, 0);
-    var na = Object.keys(S.data("ahsp") || {}).length, nk = S.docs.list({ type: "PKJ" }).length;
-    var L = [["DHSP", "Daftar harga satuan (DHSP)", nd + " baris harga upah/bahan/sewa di proyek aktif"], ["AHSP", "Analisa harga satuan (AHSP)", na + " analisa di proyek aktif"], ["PKJ", "Pekerja proyek", nk + " orang terdaftar di proyek aktif (HR)"]];
+    /* Master data = pool data terpusat; tidak bergantung pada proyek aktif. */
+    var B = S.base(), num = function (n) { return S.fmt && S.fmt.num ? S.fmt.num(n) : String(n); };
+    var ah = function (k) { var i = S.masterAhspInfo ? S.masterAhspInfo(k) : null; return i ? i.count || 0 : 0; };
+    var nH = S.hargaCount ? S.hargaCount(S.masterHarga()) : 0, nK = (S.masterHargaIndex ? S.masterHargaIndex() : []).length;
+    var nU = (S.proposals ? S.proposals() : []).filter(function (p) { return p.status === "pending"; }).length;
+    var L = [
+      [B + "data/ahsp/", "AHSP master", num(ah("PUPR")) + " PUPR Cipta Karya · " + num(ah("DKI")) + " Jakarta · " + num(ah("DOING")) + " RAP do/ing"],
+      [B + "data/harga/", "Harga bahan, upah & sewa", num(nH) + " baris harga Jakarta (JKT, bawaan) · " + num(nK) + " kota lain" + (nU ? " · " + num(nU) + " usulan menunggu" : "")],
+      [B + "data/dhsp/", "DHSP master", "Harga satuan pekerjaan dari AHSP master dan harga kota"]
+    ];
     $("#vnd-links").innerHTML = L.map(function (l) {
-      var hr = S.href(l[0]); return hr ? '<a class="tile" href="' + esc(hr) + '"><strong>' + esc(l[1]) + "</strong><span>" + esc(l[2]) + "</span></a>" : "";
+      return '<a class="tile" href="' + esc(l[0]) + '"><strong>' + esc(l[1]) + "</strong><span>" + esc(l[2]) + "</span></a>";
     }).join("");
   }
   function initData() { S.ready().then(function () { renderData(); S.on("docs", renderData); }); }

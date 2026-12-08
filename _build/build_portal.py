@@ -24,8 +24,13 @@ def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
 SUBNAV = {
  "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga")]),
  "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB (kontrak/tender)", "perencanaan/rab"), ("RAP (acuan pelaksanaan)", "perencanaan/rap"),
-       ("RAPL (realisasi lapangan)", "perencanaan/rapl"), ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
+       ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
        ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Kalender & material", "perencanaan/kalender"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
+ # Konstruksi. Entri ke-3 = deck hak akses bila berbeda (RAPL memuat angka RAP → akses Perencanaan/D3).
+ "D4": [("Ringkasan", "konstruksi"), ("Input lapangan", "konstruksi/lapangan"), ("Harian", "konstruksi/harian"),
+        ("Absensi", "konstruksi/absensi"), ("Mingguan", "konstruksi/mingguan"), ("Bulanan", "konstruksi/bulanan"),
+        ("Opname", "konstruksi/opname"), ("RAPL (realisasi biaya)", "konstruksi/rapl", "D3"), ("Material", "konstruksi/material"),
+        ("Inspeksi", "konstruksi/inspeksi"), ("NCR", "konstruksi/ncr"), ("Perubahan", "konstruksi/perubahan"), ("Berita acara", "konstruksi/berita-acara")],
  "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
  "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
        ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
@@ -147,7 +152,10 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
     scope_label = "Perusahaan" if grp == "Perusahaan" else '<span data-active-project>Proyek</span>'
     sub = ""
     if subnav:
-        items = "".join(f'<li><a href="{P}{f}/"{AC if f==folder else ""}>{lbl}</a></li>' for lbl, f in subnav)
+        def _sub(t):
+            dk = ' data-deck="' + t[2] + '"' if len(t) > 2 else ""
+            return f'<li><a href="{P}{t[1]}/"{dk}{AC if t[1] == folder else ""}>{t[0]}</a></li>'
+        items = "".join(_sub(t) for t in subnav)
         sub = f'      <nav class="subnav" aria-label="Sub-halaman {title}"><ul>{items}</ul></nav>\n'
     core = ["assets/store.js", "assets/ui.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
     extra_lines = []
@@ -187,6 +195,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <header class="topbar">
     <a class="topbar__brand" href="{P}dashboard/">{BRAND_MARK}<span class="topbar__word">do<span>/</span>ing <span class="topbar__sub">portal</span></span></a>
     <div class="topbar__project">
+      <span class="topbar__mode" title="{"Halaman perusahaan merekap semua proyek; proyek aktif tidak dipakai di sini." if grp == "Perusahaan" else "Halaman ini memakai data proyek aktif."}">{"Perusahaan" if grp == "Perusahaan" else "Proyek"}</span>
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
         <option value="">Memuat proyek…</option>
@@ -281,7 +290,7 @@ def login():
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>
           </form>
           <form id="login-2fa-form" class="form sec-l2" style="grid-template-columns:1fr" novalidate hidden>
-            <p class="muted small" id="l2-hint">Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit untuk akun ini.</p>
+            <p class="muted small" id="l2-hint">Perangkat ini belum dikenal. Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit. Setelah itu perangkat ini diingat 30 hari.</p>
             <p class="small sec-l2__who">Akun: <strong id="l2-user"></strong></p>
             <div class="field">
               <label for="l2-code" id="l2-label">Kode 6 digit</label>

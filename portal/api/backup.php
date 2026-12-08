@@ -4,7 +4,7 @@
  *
  * Isi arsip (zip, atau tar bila ZipArchive tidak ada), lalu dienkripsi AES-256-GCM (da_encrypt_bytes) → *.dab:
  *   portal.sqlite       salinan konsisten basis data (SQLite VACUUM INTO)
- *   uploads/…           berkas privat portal (portal/api/data/uploads)
+ *   uploads/…           berkas privat portal (folder data permanen, lihat paths.php)
  *   site-data/…         assets/data/*.js dan site-files.json
  *   site-uploads/…      gambar publik (assets/uploads)
  *   site-files/…        company profile PDF (assets/files)
@@ -59,7 +59,7 @@ function da_backup_dir(): array {
     if ($parent !== '' && $parent !== '/' && (is_dir($outside) || @mkdir($outside, 0700, true)) && is_writable($outside)) {
         return $cache = [$outside, 'outside'];
     }
-    $inside = __DIR__ . '/data/backups';
+    $inside = da_data_dir() . '/backups';
     if (!is_dir($inside)) {
         @mkdir($inside, 0700, true);
     }
@@ -71,7 +71,7 @@ function da_backup_dir(): array {
 }
 
 function da_backup_state_path(): string {
-    return __DIR__ . '/data/backup-state.json';
+    return da_data_dir() . '/backup-state.json';
 }
 
 function da_backup_state(): array {
@@ -157,7 +157,7 @@ function da_backup_rrmdir(string $d): void {
 /** Kumpulkan berkas yang ikut dicadangkan: [nama di arsip => path asli]. */
 function da_backup_collect_files(): array {
     $files = [];
-    $up = __DIR__ . '/data/uploads';
+    $up = da_private_upload_dir();
     if (is_dir($up)) {
         $root = realpath($up);
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($up, FilesystemIterator::SKIP_DOTS)) as $f) {
@@ -202,7 +202,7 @@ function da_backup_snapshot_db(string $dest): void {
         @unlink($dest);
     }
     $db->exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    if (!@copy(__DIR__ . '/data/portal.sqlite', $dest)) {
+    if (!@copy(da_data_dir() . '/portal.sqlite', $dest)) {
         throw new RuntimeException('Salinan basis data gagal dibuat.');
     }
 }
@@ -242,7 +242,7 @@ function da_backup_build_archive(string $work, string $dbSnap, array $files, arr
 function da_backup_run(string $source, string $actor = 'sistem'): array {
     @set_time_limit(300);
     @ini_set('memory_limit', '512M');
-    $lockPath = __DIR__ . '/data/backup.lock';
+    $lockPath = da_data_dir() . '/backup.lock';
     $lock = @fopen($lockPath, 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
         return ['ok' => false, 'busy' => true, 'message' => 'Cadangan sedang berjalan.'];
@@ -259,12 +259,13 @@ function da_backup_run(string $source, string $actor = 'sistem'): array {
         da_backup_state_save(['last_try_ts' => time()]);
         $now = da_backup_now();
         [$dir, $loc] = da_backup_dir();
-        $work = __DIR__ . '/data/backup-work-' . bin2hex(random_bytes(4));
+        $work = da_data_dir() . '/backup-work-' . bin2hex(random_bytes(4));
         if (!@mkdir($work, 0700, true)) {
             throw new RuntimeException('Folder kerja cadangan tidak bisa dibuat.');
         }
         $snap = $work . '/portal.sqlite';
         da_backup_snapshot_db($snap);
+        da_mirror_public_all();   // segarkan cermin berkas publik (tahan deploy ulang)
         $files = da_backup_collect_files();
         $manifest = ['app' => 'doing-portal', 'created' => $now->format('c'), 'source' => $source, 'files' => count($files) + 1, 'format' => 1];
         $arc = da_backup_build_archive($work, $snap, $files, $manifest);
@@ -357,6 +358,8 @@ function da_backup_status(): array {
         'count' => count($list),
         'keepDays' => DA_BACKUP_KEEP_DAYS,
         'keyOutsideWebroot' => da_key_outside_webroot(),
+        'dataPersistent' => da_data_persistent(),
+        'dataLocation' => da_data_dir_info()[1],
         'keySource' => $keySrc === 'env' ? 'env' : (da_key_outside_webroot() ? 'file-luar' : 'file-dalam'),
         'nextRun' => da_backup_next_slot()->format('c'),
         'lastSource' => (string)($st['last_source'] ?? ''),     // cli | tick | manual
@@ -382,7 +385,8 @@ function da_backup_restore(string $file, string $to): int {
     }
     $toReal = realpath($to);
     $site = da_backup_site_root();
-    if ($toReal === false || $toReal === $site || str_starts_with($toReal . '/', $site . '/portal/api/data/')) {
+    $dataReal = realpath(da_data_dir()) ?: da_data_dir();
+    if ($toReal === false || $toReal === $site || str_starts_with($toReal . '/', $site . '/portal/api/data/') || $toReal === $dataReal || str_starts_with($toReal . '/', $dataReal . '/')) {
         throw new RuntimeException('Tujuan pemulihan tidak boleh folder situs atau folder data aktif. Pilih folder kosong lain.');
     }
     if (count(array_diff(scandir($toReal) ?: [], ['.', '..'])) > 0) {

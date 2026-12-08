@@ -4,7 +4,7 @@
  * - scope=public: hanya gambar raster (JPEG/PNG/WebP), diproses ulang via GD (hapus EXIF/metadata),
  *   resize sesuai preset, simpan WebP + varian responsif + JPEG OG fallback di /assets/uploads/<kind>/
  * - scope=portal: gambar raster (re-encoded GD) atau dokumen aman (PDF/DOC/DOCX/XLS/XLSX/TXT/CSV/DWG/DXF)
- *   disimpan privat di portal/api/data/uploads/ dan diakses lewat GET ?id=<fileId> berautentikasi.
+ *   disimpan privat di <folder data permanen>/uploads/ (lihat paths.php) dan diakses lewat GET ?id=<fileId> berautentikasi.
  */
 declare(strict_types=1);
 
@@ -171,7 +171,7 @@ if ($method === 'GET') {
     }
 
     $siteRoot = realpath(__DIR__ . '/../..');
-    $privRoot = realpath(__DIR__ . '/data/uploads');
+    $privRoot = realpath(da_private_upload_dir());
     $pubRoot = realpath(__DIR__ . '/../../assets/uploads');
     $relPath = ltrim(str_replace('\\', '/', (string)$row['rel_path']), '/');
 
@@ -179,7 +179,7 @@ if ($method === 'GET') {
         $candidate = $siteRoot ? realpath($siteRoot . '/' . $relPath) : false;
         $allowedRoot = $pubRoot;
     } else {
-        $candidate = realpath(__DIR__ . '/' . $relPath);
+        $candidate = realpath(da_private_upload_abs($relPath));
         $allowedRoot = $privRoot;
     }
 
@@ -370,6 +370,9 @@ if ($scope === 'public') {
         da_json(['ok' => false, 'message' => 'Gagal menulis gambar hasil optimasi.'], 500);
     }
 
+    foreach ([$mainPath, $halfPath, $ogPath] as $pf) {
+        da_mirror_public_file($pf);   // salinan permanen, dipulihkan setelah deploy ulang
+    }
     $mainSize = (int)filesize($mainPath);
     $url = '/assets/uploads/' . $kind . '/' . $mainFile;
     $halfUrl = '/assets/uploads/' . $kind . '/' . $halfFile;
@@ -431,7 +434,7 @@ if (in_array($docType, ['GAJI', 'JU', 'COA', 'LKSET'], true) && !da_user_can_doc
     da_json(['ok' => false, 'message' => 'Anda tidak berwenang melampirkan berkas ke dokumen ini.'], 403);
 }
 
-$privDir = __DIR__ . '/data/uploads';
+$privDir = da_private_upload_dir();
 if (!is_dir($privDir) && !@mkdir($privDir, 0750, true)) {
     da_json(['ok' => false, 'message' => 'Gagal membuat folder simpan portal.'], 500);
 }

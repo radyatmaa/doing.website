@@ -12,6 +12,22 @@ Teknologinya HTML, CSS, dan JavaScript biasa, ditambah PHP 8.3 + SQLite di serve
 
 Ringkasan perubahan setelah rilis v1.0, dari yang paling baru:
 
+**Mode perusahaan & mode proyek; master data terpusat**
+- Pemilih proyek punya pilihan **Mode perusahaan · tanpa proyek**. Dalam mode ini menu proyek meminta memilih proyek dulu. Saat proyek dipilih, menu Perusahaan tetap menyala dan dashboard perusahaan tetap merekap semua proyek.
+- Halaman perusahaan (termasuk Master data) tidak lagi memakai data proyek aktif. Master data menampilkan isi master: AHSP PUPR, Jakarta, RAP do/ing, dan harga per kota.
+- Harga bawaan ditulis sebagai kota biasa: **JKT · Jakarta & sekitarnya**. Tidak ada lagi baris berwarna kuning; baris terpilih ditandai abu-abu dengan garis hitam.
+- **RAPL** pindah ke menu **Konstruksi** (alamat lama otomatis dialihkan).
+- **CEO bisa menghapus RAB** proyek (tombol *Hapus RAB*, dengan konfirmasi dan catatan audit), juga dokumen RAB dalam status apa pun. Server menolak penghapusan RAB dari peran lain.
+
+**Data tidak hilang saat deploy ulang; 2FA hanya di perangkat baru**
+- Akun, kata sandi, 2FA, data proyek, dan unggahan portal sekarang disimpan di folder `doing-data/` **di samping** `public_html` (bukan di dalamnya). Deploy ulang yang menimpa `public_html` tidak lagi mereset kata sandi. Data lama dipindah otomatis saat portal pertama dibuka.
+- Setelah deploy, buka portal sekali: foto, company profile, dan data portofolio/jurnal/tim yang tertimpa dipulihkan otomatis.
+- 2FA diminta saat masuk dari **perangkat yang belum dikenal**. Perangkat yang sudah lolos 2FA diingat 30 hari (diperpanjang tiap dipakai). Daftar perangkat bisa dilihat dan dilupakan di menu **Keamanan**.
+- Mengganti kata sandi (dan mereset sandi orang lain) memerlukan kode 2FA bila 2FA aktif. Mengganti sandi membuat perangkat tepercaya lain dilupakan.
+- Kalender & material memakai AHSP master bila analisa belum dipanggil ke proyek; editor AHSP master tidak lagi tampil "(0)" saat data baru dimuat.
+- Kategori AHSP sendiri dapat ditambah Head/CEO di Master data › AHSP master; kode AHSP di RAB/RAP otomatis tersalin dari master; MR terisi dari Kalender & material. Sub menu tampil bertumpuk tanpa gulir samping. Kajian alur: `docs/alur-master-perencanaan-konstruksi.md`.
+- Jadwal: tanggal mulai (MC0/W0) dan tambah minggu; Kalender membaca Laporan Harian, mengurangi pesanan berjalan, membuat MR satu klik, dan membandingkan RAP vs RAPL per minggu.
+
 **Company profile sebagai buku A5 yang bisa dibalik** (halaman Profil perusahaan)
 - Kiri: judul dan tombol **Unduh company profile (PDF)**. Kanan: buku A5 tegak yang terbuka dan tertutup dengan animasi balik halaman. Halaman bisa diklik, digeser dengan jari/mouse, atau dibalik dengan tombol panah.
 - Cara mengisi: di portal, buka **Jurnal & Situs › Company profile (PDF)**, lalu unggah PDF (ukuran A5 tegak, maks. 20 MB). Portal otomatis mengubah setiap halaman PDF menjadi gambar untuk buku ini. Biarkan halaman portal terbuka sampai muncul tulisan "Selesai".
@@ -108,7 +124,7 @@ Versi 1.0 dirilis **tanpa data contoh**: tidak ada proyek, AHSP, DHSP, harga das
 
 1. Unggah seluruh isi folder (kecuali `_build/` dan `docs/`) ke `public_html`, termasuk file tersembunyi `.htaccess`. Bisa lewat File Manager (zip lalu *Extract*) atau hPanel → GIT dari branch `main`.
 2. Pilih PHP 8.3. Atur `upload_max_filesize` dan `post_max_size` minimal **20M** agar company profile dan impor Excel besar bisa diunggah.
-3. Pastikan folder `portal/api/data/` bisa ditulis server.
+3. Data portal disimpan di `doing-data/` di samping `public_html` (dibuat otomatis). Cek di **Akses & akun → Cadangan & enkripsi** bahwa *Data portal* berstatus *Di luar folder web*. Jangan hapus `doing-data/` saat memperbarui situs, dan buka portal sekali setelah setiap deploy.
 4. Aktifkan SSL di hPanel. `.htaccess` sudah mengalihkan semua alamat ke `https://www.doing-architecture.com`.
 5. Pindahkan kunci enkripsi ke folder `.doing-secrets/` di **luar** `public_html`, dan pasang cron cadangan harian (jam `59 16 * * *` bila server memakai UTC). Jangan pernah mengunggah ulang atau menghapus `.doing-secrets/` saat memperbarui situs.
 

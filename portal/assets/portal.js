@@ -410,7 +410,7 @@
       if (rec) c2.removeAttribute("pattern"); else c2.setAttribute("pattern", "[0-9]*");
       c2.setAttribute("autocapitalize", rec ? "characters" : "off");
       if (lab2) lab2.textContent = rec ? "Kode cadangan" : "Kode 6 digit";
-      if (hint2) hint2.textContent = rec ? "Masukkan salah satu kode cadangan yang Anda simpan saat memasang 2FA. Setiap kode hanya berlaku sekali." : "Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit untuk akun ini.";
+      if (hint2) hint2.textContent = rec ? "Masukkan salah satu kode cadangan yang Anda simpan saat memasang 2FA. Setiap kode hanya berlaku sekali." : "Perangkat ini belum dikenal. Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit. Setelah itu perangkat ini diingat 30 hari.";
       if (t2) t2.textContent = rec ? "Pakai kode dari aplikasi" : "Pakai kode cadangan";
       sync2();
       try { c2.focus(); } catch (e) {}
@@ -557,6 +557,16 @@
   function codeFieldHtml(id, label) {
     return '<div class="field"><label for="' + id + '">' + label + '</label>' +
       '<input id="' + id + '" class="sec-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" spellcheck="false" placeholder="000000" required></div>';
+  }
+  /* Kolom kode 2FA untuk aksi sensitif: kode 6 digit atau kode cadangan (XXXXX-XXXXX). */
+  function code2faFieldHtml(id, label, hidden) {
+    return '<div class="field" data-2fa-field' + (hidden ? " hidden" : "") + '><label for="' + id + '">' + label + '</label>' +
+      '<input id="' + id + '" class="sec-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="11" spellcheck="false" placeholder="000000">' +
+      '<p class="muted small">Kode dari aplikasi autentikator, atau salah satu kode cadangan.</p></div>';
+  }
+  function code2faOk(v) {
+    v = String(v || "").trim();
+    return /^\d{6}$/.test(v) || v.replace(/[^A-Za-z0-9]/g, "").length === 10;
   }
   function setMsg(el, text, ok) {
     if (!el) return;
@@ -707,27 +717,37 @@
   /* Form ganti kata sandi (layar wajib & modal). onOk(user) setelah server menerima. */
   function renderPasswordForm(host, s, opts) {
     opts = opts || {};
-    var ids = { cur: uid("pw-cur"), nw: uid("pw-new"), rep: uid("pw-rep") };
+    var ids = { cur: uid("pw-cur"), nw: uid("pw-new"), rep: uid("pw-rep"), code: uid("pw-2fa") };
+    var need2fa = !!s.totpEnabled;
     host.innerHTML = '<form class="sec-form" novalidate>' +
       pwFieldHtml(ids.cur, "Kata sandi saat ini", "current-password") +
       pwFieldHtml(ids.nw, "Kata sandi baru", "new-password") +
       pwFieldHtml(ids.rep, "Ulangi kata sandi baru", "new-password") +
+      code2faFieldHtml(ids.code, "Kode 2FA", !need2fa) +
       '<p class="form-msg" role="alert" hidden></p>' +
       '<button type="submit" class="btn btn--primary btn--block"' + (opts.submitBtn ? " hidden" : "") + ' disabled>' + esc(opts.submitLabel || "Simpan kata sandi") + '</button></form>';
     var form = host.querySelector("form"), cur = form.querySelector("#" + ids.cur), nw = form.querySelector("#" + ids.nw),
-      rep = form.querySelector("#" + ids.rep), msg = form.querySelector(".form-msg");
+      rep = form.querySelector("#" + ids.rep), msg = form.querySelector(".form-msg"),
+      code = form.querySelector("#" + ids.code), codeWrap = form.querySelector("[data-2fa-field]");
     // Di dalam modal DAUI, tombol utama modal menjadi tombol kirim (Enter di modal memicu tombol utama).
     var btn = opts.submitBtn || form.querySelector("button[type=submit]");
     bindPasswordToggles(form);
     var chk = attachPwChecklist(nw, { username: function () { return s.username; }, current: cur, confirm: rep, submit: btn,
-      extraValid: function () { return cur.value.length > 0; } });
+      extraValid: function () { return cur.value.length > 0 && (!need2fa || code2faOk(code.value)); } });
+    code.addEventListener("input", function () { chk.render(); });
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (!chk.valid() || !cur.value) return;
       setMsg(msg, "");
       var done = busyBtn(btn, "Menyimpan…");
-      var srv = await callServerAuth({ action: "change_password", csrf: getCsrf(), currentPassword: cur.value, newPassword: nw.value });
+      var srv = await callServerAuth({ action: "change_password", csrf: getCsrf(), currentPassword: cur.value, newPassword: nw.value, code: need2fa ? code.value.trim() : "" });
       done();
+      if (srv && srv.data && srv.data.need2fa && !need2fa) {
+        need2fa = true; codeWrap.hidden = false;
+        try { code.focus(); } catch (e2) {}
+      } else if (need2fa && srv && srv.data && !srv.data.ok) {
+        code.value = "";
+      }
       chk.render();
       if (!srv || !srv.data || !srv.data.ok) { setMsg(msg, srvMsg(srv, "Gagal memperbarui kata sandi."), false); return; }
       if (srv.data.user) setSession(srv.data.user);
@@ -855,6 +875,20 @@
     });
   }
 
+  /* Daftar perangkat tepercaya (2FA hanya diminta di perangkat baru). */
+  function devicesHtml(list) {
+    function when(iso) { try { return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return ""; } }
+    var rows = list.map(function (d) {
+      return '<li class="sec-dev"><span class="sec-dev__name">' + esc(d.label || "Perangkat") + (d.current ? ' <span class="badge badge--ok">Perangkat ini</span>' : "") +
+        '</span><span class="muted small">Terakhir dipakai ' + esc(when(d.lastUsed)) + ' · diingat sampai ' + esc(when(d.expires)) + '</span>' +
+        '<button type="button" class="btn btn--sm" data-sec="forget" data-id="' + esc(d.id) + '">Lupakan</button></li>';
+    }).join("");
+    return '<section class="sec-row sec-row--stack" data-dev-list><div><h3 class="sec-h3">Perangkat tepercaya</h3>' +
+      '<p class="muted small">Kode 2FA hanya diminta saat masuk dari perangkat baru. Perangkat diingat 30 hari sejak terakhir dipakai, dan dilupakan otomatis saat kata sandi atau 2FA berubah.</p></div>' +
+      (list.length ? '<ul class="sec-devs">' + rows + '</ul><div class="btn-row"><button type="button" class="btn btn--sm" data-sec="forget" data-id="all">Lupakan semua perangkat</button></div>'
+        : '<p class="muted small">Belum ada perangkat tepercaya.</p>') + '</section>';
+  }
+
   /* Panel "Keamanan akun": kata sandi, 2FA, sesi lain. */
   async function openSecurity() {
     var s = getSession();
@@ -877,6 +911,7 @@
         ? '<button type="button" class="btn btn--sm" data-sec="regen">Buat ulang kode cadangan</button><button type="button" class="btn btn--sm btn--danger" data-sec="off">Matikan 2FA</button>'
         : '<button type="button" class="btn btn--sm btn--primary" data-sec="on">Aktifkan 2FA</button>') +
       '</div></section>' +
+      (u.totpEnabled ? devicesHtml(srv.data.devices || []) : "") +
       '<section class="sec-row"><div><h3 class="sec-h3">Sesi</h3><p class="muted small">Keluarkan akun ini dari semua browser dan perangkat lain. Sesi ini tetap masuk.</p></div>' +
       '<div class="btn-row"><button type="button" class="btn btn--sm" data-sec="others">Keluarkan semua sesi lain</button></div></section>' +
       '</div>';
@@ -891,6 +926,17 @@
           if (!b) return;
           var act = b.getAttribute("data-sec");
           if (act === "pw") { if (close) close(false); openChangePassword(); return; }
+          if (act === "forget") {
+            var did = b.getAttribute("data-id");
+            var okF = await DAUI.confirm(did === "all" ? "Semua perangkat akan dilupakan, termasuk perangkat ini. Masuk berikutnya wajib kode 2FA di setiap perangkat." : "Masuk berikutnya dari perangkat ini wajib kode 2FA.", { title: did === "all" ? "Lupakan semua perangkat" : "Lupakan perangkat", okLabel: "Lupakan" });
+            if (!okF) return;
+            var rf = await callServerAuth({ action: "trusted_forget", csrf: getCsrf(), id: did });
+            if (!rf || !rf.data || !rf.data.ok) { toast(srvMsg(rf, "Gagal."), "bad"); return; }
+            toast(rf.data.message || "Perangkat dilupakan.");
+            var list = wrap.querySelector("[data-dev-list]");
+            if (list) list.outerHTML = devicesHtml(rf.data.devices || []);
+            return;
+          }
           if (act === "others") {
             var ok = await DAUI.confirm("Semua sesi lain akun ini akan keluar. Lanjutkan?", { title: "Keluarkan sesi lain", okLabel: "Keluarkan" });
             if (!ok) return;
@@ -1091,7 +1137,7 @@
 
     var allowed = allowedDecks(s);
     function tierOk(min) { return !min || rank(s.tier) <= rank(min); }
-    $all(".sidenav [data-deck]").forEach(function (a) {
+    $all(".sidenav [data-deck], .subnav a[data-deck]").forEach(function (a) {
       a.parentElement.hidden = allowed.indexOf(a.getAttribute("data-deck")) < 0 || !tierOk(a.getAttribute("data-min-tier"));
     });
     var deck = document.body.getAttribute("data-deck");
@@ -1115,7 +1161,8 @@
     function renderProjectSelect() {
       if (!sel) return;
       var curP = window.DAStore ? DAStore.current() : load(K.project, null);
-      if (s.tier !== "CEO" && s.projects && s.projects.length && s.projects.indexOf(curP) < 0) {
+      var coMode = !!(window.DAStore && DAStore.companyMode && DAStore.companyMode());
+      if (!coMode && s.tier !== "CEO" && s.projects && s.projects.length && s.projects.indexOf(curP) < 0) {
         var firstAllowed = PROJ().filter(function (p) { return s.projects.indexOf(p.code) >= 0; })[0];
         if (firstAllowed) {
           curP = firstAllowed.code;
@@ -1124,9 +1171,11 @@
       }
       var mine = PROJ().filter(function (p) { return p.status !== "arsip" || p.code === curP; })
         .filter(function (p) { return s.tier === "CEO" || !s.projects || !s.projects.length || s.projects.indexOf(p.code) >= 0 || sameUser(p.createdBy, s.username) || p.code === curP; });
-      sel.innerHTML = mine.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.code + " · " + p.name) + "</option>"; }).join("");
-      sel.value = curP;
-      setActiveProject(curP);
+      sel.innerHTML = '<option value="">Mode perusahaan · tanpa proyek</option>' +
+        mine.map(function (p) { return '<option value="' + esc(p.code) + '">' + esc(p.code + " · " + p.name) + "</option>"; }).join("");
+      sel.value = coMode ? "" : (curP || "");
+      document.body.classList.toggle("is-comode", coMode || !curP);
+      setActiveProject(coMode ? "" : curP);
       if (sel._pickLabel) sel._pickLabel();
     }
     // Ponsel: tombol + lembar bawah menggantikan <select> yang memotong nama proyek
@@ -1138,7 +1187,7 @@
       sel.parentNode.insertBefore(btn, sel.nextSibling);
       sel._pickLabel = function () {
         var o = sel.options[sel.selectedIndex], t = o ? o.textContent : "Pilih proyek";
-        btn.firstChild.textContent = t.split(" · ")[0];
+        btn.firstChild.textContent = o && !o.value ? "Pilih" : t.split(" · ")[0];   // mode perusahaan: tombol untuk memilih proyek
         btn.setAttribute("aria-label", "Proyek aktif: " + t + ". Ganti proyek");
       };
       sel._pickLabel();
@@ -1181,11 +1230,16 @@
         var to = sel.value;
         window.dispatchEvent(new CustomEvent("da:before-project-switch", { detail: { from: from, to: to } }));
         if (window.DAStore) DAStore.setCurrent(to); else save(K.project, to);
-        audit(s.username, "Ganti proyek aktif", to);
+        audit(s.username, to ? "Ganti proyek aktif" : "Masuk mode perusahaan", to || "-");
         if (window.DAStore && DAStore.flushPending) {
           try { await Promise.race([DAStore.flushPending(), new Promise(function (r) { setTimeout(r, 400); })]); } catch (e) {}
         }
-        window.location.href = window.location.pathname + window.location.search;
+        /* Mode perusahaan dari halaman proyek → Dashboard perusahaan. Memilih proyek dari halaman perusahaan → Dashboard proyek.
+           Selain itu tetap di halaman yang sama. */
+        var scope = document.body.getAttribute("data-scope");
+        if (!to && scope === "proyek") window.location.href = base() + "dashboard/";
+        else if (to && scope === "perusahaan" && !from) window.location.href = base() + "proyek/dashboard/";
+        else window.location.href = window.location.pathname + window.location.search;
       });
     }
     $all("[data-add-project]").forEach(function (el) { el.hidden = rank(s.tier) > rank("Head"); });
@@ -1761,8 +1815,8 @@
     if (mq && mq.addEventListener) mq.addEventListener("change", function (e) { if (e.matches) setOpen(false); });
   }
   function setActiveProject(code) {
-    var p = PROJ().filter(function (x) { return x.code === code; })[0] || PROJ()[0];
-    if (p) $all("[data-active-project]").forEach(function (el) { el.textContent = p.code + " · " + p.name; });
+    var p = code ? PROJ().filter(function (x) { return x.code === code; })[0] : null;
+    $all("[data-active-project]").forEach(function (el) { el.textContent = p ? p.code + " · " + p.name : "belum dipilih"; });
   }
 
   /* ---------- 10. Tab generik ---------- */
@@ -2323,6 +2377,7 @@
         if (!window.DAUI) return;
         var body = '<p class="muted small">' + esc(u.username) + ' wajib mengganti kata sandi ini saat masuk. Semua sesinya langsung keluar.</p>' +
           pwFieldHtml("rp-pw", "Kata sandi baru untuk " + esc(u.username), "new-password") +
+          code2faFieldHtml("rp-2fa", "Kode 2FA Anda", !s.totpEnabled) +
           '<p id="rp-err" class="form-msg form-msg--bad" role="alert" hidden></p>';
         var rpChk = null;
         DAUI.modal({
@@ -2343,6 +2398,8 @@
                 var er = w.querySelector("#rp-err");
                 er.hidden = true;
                 if (!rpChk || !rpChk.valid()) { er.textContent = "Kata sandi belum memenuhi semua syarat."; er.hidden = false; return undefined; }
+                var rpCodeWrap = w.querySelector("[data-2fa-field]"), rpCode = w.querySelector("#rp-2fa");
+                if (!rpCodeWrap.hidden && !code2faOk(rpCode.value)) { er.textContent = "Masukkan kode 2FA Anda."; er.hidden = false; try { rpCode.focus(); } catch (e3) {} return undefined; }
                 var oldTxt = mbtn ? mbtn.textContent : "";
                 if (mbtn) { mbtn.classList.add("is-busy"); mbtn.innerHTML = '<span class="ui-spin" aria-hidden="true"></span> Menyimpan…'; }
                 try {
@@ -2350,8 +2407,11 @@
                     action: "reset_password",
                     csrf: getCsrf(),
                     username: u.username,
-                    newPassword: v
+                    newPassword: v,
+                    code: rpCodeWrap.hidden ? "" : rpCode.value.trim()
                   });
+                  if (srvRp && srvRp.data && srvRp.data.need2fa) { rpCodeWrap.hidden = false; try { rpCode.focus(); } catch (e4) {} }
+                  else if (srvRp && srvRp.data && !srvRp.data.ok && !rpCodeWrap.hidden) { rpCode.value = ""; }
                   if (!srvRp || !srvRp.serverAvailable || !srvRp.data || !srvRp.data.ok) {
                     er.textContent = (srvRp && srvRp.data && srvRp.data.message) || "Gagal mereset kata sandi di server.";
                     er.hidden = false;

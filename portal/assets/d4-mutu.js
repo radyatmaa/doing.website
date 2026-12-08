@@ -33,9 +33,11 @@
   function bust() { _cache = {}; }
   function docsOf(type) { return cached("docs:" + type, function () { return S.docs.list({ type: type }); }); }
 
-  /* periode material P1..P6 (2 minggu) */
+  /* periode material P1..Pn (2 minggu), n mengikuti jumlah minggu Jadwal & Kurva S */
   function weekNow() { return DACalc.weekOf(today()); }
-  function periodNow() { return Math.min(6, Math.max(1, Math.ceil((weekNow() || 1) / 2))); }
+  function nPeriod() { return Math.max(1, Math.ceil((S.data("weeks") || []).length / 2)) || 6; }
+  function periodNow() { return Math.min(nPeriod(), Math.max(1, Math.ceil((weekNow() || 1) / 2))); }
+  function periodEnd(p) { var wk = S.data("weeks") || [], b = wk[p * 2 - 1] || wk[(p - 1) * 2]; return b ? b.end : null; }
   function periodStart(p) { var w = (S.data("weeks") || [])[(p - 1) * 2]; return w ? w.start : null; }
   function periodLabel(p) {
     var wk = S.data("weeks") || [], a = wk[(p - 1) * 2], b = wk[p * 2 - 1] || a;
@@ -83,7 +85,7 @@
     type: "MR", title: "Permintaan Material", reportTitle: "PERMINTAAN MATERIAL", newLabel: "Buat permintaan material",
     no: "MR-{S}-{nnn}", orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
     sign: [["Dibuat oleh", "Pelaksana Lapangan"], ["Diperiksa oleh", "Site Manager"], ["Disetujui oleh", "Head Konstruksi"]],
-    intro: "Daftar material yang diminta ke Pengadaan. Isi otomatis dari kebutuhan material periode; setelah disetujui, tekan “Buat PO dari MR ini”.",
+    intro: "Daftar material yang diminta ke Pengadaan. “Isi otomatis” menghitung kebutuhan periode dari Kalender & material (volume RAB × koefisien AHSP proyek × jadwal harian/mingguan); setelah disetujui, tekan “Buat PO dari MR ini”.",
     list: [
       { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
       { label: "Perlu tanggal", get: function (d) { return F.dateShort(d.data.perlu); } },
@@ -127,16 +129,25 @@
     fields: [
       { key: "date", label: "Tanggal permintaan", type: "date", required: true, meta: true },
       { key: "periode", label: "Periode material", type: "select", required: true, meta: true, default: function () { return String(periodNow()); },
-        options: function () { return [1, 2, 3, 4, 5, 6].map(function (p) { return { value: String(p), label: periodLabel(p) }; }); },
-        help: "Patokan jadwal material (P1–P6, tiap periode 2 minggu)." },
+        options: function () { var o = []; for (var p = 1; p <= nPeriod(); p++) o.push({ value: String(p), label: periodLabel(p) }); return o; },
+        help: "Patokan jadwal material (tiap periode 2 minggu dari Jadwal & Kurva S)." },
       { key: "perlu", label: "Dibutuhkan tanggal", type: "date", required: true, meta: true, help: "Kurang dari 3 hari dari hari ini otomatis berprioritas Mendesak." },
       { key: "prioritas", label: "Prioritas", type: "select", options: ["Normal", "Mendesak"], default: "Normal", meta: true },
       { key: "_s1", type: "section", label: "Daftar material" },
       { key: "items", label: "Material diminta", type: "table", required: true, addLabel: "Tambah material",
         seedLabel: "Isi otomatis dari kebutuhan periode",
         seed: function (d, c) {
-          var p = +d.data.periode || periodNow(), out = [];
-          (c.data("material") || []).forEach(function (m) {
+          var p = +d.data.periode || periodNow(), out = [], a = periodStart(p), b = periodEnd(p);
+          /* utama: kebutuhan dari Kalender & material (RAB × AHSP proyek × jadwal harian/mingguan), dalam satuan beli riil bila ada */
+          if (window.DAKalender && DAKalender.mats && a && b) {
+            var K = DAKalender.mats(a, b, d.id);   // sudah dikurangi PO aktif + MR lain yang belum jadi PO
+            K.list.forEach(function (x) {
+              out.push({ nama: x.name, sat: x.buy ? x.buy.unit : x.unit, vol: x.buy ? x.buy.n : r2(Math.ceil(x.qty * 100) / 100), wbs: x.for.length === 1 ? x.for[0] : "",
+                tgl: d.data.perlu || today(), ket: "Kalender: " + r2(x.qty) + " " + x.unit + ", mulai dipakai " + F.dateShort(x.first) + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "") });
+            });
+            if (out.length) return out;
+          }
+          (c.data("material") || []).forEach(function (m) {   // cadangan: rencana material lama per periode
             var v = +(m.periods || [])[p - 1] || 0;
             if (v > 0) out.push({ nama: m.name, sat: m.unit || "", vol: r2(Math.ceil(v * 100) / 100), wbs: "", tgl: d.data.perlu || today(), ket: "" });
           });

@@ -93,3 +93,9 @@
   .d3-dl td:nth-child(5):empty { display: none; }
   .d3-dl td.d3-dl__act .btn { width: 100%; justify-content: center; }
 }
+/* waktu pelaksanaan: tanggal mulai (MC0/W0) + jumlah minggu */
+.d3-wform { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.d3-wform label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.d3-wform .input { font-size: 16px; min-height: 44px; }
+.d3-wform .btn { min-height: 44px; }
+.d3-wd { display: block; font-weight: 400; font-size: 11px; color: #555; white-space: nowrap; }

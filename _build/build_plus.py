@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fase 2–3: halaman tambahan portal (pajak, paket tagihan, arus kas, kas kecil, stok, mandor, teknik, perizinan, portal klien).
-Biaya tidak langsung (BTL) kini bagian halaman RAP; realisasi lapangan di perencanaan/rapl (build_d3_biaya.py).
+Biaya tidak langsung (BTL) kini bagian halaman RAP; realisasi lapangan di konstruksi/rapl (build_d3_biaya.py).
 Jalankan lewat build_all.py. Logika: portal/assets/plus-biaya.js + plus-teknik.js, gaya: portal/assets/css/plus.css."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

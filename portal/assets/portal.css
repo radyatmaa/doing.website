@@ -750,6 +750,8 @@ th.sticky { background: var(--surface); z-index: 2; }
 .ui-modal__box { animation-duration: .2s; animation-timing-function: var(--ease); }
 .ui-toast { transition: opacity .2s var(--ease), transform .2s var(--ease); }
 .ui-modal__body input, .ui-modal__body textarea { border-color: #8f8f8f; padding: 8px 12px; min-height: 44px; }
+/* Kotak centang & radio di dalam modal tetap kecil (aturan input di atas untuk kolom teks). */
+.ui-modal__body input[type="checkbox"], .ui-modal__body input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: #0e0e0e; }
 /* layar sentuh: tanpa hover yang menempel setelah ketuk */
 @media (hover: none) {
   .btn:hover { background: #fff; color: var(--ink); }
@@ -770,7 +772,7 @@ th.sticky { background: var(--surface); z-index: 2; }
   .grid:has(> .kpi) > .kpi { padding: var(--s2) 12px; gap: 4px; margin: 0; }
   /* kontrol: 16px agar iOS tidak memperbesar layar, target 44px */
   .field input, .field select, .field textarea, .fx input[type="text"], .fx input[type="number"], .fx input[type="date"], .fx input[type="time"], .fx input[type="search"], .fx select, .fx textarea,
-  .fx-table td input, .fx-table td select, .fx-tools input, .fx-tools select, .ui-modal__body input, .ui-modal__body textarea, .ui-modal__body select, .kl-search, .topbar__project select { font-size: 16px; min-height: 44px; }
+  .fx-table td input, .fx-table td select, .fx-tools input, .fx-tools select, .ui-modal__body input:not([type="checkbox"]):not([type="radio"]), .ui-modal__body textarea, .ui-modal__body select, .kl-search, .topbar__project select { font-size: 16px; min-height: 44px; }
   .fx-table td input, .fx-table td select { padding: 8px 12px; }
   .fx-tools { width: 100%; }
   .fx-tools input, .fx-tools select { flex: 1 1 160px; }
@@ -1191,4 +1193,28 @@ body { background: var(--surface); color: var(--ink); -webkit-font-smoothing: an
 @media print {
   .content > header, .content > .core, .content > .pd, .content > .panel, .content > .fx { animation: none !important; }
   .ui-cmd, .ui-cmdbtn { display: none !important; }
+}
+
+/* ---------- Sub menu & tab: semua terlihat, bertumpuk (tanpa geser ke samping) ----------
+   Berlaku untuk sub menu deck (.subnav), tab halaman (.tabs, .fx-tabs, .dc-tabs, .lk-tabs) dan chip (.d4l-chips).
+   Item membungkus ke baris berikutnya; item terpilih = blok hitam + teks putih (selalu terlihat tanpa menggulir). */
+body .subnav, body .subnav ul, body .tabs [role="tablist"], body .fx-tabs, body .dc-tabs, body .lk-tabs, body .d4l-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; scroll-snap-type: none; border-bottom: 0; padding-bottom: 0;
+}
+body .subnav { display: block; margin: 0 0 var(--s3, 20px); padding: 0 0 12px; border-bottom: 1px solid #d6d6d2; }
+body .tabs [role="tablist"], body .fx-tabs, body .dc-tabs, body .lk-tabs { margin-bottom: 14px; }
+body .subnav li { flex: 0 0 auto; }
+body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; white-space: normal; line-height: 1.25;
+  font-size: 13.5px; font-weight: 500; color: #3a3a3a; background: #fff;
+  border: 1px solid #cfcfcb; border-radius: 6px; scroll-snap-align: none;
+}
+body .subnav a:hover, body .tabs [role="tab"]:hover, body .fx-tabs button:hover, body .dc-tabs button:hover, body .lk-tabs button:hover { border-color: #0e0e0e; color: #0e0e0e; background: #fff; }
+body .subnav a[aria-current="page"], body .tabs [role="tab"][aria-selected="true"], body .fx-tabs button[aria-selected="true"],
+body .dc-tabs button[aria-selected="true"], body .lk-tabs button[aria-selected="true"] {
+  background: #0e0e0e; color: #fff; border-color: #0e0e0e; font-weight: 600;
+}
+body .d4l-chip { flex: 0 0 auto; }
+@media (max-width: 860px) {
+  body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button { min-height: 44px; }
 }

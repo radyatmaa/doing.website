@@ -5,8 +5,8 @@
   var S = window.DAStore, C = window.DACalc, root = document.querySelector("[data-master]");
   if (!S || !root) return;
   var esc = S.fmt.esc, kind = root.getAttribute("data-master"), nf = function (n, d) { return S.fmt.num(n, d || 0); };
-  var PAGE = 50, SETS = ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
-  var SETN = {}; SETS.forEach(function (k) { SETN[k] = (S.AHSP_META[k] || {}).label || k; });
+  var PAGE = 50, SETS = S.PSETS;   // termasuk kategori AHSP tambahan (diperbarui di tempat oleh DAStore)
+  var SETN = new Proxy({}, { get: function (o, k) { return (S.AHSP_META[k] || {}).label || k; } });
   var GN = { bahan: "Bahan", jasa: "Upah (jasa)", sewa: "Sewa alat" };
   function codeKey(c) { return String(c).split(".").map(function (x) { return ("0000" + x).slice(-4); }).join("."); }
   function nComp(a) { var n = 0; ((a && a.groups) || []).forEach(function (g) { n += (g.rows || []).length; }); return n; }
@@ -16,7 +16,7 @@
       '</span><button type="button" class="btn btn--sm" data-act="next"' + (pg < pages - 1 ? "" : " disabled") + ">Berikutnya →</button></div>";
   }
   function citySelect(sel) {
-    return '<select class="dc-in dc-f" data-f="kota" aria-label="Kota harga dasar"><option value="DEFAULT">Default (' + esc(S.defaultKota()) + ")</option>" +
+    return '<select class="dc-in dc-f" data-f="kota" aria-label="Kota harga dasar"><option value="DEFAULT">' + esc(S.kotaLabel("DEFAULT")) + " · bawaan</option>" +
       S.masterHargaIndex().filter(function (c) { return c.n; }).map(function (c) { return '<option value="' + esc(c.kode) + '"' + (sel === c.kode ? " selected" : "") + ">" + esc(c.nama) + "</option>"; }).join("") + "</select>";
   }
 
@@ -41,7 +41,7 @@
         SETS.map(function (k) { return '<button type="button" role="tab" data-act="set" data-k="' + k + '" aria-selected="' + (st.set === k) + '">' + esc(SETN[k]) + " (" + nf(Object.keys(S.masterAhsp(k)).length) + ")</button>"; }).join("") + "</div>";
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode atau uraian pekerjaan…" aria-label="Cari pekerjaan" value="' + esc(st.q) + '">' + citySelect(st.kota) +
         '<span class="muted small">' + nf(all.length) + " pekerjaan</span>" + (window.DAImport ? '<span class="dc-spacer"></span><button type="button" class="btn btn--sm" data-act="dhx"' + (all.length ? "" : " disabled") + ">Ekspor Excel</button>" : "") + "</div>";
-      h += '<p class="muted small">Daftar pekerjaan diturunkan dari AHSP master. Harga satuan dihitung dengan harga ' + (st.kota === "DEFAULT" ? "kota bawaan" : "kota " + esc(st.kota)) + "; kota yang datanya belum ada memakai harga bawaan. Hanya baca.</p>";
+      h += '<p class="muted small">Daftar pekerjaan diturunkan dari AHSP master. Harga satuan dihitung dengan harga ' + "kota " + esc(S.kotaLabel(st.kota)) + "; kota yang datanya belum ada memakai harga bawaan. Hanya baca.</p>";
       h += '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Uraian pekerjaan</th><th>Sat</th><th>Set</th><th class="num">Jumlah komponen</th><th class="num">Harga satuan (Rp)</th></tr></thead><tbody>';
       if (!all.length) h += '<tr><td colspan="6" class="dc-empty">' + (tot ? "Tidak ada pekerjaan yang cocok." : "AHSP master masih kosong.") + "</td></tr>";
       all.slice(st.pg * PAGE, st.pg * PAGE + PAGE).forEach(function (r) {
@@ -70,6 +70,9 @@
       if (a === "set") { st.set = b.getAttribute("data-k"); st.pg = 0; } else if (a === "prev") st.pg--; else if (a === "next") st.pg++; else return;
       render();
     });
+    // AHSP master besar bisa tiba setelah halaman digambar: gambar ulang saat pustaka selesai dimuat.
+    var tm = null;
+    if (S.on) S.on("lib", function (e) { if (e && e.loaded) { clearTimeout(tm); tm = setTimeout(render, 30); } });
     render();
   }
 
@@ -94,12 +97,12 @@
     function strip(H) { return { basis: H.basis || "", bahan: H.bahan || [], jasa: H.jasa || H.upah || [], sewa: H.sewa || [] }; }
     function cur() { return S.masterHarga(st.kota) || { bahan: [], jasa: [], sewa: [], basis: "" }; }
     function cityOf(k) { return S.masterHargaIndex().filter(function (c) { return c.kode === k; })[0]; }
-    function kName(k) { if (k === "DEFAULT") return "Default (" + S.defaultKota() + ")"; var c = cityOf(k); return c ? c.nama + " (" + k + ")" : k; }
+    function kName(k) { return S.kotaLabel(k); }
     function fmtCode(a, b) { return COLL ? COLL.compare(a, b) : (a < b ? -1 : a > b ? 1 : 0); }
     function toast(m) { if (window.DAUI && DAUI.toast) DAUI.toast(m); }
     function ask(m, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(m, o || {})) : Promise.resolve(false); }
     function opts(sel, withEmpty) {
-      var h = '<option value="DEFAULT"' + (sel === "DEFAULT" ? " selected" : "") + ">Default (" + esc(S.defaultKota()) + ")</option>";
+      var h = '<option value="DEFAULT"' + (sel === "DEFAULT" ? " selected" : "") + ">" + esc(S.kotaLabel("DEFAULT")) + " · bawaan</option>";
       S.masterHargaIndex().forEach(function (c) { h += '<option value="' + esc(c.kode) + '"' + (sel === c.kode ? " selected" : "") + ">" + esc(c.nama) + " (" + esc(c.kode) + ")" + (c.n || withEmpty ? "" : " — kosong") + "</option>"; });
       return h;
     }
@@ -124,11 +127,11 @@
 
     /* ---- daftar kota ---- */
     function renderCities() {
-      var cs = S.masterHargaIndex(), e = canE(), ce = st.cityEdit && cityOf(st.cityEdit), h = '<section class="panel"><h2>Daftar kota</h2>' +
+      var DK = S.defaultKotaInfo(), cs = S.masterHargaIndex(), e = canE(), ce = st.cityEdit && cityOf(st.cityEdit), h = '<section class="panel"><h2>Daftar kota</h2>' +
         '<p class="muted small">Harga bahan, upah, dan sewa berbeda per kota. Kota bawaan sudah terisi; tambahkan kota lain lalu isi lewat import CSV atau penyuntingan. ' +
         '<strong>Tambahan kota</strong> adalah persen yang otomatis ditawarkan saat proyek memanggil harga kota itu (mis. lokasi terpencil, ongkos angkut).</p>' +
         '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Kota</th><th>Provinsi</th><th>Tahun</th><th class="num">Baris</th><th class="num">Tambahan kota</th><th></th></tr></thead><tbody>' +
-        '<tr' + (st.kota === "DEFAULT" ? ' class="is-hl"' : "") + "><td>DEFAULT</td><td>" + esc(S.defaultKota()) + "</td><td></td><td></td><td class=\"num\">" + nf(S.hargaCount(S.masterHarga())) + '</td><td class="num">—</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="DEFAULT">Buka</button></td></tr>';
+        '<tr' + (st.kota === "DEFAULT" ? ' class="is-hl"' : "") + "><td>" + esc(DK.kode) + "</td><td>" + esc(DK.nama) + ' <span class="muted small">· bawaan</span></td><td>' + esc(DK.provinsi) + "</td><td>" + esc(DK.tahun) + "</td><td class=\"num\">" + nf(S.hargaCount(S.masterHarga())) + '</td><td class="num">—</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="DEFAULT">Buka</button></td></tr>';
       cs.forEach(function (c) {
         h += "<tr" + (st.kota === c.kode ? ' class="is-hl"' : "") + "><td>" + esc(c.kode) + "</td><td>" + esc(c.nama) + "</td><td>" + esc(c.provinsi || "") + "</td><td>" + esc(c.tahun || "") + '</td><td class="num">' +
           (c.n ? nf(c.n) : '<span class="muted">kosong</span>') + '</td><td class="num">' + (+c.tambahan ? nf(c.tambahan, 2) + "%" : "0%") + '</td><td class="mi-ops"><button type="button" class="btn btn--sm" data-act="view" data-k="' + esc(c.kode) + '">Buka</button>' +
@@ -272,7 +275,7 @@
     }
     function exportCsv(xl) {
       if (!isLoaded(st.kota)) { toast("Data kota belum termuat — periksa koneksi lalu muat ulang."); return; }
-      var H = cur(), base = "harga-" + I.slug(st.kota === "DEFAULT" ? "default" : st.kota) + "-" + S.today();
+      var H = cur(), base = "harga-" + I.slug(st.kota === "DEFAULT" ? S.DEF_KODE : st.kota) + "-" + S.today();
       if (xl) I.xlsx(base + ".xlsx", HF.sheets(H)); else I.download(base + ".csv", I.csv(HF.csvRows(H)));
     }
 
@@ -321,7 +324,7 @@
       else if (a === "addcity") {
         var gv = function (n) { return (cMount.querySelector('[data-a="' + n + '"]') || {}).value || ""; }, kode = gv("kode").trim().toUpperCase();
         if (!/^[A-Z0-9_]{2,32}$/.test(kode) || !gv("nama").trim()) st.msg = "Kode (2–32 huruf/angka/garis bawah) dan nama kota wajib diisi.";
-        else if (cityOf(kode) || kode === "DEFAULT") st.msg = "Kode " + kode + " sudah ada.";
+        else if (cityOf(kode) || kode === "DEFAULT" || kode === S.DEF_KODE) st.msg = "Kode " + kode + " sudah ada" + (kode === S.DEF_KODE ? " (Jakarta, kota bawaan)." : ".");
         else if (S.masterHargaIndex().length >= 500) st.msg = "Maksimum 500 kota.";
         else st.msg = S.setMasterHargaIndex(S.masterHargaIndex().concat([{ kode: kode, nama: gv("nama").trim(), provinsi: gv("prov").trim(), tahun: gv("tahun").trim(), updated: "", n: 0, tambahan: pct(gv("tambahan")) }])) ? (lst[kode] = "ok", "Kota " + kode + " ditambahkan. Buka lalu isi harganya.") : "Tidak dapat menyimpan (hanya Head dan CEO).";
         renderAll();

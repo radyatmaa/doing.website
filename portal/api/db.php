@@ -237,7 +237,7 @@ function da_session_row(PDO $db): array {
 
 /** Hapus status masuk dari sesi (CAPTCHA & status 2FA tertunda tetap, agar alur masuk tidak terputus). */
 function da_session_kill(): void {
-    foreach (['da_user', 'da_exp', 'da_last', 'da_sv', 'da_csrf', 'da_totp_setup'] as $k) {
+    foreach (['da_user', 'da_exp', 'da_last', 'da_sv', 'da_csrf', 'da_totp_setup', 'da_trust_id'] as $k) {
         unset($_SESSION[$k]);
     }
 }
@@ -284,6 +284,9 @@ function da_require_auth(bool $allowRestricted = false): array {
 /** Naikkan versi sesi akun: semua sesi lain akun itu otomatis keluar. $keepCurrent = sesi ini tetap sah. */
 function da_bump_session(PDO $db, string $username, bool $keepCurrent = false): int {
     $db->prepare('UPDATE users SET session_ver = session_ver + 1 WHERE username = ?')->execute([$username]);
+    // Perangkat tepercaya ikut dicabut: perangkat lain wajib 2FA lagi. Perangkat ini tetap diingat bila $keepCurrent.
+    $keepId = $keepCurrent ? (string)($_SESSION['da_trust_id'] ?? '') : '';
+    da_trust_revoke($db, $username, $keepId);
     $st = $db->prepare('SELECT session_ver FROM users WHERE username = ?');
     $st->execute([$username]);
     $ver = (int)$st->fetchColumn();
@@ -509,6 +512,98 @@ function da_twofa_consume(PDO $db, array $row, string $code): ?string {
         }
     }
     return null;
+}
+
+/* ---------------- Perangkat tepercaya (2FA hanya di perangkat baru) ----------------
+   Setelah 2FA berhasil, browser menerima cookie acak (HttpOnly) yang diingat 30 hari sejak
+   terakhir dipakai. Masuk berikutnya dari browser yang sama cukup kata sandi + CAPTCHA.
+   Server hanya menyimpan hash token. Dicabut otomatis saat sandi/2FA/peran berubah atau
+   "Keluarkan semua sesi lain". */
+
+const DA_TRUST_DAYS = 30;
+
+function da_trust_cookie_name(string $username): string {
+    return 'da_dev_' . substr(hash('sha256', 'dev|' . strtolower(trim($username))), 0, 12);
+}
+
+function da_trust_cookie_set(string $username, string $value, int $expires): void {
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    setcookie(da_trust_cookie_name($username), $value, [
+        'expires'  => $expires,
+        'path'     => '/portal/',
+        'secure'   => $secure,
+        'httponly' => true,
+        'samesite' => 'Strict',
+    ]);
+}
+
+/** Label singkat perangkat dari User-Agent (untuk daftar di Keamanan akun). */
+function da_device_label(): string {
+    $ua = (string)($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $os = 'Perangkat';
+    foreach (['iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Mac OS X' => 'Mac', 'Macintosh' => 'Mac', 'Linux' => 'Linux'] as $k => $v) {
+        if (stripos($ua, $k) !== false) { $os = $v; break; }
+    }
+    $br = 'browser';
+    foreach (['Edg/' => 'Edge', 'OPR/' => 'Opera', 'SamsungBrowser' => 'Samsung Internet', 'Firefox/' => 'Firefox', 'CriOS' => 'Chrome', 'Chrome/' => 'Chrome', 'Safari/' => 'Safari'] as $k => $v) {
+        if (stripos($ua, $k) !== false) { $br = $v; break; }
+    }
+    return $br . ' · ' . $os;
+}
+
+/** Ingat perangkat ini untuk $username. Mengembalikan id perangkat. */
+function da_trust_remember(PDO $db, string $username): string {
+    $id = 'dv-' . bin2hex(random_bytes(6));
+    $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    $now = time();
+    $exp = $now + DA_TRUST_DAYS * 86400;
+    $db->prepare('INSERT INTO trusted_devices (id, username, token_hash, label, created_at, last_used, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+       ->execute([$id, $username, hash('sha256', $token), da_device_label(), $now, $now, $exp]);
+    // Batasi 10 perangkat per akun (yang paling lama tidak dipakai dibuang).
+    $db->prepare('DELETE FROM trusted_devices WHERE username = ? AND id NOT IN (SELECT id FROM trusted_devices WHERE username = ? ORDER BY last_used DESC LIMIT 10)')
+       ->execute([$username, $username]);
+    da_trust_cookie_set($username, $id . '.' . $token, $exp);
+    $_SESSION['da_trust_id'] = $id;
+    return $id;
+}
+
+/** Id perangkat tepercaya bila cookie browser ini sah untuk $username, atau ''. Memperpanjang masa ingat. */
+function da_trust_check(PDO $db, string $username): string {
+    $raw = (string)($_COOKIE[da_trust_cookie_name($username)] ?? '');
+    if (!preg_match('/^(dv-[a-f0-9]{12})\.([A-Za-z0-9_-]{30,60})$/', $raw, $m)) {
+        return '';
+    }
+    $st = $db->prepare('SELECT * FROM trusted_devices WHERE id = ? LIMIT 1');
+    $st->execute([$m[1]]);
+    $row = $st->fetch();
+    if (!$row || strcasecmp((string)$row['username'], $username) !== 0 || (int)$row['expires_at'] < time()
+        || !hash_equals((string)$row['token_hash'], hash('sha256', $m[2]))) {
+        return '';
+    }
+    $now = time();
+    $exp = $now + DA_TRUST_DAYS * 86400;
+    $db->prepare('UPDATE trusted_devices SET last_used = ?, expires_at = ? WHERE id = ?')->execute([$now, $exp, $row['id']]);
+    da_trust_cookie_set($username, $raw, $exp);
+    return (string)$row['id'];
+}
+
+/** Cabut perangkat tepercaya akun (kecuali $keepId). */
+function da_trust_revoke(PDO $db, string $username, string $keepId = ''): void {
+    $db->prepare('DELETE FROM trusted_devices WHERE username = ? AND id <> ?')->execute([$username, $keepId]);
+}
+
+function da_trust_list(PDO $db, string $username): array {
+    $st = $db->prepare('SELECT id, label, created_at, last_used, expires_at FROM trusted_devices WHERE username = ? AND expires_at >= ? ORDER BY last_used DESC');
+    $st->execute([$username, time()]);
+    $cur = (string)($_SESSION['da_trust_id'] ?? '');
+    return array_map(static fn(array $r): array => [
+        'id'       => (string)$r['id'],
+        'label'    => (string)$r['label'],
+        'created'  => gmdate('c', (int)$r['created_at']),
+        'lastUsed' => gmdate('c', (int)$r['last_used']),
+        'expires'  => gmdate('c', (int)$r['expires_at']),
+        'current'  => $cur !== '' && $cur === (string)$r['id'],
+    ], $st->fetchAll());
 }
 
 /* ---------------- Batas percobaan masuk per akun (lintas IP) ---------------- */
@@ -961,6 +1056,16 @@ function da_ensure_schema(PDO $db): void {
             lock_count INTEGER NOT NULL DEFAULT 0,
             last_lock INTEGER NOT NULL DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS trusted_devices (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            token_hash TEXT NOT NULL,
+            label TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL,
+            last_used INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_trusted_user ON trusted_devices(username);
     ");
 }
 
@@ -1101,14 +1206,11 @@ function da_db(): PDO {
         return $pdo;
     }
 
-    $dataDir = __DIR__ . '/data';
-    if (!is_dir($dataDir)) {
-        @mkdir($dataDir, 0750, true);
-    }
-    $htPath = $dataDir . '/.htaccess';
-    if (!file_exists($htPath)) {
-        @file_put_contents($htPath, "Require all denied\n<IfModule !mod_authz_core.c>\n  Deny from all\n</IfModule>\n");
-    }
+    // Data permanen di luar public_html (tahan deploy ulang) — lihat paths.php.
+    require_once __DIR__ . '/paths.php';
+    da_migrate_legacy_data();
+    $dataDir = da_data_dir();
+    da_deny_htaccess($dataDir);
 
     $dbPath = $dataDir . '/portal.sqlite';
     $pdo = new PDO('sqlite:' . $dbPath, null, null, [
@@ -1124,6 +1226,7 @@ function da_db(): PDO {
     da_ensure_schema($pdo);
     da_seed_defaults($pdo);
     da_migrate_security($pdo);
+    da_after_deploy($pdo);
 
     return $pdo;
 }

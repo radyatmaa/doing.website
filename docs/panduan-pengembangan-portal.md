@@ -172,7 +172,7 @@ D4_SUBNAV = [("Ringkasan","konstruksi"),("Input lapangan","konstruksi/lapangan")
 | — | finance/pajak/ | Profil pajak proyek (`S.data("taxprofile")`), kalkulator, rekap masa dari BIL |
 | — | finance/arus-kas/ | CPI<sub>RAP</sub>, SPI, EAC, margin; Kurva S arus kas rencana vs aktual |
 | KAS | finance/kas-kecil/ | Kas kecil (imprest) |
-| RPL | perencanaan/rapl/ | RAPL: realisasi riil lapangan per WBS (dari KAS, PNR, UPH, MDR, dll. + realisasi manual RPL) vs RAB & RAP. BTL (overhead, BPJS Jakon, SMKK, kontinjensi) kini bagian dari RAP |
+| RPL | konstruksi/rapl/ | RAPL: realisasi riil lapangan per WBS (dari KAS, PNR, UPH, MDR, dll. + realisasi manual RPL) vs RAB & RAP. BTL (overhead, BPJS Jakon, SMKK, kontinjensi) kini bagian dari RAP |
 | GBR MAR RFI HP EOT | perencanaan/teknik/ | Register gambar (SUPERSEDED otomatis), material approval + mock-up, RFI, hold point (mengunci LH & MDR), EOT |
 | STK | pengadaan/stok/ | Stok opname, waste, material on site |
 | MDR KSB LBR | hr/mandor/ | Opname mandor borongan (potong kasbon otomatis), kasbon, lembur |

@@ -68,3 +68,6 @@
   .kl-buyday { break-inside: avoid; }
   .kl-gantt td.kl-on { background: #999 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* realisasi dari Laporan Harian */
+.kl-lh { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; background: #0e0e0e; color: #fff; border-radius: 4px; font-weight: 700; }
+.kl-tabs + .panel tr.is-today td { background: #ececec; }

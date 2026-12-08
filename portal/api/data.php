@@ -13,10 +13,11 @@ require_once __DIR__ . '/master.php';
 
 /** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
 function da_lib_key_ok(string $k): bool {
-    if (in_array($k, ['harga', 'harga:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
+    if (in_array($k, ['harga', 'harga:index', 'ahsp:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
         return true;
     }
-    return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k);
+    // ahsp:<KODE> = kategori AHSP tambahan yang dibuat Head/CEO (terdaftar di ahsp:index)
+    return (bool)preg_match('/^harga:[A-Z0-9_]{2,32}\z/D', $k) || (bool)preg_match('/^ahsp:[A-Z][A-Z0-9]{1,15}\z/D', $k);
 }
 
 /** Batas ukuran satu pustaka (hasil json_encode). Total badan permintaan dibatasi da_read_json (12 MB). */
@@ -38,6 +39,22 @@ function da_lib_validate(string $key, mixed $data): string {
             $kode = is_array($c) ? (string)($c['kode'] ?? '') : '';
             if (!preg_match('/^[A-Z0-9_]{2,32}\z/D', $kode) || isset($seen[$kode])) {
                 throw new RuntimeException('Kode kota tidak valid atau ganda.', 400);
+            }
+            $seen[$kode] = true;
+        }
+    } elseif ($key === 'ahsp:index') {
+        $sets = $data['sets'] ?? null;
+        if (!is_array($sets) || count($sets) > 40) {
+            throw new RuntimeException('Daftar kategori AHSP tidak valid (maks. 40 kategori).', 400);
+        }
+        $seen = [];
+        $reserved = ['PUPR', 'DKI', 'RABSENDIRI', 'DOING', 'PROYEK', 'ANALISIS', 'INDEX'];
+        foreach ($sets as $c) {
+            $kode = is_array($c) ? (string)($c['key'] ?? '') : '';
+            $label = is_array($c) ? trim((string)($c['label'] ?? '')) : '';
+            if (!preg_match('/^[A-Z][A-Z0-9]{1,15}\z/D', $kode) || isset($seen[$kode]) || in_array($kode, $reserved, true)
+                || $label === '' || mb_strlen($label) > 80 || !in_array((string)($c['purpose'] ?? ''), ['RAB', 'RAP'], true)) {
+                throw new RuntimeException('Kategori AHSP tidak valid, ganda, atau memakai kode bawaan.', 400);
             }
             $seen[$kode] = true;
         }
@@ -142,7 +159,8 @@ if ($method === 'GET') {
             }
         }
     }
-    if ($activeProject === '' && !empty($allProjects)) {
+    // '_perusahaan' = mode perusahaan: tidak ada proyek aktif, data proyek tidak dikirim.
+    if ($activeProject === '' && $reqProject !== '_perusahaan' && !empty($allProjects)) {
         foreach ($allProjects as $p) {
             if (($p['status'] ?? 'aktif') !== 'arsip') {
                 $activeProject = (string)$p['code'];
@@ -162,6 +180,7 @@ if ($method === 'GET') {
         'ahsp:DKI'   => null,
         'ahsp:RABSENDIRI' => null,
         'ahsp:ANALISIS' => null,
+        'ahsp:index' => null,
         'harga:index' => null,
         'material:riil' => null,
     ];
@@ -176,6 +195,9 @@ if ($method === 'GET') {
     $stLibAll->execute();
     foreach ($stLibAll->fetchAll() as $r) {
         $k = (string)$r['lib_key'];
+        if (!array_key_exists($k, $library) && preg_match('/^ahsp:[A-Z][A-Z0-9]{1,15}\z/D', $k)) {
+            $library[$k] = null;   // kategori AHSP tambahan
+        }
         if ($r['data_json'] === null) {
             if (array_key_exists($k, $library)) {
                 $library[$k] = ['__lazy' => true, 'n' => (int)($libMeta[$k]['n'] ?? 0), 'bytes' => (int)$r['len'],
@@ -570,6 +592,15 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if (!da_user_has_project($user, $projectCode)) {
                 throw new RuntimeException('Anda tidak memiliki akses ke proyek ' . $projectCode . '.', 403);
             }
+            // Mengosongkan RAB yang berisi = menghapus RAB: hanya CEO.
+            if ($kind === 'rab' && $userLv < 5 && is_array($op['data']) && count($op['data']) === 0) {
+                $stOld = $db->prepare('SELECT data_json FROM project_data WHERE project_code = ? AND kind = ? LIMIT 1');
+                $stOld->execute([$projectCode, $kind]);
+                $old = $stOld->fetchColumn();
+                if ($old !== false && is_array($oldArr = json_decode((string)$old, true)) && count($oldArr) > 0) {
+                    throw new RuntimeException('RAB hanya dapat dihapus oleh CEO.', 403);
+                }
+            }
             $db->prepare('REPLACE INTO project_data (project_code, kind, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)')
                ->execute([$projectCode, $kind, json_encode($op['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username'], $now]);
             da_audit($db, $user['username'], 'Ubah data ' . $kind, $projectCode);
@@ -585,11 +616,14 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if ($projectCode === '' || $kind === '') {
                 throw new RuntimeException('Parameter reset data proyek tidak valid.', 400);
             }
+            if ($kind === 'rab' && $userLv < 5) {
+                throw new RuntimeException('RAB hanya dapat dihapus oleh CEO.', 403);
+            }
             if (!da_user_has_project($user, $projectCode)) {
                 throw new RuntimeException('Anda tidak memiliki akses ke proyek ' . $projectCode . '.', 403);
             }
             $db->prepare('DELETE FROM project_data WHERE project_code = ? AND kind = ?')->execute([$projectCode, $kind]);
-            da_audit($db, $user['username'], 'Kembalikan data ' . $kind . ' ke dasar', $projectCode);
+            da_audit($db, $user['username'], $kind === 'rab' ? 'Hapus RAB' : 'Kembalikan data ' . $kind . ' ke dasar', $projectCode);
             return ['ok' => true, 'project' => $projectCode, 'kind' => $kind];
         }
 
