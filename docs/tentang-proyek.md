@@ -44,6 +44,10 @@ Pemilik bukan programmer. Karena itu kode dibuat sederhana: file statis yang bis
 
 Menu dibagi dua: **Perusahaan** (lintas proyek) dan **Proyek** (mengikuti proyek aktif). Di ponsel, menu samping menjadi laci, ditambah bilah tab bawah: Perusahaan, Proyek, Lapangan, Menu.
 
+- **Mode perusahaan**: pilih "Mode perusahaan · tanpa proyek" di pemilih proyek. Tidak ada proyek aktif; halaman proyek meminta memilih proyek dulu.
+- **Mode proyek**: satu proyek aktif. Menu Perusahaan tetap menyala dan dashboard perusahaan tetap merekap semua proyek.
+- Halaman perusahaan **tidak pernah** memakai proyek aktif. Rekapnya diambil server dari semua proyek yang boleh diakses (`summary.php`). Bilah atas menandai halaman dengan label PERUSAHAAN atau PROYEK.
+
 ### 3.1 Tingkat perusahaan
 
 | Menu | Fitur |
@@ -73,8 +77,8 @@ Menu dibagi dua: **Perusahaan** (lintas proyek) dan **Proyek** (mengikuti proyek
 | Menu | Fitur |
 |---|---|
 | Dashboard proyek | Progres, Kurva S, biaya, dokumen menunggu |
-| Perencanaan | Kontrak · **RAB** · **RAP** · **RAPL** · AHSP · DHSP · Bahan, Jasa & Sewa · Jadwal & Kurva S · **Kalender & material** (kalender, jadwal harian, breakdown material, ringkasan belanja) · Teknik (gambar, MAR, RFI, EOT) · Pengawasan · Dokumen unggah |
-| Konstruksi | Laporan harian (dirancang untuk HP di lapangan), absensi, mingguan, bulanan, opname, permintaan material, inspeksi, NCR, perubahan (CCO), berita acara |
+| Perencanaan | Kontrak · **RAB** (CEO dapat menghapus RAB proyek) · **RAP** · AHSP · DHSP · Bahan, Jasa & Sewa · Jadwal & Kurva S · **Kalender & material** (kalender, jadwal harian, breakdown material, ringkasan belanja) · Teknik (gambar, MAR, RFI, EOT) · Pengawasan · Dokumen unggah |
+| Konstruksi | Laporan harian (dirancang untuk HP di lapangan), absensi, mingguan, bulanan, opname, **RAPL** (realisasi biaya; hak akses tetap Perencanaan karena memuat angka RAP), permintaan material, inspeksi, NCR, perubahan (CCO), berita acara |
 | Pengadaan | PO & penerimaan, stok, waste & material on site |
 | Finance | Tagihan & cost control, paket tagihan termin, pajak, arus kas & earned value, kas kecil, **laporan keuangan proyek** |
 | HR | **Pekerja proyek** (tukang, mandor, laden; skema harian/borongan) & upah, mandor, kasbon & lembur |
@@ -100,10 +104,11 @@ RAPL menampilkan RAB, RAP, realisasi, selisih, dan persen terserap per item WBS,
 
 ### 3.3 Master data dan data proyek
 
-- **Master data** adalah pustaka acuan: AHSP, daftar pekerjaan (DHSP), dan harga dasar per kota. Isinya baru dipakai ketika proyek memanggilnya.
+- **Master data** adalah pool data terpusat perusahaan: AHSP, daftar pekerjaan (DHSP), dan harga bahan, upah, sewa per kota. Tidak bergantung pada proyek aktif. Isinya baru dipakai ketika proyek memanggilnya.
+- Arah data: **proyek mengambil** dari Master data; **perusahaan merekap** dari semua proyek.
 - Saat dipanggil, proyek menyimpan **salinannya sendiri**, yang boleh diubah tanpa memengaruhi master. DHSP proyek hanya berasal dari AHSP proyek tersebut.
 - Isi awal master = database biaya do/ing 2026 (Excel v4), dimuat Head/CEO dari **AHSP master › Muat database**. Set: AHSP PUPR Cipta Karya & AHSP Jakarta (RAB), AHSP RAP do/ing (RAP; tiap analisa menyimpan pasangan RAB-nya di `rabRef`). Komponen `HSP.n` (pekerjaan penunjang) menaut ke analisa lain lewat `link` dan ikut terpanggil ke proyek.
-- Harga master per kota: Jabodetabek (bawaan), Semarang, Surabaya, Sukabumi. Saat memanggil harga kota, proyek bisa memberi **tambahan harga lokasi (%)** per kelompok; tercatat di `harga.src.tambahan`.
+- Harga master per kota: Jakarta & sekitarnya (kode **JKT**, bawaan; di data tersimpan sebagai pustaka `harga`), Semarang (SMG), Surabaya (SBY), Sukabumi (SKB). Kode JKT dicadangkan. Saat memanggil harga kota, proyek bisa memberi **tambahan harga lokasi (%)** per kelompok; tercatat di `harga.src.tambahan`.
 - Hak ubah master: **Head & CEO** langsung (server: `save_lib`, `patch_lib`, level ≥ 4). Staff ke atas mengajukan **usulan** (`propose_master`, tabel `master_proposals`); Team Leader/Head/CEO menyetujui (`review_master`), Team Leader tidak untuk usulannya sendiri. Persetujuan menulis harga ke tiap kota yang diisi; material baru mendapat kode berikutnya di kategorinya (mis. `A.90`).
 - Pustaka AHSP master (2–3,5 MB per set) tidak ikut bootstrap: halaman yang memerlukannya memuatnya lewat `data.php?action=lib` (atribut `<body data-libs>`), disimpan di memori halaman, bukan localStorage. Suntingan master dikirim per analisa (`patch_lib`).
 
@@ -151,7 +156,7 @@ Browser ── HTML statis (hasil _build/*.py)
    │           co-adm.js, master-*.js, xlsx.js
    │        └─ localStorage + IndexedDB: salinan kerja & foto (bisa luring)
    ▼
-portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
+portal/api/*.php ── SQLite (<induk public_html>/doing-data/portal.sqlite, di luar folder web)
    auth.php      login, sesi, CSRF, captcha
    data.php      bootstrap, dokumen, data proyek, pustaka master
    sync.php      antrean perubahan, CMS (portofolio/jurnal/tim → assets/data/*.js)
@@ -173,6 +178,8 @@ portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
 
 **Keamanan:**
 - Kata sandi disimpan dengan PBKDF2.
+- 2FA (TOTP) diminta saat masuk dari perangkat baru. Perangkat yang lolos 2FA diingat 30 hari lewat cookie `da_dev_*` (httpOnly, SameSite=Strict, path `/portal/`); server hanya menyimpan hash tokennya (tabel `trusted_devices`, maks. 10 per akun). Ganti kata sandi, reset 2FA, atau "Lupakan perangkat" mencabutnya. Ganti kata sandi dan reset sandi orang lain memerlukan kode 2FA bila 2FA aktif.
+- Data tetap (basis data, unggahan privat, data form brief) ada di `doing-data/` di luar `public_html` (`paths.php`, atau `DA_DATA_DIR`), jadi deploy ulang tidak menghapusnya. Berkas publik hasil CMS/unggahan juga disalin ke `doing-data/public/` dan dipulihkan otomatis pada permintaan pertama setelah deploy.
 - Sesi memakai cookie httpOnly dan token CSRF.
 - Batas percobaan login, header keamanan, dan CSP `script-src 'self'` (tanpa skrip inline).
 - Folder data diblokir dari publik.
@@ -203,7 +210,7 @@ portal/api/*.php ── SQLite (portal/api/data/portal.sqlite)
 
 **Cadangan harian:**
 - Isi: salinan basis data, berkas unggahan portal, dan `assets/data/*.js` + `site-files.json`, dikemas lalu dienkripsi menjadi `backup-YYYYMMDD-HHMM.dab`. Foto publik di `assets/uploads/` tidak ikut; cadangkan lewat File Manager atau cadangan Hostinger.
-- Lokasi: `<induk public_html>/doing-backups/` (di luar folder web) bila bisa ditulis, kalau tidak `portal/api/data/backups/` (diblokir `.htaccess`).
+- Lokasi: `<induk public_html>/doing-backups/` (di luar folder web) bila bisa ditulis, kalau tidak `backups/` di dalam folder data portal.
 - Cadangan disimpan 7 hari, lalu dihapus otomatis (dijalankan setelah setiap cadangan berhasil).
 - Jadwal 23:59 WIB lewat cron. Bila cron belum dipasang, portal menjalankan cadangan sendiri pada lalu lintas pertama setelah 23:59 WIB (hari itu belum ada cadangan), setelah respons dikirim.
 - CEO dapat menekan "Cadangkan sekarang" dan mengunduh cadangan di Akses → "Cadangan & enkripsi". Semua tercatat di log audit.

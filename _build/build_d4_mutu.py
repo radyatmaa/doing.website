@@ -6,10 +6,7 @@ import build_portal as bp
 
 bp.OUT = os.path.join(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".."), "portal")
 
-D4_SUBNAV = [("Ringkasan","konstruksi"),("Input lapangan","konstruksi/lapangan"),("Harian","konstruksi/harian"),
-             ("Absensi","konstruksi/absensi"),("Mingguan","konstruksi/mingguan"),("Bulanan","konstruksi/bulanan"),
-             ("Opname","konstruksi/opname"),("Material","konstruksi/material"),("Inspeksi","konstruksi/inspeksi"),
-             ("NCR","konstruksi/ncr"),("Perubahan","konstruksi/perubahan"),("Berita acara","konstruksi/berita-acara")]
+D4_SUBNAV = bp.SUBNAV["D4"]
 
 PAGES = [
     ("konstruksi/material", "Permintaan material", "MR", "Permintaan material ke Pengadaan: isi otomatis dari kebutuhan periode, lalu buat PO setelah disetujui."),

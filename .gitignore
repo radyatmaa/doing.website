@@ -23,3 +23,4 @@ portal/api/data/.da.key*
 portal/api/data/backups/
 .doing-secrets/
 doing-backups/
+portal/api/data/*.lock

@@ -1,6 +1,12 @@
 # Catatan perubahan
 
 ## Setelah v1.0 (7–8 Des 2026)
+- Mode perusahaan (tanpa proyek aktif) dan mode proyek; halaman perusahaan tidak memakai proyek aktif, rekap tetap dari semua proyek.
+- Master data tidak lagi menampilkan data proyek aktif; harga bawaan berkode JKT (Jakarta), tanpa sorotan kuning.
+- RAPL pindah ke menu Konstruksi. CEO dapat menghapus RAB proyek (dijaga juga di server).
+- Data portal pindah ke `doing-data/` di luar `public_html` (migrasi otomatis); deploy ulang tidak lagi mereset kata sandi/data. Berkas publik CMS dipulihkan otomatis setelah deploy.
+- 2FA hanya di perangkat baru (perangkat tepercaya 30 hari, bisa dilupakan di menu Keamanan); ganti/reset kata sandi memerlukan kode 2FA.
+- Kalender & material memakai AHSP master bila analisa belum dipanggil ke proyek; editor AHSP master dan DHSP menyegarkan diri saat pustaka besar selesai dimuat.
 - Profil perusahaan: flipbook A5 tegak (buka/tutup, klik, seret, keyboard) dengan tombol unduh di kiri. Gambar halaman dibuat portal dari PDF (pdf.js lokal di `portal/assets/vendor/pdfjs`) dan dimuat malas di situs.
 - Perencanaan › Kalender & material: kalender proyek, jadwal mingguan → harian (format LEIS), breakdown material per pekerjaan AHSP, material per tanggal, ringkasan belanja dengan rentang dan waktu kirim yang bisa diatur; kartu minggu ini di Dashboard proyek.
 - Master data: database biaya do/ing 2026 (AHSP PUPR CK, AHSP Jakarta, AHSP RAP do/ing, harga 4 kota, material riil) bisa dimuat sekali klik; tambahan harga lokasi saat memanggil harga kota; master disunting langsung hanya oleh Head & CEO; usulan material/harga baru dengan persetujuan Team Leader/Head/CEO; AHSP master besar dimuat saat dibutuhkan dan disimpan per analisa.

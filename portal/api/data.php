@@ -142,7 +142,8 @@ if ($method === 'GET') {
             }
         }
     }
-    if ($activeProject === '' && !empty($allProjects)) {
+    // '_perusahaan' = mode perusahaan: tidak ada proyek aktif, data proyek tidak dikirim.
+    if ($activeProject === '' && $reqProject !== '_perusahaan' && !empty($allProjects)) {
         foreach ($allProjects as $p) {
             if (($p['status'] ?? 'aktif') !== 'arsip') {
                 $activeProject = (string)$p['code'];
@@ -570,6 +571,15 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if (!da_user_has_project($user, $projectCode)) {
                 throw new RuntimeException('Anda tidak memiliki akses ke proyek ' . $projectCode . '.', 403);
             }
+            // Mengosongkan RAB yang berisi = menghapus RAB: hanya CEO.
+            if ($kind === 'rab' && $userLv < 5 && is_array($op['data']) && count($op['data']) === 0) {
+                $stOld = $db->prepare('SELECT data_json FROM project_data WHERE project_code = ? AND kind = ? LIMIT 1');
+                $stOld->execute([$projectCode, $kind]);
+                $old = $stOld->fetchColumn();
+                if ($old !== false && is_array($oldArr = json_decode((string)$old, true)) && count($oldArr) > 0) {
+                    throw new RuntimeException('RAB hanya dapat dihapus oleh CEO.', 403);
+                }
+            }
             $db->prepare('REPLACE INTO project_data (project_code, kind, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)')
                ->execute([$projectCode, $kind, json_encode($op['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username'], $now]);
             da_audit($db, $user['username'], 'Ubah data ' . $kind, $projectCode);
@@ -585,11 +595,14 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if ($projectCode === '' || $kind === '') {
                 throw new RuntimeException('Parameter reset data proyek tidak valid.', 400);
             }
+            if ($kind === 'rab' && $userLv < 5) {
+                throw new RuntimeException('RAB hanya dapat dihapus oleh CEO.', 403);
+            }
             if (!da_user_has_project($user, $projectCode)) {
                 throw new RuntimeException('Anda tidak memiliki akses ke proyek ' . $projectCode . '.', 403);
             }
             $db->prepare('DELETE FROM project_data WHERE project_code = ? AND kind = ?')->execute([$projectCode, $kind]);
-            da_audit($db, $user['username'], 'Kembalikan data ' . $kind . ' ke dasar', $projectCode);
+            da_audit($db, $user['username'], $kind === 'rab' ? 'Hapus RAB' : 'Kembalikan data ' . $kind . ' ke dasar', $projectCode);
             return ['ok' => true, 'project' => $projectCode, 'kind' => $kind];
         }
 

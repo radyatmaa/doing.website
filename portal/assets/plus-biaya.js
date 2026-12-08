@@ -892,7 +892,7 @@
     var rows = plan.rows.map(function (r, i) { var a = act[i] || {}; return ["M" + r.w, F.pct(r.plan, 1), F.rp(r.inn), F.rp(r.out), F.rp(r.net), a.cin != null ? F.rp(a.cin) : "", a.cout != null ? F.rp(a.cout) : ""]; });
     h += '<details class="panel"><summary><strong>Tabel arus kas mingguan</strong></summary>' + ptable(["Minggu", "Rencana kum.", "Masuk", "Keluar", "Kas bersih kum.", "Masuk aktual kum.", "Keluar aktual kum."], rows, null, [1, 2, 3, 4, 5, 6]) + "</details>";
     var SRC = { PO: "Material (PO/PNR)", UPH: "Upah mingguan (UPH)", ABS: "Absensi tanpa UPH", BYR: "Pengeluaran lain (BYR)", KAS: "Kas kecil (KAS)", MDR: "Opname mandor (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
-    h += '<div class="panel"><div class="panel__head"><h2>RAPL — realisasi biaya per sumber</h2><a class="btn btn--sm" href="' + "../../perencanaan/rapl/" + '">Buka RAPL per item</a></div>' +
+    h += '<div class="panel"><div class="panel__head"><h2>RAPL — realisasi biaya per sumber</h2><a class="btn btn--sm" href="' + "../../konstruksi/rapl/" + '">Buka RAPL per item</a></div>' +
       ptable(["Sumber", "Nilai"], Object.keys(SRC).filter(function (k) { return rl.bySrc[k]; }).map(function (k) { return [SRC[k], F.rp(rl.bySrc[k])]; }), ["Total RAPL", F.rp(rl.total)], [1]) +
       '<p class="muted small">Kas keluar aktual (grafik) memakai pembayaran: BYR ' + F.rp(ac.byr) + ", kas kecil " + F.rp(ac.kas) + ", mandor " + F.rp(ac.mdr) + ", lembur " + F.rp(ac.lbr) + '. Jangan mencatat biaya yang sama dua kali (mis. pembayaran mandor juga sebagai BYR tanpa ref).</p></div>';
     return h;

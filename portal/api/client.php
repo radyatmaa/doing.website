@@ -139,8 +139,8 @@ if ($method === 'GET') {
             $root = realpath(__DIR__ . '/../../assets/uploads');
             $cand = realpath(__DIR__ . '/../../' . $rel);
         } else {
-            $root = realpath(__DIR__ . '/data/uploads');
-            $cand = realpath(__DIR__ . '/' . $rel);
+            $root = realpath(da_private_upload_dir());
+            $cand = realpath(da_private_upload_abs($rel));
         }
         if ($cand === false || $root === false || !str_starts_with($cand, $root . DIRECTORY_SEPARATOR) || !is_file($cand)) {
             da_json(['ok' => false, 'message' => 'Berkas fisik tidak ditemukan.'], 404);

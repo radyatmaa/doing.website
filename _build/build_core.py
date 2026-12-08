@@ -35,8 +35,8 @@ def d1():
     body = '''      <div class="core" id="data-app">
         <div class="grid grid-4" id="vnd-kpi" aria-live="polite"></div>
         <section class="panel" aria-labelledby="h-pool">
-          <h2 id="h-pool">Data pool terkait</h2>
-          <p class="muted small">Harga satuan dan tenaga kerja dikelola di halaman masing-masing; registri vendor ada di bawah.</p>
+          <h2 id="h-pool">Data pool terpusat</h2>
+          <p class="muted small">AHSP dan harga bahan, upah, sewa untuk semua proyek. Tidak bergantung pada proyek aktif: proyek mengambil data dari sini, lalu menyuntingnya di proyek tanpa mengubah master. Harga bawaan Jakarta (JKT).</p>
           <div class="grid grid-3" id="vnd-links"></div>
         </section>
         <section class="panel" aria-labelledby="h-vnd">
@@ -46,7 +46,7 @@ def d1():
         </section>
       </div>'''
     page("D1", "data", "Master data &amp; data pool",
-         "Registri vendor, subkon, dan mandor lintas proyek, plus pintasan ke AHSP, DHSP, dan data tenaga kerja.", body)
+         "Pusat data perusahaan: AHSP, harga bahan, upah, dan sewa per kota, serta registri vendor, subkon, dan mandor. Satu sumber untuk semua proyek.", body)
 
 # ---------------------------------------------------------------- D2
 def d2():

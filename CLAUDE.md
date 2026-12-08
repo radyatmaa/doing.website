@@ -2,7 +2,7 @@
 
 Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekarang dan berlaku di atas brief awal (bagian 1–10). Bagian 1–10 adalah brief prototipe awal (3 Des 2026) dan disimpan sebagai riwayat keputusan.
 
-## 0. Keadaan sekarang (diperbarui 8 Des 2026, master data AHSP + kalender & material)
+## 0. Keadaan sekarang (diperbarui 8 Des 2026, data tetap saat deploy, 2FA perangkat, master data AHSP + kalender & material)
 
 **Status:** v1.0 sudah dirilis (PR #7–#8), lalu ditambah PR #9–#17. Portal **bukan mock lagi**: login sungguhan, server PHP 8.3 + SQLite, data tersimpan, akses berjenjang dijaga di server. Rilis tanpa data contoh. Bagian 6 ("mock") dan bagian 9 ("di luar cakupan") sudah tidak berlaku.
 
@@ -62,7 +62,22 @@ Catatan untuk Claude Code. **Baca bagian 0 dulu**: isinya keadaan proyek sekaran
 ### Kalender, jadwal harian & material (format BoQ LEIS)
 
 - Halaman `perencanaan/kalender` (build di `build_d3_umum.py`) + kartu `#pd-kalender` di Dashboard proyek; logika di `portal/assets/kalender.js`, gaya `assets/css/kalender.css`.
-- Data proyek `harian` = `{marks:{wbs:{tanggal:1 rencana|2 selesai}}, lead, ahead, pola, workdays}`. Sumber volume: `plan[]` mingguan di RAB; AHSP dari set proyek (RAP do/ing → AHSP RAB). Satuan beli dari pustaka `material:riil`.
+- Data proyek `harian` = `{marks:{wbs:{tanggal:1 rencana|2 selesai}}, lead, ahead, pola, workdays}`. Sumber volume: `plan[]` mingguan di RAB; AHSP dari set proyek (RAP do/ing → AHSP RAB), lalu master (RAP do/ing pasangan → AHSP RAB master) bila belum dipanggil ke proyek. Satuan beli dari pustaka `material:riil`.
+
+### Data tetap, deploy ulang & perangkat tepercaya
+
+- Folder data: `portal/api/paths.php` → `da_data_dir()` = env `DA_DATA_DIR`, atau `<induk public_html>/doing-data`, atau (cadangan) `portal/api/data`. **Jangan** menulis path `portal/api/data/...` langsung; pakai `da_data_dir()`, `da_private_upload_dir()`, `da_private_upload_abs()`.
+- `da_migrate_legacy_data()` memindah DB/unggahan/form lama sekali. `da_after_deploy()` (dipanggil `da_db()`) mendeteksi deploy baru lewat `deploy_sig` dan memulihkan cermin publik `doing-data/public/` (`assets/uploads`, `assets/files`, `site-files.json`), menulis ulang `assets/data/*.js` CMS, dan SSG. Berkas publik baru harus dicerminkan (`da_mirror_public_file` / `da_mirror_public_sync`).
+- 2FA perangkat tepercaya: tabel `trusted_devices`, cookie `da_dev_<hash>` = `id.token` (hanya sha256 token disimpan), 30 hari bergeser. Dicabut oleh `da_bump_session` (kecuali perangkat saat ini bila `$keepCurrent`). `change_password` / `reset_password` meminta `code` bila 2FA aktif.
+- Pustaka besar dimuat malas: tampilan yang membaca `S.masterAhsp` harus render ulang saat `S.on("lib", e => e.loaded)` (`onUndo` di `d3-biaya.js` sudah melakukannya). Kalender: AHSP proyek dulu, lalu master (`DOING` → set RAB).
+
+### Mode perusahaan / proyek, master terpusat
+
+- `da_project = "_perusahaan"` = mode perusahaan: `S.current()` → `null`, `S.companyMode()` → true; `S.setCurrent("")` masuk mode ini. Bootstrap mengirim `project=_perusahaan` (server tidak memilih proyek bawaan). Halaman `data-scope="proyek"` menampilkan pemilih proyek (`coModeState` di `topbar.js`).
+- Halaman perusahaan (`data-scope="perusahaan"`) **jangan** membaca `S.data()` / `S.project()`; rekap lintas proyek lewat `summary.php`. Master data hanya pustaka (`S.masterAhsp`, `S.masterHarga`, …).
+- Kota bawaan: kunci internal tetap `"DEFAULT"` (pustaka `harga`), tampilan pakai `S.kotaLabel()` / `S.defaultKotaInfo()` → kode `JKT` (dicadangkan). Jangan pakai warna kuning untuk sorotan.
+- RAPL: `portal/konstruksi/rapl/` (deck akses D3, subnav `SUBNAV["D4"]`; entri subnav ke-3 = deck akses, link disembunyikan bila tidak berhak). `perencanaan/rapl/` hanya pengalihan.
+- Hapus RAB: `Saver` opsi `del` (CEO), memanggil `S.resetData("rab")`; server `reset_project_data`/`save_project_data` menolak hapus/kosongkan RAB bila bukan CEO.
 
 ### Masih perlu diisi atau dicek pemilik
 

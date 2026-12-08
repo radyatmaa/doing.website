@@ -154,7 +154,8 @@ if ($data['nama'] === '' || strlen($digits) < 8 || strlen($digits) > 16) {
 }
 
 /* --- Folder data terkunci --- */
-$dir = __DIR__ . '/data';
+da_db();   // memastikan folder data permanen & pemindahan data lama
+$dir = da_data_dir() . '/form';
 if (!is_dir($dir)) {
     @mkdir($dir, 0750, true);
 }

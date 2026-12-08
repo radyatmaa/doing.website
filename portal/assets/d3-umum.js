@@ -625,7 +625,7 @@
 
   /* ---------- Ringkasan ---------- */
   var FORMAT = [
-    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"], ["RAPL", "Realisasi lapangan (RAPL)", "perencanaan/rapl/"],
+    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"], ["RAPL", "Realisasi lapangan (RAPL)", "konstruksi/rapl/"],
     ["DHSP", "Daftar Harga Satuan Pekerjaan", "perencanaan/dhsp/"], ["HARGA", "Bahan, Jasa & Sewa (harga dasar)", "perencanaan/harga/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
     ["RPB", "Rencana Pengawasan Berkala", "perencanaan/pengawasan/"], ["LPB", "Laporan Pengawasan Berkala", "perencanaan/pengawasan/"]
   ];

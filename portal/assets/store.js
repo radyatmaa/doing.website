@@ -489,7 +489,7 @@
     CCO: "konstruksi/perubahan/", BA: "konstruksi/berita-acara/",
     // deck lain
     LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", PKJ: "hr/", UPH: "hr/", KAR: "perusahaan/hr/karyawan/", ABK: "perusahaan/hr/absensi/", CUTI: "perusahaan/hr/absensi/", GAJI: "perusahaan/hr/gaji/",
-    SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/", JU: "perusahaan/finance/jurnal/", RPL: "perencanaan/rapl/", PO: "pengadaan/", PNR: "pengadaan/",
+    SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/", JU: "perusahaan/finance/jurnal/", RPL: "konstruksi/rapl/", PO: "pengadaan/", PNR: "pengadaan/",
     INV: "finance/", BYR: "finance/", CC: "finance/", SRT: "administrasi/", LGL: "administrasi/", PL: "serah-terima/", GRS: "serah-terima/",
     ART: "jurnal/"
   };
@@ -505,13 +505,20 @@
     return Array.isArray(l) ? l : [];
   }
   function projGet(code) { return projList().filter(function (p) { return p.code === code; })[0] || null; }
+  /* Mode perusahaan: tidak ada proyek aktif (da_project = CO_MODE). Halaman perusahaan tidak pernah memakai proyek aktif;
+     halaman proyek meminta memilih proyek dulu. */
+  var CO_MODE = "_perusahaan";
+  function companyMode() { return load("da_project", null) === CO_MODE; }
   function currentCode() {
     var c = load("da_project", null), l = projList();
-    if (!l.length) return null;
+    if (c === CO_MODE || !l.length) return null;
     if (!c || !l.some(function (p) { return p.code === c; })) { c = (l.filter(function (p) { return p.status !== "arsip"; })[0] || l[0]).code; save("da_project", c); }
     return c;
   }
-  function setCurrent(code) { if (projGet(code)) { save("da_project", code); emit("project", code); } }
+  function setCurrent(code) {
+    if (!code || code === CO_MODE) { save("da_project", CO_MODE); emit("project", null); return; }
+    if (projGet(code)) { save("da_project", code); emit("project", code); }
+  }
   function suggestCode(short, start) {
     var yy = String((start || todayIso()).slice(2, 4));
     var n = projList().filter(function (p) { return p.code.slice(-4, -2) === yy; })
@@ -639,7 +646,7 @@
   function hydrateFromBootstrap(res, requestedCode) {
     if (!res || !res.ok) return;
     if (Array.isArray(res.projects)) save("da_projects", res.projects);   // daftar kosong dari server = hapus proyek basi
-    var targetCode = res.activeProject || requestedCode || currentCode();
+    var targetCode = requestedCode === CO_MODE ? null : (res.activeProject || requestedCode || currentCode());
     if (targetCode && projGet(targetCode)) save("da_project", targetCode);
     var activeCode = currentCode();
     seeded = {}; memSeed = {}; seededMem = {};
@@ -720,7 +727,7 @@
 
   function fetchBootstrap(code) {
     if (!window.fetch || !session().username) return Promise.resolve(null);
-    var c = code || currentCode() || "_none";
+    var c = code || currentCode() || (companyMode() ? CO_MODE : "_none");
     return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(c || "")), {
       method: "GET",
       credentials: "same-origin",
@@ -1011,6 +1018,18 @@
   function resetMasterHarga(kode) { return !kode || kode === "DEFAULT" ? false : resetLib("harga:" + kode); }
   function setMasterHargaIndex(cities) { return setLib("harga:index", { cities: cities }); }
   function hargaCount(h) { return h ? (h.bahan || []).length + (h.jasa || h.upah || []).length + (h.sewa || []).length : 0; }
+  /* Kota bawaan master = Jakarta (Jabodetabek). Disimpan dengan kunci internal "DEFAULT" (pustaka "harga"),
+     ditampilkan dengan kode kota biasa JKT. Kode JKT dicadangkan untuk kota bawaan. */
+  var DEF_KODE = "JKT";
+  function defaultKotaInfo() {
+    var h = lib("harga") || {}, b = String(h.basis || ""), prov = b.split(",").slice(1).join(",").trim(), y = /20\d\d/.exec(b);
+    return { kode: DEF_KODE, nama: "Jakarta & sekitarnya (Jabodetabek)", provinsi: prov || "DKI JAKARTA", tahun: String(h.tahun || (y ? y[0] : "")) };
+  }
+  function kotaLabel(k) {
+    if (!k || k === "DEFAULT" || k === DEF_KODE) return "Jakarta (" + DEF_KODE + ")";
+    var c = masterHargaIndex().filter(function (x) { return x.kode === k; })[0];
+    return c ? c.nama + " (" + k + ")" : k;
+  }
   function defaultKota() { var b = (lib("harga") || {}).basis || ""; var m = /KAB\.?\s*[^,]+,\s*.+$/i.exec(b) || /KOTA\s+[^,]+,\s*.+$/i.exec(b); return m ? m[0] : (b || "belum diisi"); }
   /* muat satu kota dari server (bootstrap tidak membawa semua kota). Resolve ke {ok:true, data, empty?, cached?} atau {ok:false, error}.
      empty = server menyatakan belum ada data (kota baru). cached = server tak terjangkau, memakai salinan lokal. */
@@ -1199,7 +1218,7 @@
     code = code || currentCode();
     if (!code) return false;
     del("da_pd:" + code + ":" + key);
-    audit("Kembalikan data " + key + " ke Excel", code);
+    audit(key === "rab" ? "Hapus RAB" : "Kembalikan data " + key + " ke Excel", code);
     queueMutation("reset_project_data", { project: code, key: key });
     emit("data", { key: key, code: code });
   }
@@ -1324,7 +1343,7 @@
     var editable = ["draf", "dikembalikan", "aktif"].indexOf(d.status) >= 0;
     return {
       edit: editable && (mine || atLeast("Head") || (sc.sharedEdit && atLeast(sc.sharedEdit))),
-      remove: (d.status === "draf" || d.status === "aktif" || d.status === "dikembalikan") && (mine || ceo),
+      remove: ((d.status === "draf" || d.status === "aktif" || d.status === "dikembalikan") && (mine || ceo)) || (ceo && d.type === "RAB"),
       submit: (d.status === "draf" || d.status === "dikembalikan") && (mine || atLeast("Head")),
       check: d.status === "diajukan" && atLeast(ap.check) && (!mine || ceo) && higher,
       approve: (d.status === "diperiksa" || (d.status === "diajukan" && atLeast(ap.approve))) && atLeast(ap.approve) && (!mine || ceo) && (higher || ceo),
@@ -2123,7 +2142,7 @@
     AHSP_SETS: AHSP_SETS, AHSP_META: AHSP_META, PSETS: PSETS, ahspInfo: ahspInfo, lib: lib, setLib: setLib, resetLib: resetLib, libEdited: libEdited, harga: harga, ahsp: ahspOf, setAhsp: setAhsp,
     setHarga: setHarga, ahspKey: pkey, masterKey: mkey, canMaster: canMaster, ahspSame: ahspSame, hargaCount: hargaCount,
     masterAhsp: masterAhsp, setMasterAhsp: setMasterAhsp, masterAhspInfo: masterAhspInfo, masterHarga: masterHarga, setMasterHarga: setMasterHarga, resetMasterHarga: resetMasterHarga,
-    masterHargaIndex: masterHargaIndex, setMasterHargaIndex: setMasterHargaIndex, loadMasterHarga: loadMasterHarga, defaultKota: defaultKota,
+    masterHargaIndex: masterHargaIndex, setMasterHargaIndex: setMasterHargaIndex, loadMasterHarga: loadMasterHarga, defaultKota: defaultKota, defaultKotaInfo: defaultKotaInfo, kotaLabel: kotaLabel, DEF_KODE: DEF_KODE,
     pullAhsp: pullAhsp, pullHarga: pullHarga,
     loadLib: loadLib, loadLibs: loadLibs, libLoaded: libLoaded, libMeta: libMeta, patchHarga: patchHarga, seedMaster: seedMaster,
     proposals: proposals, canApprove: canApprove, proposeHarga: proposeHarga, reviewProposal: reviewProposal,
@@ -2135,7 +2154,7 @@
     // proyek
     STAGES: STAGES, TYPES: TYPES, SCOPES: SCOPES,
     projects: { list: projList, get: projGet, create: projCreate, update: projUpdate, remove: projRemove, suggestCode: suggestCode },
-    current: currentCode, setCurrent: setCurrent, project: function () { return projGet(currentCode()); },
+    current: currentCode, setCurrent: setCurrent, companyMode: companyMode, project: function () { return projGet(currentCode()); },
     ready: ready, data: data, setData: setData, resetData: resetData, isEdited: isEdited, hasBase: hasBase,
     // dokumen
     STATUS: STATUS, ACTIONS: ACTIONS,

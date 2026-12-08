@@ -36,8 +36,11 @@
     var p = S.project() || {}, weeks = S.data("weeks") || [], rab = S.data("rab") || [], items = C.rabItems(rab), h = H();
     var hg = S.harga(), sets = {}, riil = ((S.lib("material:riil") || {}).items) || [];
     ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"].forEach(function (k) { sets[k] = S.ahsp(k) || {}; });
+    // Master AHSP (bila sudah dimuat di halaman ini): cadangan untuk item RAB yang analisanya belum dipanggil ke proyek.
+    var master = {};
+    ["PUPR", "DKI", "DOING"].forEach(function (k) { master[k] = S.libLoaded && S.libLoaded("ahsp:" + k) && S.masterAhsp ? (S.masterAhsp(k) || {}) : {}; });
     var byRef = {}; riil.forEach(function (r) { if (r.ref) (byRef[r.ref] = byRef[r.ref] || []).push(r); });
-    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, byRef: byRef, mat: {} };
+    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, master: master, byRef: byRef, mat: {} };
   }
   function weekIdx(m, date) {
     for (var i = 0; i < m.weeks.length; i++) if (date >= m.weeks[i].start && date <= m.weeks[i].end) return i;
@@ -57,12 +60,18 @@
     var wd = weekDays(m, i).filter(function (x) { return isWork(m, x); });
     return wd.indexOf(d) >= 0 ? { vol: wv / wd.length, est: true, st: 0 } : null;
   }
-  /* AHSP item: RAP do/ing (biaya pelaksanaan) bila ada di proyek, selain itu AHSP RAB-nya */
+  /* AHSP item: RAP do/ing (biaya pelaksanaan) bila ada di proyek, selain itu AHSP RAB-nya.
+     Bila analisanya belum dipanggil ke proyek, pakai master: RAP do/ing pasangannya dulu
+     (kode sama untuk PUPR, awalan JKT- untuk AHSP Jakarta), lalu AHSP RAB master. */
   function ahspOf(m, it) {
     var rs = it.ahspRapSet === "PROYEK" ? "PROYEK" : "DOING", rc = it.ahspRap || it.ahsp;
-    if (rc && m.sets[rs][rc]) return { a: m.sets[rs][rc], set: rs, code: rc };
+    if (rc && m.sets[rs][rc]) return { a: m.sets[rs][rc], set: rs, code: rc, A: m.sets[rs] };
     var bs = m.sets[it.ahspSet] ? it.ahspSet : "PUPR";
-    if (it.ahsp && m.sets[bs][it.ahsp]) return { a: m.sets[bs][it.ahsp], set: bs, code: it.ahsp };
+    if (it.ahsp && m.sets[bs][it.ahsp]) return { a: m.sets[bs][it.ahsp], set: bs, code: it.ahsp, A: m.sets[bs] };
+    var MD = m.master.DOING || {}, mc = it.ahspRap || (it.ahsp ? (bs === "DKI" ? "JKT-" + it.ahsp : it.ahsp) : "");
+    if (mc && MD[mc]) return { a: MD[mc], set: "DOING", code: mc, A: MD, master: true };
+    var MB = m.master[bs] || {};
+    if (it.ahsp && MB[it.ahsp]) return { a: MB[it.ahsp], set: bs, code: it.ahsp, A: MB, master: true };
     return null;
   }
   /* material per 1 satuan pekerjaan, termasuk urai pekerjaan penunjang (HSP.n → analisa tertaut) */
@@ -81,7 +90,7 @@
         });
       });
     }
-    if (x) walk(x.a, 1, 0, m.sets[x.set]);
+    if (x) walk(x.a, 1, 0, x.A);
     var list = Object.keys(out).map(function (key) { return out[key]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     m.mat[k] = { src: x, list: list };
     return m.mat[k];
@@ -227,7 +236,7 @@
 
   /* ---- breakdown material per item AHSP + total proyek (format LEIS: KEBUTUHAN MATERIAL) ---- */
   function viewMaterial(m) {
-    var tot = {}, h = '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB), termasuk bahan dari pekerjaan penunjang. Harga dari daftar Bahan, Jasa &amp; Sewa proyek.</p>';
+    var tot = {}, h = '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB; bila kode belum ditarik ke proyek, dipakai master data perusahaan), termasuk bahan dari pekerjaan penunjang. Harga dari daftar Bahan, Jasa &amp; Sewa proyek.</p>';
     var noA = 0;
     m.items.forEach(function (it) {
       var mp = matPerUnit(m, it), vol = +it.vol || 0, rows = mp.list.map(function (x) { return { code: x.code, name: x.name, unit: x.unit, price: x.price, koef: x.koef, qty: x.koef * vol, for: [it.wbs] }; });
@@ -235,7 +244,7 @@
       rows.forEach(function (r) { var k = r.code + "|" + r.name, o = tot[k] || (tot[k] = { code: r.code, name: r.name, unit: r.unit, price: r.price, qty: 0, for: [] }); o.qty += r.qty; o.for.push(it.wbs); });
       var open = !!st.open[it.wbs];
       h += '<details class="d3-sec kl-item" data-k-det="' + esc(it.wbs) + '"' + (open ? " open" : "") + "><summary><strong>" + esc(it.wbs) + "</strong> " + esc(nm(it)) + ' <span class="muted small">' + q(vol) + " " + esc(it.unit || "") +
-        (mp.src ? " · AHSP " + esc(mp.src.code) + " (" + esc((S.AHSP_META[mp.src.set] || {}).short || mp.src.set) + ")" : "") + " · " + rows.length + " material</span>" + (mp.src ? "" : " " + badge("warn", "Tanpa AHSP")) + "</summary>";
+        (mp.src ? " · AHSP " + esc(mp.src.code) + " (" + esc((S.AHSP_META[mp.src.set] || {}).short || mp.src.set) + (mp.src.master ? ", master" : "") + ")" : "") + " · " + rows.length + " material</span>" + (mp.src ? "" : " " + badge("warn", "Tanpa AHSP")) + "</summary>";
       if (open) h += rows.length ? '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material</th><th class="num">Koef / ' + esc(it.unit || "sat") + '</th><th class="num">Kebutuhan</th><th class="num">Harga</th><th class="num">Jumlah (Rp)</th></tr></thead><tbody>' +
         rows.map(function (r) { return "<tr><td>" + esc(r.code) + "</td><td>" + esc(r.name) + '</td><td class="num">' + nf(r.koef, 4) + '</td><td class="num">' + q(r.qty) + " " + esc(r.unit) + '</td><td class="num">' + nf(r.price) + '</td><td class="num">' + nf(r.qty * r.price) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="muted small kl-pad">Tidak ada bahan di AHSP item ini.</p>';
       h += "</details>";

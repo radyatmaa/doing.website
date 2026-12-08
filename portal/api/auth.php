@@ -114,7 +114,7 @@ if ($action === 'login') {
     $ip = da_client_ip();
     $username = trim((string)($in['username'] ?? ''));
     $password = (string)($in['password'] ?? '');
-    unset($_SESSION['da_2fa_pending']);
+    unset($_SESSION['da_2fa_pending'], $_SESSION['da_trust_id']);
 
     // Batas per IP, per IP+nama, dan per akun (lintas IP). Nama yang tidak ada diperlakukan sama.
     $waitIp = da_login_rate_check($db, 'login_ip:' . $ip);
@@ -189,7 +189,16 @@ if ($action === 'login') {
            ->execute([da_hash_password($password), da_now(), $match['username']]);
     }
 
-    // 2FA aktif: sesi BELUM dibuat. Simpan status tertunda 5 menit, minta kode.
+    // 2FA aktif di perangkat yang sudah pernah lolos 2FA (cookie tepercaya sah): cukup sandi + CAPTCHA.
+    if ((int)($match['totp_enabled'] ?? 0) === 1) {
+        $trustId = da_trust_check($db, (string)$match['username']);
+        if ($trustId !== '') {
+            $_SESSION['da_trust_id'] = $trustId;
+            da_complete_login($db, $match, 'Login dari perangkat tepercaya (2FA dilewati)');
+        }
+    }
+
+    // 2FA aktif di perangkat baru: sesi BELUM dibuat. Simpan status tertunda 5 menit, minta kode.
     if ((int)($match['totp_enabled'] ?? 0) === 1) {
         $_SESSION['da_2fa_pending'] = [
             'u'     => (string)$match['username'],
@@ -248,6 +257,8 @@ if ($action === 'login_2fa') {
     }
 
     $row = da_user_row($db, $username) ?? $row;
+    // Perangkat ini diingat: masuk berikutnya dari browser ini tidak perlu kode 2FA lagi.
+    da_trust_remember($db, (string)$row['username']);
     if ($used === 'recovery') {
         da_audit($db, $username, 'Pakai kode cadangan 2FA', $username, ['sisa' => da_recovery_left($row)]);
     }
@@ -345,6 +356,13 @@ if ($action === 'change_password') {
     if ($problems) {
         da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
     }
+    // 2FA aktif: ganti kata sandi wajib kode dari aplikasi (atau kode cadangan).
+    if ((int)($row['totp_enabled'] ?? 0) === 1) {
+        if (trim((string)($in['code'] ?? '')) === '') {
+            da_json(['ok' => false, 'need2fa' => true, 'message' => 'Masukkan kode 2FA untuk mengganti kata sandi.'], 400);
+        }
+        da_require_twofa_code($db, $row, (string)$in['code']);
+    }
 
     $now = da_now();
     $db->prepare('UPDATE users SET pass_hash = ?, must_change_pass = 0, updated_at = ? WHERE username = ?')
@@ -368,9 +386,28 @@ if ($action === 'security_status') {
     $row = da_user_row($db, $me['username']);
     da_json([
         'ok'     => true,
-        'user'   => da_me_payload($db, $row),
-        'policy' => da_twofa_policy($db),
+        'user'    => da_me_payload($db, $row),
+        'policy'  => da_twofa_policy($db),
+        'devices' => da_trust_list($db, (string)$row['username']),
     ]);
+}
+
+/* ---------------- 3b2. Lupakan perangkat tepercaya (satu atau semua) ---------------- */
+if ($action === 'trusted_forget') {
+    $id = (string)($in['id'] ?? '');
+    $uname = (string)$me['username'];
+    if ($id === 'all') {
+        da_trust_revoke($db, $uname);
+        da_audit($db, $uname, 'Lupakan semua perangkat tepercaya', $uname);
+    } else {
+        $db->prepare('DELETE FROM trusted_devices WHERE id = ? AND username = ?')->execute([$id, $uname]);
+        da_audit($db, $uname, 'Lupakan perangkat tepercaya', $uname, ['id' => $id]);
+    }
+    if ($id === 'all' || $id === (string)($_SESSION['da_trust_id'] ?? '')) {
+        unset($_SESSION['da_trust_id']);
+        da_trust_cookie_set($uname, '', time() - 3600);
+    }
+    da_json(['ok' => true, 'devices' => da_trust_list($db, $uname), 'message' => 'Perangkat dilupakan. Masuk berikutnya dari perangkat itu wajib kode 2FA.']);
 }
 
 /* ---------------- 3c. Pasang 2FA: buat rahasia (belum aktif sampai kode pertama benar) ---------------- */
@@ -417,6 +454,7 @@ if ($action === 'totp_enable') {
        ->execute([da_encrypt($secret, 'totp:' . strtolower((string)$row['username'])), $hashJson, $step, da_now(), $row['username']]);
     unset($_SESSION['da_totp_setup']);
     da_bump_session($db, (string)$row['username'], true);
+    da_trust_remember($db, (string)$row['username']);   // perangkat pemasang 2FA langsung tepercaya
     da_audit($db, $me['username'], 'Aktifkan 2FA', (string)$row['username']);
 
     $row = da_user_row($db, (string)$row['username']);
@@ -790,6 +828,14 @@ if ($action === 'reset_password') {
     $problems = da_password_problems($newPw, (string)$row['username'], (string)$row['pass_hash']);
     if ($problems) {
         da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
+    }
+    // Reset sandi akun lain juga wajib kode 2FA milik yang mereset (bila 2FA-nya aktif).
+    $actorRow = da_user_row($db, (string)$me['username']);
+    if ($actorRow && (int)($actorRow['totp_enabled'] ?? 0) === 1) {
+        if (trim((string)($in['code'] ?? '')) === '') {
+            da_json(['ok' => false, 'need2fa' => true, 'message' => 'Masukkan kode 2FA Anda untuk mereset kata sandi.'], 400);
+        }
+        da_require_twofa_code($db, $actorRow, (string)$in['code']);
     }
 
     $now = da_now();

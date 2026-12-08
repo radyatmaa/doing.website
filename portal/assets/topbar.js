@@ -167,6 +167,7 @@
      #isi tidak ditulis ulang (modul tetap memegang elemennya): keadaan kosong disisipkan sebelum #isi, lalu #isi disembunyikan. */
   function emptyState() {
     var box = document.getElementById("empty-proyek"), main = document.getElementById("isi");
+    if (S.projects.list().length && S.companyMode && S.companyMode()) { coModeState(main, box); return; }
     if (S.projects.list().length) {
       if (box) { box.remove(); if (main) main.hidden = false; location.reload(); }   // muat ulang agar modul mulai dengan proyek
       return;
@@ -183,6 +184,31 @@
     box = document.createElement("div");
     box.id = "empty-proyek"; box.className = main.className;
     box.innerHTML = (t ? "<h1>" + esc(t.textContent) + "</h1>" : "") + '<div class="empty-proyek"><p>Belum ada proyek. Buat proyek di Daftar proyek.</p><p><a class="btn" href="' + esc(S.base() + "proyek/") + '">Buka Daftar proyek</a></p></div>';
+    main.parentNode.insertBefore(box, main);
+    main.hidden = true;
+  }
+
+  /* Mode perusahaan: halaman grup Proyek tidak dibuka sampai proyek dipilih. */
+  function coModeState(main, box) {
+    if (document.body.getAttribute("data-scope") !== "proyek" || !main || box) return;
+    var t = main.querySelector("h1") || document.querySelector("h1"), sess = (S.session && S.session()) || {};
+    var list = S.projects.list().filter(function (p) {
+      return p.status !== "arsip" && (sess.tier === "CEO" || !sess.projects || !sess.projects.length || sess.projects.indexOf(p.code) >= 0);
+    });
+    box = document.createElement("div");
+    box.id = "empty-proyek"; box.className = main.className;
+    box.innerHTML = (t ? "<h1>" + esc(t.textContent) + "</h1>" : "") +
+      '<div class="empty-proyek"><p><strong>Mode perusahaan aktif.</strong> Halaman ini milik proyek, jadi pilih proyek dulu. Menu Perusahaan tetap bisa dibuka kapan saja.</p>' +
+      (list.length ? '<ul class="empty-proyek__list">' + list.map(function (p) {
+        return '<li><button type="button" class="btn" data-pick-proj="' + esc(p.code) + '">' + esc(p.code) + " · " + esc(p.name || "") + "</button></li>";
+      }).join("") + "</ul>" : '<p class="muted">Belum ada proyek aktif yang bisa Anda buka.</p>') +
+      '<p><a class="btn" href="' + esc(S.base() + "dashboard/") + '">Ke Dashboard perusahaan</a></p></div>';
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-pick-proj]");
+      if (!b) return;
+      S.setCurrent(b.getAttribute("data-pick-proj"));
+      location.reload();
+    });
     main.parentNode.insertBefore(box, main);
     main.hidden = true;
   }

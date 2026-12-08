@@ -15,7 +15,7 @@
   var GNAME = { upah: "Jasa (tenaga)", bahan: "Bahan", sewa: "Sewa alat" };
   var GAHSP = { upah: "TENAGA KERJA", bahan: "BAHAN", sewa: "PERALATAN" };
   var CHK = ["LH", "OPN", "MR", "LPI", "NCR", "CCO"];
-  if (S.registerPage) { S.registerPage("RPL", "perencanaan/rapl/"); S.registerPage("RAPL", "perencanaan/rapl/"); }
+  if (S.registerPage) { S.registerPage("RPL", "konstruksi/rapl/"); S.registerPage("RAPL", "konstruksi/rapl/"); }
 
   /* ---------------- ekspor / impor Excel ---------------- */
   function IM() { return window.DAImport; }
@@ -197,7 +197,7 @@
   /* modal: panggil harga dasar kota ke proyek */
   function pullHargaModal(done) {
     var cities = S.masterHargaIndex();
-    var opts = '<option value="DEFAULT">Default (' + esc(S.defaultKota()) + ") — " + nf(S.hargaCount(S.masterHarga())) + " baris</option>" +
+    var opts = '<option value="DEFAULT">' + esc(S.kotaLabel("DEFAULT")) + " · bawaan — " + nf(S.hargaCount(S.masterHarga())) + " baris</option>" +
       cities.map(function (c) { return '<option value="' + esc(c.kode) + '"' + (c.n ? "" : " disabled") + ">" + esc(c.nama) + (c.provinsi ? ", " + esc(c.provinsi) : "") + (c.n ? " — " + nf(c.n) + " baris" : " — kosong, data menyusul") + "</option>"; }).join("");
     var p = DAUI.modal({ title: "Panggil harga dasar kota", wide: false, dismiss: null,
       body: '<div class="dc-pull"><label class="dc-lab" for="ph-kota">Kota</label><select id="ph-kota" class="dc-in" data-ph="kota">' + opts + "</select>" +
@@ -229,7 +229,7 @@
     }
     p.then(function (res) {
       if (!res) return; var r = res.r;
-      var t = "Harga " + (res.kota === "DEFAULT" ? "default" : res.kota) + " dipanggil: " + nf(r.count) + " baris" + (res.mode === "merge" ? " (" + r.added + " ditambah, " + r.updated + " diperbarui)" : "") + (r.tambahan ? " dengan tambahan lokasi" : "") + ".";
+      var t = "Harga " + S.kotaLabel(res.kota) + " dipanggil: " + nf(r.count) + " baris" + (res.mode === "merge" ? " (" + r.added + " ditambah, " + r.updated + " diperbarui)" : "") + (r.tambahan ? " dengan tambahan lokasi" : "") + ".";
       toast(t, "ok"); if (done) done(t);
     });
   }
@@ -253,7 +253,8 @@
     this.el.innerHTML = '<div class="dc-bar"><span class="badge badge--' + (ed ? "info" : "neutral") + '">' + (ed ? "Disunting di web" : (this.o.baseLabel || (S.hasBase(this.projectCode) ? "Sesuai data Excel" : "Belum ada data tersimpan"))) + "</span>" +
       '<span class="dc-saved" aria-live="polite">' + esc(this.msg) + '</span><span class="dc-spacer"></span>' +
       (canEdit() ? '<button type="button" class="btn btn--sm" data-act="save">Simpan</button>' : '<span class="muted small">Hanya baca untuk peran Anda</span>') +
-      (isHead() && canReset && ed ? '<button type="button" class="btn btn--sm btn--danger" data-act="reset">' + (this.o.resetLabel || "Kembalikan ke data Excel") + "</button>" : "") + "</div>";
+      (isHead() && canReset && ed ? '<button type="button" class="btn btn--sm btn--danger" data-act="reset">' + (this.o.resetLabel || "Kembalikan ke data Excel") + "</button>" : "") +
+      (this.canDel() ? '<button type="button" class="btn btn--sm btn--danger" data-act="del">' + esc(this.o.del.label) + "</button>" : "") + "</div>";
   };
   Saver.prototype.mark = function () {
     var me = this; this.dirty = true; this.msg = "Menyimpan…"; this.paintMsg();
@@ -270,6 +271,16 @@
     this.paint(); return ok;
   };
   Saver.prototype.flush = function () { if (this.dirty) this.save(); };
+  /* Hapus seluruh data bagian ini (mis. RAB) — hanya CEO; server juga menolak peran lain. */
+  Saver.prototype.canDel = function () { return !!(this.o.del && (S.session() || {}).tier === "CEO" && this.o.del.has()); };
+  Saver.prototype.remove = function (after) {
+    var me = this;
+    if (!this.canDel()) return;
+    conf(this.o.del.confirm, { title: this.o.del.label, okLabel: "Hapus", danger: true }, function () {
+      clearTimeout(me.t); me.dirty = false; S.resetData(me.key, me.projectCode); me.msg = "Dihapus " + tm(); after();
+      toast(me.o.del.done, "ok");
+    });
+  };
   Saver.prototype.reset = function (after) {
     var me = this;
     if (!isHead()) return;
@@ -296,6 +307,14 @@
   function onUndo(fn) {
     function h(e) { if (e && e.undo) fn(); }
     S.on("data", h); S.on("lib", h);
+    // Pustaka besar (AHSP master, harga kota, material riil) bisa tiba SETELAH editor digambar:
+    // muat ulang tampilan saat pustaka selesai dimuat, kecuali ada suntingan yang belum tersimpan.
+    var tm = null;
+    S.on("lib", function (e) {
+      if (!e || !e.loaded) return;
+      if (SAVERS.some(function (s) { return s.dirty; })) return;
+      clearTimeout(tm); tm = setTimeout(fn, 30);   // beberapa pustaka tiba berdekatan: gambar ulang sekali
+    });
   }
 
   /* =====================================================
@@ -330,7 +349,7 @@
       h += '<div class="dc-card"><label class="dc-lab" for="dh-basis">Dasar harga (sumber/SE/wilayah)</label>' +
         (ro ? '<p>' + esc(dh.basis || "—") + "</p>" : '<input id="dh-basis" class="dc-in" data-bf="basis" value="' + esc(dh.basis) + '" placeholder="mis. SE Bina Konstruksi … Kab. …">') +
         '<p class="muted small">Harga ini milik proyek ini saja dan dipakai semua analisa AHSP di proyek. Master perusahaan tidak berubah; ambil harga dasar kota dengan tombol di bawah.</p>' +
-        (dh.src ? '<p class="small"><span class="badge badge--neutral">dari ' + (dh.src.kota === "DEFAULT" ? "harga default master" : "harga kota " + esc(dh.src.kota)) + (dh.src.at ? " · " + esc(fromDate(dh.src.at)) : "") + "</span>" +
+        (dh.src ? '<p class="small"><span class="badge badge--neutral">dari ' + "harga kota " + esc(S.kotaLabel(dh.src.kota)) + (dh.src.at ? " · " + esc(fromDate(dh.src.at)) : "") + "</span>" +
           (dh.src.tambahan ? ' <span class="badge badge--info">tambahan lokasi: bahan ' + nf(dh.src.tambahan.bahan, 2) + "%, upah " + nf(dh.src.tambahan.jasa, 2) + "%, sewa " + nf(dh.src.tambahan.sewa, 2) + "%</span>" : "") + "</p>" : "") + "</div>";
       h += '<div class="dc-tools">' + (ro ? "" : '<button type="button" class="btn btn--primary btn--sm" data-act="pullh">Panggil harga dasar kota</button>') + ioBar(true, !hargaTotal()) + "</div>";
       if (!hargaTotal()) h += '<p class="fx-emptylist">Belum ada harga di proyek ini — panggil harga dasar kota dari master' + (ro ? "." : ", atau tambah baris manual.") + "</p>";
@@ -756,7 +775,7 @@
         (set !== "PROYEK" ? '<button type="button" class="btn btn--sm" data-act="cpme" data-to="PROYEK">Salin ke Analisa sendiri</button>' : "") +
         (set === "DOING" ? '<button type="button" class="btn btn--sm" data-act="cpme" data-to="PUPR-REFRESH">Salin ulang dari AHSP PUPR ' + (MM ? "(master)" : "(proyek)") + "</button>" : "") +
         '<span class="dc-spacer"></span><button type="button" class="btn btn--sm btn--danger" data-act="delA">Hapus analisa ini</button></div>';
-      h += MM ? '<p class="muted small">Harga komponen mengikuti harga dasar master (kota bawaan). Proyek memakai harga proyeknya sendiri setelah memanggil analisa ini.</p>' :
+      h += MM ? '<p class="muted small">Harga komponen mengikuti harga dasar master (Jakarta, kota bawaan). Proyek memakai harga proyeknya sendiri setelah memanggil analisa ini.</p>' :
         '<p class="muted small">Harga komponen mengikuti <a href="../harga/">Bahan, Jasa &amp; Sewa</a> proyek. Item yang memakai kode ini: lihat <a href="../rab/">RAB</a> dan <a href="../rap/">RAP</a>.</p>';
       msg = ""; ed.innerHTML = h; saver(set).bind($("[data-bar]", ed)); paintA();
     }
@@ -969,7 +988,10 @@
   function startRab(root, ed) {
     var rab, AS, H, open = [], q = "", msg = "", touched = false, chk = [], RABDEF = "PUPR";
     try { var rd0 = localStorage.getItem("da_rabset"); if (RABSET[rd0] && rd0 !== "PROYEK") RABDEF = rd0; } catch (e) { }
-    var sv = mk("rab", function () { C.recalcRab(rab); return rab; });
+    var sv = mk("rab", function () { C.recalcRab(rab); return rab; }, { del: {
+      label: "Hapus RAB", done: "RAB proyek dihapus.",
+      has: function () { return !!(S.data("rab", sv.projectCode) || []).length; },
+      confirm: "Hapus seluruh RAB proyek ini (semua seksi, item, volume, dan rencana mingguan)? RAP, jadwal, kurva S, dan kalender yang mengikuti RAB ikut kosong. Dokumen RAB yang sudah dibuat tetap ada. Tindakan ini tercatat di log audit dan hanya bisa dikembalikan dari cadangan harian." } });
     function load() { rab = S.data("rab", sv.projectCode) || []; AS = ahspSets(sv.projectCode); H = S.harga(sv.projectCode); touched = false; chk = C.rabCheck ? C.rabCheck(rab) : []; }
     function hspOf(code, st) { var a = (AS[st] || {})[code]; return a ? C.ahspPrice(a, H).total : 0; }
     function ahHref(st, code) { return "../ahsp/#" + st + ":" + encodeURIComponent(code); }
@@ -1041,7 +1063,7 @@
     }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Harga satuan mengacu AHSP resmi (PUPR, Pemprov DKI) atau AHSP RAB sendiri. Biaya pelaksanaan internal disusun di <a href="../rap/">RAP</a>; biaya nyata di lapangan tercatat di <a href="../rapl/">RAPL</a>.</p>' +
+      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Harga satuan mengacu AHSP resmi (PUPR, Pemprov DKI) atau AHSP RAB sendiri. Biaya pelaksanaan internal disusun di <a href="../rap/">RAP</a>; biaya nyata di lapangan tercatat di <a href="../../konstruksi/rapl/">RAPL</a>.</p>' +
         (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + ["PUPR", "DKI", "RABSENDIRI"].map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
         '<p class="muted small">Tiap item tetap boleh memakai set lain (kolom Kode AHSP).</p></div><div data-sum></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
@@ -1147,6 +1169,7 @@
       switch (act) {
         case "save": sv.save(true); break;
         case "reset": sv.reset(function () { load(); open = []; msg = ""; render(); }); break;
+        case "del": sv.remove(function () { load(); open = []; msg = ""; render(); }); break;
         case "tgl": var i = open.indexOf(L.sec); if (i >= 0) open.splice(i, 1); else open.push(L.sec); b.textContent = i >= 0 ? "▸" : "▾"; b.setAttribute("aria-expanded", i < 0); $(".dc-secbody", b.closest(".dc-sec")).hidden = i >= 0; break;
         case "openall": open = rab.slice(); render(); break;
         case "closeall": open = []; render(); break;
@@ -1345,7 +1368,7 @@
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div><div data-sum></div>';
       h += '<div class="dc-tools"><input type="search" class="dc-q dc-in" placeholder="Cari kode WBS, uraian, kode AHSP…" aria-label="Cari item" value="' + esc(q) + '"><select class="dc-in dc-f" aria-label="Saring status"><option value="">Semua status</option><option value="Rugi">Rugi</option><option value="Tipis">Tipis</option><option value="Margin 0">Margin 0</option><option value="OK">OK</option></select></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAP = anggaran pelaksanaan internal (rahasia, tidak untuk klien).</strong> Harga mengacu AHSP perusahaan sendiri: AHSP Pelaksanaan DA atau Analisis sendiri. RAP total = biaya langsung item + biaya tidak langsung (bagian bawah). Biaya nyata di lapangan dibandingkan di <a href="../rapl/">RAPL</a>.</p></div>';
+      h += '<div class="dc-card dc-role"><p class="small"><strong>RAP = anggaran pelaksanaan internal (rahasia, tidak untuk klien).</strong> Harga mengacu AHSP perusahaan sendiri: AHSP Pelaksanaan DA atau Analisis sendiri. RAP total = biaya langsung item + biaya tidak langsung (bagian bawah). Biaya nyata di lapangan dibandingkan di <a href="../../konstruksi/rapl/">RAPL</a>.</p></div>';
       h += '<p class="muted small">Isi HS material dan HS jasa RAP per item; HS RAP = material + jasa, Jumlah RAP = Vol × HS RAP, Margin = Jumlah RAB − Jumlah RAP. Kolom acuan AHSP hanya pembanding netral (biaya langsung analisa, tanpa overhead), bukan biaya proyek.</p>';
       if (!ro && rab.length) h += '<p><button type="button" class="btn btn--sm" data-act="rapall">Terapkan AHSP doing ke RAP (semua item)</button> <span class="muted small">Mengisi HS material (bahan) dan HS jasa (tenaga + peralatan) dari analisa yang dipilih per item; dikonfirmasi dulu. Kode bawaan = kode AHSP di RAB.</span></p>';
       if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong; isi dulu di <a href="../rab/">RAB</a>.</p>';
@@ -1498,13 +1521,13 @@
       var rab = S.data("rab") || [], R = Pl.rapl(), bc = Pl.btlCalc(), rabT = 0, rapL = 0;
       allItems(rab).forEach(function (it) { rabT += +it.jml || 0; rapL += +it.jmlRAP || 0; });
       var unBtl = R.un.kat.btl || 0, unOther = R.un.total - unBtl, s0 = q.trim().toLowerCase();
-      var h = '<div class="dc-card dc-role"><p class="small"><strong>RAPL = biaya nyata di lapangan.</strong> Dihitung otomatis dari dokumen yang sudah disetujui: pembelian (PO/PNR), upah (UPH/ABS), mandor (MDR), lembur (LBR), kas kecil (KAS), pembayaran lain (BYR), ditambah realisasi manual (RPL). Dibandingkan dengan <a href="../rab/">RAB</a> (kontrak) dan <a href="../rap/">RAP</a> (anggaran pelaksanaan).</p></div>';
+      var h = '<div class="dc-card dc-role"><p class="small"><strong>RAPL = biaya nyata di lapangan.</strong> Dihitung otomatis dari dokumen yang sudah disetujui: pembelian (PO/PNR), upah (UPH/ABS), mandor (MDR), lembur (LBR), kas kecil (KAS), pembayaran lain (BYR), ditambah realisasi manual (RPL). Dibandingkan dengan <a href="../../perencanaan/rab/">RAB</a> (kontrak) dan <a href="../../perencanaan/rap/">RAP</a> (anggaran pelaksanaan).</p></div>';
       h += '<div class="dc-kpis">' + [["Nilai kontrak", rp(bc.K)], ["RAB", rp(rabT)], ["RAP total", rp(bc.rapTotal)], ["RAPL (realisasi)", rp(R.total)], ["Sisa RAP (RAP − RAPL)", rp(bc.rapTotal - R.total)],
         ["% RAP terserap", bc.rapTotal ? nf(pct(R.total, bc.rapTotal), 1) + "%" : "—"], ["Margin saat ini (kontrak − RAPL)", rp(bc.K - R.total)]].map(function (k) { return '<div class="dc-kpi"><span>' + k[0] + "</span><strong>" + k[1] + "</strong></div>"; }).join("") + "</div>";
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS atau uraian…" aria-label="Cari item" value="' + esc(q) + '"><label class="mi-chk"><input type="checkbox" data-only' + (only ? " checked" : "") + "> Hanya yang ada realisasi</label>" +
         '<span class="dc-spacer"></span>' + (IM() ? '<button type="button" class="btn btn--sm" data-io="xlsx"' + (rab.length ? "" : " disabled") + ">Ekspor Excel</button>" : "") +
         (canEdit() ? '<a class="btn btn--primary btn--sm" href="#RPL:new">+ Realisasi manual</a>' : "") + "</div>";
-      if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong; RAPL dikelompokkan per seksi dan item RAB. Isi dulu di <a href="../rab/">RAB</a>.</p>';
+      if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong; RAPL dikelompokkan per seksi dan item RAB. Isi dulu di <a href="../../perencanaan/rab/">RAB</a>.</p>';
       h += '<div class="dc-twrap dc-rlwrap"><table class="dc-table dc-rapl"><thead><tr><th scope="col" class="dc-rl1">Kode WBS · uraian</th><th class="num">RAB</th><th class="num">RAP</th><th class="num">RAPL</th><th class="num">Selisih RAP − RAPL</th><th class="num">% terserap</th></tr></thead><tbody>';
       var shown = 0;
       rab.forEach(function (sec) {
@@ -1574,7 +1597,7 @@
 
   /* RPL — realisasi manual (biaya tanpa dokumen sumber) */
   FM.define({
-    type: "RPL", title: "Realisasi manual", tabLabel: "Realisasi manual (RPL)", reportTitle: "BUKTI REALISASI BIAYA LAPANGAN", page: "perencanaan/rapl/", no: "RPL-{S}-{nnn}",
+    type: "RPL", title: "Realisasi manual", tabLabel: "Realisasi manual (RPL)", reportTitle: "BUKTI REALISASI BIAYA LAPANGAN", page: "konstruksi/rapl/", no: "RPL-{S}-{nnn}",
     scope: "project", workflow: false, sign: "none", titleField: false, create: "Team Leader", newLabel: "Tambah realisasi manual",
     intro: "Biaya lapangan yang tidak tercatat di PO, UPH, MDR, LBR, KAS, atau BYR. Langsung masuk RAPL; lampirkan bukti.",
     list: [{ label: "Tanggal", get: function (d) { return F.dateShort(d.data.tanggal); } }, { label: "WBS / seksi", get: function (d) { return d.data.wbs || (d.data.seksi ? "Seksi " + d.data.seksi : "—"); } },

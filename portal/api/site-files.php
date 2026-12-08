@@ -142,6 +142,8 @@ if ($action === 'delete') {
         da_audit($db, (string)$user['username'], 'site.profile.delete', DA_SF_REL_PDF, ['note' => 'manifes dikosongkan, berkas gagal dihapus']);
         da_json(['ok' => false, 'message' => 'Tautan di situs sudah dilepas, tetapi berkas PDF gagal dihapus dari server.'], 500);
     }
+    da_mirror_public_sync('assets/files');
+    da_mirror_public_sync('assets/data/site-files.json');
     da_audit($db, (string)$user['username'], 'site.profile.delete', DA_SF_REL_PDF, []);
     da_json(['ok' => true, 'companyProfile' => null]);
 }
@@ -183,6 +185,7 @@ if ($action === 'page') {
         @unlink($staged);
         da_json(['ok' => false, 'message' => 'Gagal menyimpan gambar halaman ' . $n . '.'], 500);
     }
+    da_mirror_public_file($pagesDir . '/' . da_sf_page_name($n));
     da_json(['ok' => true, 'n' => $n]);
 }
 
@@ -209,6 +212,8 @@ if ($action === 'pages_done') {
     if (!da_sf_write_manifest($manifestPath, ['companyProfile' => $cur])) {
         da_json(['ok' => false, 'message' => 'Gambar halaman tersimpan tetapi manifes situs gagal ditulis.'], 500);
     }
+    da_mirror_public_sync('assets/files');
+    da_mirror_public_sync('assets/data/site-files.json');
     da_audit($db, (string)$user['username'], 'site.profile.pages', DA_SF_REL_PAGES, ['count' => $count]);
     da_json(['ok' => true, 'companyProfile' => da_sf_info($manifestPath, $pdfPath)]);
 }
@@ -276,5 +281,7 @@ $info = [
 if (!da_sf_write_manifest($manifestPath, ['companyProfile' => $info])) {
     da_json(['ok' => false, 'message' => 'PDF tersimpan tetapi manifes situs gagal ditulis.'], 500);
 }
+da_mirror_public_sync('assets/files');
+da_mirror_public_sync('assets/data/site-files.json');
 da_audit($db, (string)$user['username'], 'site.profile.upload', DA_SF_REL_PDF, ['name' => $info['name'], 'size' => $size]);
 da_json(['ok' => true, 'companyProfile' => $info + ['by' => (string)$user['username']]]);

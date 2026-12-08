@@ -127,6 +127,14 @@ body.sec-gate-open { overflow: hidden; }
 .sec-row:first-child { border-top: 0; padding-top: 4px; }
 .sec-row p { margin: 4px 0 0; }
 .sec-row .btn-row { flex: none; justify-content: flex-end; }
+.sec-row--stack { flex-direction: column; align-items: stretch; }
+.sec-row--stack .btn-row { justify-content: flex-start; }
+.sec-devs { list-style: none; margin: 0; padding: 0; border: 1px solid #e3e3df; border-radius: 6px; }
+.sec-dev { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name btn" "meta btn"; align-items: center; gap: 2px 12px; padding: 10px 12px; border-top: 1px solid #eeeeec; }
+.sec-dev:first-child { border-top: 0; }
+.sec-dev__name { grid-area: name; font-weight: 600; }
+.sec-dev > .muted { grid-area: meta; margin: 0; }
+.sec-dev > .btn { grid-area: btn; }
 
 /* ---------- D11: kebijakan 2FA & akun tanpa divisi ---------- */
 .sec-policy { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }

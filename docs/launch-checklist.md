@@ -48,11 +48,18 @@ Muncul di band "Legalitas & jaminan" beranda dan halaman Profil perusahaan (PDF)
 - [ ] Unggah seluruh folder situs ke Hostinger (termasuk `portal/`, tanpa `_build/`)
 - [ ] Atur PHP ke versi **8.3** di hPanel
 - [ ] `post_max_size` ≥ **20M** dan `upload_max_filesize` ≥ 20M (company profile PDF dan impor Excel boleh sampai 20 MB; foto sampai 12 MB)
-- [ ] Izin tulis (PHP) untuk `portal/api/data/` (SQLite dan unggahan dibuat di sini); pastikan `.htaccess` di folder itu aktif
+- [ ] Data portal (SQLite, unggahan privat, data form brief) disimpan di `<induk public_html>/doing-data/`, **di luar** folder web, supaya tidak ikut terhapus saat deploy ulang. Folder dibuat otomatis saat portal pertama dibuka; bila hosting menolak, buat sendiri lewat File Manager (`/home/<user>/domains/<domain>/doing-data`, izin 700). Alternatif: variabel lingkungan `DA_DATA_DIR`.
+- [ ] Cek Akses → "Cadangan & enkripsi": baris **Data portal** harus **Di luar folder web**. Bila "Di dalam folder web", data masih di `portal/api/data/` dan bisa hilang saat deploy ulang.
 - [ ] Masuk dengan akun CEO awal, lalu **ganti kata sandi awal** kedua akun CEO di Profil
 - [ ] Impor data AHSP/DHSP/harga bersih dari Excel di Master data (portal kosong sampai ini dilakukan)
 - [ ] Buat proyek pertama di Daftar proyek; pastikan halaman proyek tidak lagi menampilkan "Belum ada proyek"
 - [ ] `robots.txt` memuat `Disallow: /portal/`; semua halaman portal `noindex`
+
+## 6a. Deploy ulang (update situs)
+- Deploy ulang boleh menimpa seluruh `public_html`. Akun, kata sandi, 2FA, data proyek, dan unggahan aman karena tersimpan di `doing-data/` (di luar folder web).
+- Pindah otomatis dari versi lama: saat portal pertama dibuka setelah pembaruan ini, `portal/api/data/portal.sqlite` disalin ke `doing-data/portal.sqlite`, berkas lama diganti nama menjadi `portal.sqlite.moved-<waktu>` (jangan dihapus dulu sampai portal dicek). Unggahan dan data form ikut disalin.
+- **Setelah setiap deploy, buka portal sekali** (halaman mana saja). Portal mendeteksi deploy baru lalu memulihkan sendiri berkas publik yang tertimpa: foto CMS (`assets/uploads/`), company profile (`assets/files/`, `site-files.json`), data portofolio/jurnal/tim (`assets/data/*.js`), dan halaman jurnal/proyek hasil CMS. Salinan berkas publik ini disimpan di `doing-data/public/`.
+- Jangan unggah `portal/api/data/portal.sqlite` dari komputer lokal ke server; itu akan dianggap data lama dan dipindahkan ke `doing-data` hanya bila `doing-data` belum punya basis data.
 
 ## 7. Cadangan dan enkripsi (wajib sebelum data asli dimasukkan)
 
@@ -91,10 +98,10 @@ Pemulihan tidak pernah menimpa data aktif secara otomatis. Perlu akses SSH atau 
    /usr/bin/php /home/<user>/domains/<domain>/public_html/portal/api/backup.php --restore /home/<user>/domains/<domain>/doing-backups/backup-YYYYMMDD-HHMM.dab --to /home/<user>/pulih
    ```
    Hasil: `portal.sqlite`, `uploads/`, `site-data/`, `manifest.json`. Pesan "kunci salah atau berkas rusak" berarti `da.key` tidak cocok.
-3. Hentikan penulisan: unggah `public_html/portal/` dalam keadaan tidak dipakai (beri tahu tim), atau ganti nama sementara `portal/api/data/portal.sqlite` menjadi `portal.sqlite.lama` untuk berjaga-jaga.
-4. Salin `pulih/portal.sqlite` ke `public_html/portal/api/data/portal.sqlite`; hapus berkas `portal.sqlite-wal` dan `portal.sqlite-shm` di folder itu bila ada.
-5. Salin isi `pulih/uploads/` ke `public_html/portal/api/data/uploads/`.
-6. Salin isi `pulih/site-data/` ke `public_html/assets/data/`.
+3. Hentikan penulisan (beri tahu tim), lalu ganti nama sementara `doing-data/portal.sqlite` menjadi `portal.sqlite.lama` untuk berjaga-jaga.
+4. Salin `pulih/portal.sqlite` ke `/home/<user>/domains/<domain>/doing-data/portal.sqlite`; hapus berkas `portal.sqlite-wal` dan `portal.sqlite-shm` di folder itu bila ada.
+5. Salin isi `pulih/uploads/` ke `doing-data/uploads/`.
+6. Salin isi `pulih/site-data/` ke `public_html/assets/data/` dan ke `doing-data/public/assets/data/` (salinan untuk pemulihan setelah deploy).
 7. Buka portal, masuk, dan periksa: daftar proyek, satu dokumen Penggajian (angka terbaca), registri klien. Bila ada yang salah, kembalikan `portal.sqlite.lama`.
 8. Hapus folder `pulih` setelah selesai (isinya tidak terenkripsi).
 

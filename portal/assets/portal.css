@@ -750,6 +750,8 @@ th.sticky { background: var(--surface); z-index: 2; }
 .ui-modal__box { animation-duration: .2s; animation-timing-function: var(--ease); }
 .ui-toast { transition: opacity .2s var(--ease), transform .2s var(--ease); }
 .ui-modal__body input, .ui-modal__body textarea { border-color: #8f8f8f; padding: 8px 12px; min-height: 44px; }
+/* Kotak centang & radio di dalam modal tetap kecil (aturan input di atas untuk kolom teks). */
+.ui-modal__body input[type="checkbox"], .ui-modal__body input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: #0e0e0e; }
 /* layar sentuh: tanpa hover yang menempel setelah ketuk */
 @media (hover: none) {
   .btn:hover { background: #fff; color: var(--ink); }
@@ -770,7 +772,7 @@ th.sticky { background: var(--surface); z-index: 2; }
   .grid:has(> .kpi) > .kpi { padding: var(--s2) 12px; gap: 4px; margin: 0; }
   /* kontrol: 16px agar iOS tidak memperbesar layar, target 44px */
   .field input, .field select, .field textarea, .fx input[type="text"], .fx input[type="number"], .fx input[type="date"], .fx input[type="time"], .fx input[type="search"], .fx select, .fx textarea,
-  .fx-table td input, .fx-table td select, .fx-tools input, .fx-tools select, .ui-modal__body input, .ui-modal__body textarea, .ui-modal__body select, .kl-search, .topbar__project select { font-size: 16px; min-height: 44px; }
+  .fx-table td input, .fx-table td select, .fx-tools input, .fx-tools select, .ui-modal__body input:not([type="checkbox"]):not([type="radio"]), .ui-modal__body textarea, .ui-modal__body select, .kl-search, .topbar__project select { font-size: 16px; min-height: 44px; }
   .fx-table td input, .fx-table td select { padding: 8px 12px; }
   .fx-tools { width: 100%; }
   .fx-tools input, .fx-tools select { flex: 1 1 160px; }

@@ -38,7 +38,7 @@
     var h = '<section class="panel am-seed"><h2>Database biaya do/ing 2026</h2>' +
       '<p class="muted small">Data dari berkas Excel DA_01–DA_05 (v4): AHSP PUPR Cipta Karya 2.818 analisa, AHSP Jakarta 2.227, AHSP RAP do/ing 3.436, harga Bahan/Upah/Sewa 4.779 baris untuk Jabodetabek (bawaan), Semarang, Surabaya, dan Sukabumi, serta 442 material riil lapangan (satuan beli zak/batang/rit) untuk daftar belanja.</p>' +
       '<dl class="am-meta"><dt>Status</dt><dd>' + (any ? '<span class="badge badge--ok">Sudah dimuat</span>' : '<span class="badge badge--neutral">Belum dimuat</span>') + "</dd>" +
-      "<dt>Harga kota bawaan</dt><dd>" + S.fmt.num(hb) + " baris · " + esc(S.defaultKota()) + "</dd><dt>Kota lain</dt><dd>" + S.fmt.num(cities) + "</dd></dl>";
+      "<dt>Harga kota bawaan</dt><dd>" + S.fmt.num(hb) + " baris · " + esc(S.kotaLabel("DEFAULT")) + "</dd><dt>Kota lain</dt><dd>" + S.fmt.num(cities) + "</dd></dl>";
     if (canEdit()) {
       h += '<div class="am-actions"><button type="button" class="btn btn--sm btn--primary" data-act="seed"' + (seedBusy ? " disabled" : "") + ">" + (any ? "Lengkapi yang masih kosong" : "Muat database biaya do/ing 2026") + "</button>" +
         (any ? '<button type="button" class="btn btn--sm btn--danger" data-act="reseed"' + (seedBusy ? " disabled" : "") + ">Muat ulang &amp; timpa master</button>" : "") + "</div>" +

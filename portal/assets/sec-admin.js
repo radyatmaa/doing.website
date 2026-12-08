@@ -47,6 +47,7 @@
     var w = [];
     if (s.lastError) w.push("Cadangan terakhir gagal: " + s.lastError);
     if (!s.keyOutsideWebroot) w.push("Kunci enkripsi (da.key) masih di dalam folder web. Pindahkan ke folder .doing-secrets di luar public_html, lalu muat ulang halaman ini.");
+    if (s.dataPersistent === false) w.push("Data portal masih di dalam folder web (portal/api/data). Buat folder doing-data di samping public_html agar data tidak hilang saat deploy ulang.");
     if (s.hoursSince == null) w.push("Belum ada cadangan. Tekan “Cadangkan sekarang”.");
     else if (s.hoursSince > 26) w.push("Belum ada cadangan dalam 26 jam terakhir.");
     return w;
@@ -69,6 +70,7 @@
       "<div><dt>Penjadwal</dt><dd>" + (s.cronSeen
         ? '<span class="badge badge--ok">Cron aktif</span> <span class="muted small">terakhir ' + esc(fmtTime(s.lastCli)) + "</span>"
         : '<span class="badge badge--warn">Cron belum terdeteksi</span> <span class="muted small">cadangan berjalan otomatis saat portal dibuka setelah 23.59</span>') + "</dd></div>" +
+      (s.dataPersistent == null ? "" : "<div><dt>Data portal</dt><dd>" + (s.dataPersistent ? '<span class="badge badge--ok">Di luar folder web</span> <span class="muted small">aman saat deploy ulang</span>' : '<span class="badge badge--bad">Di dalam folder web</span> <span class="muted small">bisa hilang saat deploy ulang</span>') + "</dd></div>") +
       "<div><dt>Kunci</dt><dd>" + (s.keyOutsideWebroot ? '<span class="badge badge--ok">Di luar folder web</span>' : '<span class="badge badge--bad">Di dalam folder web</span>') + "</dd></div>" +
       "</dl>";
     h += '<p class="muted small">Cadangan disimpan ' + esc(s.keepDays) + " hari, lalu dihapus otomatis. Berkas .dab terenkripsi (basis data, unggahan, data situs).</p>";

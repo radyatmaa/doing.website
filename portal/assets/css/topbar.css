@@ -52,3 +52,14 @@
     #fff;
 }
 .empty-proyek .btn { min-height: 44px; }
+
+/* Mode perusahaan / proyek */
+.empty-proyek__list { list-style: none; margin: 16px auto; padding: 0; display: grid; gap: 8px; max-width: 420px; text-align: left; }
+.empty-proyek__list .btn { width: 100%; justify-content: flex-start; }
+.topbar__mode { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; opacity: .8; }
+body[data-scope="perusahaan"] .topbar__project select,
+body[data-scope="perusahaan"] .topbar__project .projpick { opacity: .62; }
+body[data-scope="perusahaan"] .topbar__project select:hover, body[data-scope="perusahaan"] .topbar__project select:focus,
+body[data-scope="perusahaan"] .topbar__project .projpick:hover, body[data-scope="perusahaan"] .topbar__project .projpick:focus { opacity: 1; }
+@media (max-width: 860px) { .topbar__mode { display: none; } }
+@media (max-width: 860px) { body.is-comode .topbar .projpick { padding: 0 8px; } }

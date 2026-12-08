@@ -836,6 +836,11 @@ function da_validate_cms_item(string $kind, mixed $it): array {
 }
 
 /* ==================== Endpoint HTTP Handler ==================== */
+// Dipakai sebagai pustaka (mis. pemulihan setelah deploy di paths.php): berhenti sebelum bagian endpoint.
+if (defined('DA_SYNC_AS_LIB')) {
+    return;
+}
+
 da_api_headers('application/json; charset=utf-8');
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

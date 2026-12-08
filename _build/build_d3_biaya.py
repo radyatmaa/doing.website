@@ -18,7 +18,7 @@ PLUS = ["assets/plus-biaya.js"]   # BTL (RAP) dan RAPL
 MASTER_LIBS = ["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"]   # AHSP master besar: dimuat saat halaman perlu "Panggil dari master"
 
 
-def page(key, folder, title, intro, doc_type, extra=(), libs=(), after=""):
+def page(key, folder, title, intro, doc_type, extra=(), libs=(), after="", subnav=None):
     docs = f'''
         <section class="dc-docs" data-dc="docs" aria-label="Dokumen {doc_type} untuk persetujuan dan PDF">
           <div data-forms="{doc_type}"></div>
@@ -27,15 +27,19 @@ def page(key, folder, title, intro, doc_type, extra=(), libs=(), after=""):
         <div data-dc="editor"><p class="muted">Memuat data proyek…</p></div>{docs}
       </div>{after}
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
-    bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=D3_SUBNAV, doc_title=title, libs=libs)
+    bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=subnav or D3_SUBNAV, doc_title=title, libs=libs)
 
 
 page("rab", "perencanaan/rab", "Rencana Anggaran Biaya (RAB)",
      "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR Cipta Karya, Jakarta) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB")
 page("rap", "perencanaan/rap", "Rencana Anggaran Pelaksanaan (RAP)",
      "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP", PLUS)
-page("rapl", "perencanaan/rapl", "Realisasi lapangan (RAPL)",
-     "Biaya nyata di lapangan per item dan seksi WBS dari dokumen yang disetujui (pembelian, upah, mandor, lembur, kas kecil, pembayaran) dan realisasi manual, dibandingkan dengan RAB dan RAP.", "RPL", PLUS)
+# RAPL ada di menu Konstruksi (realisasi lapangan); hak akses tetap deck D3 karena memuat angka RAP.
+page("rapl", "konstruksi/rapl", "Realisasi lapangan (RAPL)",
+     "Biaya nyata di lapangan per item dan seksi WBS dari dokumen yang disetujui (pembelian, upah, mandor, lembur, kas kecil, pembayaran) dan realisasi manual, dibandingkan dengan RAB dan RAP.", "RPL", PLUS, subnav=bp.SUBNAV["D4"])
+# alamat lama → alamat baru (bookmark)
+_old = os.path.join(bp.OUT, "perencanaan", "rapl"); os.makedirs(_old, exist_ok=True)
+open(os.path.join(_old, "index.html"), "w", encoding="utf-8").write('<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="0; url=../../konstruksi/rapl/"><title>RAPL pindah ke Konstruksi</title></head><body><p>RAPL pindah ke <a href="../../konstruksi/rapl/">Konstruksi › RAPL</a>.</p></body></html>\n')
 page("dhsp", "perencanaan/dhsp", "DHSP — Daftar Harga Satuan Pekerjaan",
      "Rekap harga satuan per item pekerjaan proyek ini, dihitung hanya dari AHSP dan harga yang ada di proyek: HS RAB, HS RAP, selisih, dan kode AHSP. Simpan sebagai dokumen untuk persetujuan dan PDF.", "DHSP")
 page("harga", "perencanaan/harga", "Bahan, Jasa & Sewa (harga satuan dasar)",

@@ -7,24 +7,25 @@
   <title>D1 Master data &amp; data pool — Portal do/ing architecture</title>
   <meta name="description" content="Portal internal do/ing architecture: Master data &amp; data pool.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612081538">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612081538">
-  <link rel="stylesheet" href="../assets/css/nav.css?v=202612081538">
-  <link rel="stylesheet" href="../assets/css/security.css?v=202612081538">
-  <link rel="stylesheet" href="../assets/css/core.css?v=202612081538">
-  <script src="../assets/store.js?v=202612081538" defer></script>
-  <script src="../assets/ui.js?v=202612081538" defer></script>
-  <script src="../assets/portal.js?v=202612081538" defer></script>
-  <script src="../assets/report.js?v=202612081538" defer></script>
-  <script src="../assets/forms.js?v=202612081538" defer></script>
-  <script src="../assets/topbar.js?v=202612081538" defer></script>
-  <script src="../assets/core-decks.js?v=202612081538" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612082344">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612082344">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612082344">
+  <link rel="stylesheet" href="../assets/css/security.css?v=202612082344">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612082344">
+  <script src="../assets/store.js?v=202612082344" defer></script>
+  <script src="../assets/ui.js?v=202612082344" defer></script>
+  <script src="../assets/portal.js?v=202612082344" defer></script>
+  <script src="../assets/report.js?v=202612082344" defer></script>
+  <script src="../assets/forms.js?v=202612082344" defer></script>
+  <script src="../assets/topbar.js?v=202612082344" defer></script>
+  <script src="../assets/core-decks.js?v=202612082344" defer></script>
 </head>
 <body data-deck="D1" data-base="../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
     <a class="topbar__brand" href="../dashboard/"><svg class="topbar__mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff"/><path d="M14.5 6L9.5 18" stroke="#0e0e0e" stroke-width="2.6" stroke-linecap="round"/></svg><span class="topbar__word">do<span>/</span>ing <span class="topbar__sub">portal</span></span></a>
     <div class="topbar__project">
+      <span class="topbar__mode" title="Halaman perusahaan merekap semua proyek; proyek aktif tidak dipakai di sini.">Perusahaan</span>
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
         <option value="">Memuat proyek…</option>
@@ -68,14 +69,14 @@
       <header>
         <p class="muted small">Perusahaan</p>
         <h1>Master data &amp; data pool</h1>
-        <p>Registri vendor, subkon, dan mandor lintas proyek, plus pintasan ke AHSP, DHSP, dan data tenaga kerja.</p>
+        <p>Pusat data perusahaan: AHSP, harga bahan, upah, dan sewa per kota, serta registri vendor, subkon, dan mandor. Satu sumber untuk semua proyek.</p>
       </header>
       <nav class="subnav" aria-label="Sub-halaman Master data &amp; data pool"><ul><li><a href="../data/" aria-current="page">Vendor &amp; data pool</a></li><li><a href="../data/ahsp/">AHSP master</a></li><li><a href="../data/dhsp/">DHSP master</a></li><li><a href="../data/harga/">Harga dasar per kota</a></li></ul></nav>
       <div class="core" id="data-app">
         <div class="grid grid-4" id="vnd-kpi" aria-live="polite"></div>
         <section class="panel" aria-labelledby="h-pool">
-          <h2 id="h-pool">Data pool terkait</h2>
-          <p class="muted small">Harga satuan dan tenaga kerja dikelola di halaman masing-masing; registri vendor ada di bawah.</p>
+          <h2 id="h-pool">Data pool terpusat</h2>
+          <p class="muted small">AHSP dan harga bahan, upah, sewa untuk semua proyek. Tidak bergantung pada proyek aktif: proyek mengambil data dari sini, lalu menyuntingnya di proyek tanpa mengubah master. Harga bawaan Jakarta (JKT).</p>
           <div class="grid grid-3" id="vnd-links"></div>
         </section>
         <section class="panel" aria-labelledby="h-vnd">

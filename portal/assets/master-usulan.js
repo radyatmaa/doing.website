@@ -10,7 +10,7 @@
   var GN = { bahan: "Bahan", jasa: "Upah (jasa)", sewa: "Sewa alat" };
   var st = { open: false, kind: "baru", group: "bahan", row: null, kota: "DEFAULT", msg: "", err: "", busy: false, hist: false };
   function el() { return document.querySelector("[data-usulan]"); }
-  function cities() { return [{ kode: "DEFAULT", nama: S.defaultKota().split(" — ")[0] || "Bawaan" }].concat(S.masterHargaIndex()); }
+  function cities() { return [{ kode: "DEFAULT", nama: "Jakarta (" + S.DEF_KODE + ")" }].concat(S.masterHargaIndex()); }
   function cityName(k) { var c = cities().filter(function (x) { return x.kode === k; })[0]; return c ? c.nama : k; }
   function cats(g) { var H = S.masterHarga() || {}; return ((H.cats || {})[g]) || {}; }
   function num(v) { var x = parseFloat(String(v || "").replace(/\./g, "").replace(",", ".")); return isNaN(x) ? NaN : x; }

@@ -7,25 +7,26 @@
   <title>D3 Kalender, jadwal harian & material — Portal do/ing architecture</title>
   <meta name="description" content="Portal internal do/ing architecture: Kalender, jadwal harian & material.">
   <link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612081538">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612081538">
-  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612081538">
-  <link rel="stylesheet" href="../../assets/css/security.css?v=202612081538">
-  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612081538">
-  <link rel="stylesheet" href="../../assets/css/kalender.css?v=202612081538">
-  <script src="../../assets/store.js?v=202612081538" defer></script>
-  <script src="../../assets/ui.js?v=202612081538" defer></script>
-  <script src="../../assets/portal.js?v=202612081538" defer></script>
-  <script src="../../assets/report.js?v=202612081538" defer></script>
-  <script src="../../assets/forms.js?v=202612081538" defer></script>
-  <script src="../../assets/topbar.js?v=202612081538" defer></script>
-  <script src="../../assets/kalender.js?v=202612081538" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612082344">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612082344">
+  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612082344">
+  <link rel="stylesheet" href="../../assets/css/security.css?v=202612082344">
+  <link rel="stylesheet" href="../../assets/css/d3-biaya.css?v=202612082344">
+  <link rel="stylesheet" href="../../assets/css/kalender.css?v=202612082344">
+  <script src="../../assets/store.js?v=202612082344" defer></script>
+  <script src="../../assets/ui.js?v=202612082344" defer></script>
+  <script src="../../assets/portal.js?v=202612082344" defer></script>
+  <script src="../../assets/report.js?v=202612082344" defer></script>
+  <script src="../../assets/forms.js?v=202612082344" defer></script>
+  <script src="../../assets/topbar.js?v=202612082344" defer></script>
+  <script src="../../assets/kalender.js?v=202612082344" defer></script>
 </head>
-<body data-deck="D3" data-base="../../" data-scope="proyek" data-libs="material:riil">
+<body data-deck="D3" data-base="../../" data-scope="proyek" data-libs="material:riil ahsp:PUPR ahsp:DKI ahsp:DOING">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
   <header class="topbar">
     <a class="topbar__brand" href="../../dashboard/"><svg class="topbar__mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="3" fill="#ffffff"/><path d="M14.5 6L9.5 18" stroke="#0e0e0e" stroke-width="2.6" stroke-linecap="round"/></svg><span class="topbar__word">do<span>/</span>ing <span class="topbar__sub">portal</span></span></a>
     <div class="topbar__project">
+      <span class="topbar__mode" title="Halaman ini memakai data proyek aktif.">Proyek</span>
       <label for="project-select">Proyek aktif</label>
       <select id="project-select">
         <option value="">Memuat proyek…</option>
@@ -71,7 +72,7 @@
         <h1>Kalender, jadwal harian & material</h1>
         <p>Kalender proyek dari jadwal mingguan dan harian (format LEIS), breakdown material per pekerjaan AHSP, dan ringkasan hari apa harus membeli material apa.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Kalender, jadwal harian & material"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB (kontrak/tender)</a></li><li><a href="../../perencanaan/rap/">RAP (acuan pelaksanaan)</a></li><li><a href="../../perencanaan/rapl/">RAPL (realisasi lapangan)</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/kalender/" aria-current="page">Kalender &amp; material</a></li><li><a href="../../perencanaan/teknik/">Teknik: gambar, MAR, RFI, EOT</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Kalender, jadwal harian & material"><ul><li><a href="../../perencanaan/">Ringkasan</a></li><li><a href="../../perencanaan/kontrak/">Kontrak</a></li><li><a href="../../perencanaan/rab/">RAB (kontrak/tender)</a></li><li><a href="../../perencanaan/rap/">RAP (acuan pelaksanaan)</a></li><li><a href="../../perencanaan/ahsp/">AHSP</a></li><li><a href="../../perencanaan/dhsp/">DHSP</a></li><li><a href="../../perencanaan/harga/">Bahan, Jasa &amp; Sewa</a></li><li><a href="../../perencanaan/jadwal/">Jadwal &amp; Kurva S</a></li><li><a href="../../perencanaan/kalender/" aria-current="page">Kalender &amp; material</a></li><li><a href="../../perencanaan/teknik/">Teknik: gambar, MAR, RFI, EOT</a></li><li><a href="../../perencanaan/pengawasan/">Pengawasan</a></li><li><a href="../../perencanaan/dokumen/">Dokumen unggah</a></li></ul></nav>
 <div data-kalender></div>
       <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
     </main>
