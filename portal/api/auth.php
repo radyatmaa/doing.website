@@ -1,12 +1,14 @@
 <?php
 /**
  * do/ing architecture — Server-side Portal Auth & User Management API (SQLite WAL + Argon2id)
- * Sesi HttpOnly/SameSite=Lax/Secure, CSRF token, GD CAPTCHA HMAC, rate-limit brute-force,
+ * Sesi HttpOnly/SameSite=Lax/Secure, CSRF token, GD CAPTCHA HMAC, batas percobaan per IP & per akun,
+ * 2FA TOTP (RFC 6238) + kode cadangan, versi sesi (keluarkan sesi lain), kebijakan kata sandi,
  * serta manajemen akun & sinkron Tim Studio (/studio/).
  */
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/crypto.php';
 
 da_api_headers('application/json; charset=utf-8');
 da_session_start();
@@ -14,25 +16,47 @@ da_session_start();
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+/** Data akun untuk klien: profil publik + keadaan terbatas (wajib ganti sandi / pasang 2FA). */
+function da_me_payload(PDO $db, array $row): array {
+    $pub = da_user_public($row);
+    $r = da_restriction($db, $row);
+    $pub['mustChangePass'] = $r['mustChangePass'];
+    $pub['need2faSetup'] = $r['need2faSetup'];
+    $pub['twofaRequired'] = da_twofa_required($db, $row);
+    return $pub;
+}
+
+function da_user_row(PDO $db, string $username): ?array {
+    $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
+    $st->execute([$username]);
+    $row = $st->fetch();
+    return $row ?: null;
+}
+
 if ($method === 'GET') {
-    $sessUser = $_SESSION['da_user'] ?? null;
-    $exp = (int)($_SESSION['da_exp'] ?? 0);
-    if (is_array($sessUser) && !empty($sessUser['username']) && $exp > time()) {
-        $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
-        $st->execute([(string)$sessUser['username']]);
-        $row = $st->fetch();
-        if ($row && (int)$row['approved'] === 1 && (int)$row['active'] === 1) {
-            $pub = da_user_public($row);
-            $_SESSION['da_user'] = $pub;
-            da_json([
-                'ok'         => true,
-                'serverMode' => true,
-                'user'       => $pub,
-                'csrf'       => da_csrf_token(),
-            ]);
-        }
+    [$row, $why, $code] = da_session_row($db);
+    if ($row) {
+        $pub = da_me_payload($db, $row);
+        $_SESSION['da_user'] = da_user_public($row);
+        da_json([
+            'ok'         => true,
+            'serverMode' => true,
+            'user'       => $pub,
+            'restricted' => $pub['mustChangePass'] || $pub['need2faSetup'],
+            'csrf'       => da_csrf_token(),
+        ]);
     }
-    da_json(['ok' => false, 'serverMode' => true]);
+    $hadSession = is_array($_SESSION['da_user'] ?? null);
+    if ($hadSession) {
+        da_session_kill();
+    }
+    $out = ['ok' => false, 'serverMode' => true];
+    if ($hadSession) {
+        $out['authError'] = true;
+        $out['reason'] = $code;
+        $out['message'] = $why;
+    }
+    da_json($out);
 }
 
 if ($method !== 'POST') {
@@ -41,6 +65,45 @@ if ($method !== 'POST') {
 
 $in = da_read_json();
 $action = (string)($in['action'] ?? 'login');
+
+/** Buat sesi setelah semua faktor lolos (sandi + CAPTCHA, lalu 2FA bila aktif). */
+function da_complete_login(PDO $db, array $row, string $how): never {
+    $ip = da_client_ip();
+    $uLow = strtolower((string)$row['username']);
+    da_login_rate_record($db, 'login_ip:' . $ip, true);
+    da_login_rate_record($db, 'login:' . $ip . ':' . $uLow, true);
+    da_acct_success($db, (string)$row['username']);
+
+    unset($_SESSION['da_2fa_pending']);
+    session_regenerate_id(true);
+    $csrf = bin2hex(random_bytes(24));
+    $now = time();
+    $_SESSION['da_user'] = da_user_public($row);
+    $_SESSION['da_csrf'] = $csrf;
+    $_SESSION['da_exp']  = $now + DA_SESSION_MAX;
+    $_SESSION['da_last'] = $now;
+    $_SESSION['da_sv']   = (int)($row['session_ver'] ?? 1);
+
+    da_audit($db, (string)$row['username'], 'Masuk', $how);
+
+    $pub = da_me_payload($db, $row);
+    da_json([
+        'ok'         => true,
+        'serverMode' => true,
+        'user'       => $pub,
+        'restricted' => $pub['mustChangePass'] || $pub['need2faSetup'],
+        'csrf'       => $csrf,
+    ]);
+}
+
+function da_locked_response(int $sec): never {
+    da_json([
+        'ok'         => false,
+        'locked'     => true,
+        'retryAfter' => $sec,
+        'message'    => da_lock_message($sec),
+    ], 429);
+}
 
 /* ---------------- 1. Login (tidak butuh sesi sebelumnya) ---------------- */
 if ($action === 'login') {
@@ -51,17 +114,15 @@ if ($action === 'login') {
     $ip = da_client_ip();
     $username = trim((string)($in['username'] ?? ''));
     $password = (string)($in['password'] ?? '');
+    unset($_SESSION['da_2fa_pending']);
 
+    // Batas per IP, per IP+nama, dan per akun (lintas IP). Nama yang tidak ada diperlakukan sama.
     $waitIp = da_login_rate_check($db, 'login_ip:' . $ip);
     $waitUser = $username !== '' ? da_login_rate_check($db, 'login:' . $ip . ':' . strtolower($username)) : null;
-    $wait = max((int)$waitIp, (int)$waitUser);
+    $waitAcct = da_acct_locked($db, $username);
+    $wait = max((int)$waitIp, (int)$waitUser, $waitAcct);
     if ($wait > 0) {
-        da_json([
-            'ok'         => false,
-            'locked'     => true,
-            'retryAfter' => $wait,
-            'message'    => 'Terlalu banyak percobaan gagal. Coba lagi dalam ' . ceil($wait / 60) . ' menit.',
-        ], 429);
+        da_locked_response($wait);
     }
 
     // Verifikasi CAPTCHA sekali pakai (HMAC-signed di $_SESSION['da_captchas'])
@@ -96,25 +157,18 @@ if ($action === 'login') {
         da_json(['ok' => false, 'message' => 'Nama pengguna dan kata sandi wajib diisi.'], 400);
     }
 
-    $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
-    $st->execute([$username]);
-    $match = $st->fetch();
-
+    $match = da_user_row($db, $username);
     $hashToVerify = $match ? (string)$match['pass_hash'] : da_dummy_hash();
     $pwOk = password_verify($password, $hashToVerify);
 
     if (!$match || !$pwOk) {
         $l1 = da_login_rate_record($db, 'login_ip:' . $ip, false, 25, 900);
         $l2 = da_login_rate_record($db, 'login:' . $ip . ':' . strtolower($username), false, 10, 900);
-        $lock = max((int)$l1, (int)$l2);
+        $l3 = da_acct_fail($db, $username, 'Kata sandi salah');
         da_audit($db, $username, 'Login gagal', $username);
+        $lock = max((int)$l1, (int)$l2, $l3);
         if ($lock > 0) {
-            da_json([
-                'ok'         => false,
-                'locked'     => true,
-                'retryAfter' => $lock,
-                'message'    => 'Terlalu banyak percobaan gagal. Akun dikunci sementara selama ' . ceil($lock / 60) . ' menit.',
-            ], 429);
+            da_locked_response($lock);
         }
         da_json(['ok' => false, 'message' => 'Nama pengguna atau kata sandi salah.'], 401);
     }
@@ -135,28 +189,80 @@ if ($action === 'login') {
            ->execute([da_hash_password($password), da_now(), $match['username']]);
     }
 
-    da_login_rate_record($db, 'login_ip:' . $ip, true);
-    da_login_rate_record($db, 'login:' . $ip . ':' . strtolower($username), true);
+    // 2FA aktif: sesi BELUM dibuat. Simpan status tertunda 5 menit, minta kode.
+    if ((int)($match['totp_enabled'] ?? 0) === 1) {
+        $_SESSION['da_2fa_pending'] = [
+            'u'     => (string)$match['username'],
+            'exp'   => time() + 300,
+            'tries' => 0,
+        ];
+        da_json([
+            'ok'      => false,
+            'need2fa' => true,
+            'message' => 'Masukkan kode 6 digit dari aplikasi autentikator.',
+        ]);
+    }
 
-    session_regenerate_id(true);
-    $pub = da_user_public($match);
-    $csrf = bin2hex(random_bytes(24));
-    $_SESSION['da_user'] = $pub;
-    $_SESSION['da_csrf'] = $csrf;
-    $_SESSION['da_exp']  = time() + 28800;
-
-    da_audit($db, $pub['username'], 'Masuk', 'Login server berhasil');
-
-    da_json([
-        'ok'         => true,
-        'serverMode' => true,
-        'user'       => $pub,
-        'csrf'       => $csrf,
-    ]);
+    da_complete_login($db, $match, 'Login server berhasil');
 }
 
-/* ---------------- Semua aksi lain wajib terautentikasi + CSRF ---------------- */
-$me = da_require_auth();
+/* ---------------- 1b. Login langkah 2: kode TOTP atau kode cadangan ---------------- */
+if ($action === 'login_2fa') {
+    $pend = $_SESSION['da_2fa_pending'] ?? null;
+    if (!is_array($pend) || empty($pend['u']) || (int)($pend['exp'] ?? 0) < time()) {
+        unset($_SESSION['da_2fa_pending']);
+        da_json(['ok' => false, 'restart' => true, 'message' => 'Waktu verifikasi habis. Silakan masuk ulang.'], 401);
+    }
+    $username = (string)$pend['u'];
+    $ip = da_client_ip();
+    $wait = max((int)da_login_rate_check($db, 'login_ip:' . $ip), da_acct_locked($db, $username));
+    if ($wait > 0) {
+        unset($_SESSION['da_2fa_pending']);
+        da_locked_response($wait);
+    }
+
+    $row = da_user_row($db, $username);
+    if (!$row || (int)$row['approved'] !== 1 || (int)$row['active'] !== 1 || (int)($row['totp_enabled'] ?? 0) !== 1) {
+        unset($_SESSION['da_2fa_pending']);
+        da_json(['ok' => false, 'restart' => true, 'message' => 'Silakan masuk ulang.'], 401);
+    }
+
+    $code = (string)($in['code'] ?? '');
+    $used = da_twofa_consume($db, $row, $code);
+    if ($used === null) {
+        $tries = (int)($pend['tries'] ?? 0) + 1;
+        $l1 = da_login_rate_record($db, 'login_ip:' . $ip, false, 25, 900);
+        $l3 = da_acct_fail($db, $username, 'Kode 2FA salah');
+        da_audit($db, $username, 'Kode 2FA salah', $username);
+        $lock = max((int)$l1, $l3);
+        if ($lock > 0) {
+            unset($_SESSION['da_2fa_pending']);
+            da_locked_response($lock);
+        }
+        if ($tries >= 5) {
+            unset($_SESSION['da_2fa_pending']);
+            da_json(['ok' => false, 'restart' => true, 'message' => 'Terlalu banyak kode salah. Silakan masuk ulang.'], 401);
+        }
+        $_SESSION['da_2fa_pending']['tries'] = $tries;
+        da_json(['ok' => false, 'need2fa' => true, 'message' => 'Kode salah. Sisa ' . (5 - $tries) . ' percobaan.'], 401);
+    }
+
+    $row = da_user_row($db, $username) ?? $row;
+    if ($used === 'recovery') {
+        da_audit($db, $username, 'Pakai kode cadangan 2FA', $username, ['sisa' => da_recovery_left($row)]);
+    }
+    da_complete_login($db, $row, $used === 'recovery' ? 'Login dengan kode cadangan' : 'Login dengan 2FA');
+}
+
+if ($action === 'login_2fa_cancel') {
+    unset($_SESSION['da_2fa_pending']);
+    da_json(['ok' => true]);
+}
+
+/* ---------------- Semua aksi lain wajib terautentikasi + CSRF ----------------
+   Akun yang wajib ganti kata sandi / wajib pasang 2FA hanya boleh memakai aksi di bawah ini. */
+const DA_RESTRICTED_OK = ['logout', 'change_password', 'totp_begin', 'totp_enable', 'security_status'];
+$me = da_require_auth(in_array($action, DA_RESTRICTED_OK, true));
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 
 function da_can_manage_user(array $actor, array $target): bool {
@@ -174,13 +280,43 @@ function da_can_manage_user(array $actor, array $target): bool {
         }
         $aDiv = trim((string)($actor['division'] ?? ''));
         $tDiv = trim((string)($target['division'] ?? ''));
-        return $aDiv === '' || strcasecmp($aDiv, $tDiv) === 0;
+        // Head tanpa divisi belum boleh mengelola akun siapa pun.
+        return $aDiv !== '' && strcasecmp($aDiv, $tDiv) === 0;
     }
     return false;
 }
 
 function da_active_ceo_count(PDO $db): int {
     return (int)$db->query("SELECT COUNT(*) FROM users WHERE LOWER(tier) = 'ceo' AND approved = 1 AND active = 1")->fetchColumn();
+}
+
+/** Head tanpa divisi: tolak semua pengelolaan akun sampai CEO mengisi divisinya. */
+function da_head_needs_division(array $me): void {
+    if (da_tier_level((string)$me['tier']) === 4 && trim((string)($me['division'] ?? '')) === '') {
+        da_json(['ok' => false, 'message' => 'Divisi akun Anda belum diisi. Minta CEO mengisi divisi Anda dulu di D11.'], 403);
+    }
+}
+
+/** Kata sandi akun saat ini wajib benar (dibatasi 10 percobaan / 15 menit per akun). */
+function da_require_current_password(PDO $db, array $row, string $pw): void {
+    if (!da_rate_limit($db, 'curpw:' . strtolower((string)$row['username']), 10, 900)) {
+        da_json(['ok' => false, 'message' => 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'], 429);
+    }
+    if ($pw === '' || !password_verify($pw, (string)$row['pass_hash'])) {
+        da_json(['ok' => false, 'message' => 'Kata sandi saat ini salah.'], 403);
+    }
+}
+
+/** Kode 2FA wajib benar untuk aksi sensitif (dibatasi 10 percobaan / 15 menit per akun). */
+function da_require_twofa_code(PDO $db, array $row, string $code): string {
+    if (!da_rate_limit($db, 'totpact:' . strtolower((string)$row['username']), 10, 900)) {
+        da_json(['ok' => false, 'message' => 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'], 429);
+    }
+    $used = da_twofa_consume($db, $row, $code);
+    if ($used === null) {
+        da_json(['ok' => false, 'message' => 'Kode 2FA salah atau sudah dipakai.'], 403);
+    }
+    return $used;
 }
 
 /* ---------------- 2. Logout ---------------- */
@@ -199,41 +335,196 @@ if ($action === 'logout') {
 if ($action === 'change_password') {
     $curPw = (string)($in['currentPassword'] ?? '');
     $newPw = (string)($in['newPassword'] ?? '');
-    if (strlen($newPw) < 8) {
-        da_json(['ok' => false, 'message' => 'Kata sandi baru minimal 8 karakter.'], 400);
-    }
-    if (strcasecmp($newPw, $me['username']) === 0) {
-        da_json(['ok' => false, 'message' => 'Kata sandi baru tidak boleh sama dengan nama pengguna.'], 400);
-    }
 
-    $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
-    $st->execute([$me['username']]);
-    $row = $st->fetch();
-    if (!$row || !password_verify($curPw, (string)$row['pass_hash'])) {
-        da_json(['ok' => false, 'message' => 'Kata sandi saat ini salah.'], 403);
+    $row = da_user_row($db, $me['username']);
+    if (!$row) {
+        da_json(['ok' => false, 'authError' => true, 'message' => 'Akun tidak ditemukan.'], 401);
+    }
+    da_require_current_password($db, $row, $curPw);
+    $problems = da_password_problems($newPw, (string)$row['username'], (string)$row['pass_hash']);
+    if ($problems) {
+        da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
     }
 
     $now = da_now();
     $db->prepare('UPDATE users SET pass_hash = ?, must_change_pass = 0, updated_at = ? WHERE username = ?')
        ->execute([da_hash_password($newPw), $now, $row['username']]);
+    // Sesi lain akun ini keluar; sesi ini tetap sah.
+    da_bump_session($db, (string)$row['username'], true);
 
-    $st->execute([$row['username']]);
-    $updated = da_user_public($st->fetch());
-    $_SESSION['da_user'] = $updated;
-    da_audit($db, $me['username'], 'Ganti kata sandi', 'Pembaruan kata sandi mandiri');
+    $row = da_user_row($db, (string)$row['username']);
+    $_SESSION['da_user'] = da_user_public($row);
+    da_audit($db, $me['username'], 'Ganti kata sandi', 'Pembaruan kata sandi mandiri · sesi lain dikeluarkan');
 
     da_json([
         'ok'      => true,
-        'user'    => $updated,
-        'message' => 'Kata sandi berhasil diperbarui.',
+        'user'    => da_me_payload($db, $row),
+        'message' => 'Kata sandi berhasil diperbarui. Sesi di perangkat lain sudah dikeluarkan.',
     ]);
+}
+
+/* ---------------- 3b. Status keamanan akun sendiri ---------------- */
+if ($action === 'security_status') {
+    $row = da_user_row($db, $me['username']);
+    da_json([
+        'ok'     => true,
+        'user'   => da_me_payload($db, $row),
+        'policy' => da_twofa_policy($db),
+    ]);
+}
+
+/* ---------------- 3c. Pasang 2FA: buat rahasia (belum aktif sampai kode pertama benar) ---------------- */
+if ($action === 'totp_begin') {
+    $row = da_user_row($db, $me['username']);
+    if ((int)($row['totp_enabled'] ?? 0) === 1) {
+        da_json(['ok' => false, 'message' => '2FA sudah aktif untuk akun ini.'], 400);
+    }
+    $secret = da_base32_encode(random_bytes(20));
+    $_SESSION['da_totp_setup'] = [
+        's'   => da_encrypt($secret, 'totp-setup:' . strtolower((string)$row['username'])),
+        'exp' => time() + 900,
+    ];
+    da_json([
+        'ok'      => true,
+        'secret'  => $secret,
+        'uri'     => da_totp_uri($secret, (string)$row['username']),
+        'issuer'  => 'do/ing architecture',
+        'account' => (string)$row['username'],
+    ]);
+}
+
+/* ---------------- 3d. Aktifkan 2FA: kode pertama harus benar, lalu tampilkan kode cadangan sekali ---------------- */
+if ($action === 'totp_enable') {
+    $row = da_user_row($db, $me['username']);
+    $setup = $_SESSION['da_totp_setup'] ?? null;
+    if ((int)($row['totp_enabled'] ?? 0) === 1) {
+        da_json(['ok' => false, 'message' => '2FA sudah aktif untuk akun ini.'], 400);
+    }
+    if (!is_array($setup) || (int)($setup['exp'] ?? 0) < time()) {
+        unset($_SESSION['da_totp_setup']);
+        da_json(['ok' => false, 'restart' => true, 'message' => 'Waktu pemasangan habis. Mulai lagi.'], 400);
+    }
+    if (!da_rate_limit($db, 'totpact:' . strtolower((string)$row['username']), 10, 900)) {
+        da_json(['ok' => false, 'message' => 'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'], 429);
+    }
+    $secret = (string)da_decrypt((string)$setup['s'], 'totp-setup:' . strtolower((string)$row['username']));
+    $step = da_totp_match($secret, (string)($in['code'] ?? ''), 0);
+    if ($secret === '' || $step === null) {
+        da_json(['ok' => false, 'message' => 'Kode salah. Pastikan jam ponsel tepat, lalu masukkan kode terbaru.'], 400);
+    }
+    [$codes, $hashJson] = da_recovery_generate();
+    $db->prepare('UPDATE users SET totp_secret = ?, totp_enabled = 1, totp_recovery_json = ?, totp_last_step = ?, updated_at = ? WHERE username = ?')
+       ->execute([da_encrypt($secret, 'totp:' . strtolower((string)$row['username'])), $hashJson, $step, da_now(), $row['username']]);
+    unset($_SESSION['da_totp_setup']);
+    da_bump_session($db, (string)$row['username'], true);
+    da_audit($db, $me['username'], 'Aktifkan 2FA', (string)$row['username']);
+
+    $row = da_user_row($db, (string)$row['username']);
+    $_SESSION['da_user'] = da_user_public($row);
+    da_json([
+        'ok'            => true,
+        'recoveryCodes' => $codes,
+        'user'          => da_me_payload($db, $row),
+        'message'       => '2FA aktif. Simpan kode cadangan di tempat aman.',
+    ]);
+}
+
+/* ---------------- 3e. Matikan 2FA: wajib kata sandi + kode ---------------- */
+if ($action === 'totp_disable') {
+    $row = da_user_row($db, $me['username']);
+    if ((int)($row['totp_enabled'] ?? 0) !== 1) {
+        da_json(['ok' => false, 'message' => '2FA belum aktif.'], 400);
+    }
+    da_require_current_password($db, $row, (string)($in['password'] ?? ''));
+    da_require_twofa_code($db, $row, (string)($in['code'] ?? ''));
+    $db->prepare("UPDATE users SET totp_secret = '', totp_enabled = 0, totp_recovery_json = '[]', totp_last_step = 0, updated_at = ? WHERE username = ?")
+       ->execute([da_now(), $row['username']]);
+    da_bump_session($db, (string)$row['username'], true);
+    da_audit($db, $me['username'], 'Matikan 2FA', (string)$row['username']);
+    $row = da_user_row($db, (string)$row['username']);
+    $_SESSION['da_user'] = da_user_public($row);
+    da_json([
+        'ok'      => true,
+        'user'    => da_me_payload($db, $row),
+        'message' => da_twofa_required($db, $row)
+            ? '2FA dimatikan. Peran Anda wajib memakai 2FA, jadi pasang lagi dengan perangkat baru.'
+            : '2FA dimatikan.',
+    ]);
+}
+
+/* ---------------- 3f. Buat ulang kode cadangan: wajib kata sandi + kode ---------------- */
+if ($action === 'totp_regen_codes') {
+    $row = da_user_row($db, $me['username']);
+    if ((int)($row['totp_enabled'] ?? 0) !== 1) {
+        da_json(['ok' => false, 'message' => '2FA belum aktif.'], 400);
+    }
+    da_require_current_password($db, $row, (string)($in['password'] ?? ''));
+    da_require_twofa_code($db, $row, (string)($in['code'] ?? ''));
+    [$codes, $hashJson] = da_recovery_generate();
+    $db->prepare('UPDATE users SET totp_recovery_json = ?, updated_at = ? WHERE username = ?')
+       ->execute([$hashJson, da_now(), $row['username']]);
+    da_audit($db, $me['username'], 'Buat ulang kode cadangan 2FA', (string)$row['username']);
+    $row = da_user_row($db, (string)$row['username']);
+    da_json([
+        'ok'            => true,
+        'recoveryCodes' => $codes,
+        'user'          => da_me_payload($db, $row),
+        'message'       => 'Kode cadangan baru dibuat. Kode lama tidak berlaku lagi.',
+    ]);
+}
+
+/* ---------------- 3g. Keluarkan semua sesi lain akun sendiri ---------------- */
+if ($action === 'logout_others') {
+    da_bump_session($db, (string)$me['username'], true);
+    da_audit($db, $me['username'], 'Keluarkan sesi lain', (string)$me['username']);
+    da_json(['ok' => true, 'message' => 'Semua sesi lain sudah dikeluarkan.']);
+}
+
+/* ---------------- 3h. CEO: reset 2FA akun lain ---------------- */
+if ($action === 'reset_2fa') {
+    if (da_tier_level((string)$me['tier']) < 5) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mereset 2FA.'], 403);
+    }
+    $row = da_user_row($db, trim((string)($in['username'] ?? '')));
+    if (!$row) {
+        da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
+    }
+    if (!da_can_manage_user($me, $row)) {
+        da_json(['ok' => false, 'message' => 'Reset 2FA akun sendiri lewat menu Keamanan akun.'], 403);
+    }
+    $db->prepare("UPDATE users SET totp_secret = '', totp_enabled = 0, totp_recovery_json = '[]', totp_last_step = 0, updated_at = ? WHERE username = ?")
+       ->execute([da_now(), $row['username']]);
+    da_bump_session($db, (string)$row['username']);
+    da_audit($db, $me['username'], 'Reset 2FA', (string)$row['username']);
+    da_json([
+        'ok'      => true,
+        'users'   => da_all_users($db, $me),
+        'message' => '2FA ' . $row['username'] . ' direset. Semua sesinya dikeluarkan.',
+    ]);
+}
+
+/* ---------------- 3i. CEO: kebijakan wajib 2FA ---------------- */
+if ($action === 'set_twofa_policy') {
+    if (da_tier_level((string)$me['tier']) < 5) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mengubah kebijakan 2FA.'], 403);
+    }
+    $policy = (string)($in['policy'] ?? '');
+    if (!in_array($policy, ['off', 'leaders', 'all'], true)) {
+        da_json(['ok' => false, 'message' => 'Pilihan kebijakan tidak dikenal.'], 400);
+    }
+    $old = da_twofa_policy($db);
+    da_setting_set($db, 'twofa_policy', $policy, (string)$me['username']);
+    da_audit($db, $me['username'], 'Ubah kebijakan 2FA', '', ['dari' => $old, 'ke' => $policy]);
+    $labels = ['off' => 'tidak wajib', 'leaders' => 'wajib untuk CEO & Head', 'all' => 'wajib untuk semua akun'];
+    da_json(['ok' => true, 'policy' => $policy, 'message' => '2FA kini ' . $labels[$policy] . '.']);
 }
 
 /* ---------------- 4. Daftar pengguna ---------------- */
 if ($action === 'list_users') {
     da_json([
-        'ok'    => true,
-        'users' => da_all_users($db, $me),
+        'ok'     => true,
+        'users'  => da_all_users($db, $me),
+        'policy' => da_twofa_policy($db),
     ]);
 }
 
@@ -243,6 +534,7 @@ if ($action === 'create_user') {
     if ($actorLv < 4) {
         da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang boleh membuat akun.'], 403);
     }
+    da_head_needs_division($me);
 
     $username = trim((string)($in['username'] ?? ''));
     $password = (string)($in['password'] ?? '');
@@ -258,8 +550,9 @@ if ($action === 'create_user') {
     if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
         da_json(['ok' => false, 'message' => 'Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, garis bawah).'], 400);
     }
-    if (strlen($password) < 8) {
-        da_json(['ok' => false, 'message' => 'Kata sandi minimal 8 karakter.'], 400);
+    $problems = da_password_problems($password, $username);
+    if ($problems) {
+        da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
     }
     $targetLv = da_tier_level($tier);
     if ($targetLv < 1) {
@@ -271,10 +564,16 @@ if ($action === 'create_user') {
             da_json(['ok' => false, 'message' => 'Head tidak boleh membuat akun tingkat CEO atau Head.'], 403);
         }
         $myDiv = trim((string)($me['division'] ?? ''));
-        if ($myDiv !== '' && strcasecmp($myDiv, $division) !== 0) {
+        if (strcasecmp($myDiv, $division) !== 0) {
             da_json(['ok' => false, 'message' => 'Head hanya boleh mengajukan akun di divisinya sendiri (' . $myDiv . ').'], 403);
         }
-        $division = $myDiv !== '' ? $myDiv : $division;
+        $division = $myDiv;
+    }
+    if (strtolower($tier) !== 'ceo') {
+        $division = da_division_norm($division);
+        if ($division === '') {
+            da_json(['ok' => false, 'message' => 'Pilih divisi akun: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+        }
     }
 
     if (strtolower($tier) === 'ceo') {
@@ -382,6 +681,9 @@ if ($action === 'approve_user') {
         da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
     }
 
+    if ($approve && da_tier_level((string)$row['tier']) < 5 && da_division_norm((string)$row['division']) === '') {
+        da_json(['ok' => false, 'message' => 'Isi divisi akun ini dulu (tombol Ubah) sebelum menyetujuinya.'], 400);
+    }
     $now = da_now();
     if ($approve) {
         $db->prepare("UPDATE users SET approved = 1, active = 1, status = 'active', approved_by = ?, updated_at = ? WHERE username = ?")
@@ -423,6 +725,7 @@ if ($action === 'toggle_user') {
     if (da_tier_level((string)$me['tier']) < 4) {
         da_json(['ok' => false, 'message' => 'Tidak berwenang mengelola akun.'], 403);
     }
+    da_head_needs_division($me);
     $targetUser = trim((string)($in['username'] ?? ''));
     $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
     $st->execute([$targetUser]);
@@ -445,6 +748,9 @@ if ($action === 'toggle_user') {
 
     $db->prepare('UPDATE users SET active = ?, status = ?, show_on_studio = ?, updated_at = ? WHERE username = ?')
        ->execute([$nextActive, $nextStatus, $nextStudio, $now, $row['username']]);
+    if ($nextActive === 0) {
+        da_bump_session($db, (string)$row['username']);
+    }
 
     $st->execute([$row['username']]);
     $updatedRow = $st->fetch();
@@ -468,11 +774,9 @@ if ($action === 'reset_password') {
     if (da_tier_level((string)$me['tier']) < 4) {
         da_json(['ok' => false, 'message' => 'Tidak berwenang mereset kata sandi.'], 403);
     }
+    da_head_needs_division($me);
     $targetUser = trim((string)($in['username'] ?? ''));
     $newPw = (string)($in['newPassword'] ?? $in['password'] ?? '');
-    if (strlen($newPw) < 8) {
-        da_json(['ok' => false, 'message' => 'Kata sandi baru minimal 8 karakter.'], 400);
-    }
 
     $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
     $st->execute([$targetUser]);
@@ -483,10 +787,15 @@ if ($action === 'reset_password') {
     if (!da_can_manage_user($me, $row)) {
         da_json(['ok' => false, 'message' => 'Anda tidak berwenang mereset kata sandi akun ini.'], 403);
     }
+    $problems = da_password_problems($newPw, (string)$row['username'], (string)$row['pass_hash']);
+    if ($problems) {
+        da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
+    }
 
     $now = da_now();
     $db->prepare('UPDATE users SET pass_hash = ?, must_change_pass = 1, updated_at = ? WHERE username = ?')
        ->execute([da_hash_password($newPw), $now, $row['username']]);
+    da_bump_session($db, (string)$row['username']);
 
     $st->execute([$row['username']]);
     $updatedRow = $st->fetch();
@@ -496,7 +805,7 @@ if ($action === 'reset_password') {
         'ok'      => true,
         'user'    => da_user_public($updatedRow),
         'users'   => da_all_users($db, $me),
-        'message' => 'Kata sandi ' . $row['username'] . ' berhasil direset.',
+        'message' => 'Kata sandi ' . $row['username'] . ' direset. Semua sesinya dikeluarkan; ia wajib menggantinya saat masuk.',
     ]);
 }
 
@@ -505,6 +814,7 @@ if ($action === 'delete_user') {
     if (da_tier_level((string)$me['tier']) < 4) {
         da_json(['ok' => false, 'message' => 'Tidak berwenang menghapus akun.'], 403);
     }
+    da_head_needs_division($me);
     $targetUser = trim((string)($in['username'] ?? ''));
     $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
     $st->execute([$targetUser]);
@@ -548,7 +858,7 @@ if ($action === 'toggle_studio') {
     }
     if ($actorLv === 4) {
         $isSelf = strcasecmp((string)$me['username'], (string)$row['username']) === 0;
-        $sameDiv = trim((string)($me['division'] ?? '')) === '' || strcasecmp((string)$me['division'], (string)($row['division'] ?? '')) === 0;
+        $sameDiv = trim((string)($me['division'] ?? '')) !== '' && strcasecmp((string)$me['division'], (string)($row['division'] ?? '')) === 0;
         if (!$isSelf && !$sameDiv) {
             da_json(['ok' => false, 'message' => 'Head hanya boleh mengatur profil anggota divisinya sendiri.'], 403);
         }
@@ -576,6 +886,70 @@ if ($action === 'toggle_studio') {
         'user'    => da_user_public($updatedRow),
         'users'   => da_all_users($db, $me),
         'message' => $updatedRow['name'] . ($show ? ' ditampilkan di halaman /studio/.' : ' disembunyikan dari halaman /studio/.'),
+    ]);
+}
+
+/* ---------------- 10b. CEO: ubah tingkat, divisi, proyek, dan nama akun ---------------- */
+if ($action === 'update_user') {
+    if (da_tier_level((string)$me['tier']) < 5) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mengubah tingkat dan divisi akun.'], 403);
+    }
+    $row = da_user_row($db, trim((string)($in['username'] ?? '')));
+    if (!$row) {
+        da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
+    }
+    $isSelf = strcasecmp((string)$row['username'], (string)$me['username']) === 0;
+    $tier = array_key_exists('tier', $in) ? trim((string)$in['tier']) : (string)$row['tier'];
+    $canon = ['ceo' => 'CEO', 'head' => 'Head', 'team leader' => 'Team Leader', 'staff' => 'Staff'];
+    if (!isset($canon[strtolower($tier)])) {
+        da_json(['ok' => false, 'message' => 'Tingkat akun tidak dikenal.'], 400);
+    }
+    $tier = $canon[strtolower($tier)];
+    if ($isSelf && $tier !== (string)$row['tier']) {
+        da_json(['ok' => false, 'message' => 'Tingkat akun sendiri tidak bisa diubah.'], 400);
+    }
+    if (strtolower((string)$row['tier']) === 'ceo' && $tier !== 'CEO' && (int)$row['active'] === 1 && (int)$row['approved'] === 1 && da_active_ceo_count($db) <= 1) {
+        da_json(['ok' => false, 'message' => 'Harus ada minimal satu CEO aktif.'], 400);
+    }
+    $division = array_key_exists('division', $in) ? (string)$in['division'] : (string)$row['division'];
+    if ($tier === 'CEO') {
+        $division = '';
+        $projects = ['*'];
+    } else {
+        $division = da_division_norm($division);
+        if ($division === '') {
+            da_json(['ok' => false, 'message' => 'Pilih divisi akun: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+        }
+        $projects = json_decode((string)$row['projects_json'], true);
+        if (array_key_exists('projects', $in) && is_array($in['projects'])) {
+            $projects = array_values(array_unique(array_filter(array_map('strval', $in['projects']), static fn($v) => $v !== '' && strlen($v) <= 40)));
+        }
+        if (!is_array($projects)) {
+            $projects = [];
+        }
+    }
+    $name = array_key_exists('name', $in) ? trim((string)$in['name']) : (string)$row['name'];
+    if ($name === '' || mb_strlen($name) > 80) {
+        da_json(['ok' => false, 'message' => 'Nama lengkap wajib diisi (maks. 80 karakter).'], 400);
+    }
+    $roleChanged = $tier !== (string)$row['tier'] || $division !== (string)$row['division'];
+    $db->prepare('UPDATE users SET name = ?, tier = ?, division = ?, projects_json = ?, updated_at = ? WHERE username = ?')
+       ->execute([$name, $tier, $division, json_encode($projects, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), da_now(), $row['username']]);
+    if ($roleChanged && !$isSelf) {
+        da_bump_session($db, (string)$row['username']);
+    }
+    da_audit($db, $me['username'], 'Ubah akun', (string)$row['username'], [
+        'tier' => [(string)$row['tier'], $tier], 'division' => [(string)$row['division'], $division],
+    ]);
+    $updated = da_user_row($db, (string)$row['username']);
+    if ((int)$updated['show_on_studio'] === 1 && (int)$updated['active'] === 1) {
+        da_sync_user_to_studio($db, $updated, $me['username']);
+    }
+    da_json([
+        'ok'      => true,
+        'user'    => da_user_public($updated),
+        'users'   => da_all_users($db, $me),
+        'message' => 'Akun ' . $row['username'] . ' diperbarui.' . ($roleChanged && !$isSelf ? ' Sesinya dikeluarkan agar hak akses baru berlaku.' : ''),
     ]);
 }
 

@@ -249,6 +249,10 @@
     var st = err && err.status;
     if (!st || err.network || err.serverUnavailable) return false;
     if (st === 401 || (err.data && err.data.authError)) return false;               // sesi habis: simpan dulu, kirim setelah masuk lagi
+    if (st === 403 && err.data && err.data.restricted) {                              // wajib ganti sandi / pasang 2FA: op disimpan
+      try { emit("restricted", err.data); } catch (e) {}
+      return false;
+    }
     if (st === 403 && /CSRF/i.test(String(err.message || ""))) return false;          // token basi: muat ulang halaman, op tetap disimpan
     return st === 400 || st === 403 || st === 404 || st === 409 || st === 413 || st === 422;
   }
@@ -610,6 +614,9 @@
             division: data.user.division || "",
             projects: projs,
             mustChangePass: !!data.user.mustChangePass,
+            need2faSetup: !!data.user.need2faSetup,
+            totpEnabled: !!data.user.totpEnabled,
+            twofaRequired: !!data.user.twofaRequired,
             showOnStudio: data.user.showOnStudio,
             studioRole: data.user.studioRole || "",
             studioBio: data.user.studioBio || "",
@@ -782,6 +789,8 @@
         }
         return true;
       }
+      // Wajib ganti kata sandi / pasang 2FA: portal.js menampilkan layar wajib, data tidak dimuat
+      if (auth.data.restricted) return new Promise(function () {});
       // Cek izin deck sebelum muat data deck sensitif
       var deck = document.body && document.body.getAttribute("data-deck");
       if (deck && window.DAPortal && DAPortal.allowedDecks) {

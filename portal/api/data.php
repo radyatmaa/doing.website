@@ -7,6 +7,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/seccrypt.php';
+require_once __DIR__ . '/backup.php';
 
 /** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
 function da_lib_key_ok(string $k): bool {
@@ -92,6 +94,7 @@ if ($method === 'GET') {
 
     da_api_headers('application/json; charset=utf-8');
     $user = da_require_auth();
+    da_backup_tick();                // cadangan harian 23:59 WIB bila cron belum berjalan (kerja berat setelah respons terkirim)
 
     if ($action === 'lib') {
         // Muat malas satu kunci pustaka (mis. harga:BDG). Bootstrap tidak membawa semua kota.
@@ -109,6 +112,7 @@ if ($method === 'GET') {
     if ($action !== 'bootstrap') {
         da_json(['ok' => false, 'message' => 'Aksi GET tidak dikenal.'], 400);
     }
+    sec_migrate_docs($db);           // enkripsi sekali jalan untuk dokumen lama (idempoten, ada penanda)
 
     // 1. Proyek yang boleh diakses pengguna
     $allProjects = [];
@@ -189,7 +193,7 @@ if ($method === 'GET') {
     foreach ($db->query("SELECT data_json, doc_type, created_by FROM docs WHERE project_code = '_global' ORDER BY updated_at DESC")->fetchAll() as $r) {
         $d = json_decode((string)$r['data_json'], true);
         if (is_array($d) && da_user_can_see_global_doc($user, $d, (string)($r['doc_type'] ?? ''), (string)($r['created_by'] ?? ''))) {
-            $docsGlobal[] = da_doc_strip_sensitive($d, $user);
+            $docsGlobal[] = sec_doc_out($d, $user);
         }
     }
 
@@ -200,7 +204,7 @@ if ($method === 'GET') {
         foreach ($stDoc->fetchAll() as $r) {
             $d = json_decode((string)$r['data_json'], true);
             if (is_array($d)) {
-                $docsProject[] = $d;
+                $docsProject[] = sec_doc_out($d, $user);
             }
         }
     }
@@ -287,6 +291,7 @@ if ($method !== 'POST') {
 
 da_api_headers('application/json; charset=utf-8');
 $user = da_require_auth();
+da_backup_tick();
 $in = da_read_json();
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 
@@ -647,7 +652,8 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
 
             if ($existing) {
                 $exStatus = (string)$existing['status'];
-                $exDoc = json_decode((string)$existing['data_json'], true) ?: [];
+                $exDocRaw = json_decode((string)$existing['data_json'], true) ?: [];   // apa adanya di DB (field rahasia terenkripsi)
+                $exDoc = sec_doc_decrypt($exDocRaw);
                 if (strtoupper((string)$existing['doc_type']) !== $docType || (string)$existing['project_code'] !== $project) {
                     throw new RuntimeException('Jenis atau proyek dokumen tidak boleh diubah.', 400);
                 }
@@ -660,7 +666,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 if ($locked && !$paid) {
                     // Simpan ulang tanpa perubahan data (mis. hitung otomatis) tidak dianggap galat.
                     if (($doc['data'] ?? null) == ($exDoc['data'] ?? null)) {
-                        return ['ok' => true, 'doc' => $exDoc, 'unchanged' => true];
+                        return ['ok' => true, 'doc' => sec_doc_out($exDocRaw, $user), 'unchanged' => true];
                     }
                     throw new RuntimeException('Dokumen ' . ($exDoc['no'] ?? $docType) . ' sudah ' . $exStatus . ' dan tidak dapat diubah lagi.', 409);
                 }
@@ -675,7 +681,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 $doc['created'] = $exDoc['created'] ?? $existing['created_at'];
                 if ($paid) {
                     $tglBayar = (string)($doc['data']['tglBayar'] ?? '');
-                    $doc = $exDoc;
+                    $doc = $exDocRaw;
                     $doc['data'] = is_array($doc['data'] ?? null) ? $doc['data'] : [];
                     $doc['data']['tglBayar'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglBayar) ? $tglBayar : substr($now, 0, 10);
                     $doc['status'] = 'dibayar';
@@ -696,9 +702,9 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 // KAR: pengguna tanpa hak penggajian tidak melihat field rahasia → ambil kembali dari dokumen tersimpan.
                 if ($docType === 'KAR' && !da_user_can_payroll($user)) {
                     $doc['data'] = is_array($doc['data'] ?? null) ? $doc['data'] : [];
-                    foreach (DA_KAR_SENSITIVE as $k) {
-                        if (is_array($exDoc['data'] ?? null) && array_key_exists($k, $exDoc['data'])) {
-                            $doc['data'][$k] = $exDoc['data'][$k];
+                    foreach (SEC_KAR_FIELDS as $k) {
+                        if (is_array($exDocRaw['data'] ?? null) && array_key_exists($k, $exDocRaw['data'])) {
+                            $doc['data'][$k] = $exDocRaw['data'][$k];   // nilai terenkripsi dari DB, dikembalikan apa adanya
                         } else {
                             unset($doc['data'][$k]);
                         }
@@ -714,7 +720,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                     unset($doc[$k]);
                 }
                 if ($docType === 'KAR' && !da_user_can_payroll($user) && is_array($doc['data'] ?? null)) {
-                    foreach (DA_KAR_SENSITIVE as $k) {
+                    foreach (SEC_KAR_FIELDS as $k) {
                         unset($doc['data'][$k]);
                     }
                 }
@@ -749,7 +755,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 $project,
                 $docType,
                 (string)$doc['status'],
-                json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                json_encode(sec_doc_encrypt($doc), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                 (string)$doc['author'],
                 $user['username'],
                 (string)$doc['created'],
@@ -762,7 +768,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             }
 
             da_audit($db, $user['username'], ($existing ? 'Simpan ' : 'Buat ') . $docType, $code);
-            return ['ok' => true, 'doc' => da_doc_strip_sensitive($doc, $user)];
+            return ['ok' => true, 'doc' => sec_doc_out($doc, $user)];
         }
 
         case 'delete_doc': {
@@ -915,7 +921,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
 
             da_mark_doc_notifs_read($db, $user['username'], $id);
             da_audit($db, $user['username'], $tr['label'] . ' ' . $doc['type'], (string)$doc['no'], $note !== '' ? ['note' => $note] : []);
-            return ['ok' => true, 'doc' => $doc];
+            return ['ok' => true, 'doc' => sec_doc_out($doc, $user)];
         }
 
         case 'save_brand': {

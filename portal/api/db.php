@@ -185,6 +185,9 @@ function da_user_public(array $row): array {
         'active'         => $active === 1,
         'status'         => $status,
         'mustChangePass' => (int)($row['must_change_pass'] ?? 0) === 1,
+        'totpEnabled'    => (int)($row['totp_enabled'] ?? 0) === 1,
+        'recoveryLeft'   => da_recovery_left($row),
+        'divisionMissing'=> da_tier_level((string)$row['tier']) < 5 && trim((string)($row['division'] ?? '')) === '',
         'showOnStudio'   => (int)($row['show_on_studio'] ?? 0) === 1,
         'studioRole'     => (string)($row['studio_role'] ?? ''),
         'studioBio'      => (string)($row['studio_bio'] ?? ''),
@@ -197,25 +200,398 @@ function da_user_public(array $row): array {
     ];
 }
 
-function da_require_auth(): array {
-    da_session_start();
+/* ---------------- Sesi: batas waktu, versi sesi, & mode terbatas ---------------- */
+
+const DA_SESSION_MAX  = 28800;  // 8 jam sejak masuk
+const DA_SESSION_IDLE = 7200;   // 2 jam tanpa aktivitas
+
+/**
+ * Baca baris akun untuk sesi saat ini, atau null bila sesi tidak sah:
+ * kedaluwarsa (8 jam), menganggur > 2 jam, akun nonaktif, atau versi sesi tidak cocok
+ * (kata sandi/2FA diubah, akun direset, atau "Keluarkan semua sesi lain").
+ * Mengembalikan [row, pesan, kode] — kode: expired | idle | inactive | revoked.
+ */
+function da_session_row(PDO $db): array {
     $sessUser = $_SESSION['da_user'] ?? null;
     $exp = (int)($_SESSION['da_exp'] ?? 0);
-    if (!is_array($sessUser) || empty($sessUser['username']) || $exp <= time()) {
-        $_SESSION = [];
-        da_json(['ok' => false, 'authError' => true, 'message' => 'Sesi server tidak valid atau berakhir. Silakan masuk ulang.'], 401);
+    $now = time();
+    if (!is_array($sessUser) || empty($sessUser['username']) || $exp <= $now) {
+        return [null, 'Sesi server tidak valid atau berakhir. Silakan masuk ulang.', 'expired'];
     }
-    $db = da_db();
+    $last = (int)($_SESSION['da_last'] ?? $now);
+    if ($now - $last > DA_SESSION_IDLE) {
+        return [null, 'Sesi berakhir karena 2 jam tidak aktif. Silakan masuk ulang.', 'idle'];
+    }
     $st = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
     $st->execute([(string)$sessUser['username']]);
     $row = $st->fetch();
     if (!$row || (int)$row['approved'] !== 1 || (int)$row['active'] !== 1) {
-        $_SESSION = [];
-        da_json(['ok' => false, 'authError' => true, 'message' => 'Akun tidak aktif atau belum disetujui.'], 401);
+        return [null, 'Akun tidak aktif atau belum disetujui.', 'inactive'];
+    }
+    if (!isset($_SESSION['da_sv']) || (int)$_SESSION['da_sv'] !== (int)($row['session_ver'] ?? 1)) {
+        return [null, 'Sesi ini sudah diakhiri karena perubahan keamanan akun. Silakan masuk ulang.', 'revoked'];
+    }
+    $_SESSION['da_last'] = $now;
+    return [$row, '', ''];
+}
+
+/** Hapus status masuk dari sesi (CAPTCHA & status 2FA tertunda tetap, agar alur masuk tidak terputus). */
+function da_session_kill(): void {
+    foreach (['da_user', 'da_exp', 'da_last', 'da_sv', 'da_csrf', 'da_totp_setup'] as $k) {
+        unset($_SESSION[$k]);
+    }
+}
+
+/** Keadaan terbatas: wajib ganti kata sandi dan/atau wajib memasang 2FA sebelum memakai portal. */
+function da_restriction(PDO $db, array $row): array {
+    $mustPass = (int)($row['must_change_pass'] ?? 0) === 1;
+    $need2fa = (int)($row['totp_enabled'] ?? 0) !== 1 && da_twofa_required($db, $row);
+    return ['mustChangePass' => $mustPass, 'need2faSetup' => $need2fa];
+}
+
+/**
+ * Wajib sesi sah. Bila akun masih wajib ganti kata sandi atau wajib memasang 2FA,
+ * semua endpoint menolak (403) kecuali $allowRestricted = true (hanya dipakai auth.php
+ * untuk ganti sandi, pasang 2FA, dan keluar).
+ */
+function da_require_auth(bool $allowRestricted = false): array {
+    da_session_start();
+    $db = da_db();
+    [$row, $why, $code] = da_session_row($db);
+    if (!$row) {
+        da_session_kill();
+        da_json(['ok' => false, 'authError' => true, 'reason' => $code, 'message' => $why], 401);
     }
     $pub = da_user_public($row);
     $_SESSION['da_user'] = $pub;
+    if (!$allowRestricted) {
+        $r = da_restriction($db, $row);
+        if ($r['mustChangePass'] || $r['need2faSetup']) {
+            da_json([
+                'ok'             => false,
+                'restricted'     => true,
+                'mustChangePass' => $r['mustChangePass'],
+                'need2faSetup'   => $r['need2faSetup'],
+                'message'        => $r['mustChangePass']
+                    ? 'Ganti kata sandi Anda dulu sebelum memakai portal.'
+                    : 'Pasang verifikasi dua langkah (2FA) dulu sebelum memakai portal.',
+            ], 403);
+        }
+    }
     return $pub;
+}
+
+/** Naikkan versi sesi akun: semua sesi lain akun itu otomatis keluar. $keepCurrent = sesi ini tetap sah. */
+function da_bump_session(PDO $db, string $username, bool $keepCurrent = false): int {
+    $db->prepare('UPDATE users SET session_ver = session_ver + 1 WHERE username = ?')->execute([$username]);
+    $st = $db->prepare('SELECT session_ver FROM users WHERE username = ?');
+    $st->execute([$username]);
+    $ver = (int)$st->fetchColumn();
+    if ($keepCurrent && is_array($_SESSION['da_user'] ?? null) && strcasecmp((string)$_SESSION['da_user']['username'], $username) === 0) {
+        $_SESSION['da_sv'] = $ver;
+    }
+    return $ver;
+}
+
+/* ---------------- Pengaturan perusahaan (tabel settings) ---------------- */
+
+function da_setting(PDO $db, string $key, ?string $default = null): ?string {
+    $st = $db->prepare('SELECT value FROM settings WHERE key = ?');
+    $st->execute([$key]);
+    $v = $st->fetchColumn();
+    return $v === false ? $default : (string)$v;
+}
+
+function da_setting_set(PDO $db, string $key, string $value, string $actor = 'sistem'): void {
+    $db->prepare('REPLACE INTO settings (key, value, updated_by, updated_at) VALUES (?, ?, ?, ?)')
+       ->execute([$key, $value, $actor, da_now()]);
+}
+
+/** Kebijakan 2FA: 'off' | 'leaders' (CEO & Head, bawaan) | 'all'. */
+function da_twofa_policy(PDO $db): string {
+    $v = da_setting($db, 'twofa_policy', 'leaders');
+    return in_array($v, ['off', 'leaders', 'all'], true) ? $v : 'leaders';
+}
+
+function da_twofa_required(PDO $db, array $row): bool {
+    $p = da_twofa_policy($db);
+    if ($p === 'all') {
+        return true;
+    }
+    if ($p === 'leaders') {
+        return da_tier_level((string)($row['tier'] ?? '')) >= 4;
+    }
+    return false;
+}
+
+/* ---------------- Kebijakan kata sandi ---------------- */
+
+/** Daftar masalah kata sandi (kosong = lolos). $currentHash: hash sandi lama, untuk menolak sandi yang sama. */
+function da_password_problems(string $pw, string $username = '', ?string $currentHash = null): array {
+    $p = [];
+    if (strlen($pw) < 8) {
+        $p[] = 'minimal 8 karakter';
+    }
+    if (strlen($pw) > 128) {
+        $p[] = 'maksimal 128 karakter';
+    }
+    if (!preg_match('/[a-z]/', $pw)) {
+        $p[] = 'ada huruf kecil';
+    }
+    if (!preg_match('/[A-Z]/', $pw)) {
+        $p[] = 'ada huruf besar';
+    }
+    if (!preg_match('/[0-9]/', $pw)) {
+        $p[] = 'ada angka';
+    }
+    if (!preg_match('/[^A-Za-z0-9]/', $pw)) {
+        $p[] = 'ada simbol';
+    }
+    $u = trim($username);
+    if ($u !== '' && stripos($pw, $u) !== false) {
+        $p[] = 'tidak memuat nama pengguna';
+    }
+    if ($currentHash !== null && $currentHash !== '' && password_verify($pw, $currentHash)) {
+        $p[] = 'berbeda dari kata sandi saat ini';
+    }
+    return $p;
+}
+
+function da_password_message(array $problems): string {
+    return 'Kata sandi belum memenuhi syarat: ' . implode(', ', $problems) . '.';
+}
+
+/* ---------------- Divisi ---------------- */
+
+const DA_DIVISIONS = ['Desain', 'Konstruksi', 'Finance', 'HR', 'Administrasi'];
+
+/** Nama divisi baku (kapitalisasi dari daftar) atau '' bila tidak dikenal. */
+function da_division_norm(string $div): string {
+    foreach (DA_DIVISIONS as $d) {
+        if (strcasecmp($d, trim($div)) === 0) {
+            return $d;
+        }
+    }
+    return '';
+}
+
+/* ---------------- TOTP (RFC 6238: SHA1, 6 digit, 30 detik) ---------------- */
+
+function da_base32_encode(string $bin): string {
+    $alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split($bin) as $c) {
+        $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 5) as $chunk) {
+        $out .= $alpha[bindec(str_pad($chunk, 5, '0'))];
+    }
+    return $out;
+}
+
+function da_base32_decode(string $b32): string {
+    $alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $b32 = strtoupper(preg_replace('/[^A-Za-z2-7]/', '', $b32));
+    $bits = '';
+    foreach (str_split($b32) as $c) {
+        $i = strpos($alpha, $c);
+        if ($i === false) {
+            continue;
+        }
+        $bits .= str_pad(decbin($i), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 8) as $byte) {
+        if (strlen($byte) === 8) {
+            $out .= chr(bindec($byte));
+        }
+    }
+    return $out;
+}
+
+function da_totp_at(string $secretB32, int $step): string {
+    $key = da_base32_decode($secretB32);
+    $msg = pack('N2', ($step >> 32) & 0xFFFFFFFF, $step & 0xFFFFFFFF);
+    $h = hash_hmac('sha1', $msg, $key, true);
+    $o = ord($h[19]) & 0x0F;
+    $n = ((ord($h[$o]) & 0x7F) << 24) | (ord($h[$o + 1]) << 16) | (ord($h[$o + 2]) << 8) | ord($h[$o + 3]);
+    return str_pad((string)($n % 1000000), 6, '0', STR_PAD_LEFT);
+}
+
+/** Langkah waktu yang cocok (±1 langkah) dan lebih baru dari $lastStep, atau null. */
+function da_totp_match(string $secretB32, string $code, int $lastStep = 0, ?int $now = null): ?int {
+    $code = preg_replace('/\D/', '', $code);
+    if (strlen($code) !== 6 || $secretB32 === '') {
+        return null;
+    }
+    $t = intdiv($now ?? time(), 30);
+    foreach ([0, -1, 1] as $d) {
+        $s = $t + $d;
+        if ($s > $lastStep && hash_equals(da_totp_at($secretB32, $s), $code)) {
+            return $s;
+        }
+    }
+    return null;
+}
+
+function da_totp_uri(string $secretB32, string $username): string {
+    $issuer = 'do/ing architecture';
+    return 'otpauth://totp/' . rawurlencode($issuer) . ':' . rawurlencode($username)
+        . '?secret=' . $secretB32 . '&issuer=' . rawurlencode($issuer);
+}
+
+/** Rahasia TOTP akun (didekripsi), atau '' bila belum ada. */
+function da_totp_secret(array $row): string {
+    $raw = (string)($row['totp_secret'] ?? '');
+    if ($raw === '') {
+        return '';
+    }
+    require_once __DIR__ . '/crypto.php';
+    $plain = da_decrypt($raw, 'totp:' . strtolower((string)$row['username']));
+    return is_string($plain) ? $plain : '';
+}
+
+function da_recovery_hash(string $code): string {
+    return hash('sha256', 'da-rc|' . strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $code)));
+}
+
+/** 10 kode cadangan sekali pakai: [teks untuk ditampilkan sekali, JSON hash untuk disimpan]. */
+function da_recovery_generate(): array {
+    $alpha = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    $codes = [];
+    $hashes = [];
+    for ($i = 0; $i < 10; $i++) {
+        $c = '';
+        for ($j = 0; $j < 10; $j++) {
+            $c .= $alpha[random_int(0, 31)];
+        }
+        $pretty = substr($c, 0, 5) . '-' . substr($c, 5);
+        $codes[] = $pretty;
+        $hashes[] = da_recovery_hash($pretty);
+    }
+    return [$codes, json_encode($hashes)];
+}
+
+function da_recovery_left(array $row): int {
+    $list = json_decode((string)($row['totp_recovery_json'] ?? '[]'), true);
+    return is_array($list) ? count($list) : 0;
+}
+
+/**
+ * Periksa kode 2FA (TOTP 6 digit atau kode cadangan). Kode yang lolos langsung "dipakai":
+ * langkah TOTP dicatat (anti-replay) atau kode cadangan dihapus. Mengembalikan 'totp' | 'recovery' | null.
+ */
+function da_twofa_consume(PDO $db, array $row, string $code): ?string {
+    $code = trim($code);
+    $digits = preg_replace('/\s/', '', $code);
+    if (preg_match('/^\d{6}$/', $digits)) {
+        $step = da_totp_match(da_totp_secret($row), $digits, (int)($row['totp_last_step'] ?? 0));
+        if ($step === null) {
+            return null;
+        }
+        $up = $db->prepare('UPDATE users SET totp_last_step = ? WHERE username = ? AND totp_last_step < ?');
+        $up->execute([$step, $row['username'], $step]);
+        return $up->rowCount() === 1 ? 'totp' : null;
+    }
+    $h = da_recovery_hash($code);
+    $list = json_decode((string)($row['totp_recovery_json'] ?? '[]'), true);
+    if (!is_array($list) || strlen(preg_replace('/[^A-Za-z0-9]/', '', $code)) !== 10) {
+        return null;
+    }
+    foreach ($list as $i => $stored) {
+        if (is_string($stored) && hash_equals($stored, $h)) {
+            unset($list[$i]);
+            // Atomik: hanya berhasil bila daftar belum berubah sejak dibaca (cegah kode dipakai dua kali bersamaan).
+            $up = $db->prepare('UPDATE users SET totp_recovery_json = ? WHERE username = ? AND totp_recovery_json = ?');
+            $up->execute([json_encode(array_values($list)), $row['username'], (string)$row['totp_recovery_json']]);
+            return $up->rowCount() === 1 ? 'recovery' : null;
+        }
+    }
+    return null;
+}
+
+/* ---------------- Batas percobaan masuk per akun (lintas IP) ---------------- */
+
+const DA_ACCT_MAX_FAILS = 10;     // gagal dalam jendela
+const DA_ACCT_WINDOW    = 900;    // 15 menit
+const DA_ACCT_LOCK_BASE = 900;    // kunci pertama 15 menit, lalu 30, 60, … maks 24 jam
+
+function da_acct_key(string $username): string {
+    return hash('sha256', 'acct|' . strtolower(trim($username)));
+}
+
+/** Sisa detik kunci akun (nama pengguna ada atau tidak, perlakuannya sama), 0 bila tidak terkunci. */
+function da_acct_locked(PDO $db, string $username): int {
+    if (trim($username) === '') {
+        return 0;
+    }
+    $st = $db->prepare('SELECT locked_until FROM login_locks WHERE ukey = ?');
+    $st->execute([da_acct_key($username)]);
+    $until = (int)$st->fetchColumn();
+    return max(0, $until - time());
+}
+
+/** Catat satu kegagalan (sandi atau kode 2FA salah). Mengembalikan lama kunci (detik) bila kunci baru dipasang. */
+function da_acct_fail(PDO $db, string $username, string $reason = 'Login gagal'): int {
+    if (trim($username) === '') {
+        return 0;
+    }
+    $key = da_acct_key($username);
+    $now = time();
+    if (random_int(1, 50) === 1) {
+        $db->prepare('DELETE FROM login_locks WHERE locked_until < ? AND window_start < ? AND last_lock < ?')
+           ->execute([$now, $now - 86400, $now - 86400]);
+    }
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $st = $db->prepare('SELECT * FROM login_locks WHERE ukey = ?');
+        $st->execute([$key]);
+        $r = $st->fetch() ?: ['fails' => 0, 'window_start' => $now, 'locked_until' => 0, 'lock_count' => 0, 'last_lock' => 0];
+        $fails = (int)$r['fails'];
+        $winStart = (int)$r['window_start'];
+        if ($now - $winStart > DA_ACCT_WINDOW) {
+            $fails = 0;
+            $winStart = $now;
+        }
+        $fails++;
+        $lockFor = 0;
+        $lockCount = (int)$r['lock_count'];
+        $lastLock = (int)$r['last_lock'];
+        $lockedUntil = (int)$r['locked_until'];
+        if ($fails >= DA_ACCT_MAX_FAILS) {
+            if ($now - $lastLock > 86400) {
+                $lockCount = 0;   // eskalasi direset setelah 24 jam tanpa kunci
+            }
+            $lockCount++;
+            $lockFor = min(86400, DA_ACCT_LOCK_BASE * (2 ** ($lockCount - 1)));
+            $lockedUntil = $now + $lockFor;
+            $lastLock = $now;
+            $fails = 0;
+            $winStart = $now;
+        }
+        $db->prepare('REPLACE INTO login_locks (ukey, fails, window_start, locked_until, lock_count, last_lock) VALUES (?, ?, ?, ?, ?, ?)')
+           ->execute([$key, $fails, $winStart, $lockedUntil, $lockCount, $lastLock]);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->exec('ROLLBACK');
+        }
+        return 0;
+    }
+    if ($lockFor > 0) {
+        da_audit($db, 'sistem', 'Akun dikunci sementara', $username, ['menit' => (int)ceil($lockFor / 60), 'kunciKe' => $lockCount, 'sebab' => $reason]);
+    }
+    return $lockFor;
+}
+
+/** Masuk berhasil: hitungan gagal direset (riwayat kunci tetap untuk eskalasi). */
+function da_acct_success(PDO $db, string $username): void {
+    $db->prepare('UPDATE login_locks SET fails = 0, window_start = ? WHERE ukey = ?')->execute([time(), da_acct_key($username)]);
+}
+
+function da_lock_message(int $sec): string {
+    return 'Terlalu banyak percobaan gagal. Coba lagi dalam ' . max(1, (int)ceil($sec / 60)) . ' menit.';
 }
 
 function da_user_has_project(array $user, string $projectCode): bool {
@@ -545,6 +921,60 @@ function da_ensure_schema(PDO $db): void {
     if (!in_array('nav_order_json', $userCols, true)) {
         $db->exec("ALTER TABLE users ADD COLUMN nav_order_json TEXT NOT NULL DEFAULT '{}'");
     }
+    // Keamanan akun: 2FA TOTP (rahasia terenkripsi), kode cadangan (hash), anti-replay, versi sesi
+    $secCols = [
+        'totp_secret'        => "TEXT NOT NULL DEFAULT ''",
+        'totp_enabled'       => 'INTEGER NOT NULL DEFAULT 0',
+        'totp_recovery_json' => "TEXT NOT NULL DEFAULT '[]'",
+        'totp_last_step'     => 'INTEGER NOT NULL DEFAULT 0',
+        'session_ver'        => 'INTEGER NOT NULL DEFAULT 1',
+    ];
+    foreach ($secCols as $col => $def) {
+        if (!in_array($col, $userCols, true)) {
+            $db->exec("ALTER TABLE users ADD COLUMN {$col} {$def}");
+        }
+    }
+    $db->exec("
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_by TEXT NOT NULL DEFAULT 'sistem',
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS login_locks (
+            ukey TEXT PRIMARY KEY,
+            fails INTEGER NOT NULL DEFAULT 0,
+            window_start INTEGER NOT NULL DEFAULT 0,
+            locked_until INTEGER NOT NULL DEFAULT 0,
+            lock_count INTEGER NOT NULL DEFAULT 0,
+            last_lock INTEGER NOT NULL DEFAULT 0
+        );
+    ");
+}
+
+/**
+ * Migrasi sekali jalan (ditandai di tabel settings): akun yang kata sandinya masih sama dengan
+ * nama penggunanya (pola sandi awal/seed) wajib ganti kata sandi saat masuk berikutnya.
+ */
+function da_migrate_security(PDO $db): void {
+    if (da_setting($db, 'mig_weak_pw_v1') !== null) {
+        return;
+    }
+    $rows = $db->query('SELECT username, pass_hash, must_change_pass FROM users')->fetchAll();
+    $flag = $db->prepare('UPDATE users SET must_change_pass = 1 WHERE username = ?');
+    $n = 0;
+    foreach ($rows as $r) {
+        if ((int)$r['must_change_pass'] === 1) {
+            continue;
+        }
+        $u = (string)$r['username'];
+        $h = (string)$r['pass_hash'];
+        if (password_verify($u, $h) || password_verify(strtolower($u), $h)) {
+            $flag->execute([$u]);
+            $n++;
+        }
+    }
+    da_setting_set($db, 'mig_weak_pw_v1', gmdate('c') . ' · ' . $n . ' akun');
 }
 
 function da_seed_defaults(PDO $db): void {
@@ -564,14 +994,14 @@ function da_seed_defaults(PDO $db): void {
         $seeds = [
             [
                 'Bonaventura', 'Bonaventura', da_hash_password('Bonaventura'), 'CEO', '', '["*"]',
-                1, 1, 0, 1,
+                1, 1, 1, 1,
                 'Head of Design & Research',
                 'Kami memimpin arah desain, riset ruang, dan pengembangan konsep arsitektur dari sketsa awal sampai gambar kerja.',
                 '', 'active', 'sistem', 'sistem', $now, $now,
             ],
             [
                 'RadyaAdyatma', 'Radya Adyatma', da_hash_password('RadyaAdyatma'), 'CEO', '', '["*"]',
-                1, 1, 0, 1,
+                1, 1, 1, 1,
                 'Head of Construction & Business',
                 'Kami mengawal perhitungan biaya, jadwal lapangan, pengadaan, dan mutu pelaksanaan sampai serah terima kunci.',
                 '', 'active', 'sistem', 'sistem', $now, $now,
@@ -681,6 +1111,7 @@ function da_db(): PDO {
 
     da_ensure_schema($pdo);
     da_seed_defaults($pdo);
+    da_migrate_security($pdo);
 
     return $pdo;
 }
@@ -977,7 +1408,8 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
     }
     $div = trim((string)($u['division'] ?? ''));
     if ($div === '') {
-        return true;
+        // Akun non-CEO tanpa divisi hanya melihat Dashboard sampai CEO mengisi divisinya.
+        return $deck === 'D0';
     }
     $map = [
         'Desain'       => ['D0', 'D3', 'D10'],
@@ -1000,14 +1432,15 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
 /* ---------------- Akses dokumen perusahaan (dipakai data.php & upload.php) ---------------- */
 
 /** Field rahasia KAR: hanya untuk pengguna yang lolos da_user_can_payroll. */
-const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening'];
+const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening', 'nik'];
 
-/** Satu aturan penggajian: CEO, tingkat Head ke atas (divisi apa pun), atau divisi HR / Finance. */
+/** Satu aturan penggajian: CEO, Head (divisi apa pun, asal sudah diisi), atau divisi HR / Finance. */
 function da_user_can_payroll(array $u): bool {
-    if (da_tier_level((string)($u['tier'] ?? '')) >= 4) {
+    $lv = da_tier_level((string)($u['tier'] ?? ''));
+    $div = trim((string)($u['division'] ?? ''));
+    if ($lv >= 5 || ($lv === 4 && $div !== '')) {
         return true;
     }
-    $div = trim((string)($u['division'] ?? ''));
     return strcasecmp($div, 'HR') === 0 || strcasecmp($div, 'Finance') === 0;
 }
 
