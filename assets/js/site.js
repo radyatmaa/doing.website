@@ -86,7 +86,8 @@
     apply();
   }
 
-  /* 2b. Tombol "Unduh company profile (PDF)": tautan bawaan ke halaman profil HTML.
+  /* 2b. Tombol "Unduh company profile (PDF)" (hanya di halaman Profil perusahaan). Tombol "Company profile" di halaman lain
+         cukup menautkan ke halaman itu, tidak mengunduh.
          Sumber PDF: yang diunggah dari portal (assets/data/site-files.json); bila belum ada,
          company profile bawaan di repo (assets/company-profile/profile.json). */
   var dl = document.querySelectorAll("[data-profile-dl]");

@@ -116,3 +116,7 @@
 }
 @media print { .fb { display: none !important; } .cp { display: block; padding: 0; } }
 .cp ~ .profile { max-width: calc(var(--maxw, 1200px) + 2 * var(--gutter, 24px)); }
+
+/* section Company profile di laman Studio (flipbook tersemat) */
+.cp--embed { padding-top: 0; padding-bottom: 0; }
+.cp--embed h2 { font-size: clamp(30px, 4vw, 48px); letter-spacing: -0.03em; margin: 0 0 var(--s2); }
