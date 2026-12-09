@@ -761,19 +761,28 @@
       xBtn.addEventListener("click", function (ev) { ev.stopPropagation(); closeAcct(); acctBtn.focus(); });
       acctHead.appendChild(xBtn);
     }
+    var acctOrigin = acctMenu.parentNode, panelOrigin = panel.parentNode;
     function syncScrim() {
       var anyOpen = !panel.hidden || !acctMenu.hidden;
       scrim.hidden = !anyOpen;
       document.body.classList.toggle("ui-pop-open", anyOpen);
     }
-    function closePanel() { panel.hidden = true; bell.setAttribute("aria-expanded", "false"); syncScrim(); }
-    function closeAcct() { acctMenu.hidden = true; acctBtn.setAttribute("aria-expanded", "false"); syncScrim(); }
+    function mountPop(el, open) {
+      if (open && window.innerWidth <= 700) {
+        if (el.parentNode !== document.body) document.body.appendChild(el);
+      } else {
+        var orig = el === acctMenu ? acctOrigin : panelOrigin;
+        if (orig && el.parentNode !== orig) orig.appendChild(el);
+      }
+    }
+    function closePanel() { panel.hidden = true; mountPop(panel, false); bell.setAttribute("aria-expanded", "false"); syncScrim(); }
+    function closeAcct() { acctMenu.hidden = true; mountPop(acctMenu, false); acctBtn.setAttribute("aria-expanded", "false"); syncScrim(); }
     scrim.addEventListener("click", function () { closePanel(); closeAcct(); });
 
     bell.addEventListener("click", function (e) {
       e.stopPropagation();
       closeAcct();
-      if (panel.hidden) { fillPanel(panel, notifList()); panel.hidden = false; bell.setAttribute("aria-expanded", "true"); syncScrim(); } else closePanel();
+      if (panel.hidden) { fillPanel(panel, notifList()); mountPop(panel, true); panel.hidden = false; bell.setAttribute("aria-expanded", "true"); syncScrim(); } else closePanel();
     });
     panel.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -789,6 +798,7 @@
       if (acctMenu.hidden) {
         updateAcctDisplay();
         renderSyncPill();
+        mountPop(acctMenu, true);
         acctMenu.hidden = false;
         acctBtn.setAttribute("aria-expanded", "true");
         syncScrim();
