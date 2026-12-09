@@ -42,13 +42,57 @@
     h.lead = h.lead == null ? 1 : +h.lead;
     h.ahead = +h.ahead || 14;
     h.workdays = h.workdays || [1, 2, 3, 4, 5, 6];
-    h.pkg = h.pkg || {};         // { matCode: mrCode } — kemasan pasar terkunci per proyek
-    h.waste = h.waste || {};     // { matCode: pct } — faktor waste lapangan (%)
-    h.leadMap = h.leadMap || {}; // { matCode: days } — lead time khusus per material
-    h.profile = h.profile || {}; // { wbs: "rata" | "awal" | "akhir" } — profil pemakaian material
+    h.pkg = h.pkg || {};           // { matCode: mrCode } — kemasan pasar terkunci per proyek
+    h.waste = h.waste || {};       // { matCode: pct } — faktor waste lapangan (%)
+    h.leadMap = h.leadMap || {};   // { matCode: days } — lead time khusus per material
+    h.profile = h.profile || {};   // { wbs: "rata" | "awal" | "akhir" } — profil pemakaian material
+    h.vendorMap = h.vendorMap || {}; // { matCode: vendorName } — vendor langganan per material
+    h.moq = h.moq == null ? 1500000 : +h.moq; // batas minimal nilai belanja/kirim (MOQ, Rp)
+    h.groupBy = h.groupBy || "tanggal";       // "tanggal" | "vendor"
     return h;
   }
   function canEdit() { return S.atLeast("Staff"); }
+
+  function marDocs() {
+    var out = [];
+    try {
+      S.docs.list({ type: "MAR" }).forEach(function (d) {
+        if (d.status !== "disetujui") return;
+        var k = d.data && d.data.klien;
+        if (k && k.status === "tolak") return;
+        out.push({ no: d.no, wbs: String(d.data.wbs || "").trim(), material: String(d.data.material || "").trim(), merek: String(d.data.merek || "").trim(), tipe: String(d.data.tipe || "").trim(), pemasok: String(d.data.pemasok || "").trim(), klienOk: !!(k && k.status === "setuju") });
+      });
+      // Prioritaskan MAR yang sudah disetujui klien
+      out.sort(function (a, b) { return (b.klienOk ? 1 : 0) - (a.klienOk ? 1 : 0); });
+    } catch (e) {}
+    return out;
+  }
+  function vndInfoMap() {
+    var by = {}, names = [];
+    try {
+      S.docs.list({ type: "VND", scope: "global" }).forEach(function (d) {
+        var x = d.data || {}; if (!x.nama) return;
+        by[normTxt(x.nama)] = x;
+        if (names.indexOf(x.nama) < 0) names.push(x.nama);
+      });
+    } catch (e) {}
+    return { by: by, names: names.sort() };
+  }
+  function poVendorHistory() {
+    var byCode = {}, byName = {};
+    try {
+      S.docs.list({ type: "PO" }).forEach(function (po) {
+        if (po.status === "dikembalikan" || po.status === "ditolak") return;
+        var v = String((po.data || {}).vendor || "").trim(); if (!v) return;
+        ((po.data || {}).items || []).forEach(function (r) {
+          var cd = String(r.kode || r.code || "").trim().toUpperCase(), nk = normTxt(r.nama);
+          if (cd && !byCode[cd]) byCode[cd] = v;
+          if (nk && !byName[nk]) byName[nk] = v;
+        });
+      });
+    } catch (e) {}
+    return { byCode: byCode, byName: byName };
+  }
 
   function M() {   // model proyek aktif, dihitung sekali per render
     var p = S.project() || {}, weeks = S.data("weeks") || [], rab = S.data("rab") || [], items = C.rabItems(rab), h = H();
@@ -61,7 +105,7 @@
       if (r.code) byCode[r.code] = r;
       if (r.ref) (byRef[r.ref] = byRef[r.ref] || []).push(r);
     });
-    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, master: master, riil: riil, byRef: byRef, byCode: byCode, mat: {}, lh: lhMap(), today: S.today(), fut: {} };
+    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, master: master, riil: riil, byRef: byRef, byCode: byCode, mat: {}, lh: lhMap(), mar: marDocs(), vnd: vndInfoMap(), poVnd: poVendorHistory(), today: S.today(), fut: {} };
   }
 
   /* Realisasi harian dari Laporan Harian (LH diajukan/diperiksa/disetujui) */
@@ -90,10 +134,7 @@
   function marksIn(m, it, i) { var mk = m.h.marks[it.wbs] || {}; return weekDays(m, i).filter(function (d) { return mk[d]; }); }
   function isWork(m, d) { return m.h.workdays.indexOf(dow(d)) >= 0; }
 
-  /* Volume rencana harian item pada tanggal d, menghormati profil pakai:
-     - "rata"  : dibagi rata ke hari bertanda (atau hari kerja)
-     - "awal"  : 100% kebutuhan minggu jatuh di hari kerja pertama (mis. bekisting, pembesian)
-     - "akhir" : 100% kebutuhan minggu jatuh di hari kerja terakhir (mis. cor beton, finishing) */
+  /* Volume rencana harian item pada tanggal d, menghormati profil pakai */
   function planVol(m, it, d) {
     var i = weekIdx(m, d); if (i < 0) return null;
     var pl = planOf(it), s = sum(pl); if (!s || !(pl[i] > 0)) return null;
@@ -148,7 +189,7 @@
     return '<div class="kl-warn" role="alert"><strong>⚠ ' + dl.length + ' item pekerjaan melewati jadwal namun belum selesai</strong> (sisa volume tidak masuk belanja otomatis sampai dijadwal ulang): ' +
       dl.slice(0, 5).map(function (x) { return '<span><strong>' + esc(x.it.wbs) + "</strong> " + esc(nm(x.it)) + " (sisa " + q(x.rem) + " " + esc(x.it.unit || "") + ")</span>"; }).join(" · ") +
       (dl.length > 5 ? " · +" + (dl.length - 5) + " lainnya" : "") +
-      ' — <a href="' + link("perencanaan/jadwal/") + '">Perpanjang / atur ulang di Jadwal &amp; Kurva S →</a></div>';
+      ' — <a href="' + link("perencanaan/jadwal/") + '">Perpanjang / Auto-shift di Jadwal &amp; Kurva S →</a></div>';
   }
 
   /* AHSP item: RAP do/ing bila ada, selain itu AHSP RAB; fallback ke master bila dimuat */
@@ -208,10 +249,32 @@
     return defaultLeadOf(m, mat);
   }
 
-  /* Kandidat kemasan pasar (material-riil): utamakan ref DHSP, fallback cocokkan nama + satuan dasar */
+  /* Kandidat kemasan pasar (material-riil) + pencocokan MAR & Vendor */
   function nameTokens(s) {
     return normTxt(s).replace(/[^a-z0-9./]+/g, " ").split(" ").filter(function (w) { return w.length >= 2 && ["dan", "atau", "untuk", "lokal", "standar", "per", "uk"].indexOf(w) < 0; });
   }
+  function marFor(m, mat, wbsList) {
+    if (!m.mar || !m.mar.length) return null;
+    var mt = nameTokens(mat.name), wl = wbsList || [];
+    for (var i = 0; i < m.mar.length; i++) {
+      var r = m.mar[i], rt = nameTokens(r.material), hit = 0;
+      mt.forEach(function (w) { if (rt.indexOf(w) >= 0) hit++; });
+      var wbsHit = r.wbs && wl.indexOf(r.wbs) >= 0;
+      if ((wbsHit && hit >= 1) || hit >= 2 || (rt.length === 1 && hit === 1)) return r;
+    }
+    return null;
+  }
+  function vendorFor(m, mat, wbsList) {
+    var cd = String(mat.code || "").trim().toUpperCase();
+    if (m.h.vendorMap && mat.code && m.h.vendorMap[mat.code]) return m.h.vendorMap[mat.code];
+    var mar = marFor(m, mat, wbsList);
+    if (mar && mar.pemasok) return mar.pemasok;
+    if (cd && m.poVnd && m.poVnd.byCode[cd]) return m.poVnd.byCode[cd];
+    var nk = normTxt(mat.name);
+    if (nk && m.poVnd && m.poVnd.byName[nk]) return m.poVnd.byName[nk];
+    return mat.cat ? "Kategori " + mat.cat : "Belum ditentukan";
+  }
+
   function buyOptions(m, mat) {
     var list = (m.byRef[mat.code] || []).filter(function (r) { return unitEq(r.baseUnit, mat.unit) && +r.isi > 0; });
     if (!list.length && mat.name) {
@@ -230,19 +293,25 @@
 
   /* Pilih kemasan pasar:
      1. Bila Site Manager sudah mengunci kemasan di proyek (h.pkg[code]), pakai itu.
-     2. Bila tidak, pilih kemasan paling ekonomis yang PROPORSIONAL dengan targetQty (tidak menyuruh beli tronton 24 m³ untuk kebutuhan 1 m³!). */
-  function buyUnit(m, mat, targetQty) {
+     2. Bila ada MAR disetujui dengan merek cocok di daftar kemasan, utamakan merek MAR tersebut!
+     3. Selain itu pilih kemasan ekonomis yang proporsional terhadap targetQty. */
+  function buyUnit(m, mat, targetQty, wbsList) {
     var lockedCode = m.h.pkg && mat.code ? m.h.pkg[mat.code] : "";
-    if (lockedCode === "__BASE__") return null;   // Site Manager sengaja memilih satuan AHSP mentah
+    if (lockedCode === "__BASE__") return null;
     if (lockedCode && m.byCode[lockedCode] && unitEq(m.byCode[lockedCode].baseUnit, mat.unit)) {
       return m.byCode[lockedCode];
     }
     var opts = buyOptions(m, mat);
     if (!opts.length) return null;
+    var mar = marFor(m, mat, wbsList || mat.for);
+    if (mar && mar.merek) {
+      var mb = normTxt(mar.merek);
+      var marOpts = opts.filter(function (o) { return normTxt(o.merek).indexOf(mb) >= 0 || normTxt(o.name).indexOf(mb) >= 0; });
+      if (marOpts.length) opts = marOpts;
+    }
     if (targetQty != null && targetQty > 0) {
       var practical = opts.filter(function (r) { return r.isi <= Math.max(targetQty * 2.2, 1); });
       if (practical.length) return practical[0];
-      // Bila semua kemasan lebih besar dari 2.2x targetQty, ambil kemasan terkecil agar tidak boros
       return opts.slice().sort(function (a, b) { return a.isi - b.isi; })[0];
     }
     return opts[0];
@@ -467,16 +536,35 @@
     return h + '</tbody><tfoot><tr><td colspan="5">Jumlah</td><td class="num">' + nf(tot) + "</td>" + (withFor ? "<td></td>" : "") + "</tr></tfoot></table></div>";
   }
 
-  /* ---- jadwal mingguan (format LEIS) ---- */
+  /* ---- jadwal mingguan (format LEIS + Prasyarat FS & Jalur Kritis) ---- */
+  function parsePreds(s) {
+    return String(s || "").split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  function criticalSet(m) {
+    var byW = {}, endMax = 0, crit = {};
+    m.items.forEach(function (it) {
+      var pw = plannedWeeks(it), s = pw.length ? pw[0] + 1 : 0, e = pw.length ? pw[pw.length - 1] + 1 : 0;
+      byW[it.wbs] = { s: s, e: e, preds: parsePreds((it.ref && it.ref.pred) || it.pred) };
+      if (e > endMax) endMax = e;
+    });
+    var q = Object.keys(byW).filter(function (w) { return endMax > 0 && byW[w].e === endMax; }), seen = {};
+    while (q.length) {
+      var cur = q.shift(); if (seen[cur]) continue; seen[cur] = 1; crit[cur] = 1;
+      (byW[cur].preds || []).forEach(function (p) { if (byW[p] && byW[p].e > 0 && (byW[cur].s - byW[p].e) <= 1) q.push(p); });
+    }
+    return crit;
+  }
   function viewMingguan(m) {
-    var n = m.weeks.length, h = delayedBanner(m) + '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Dari rencana mingguan di <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a>. Ubah bobot per minggu di sana; jadwal harian mengikuti minggu yang terisi.</p>' +
-      '<div class="dc-twrap"><table class="dc-table kl-gantt"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Sat</th><th class="num">Volume</th><th class="num">Bobot %</th><th class="num">Mulai</th><th class="num">Selesai</th><th class="num">Durasi (mg)</th>' +
+    var n = m.weeks.length, crit = criticalSet(m);
+    var h = delayedBanner(m) + '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Dari rencana mingguan di <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a> (termasuk prasyarat FS &amp; jalur kritis). Ubah bobot atau auto-shift dependensi di sana; jadwal harian dan belanja material mengikuti otomatis.</p>' +
+      '<div class="dc-twrap"><table class="dc-table kl-gantt"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Prasyarat</th><th>Sat</th><th class="num">Volume</th><th class="num">Bobot %</th><th class="num">Mulai</th><th class="num">Selesai</th><th class="num">Durasi (mg)</th>' +
       m.weeks.map(function (w) { return '<th class="num" title="' + esc(w.start) + '">W' + w.w + "</th>"; }).join("") + "</tr></thead><tbody>";
     var sec = null;
     m.items.forEach(function (it) {
-      if (it.sec !== sec) { sec = it.sec; h += '<tr class="kl-sec"><td>' + esc(it.sec) + '</td><td colspan="' + (7 + n) + '">' + esc(it.secName || "") + "</td></tr>"; }
+      if (it.sec !== sec) { sec = it.sec; h += '<tr class="kl-sec"><td>' + esc(it.sec) + '</td><td colspan="' + (8 + n) + '">' + esc(it.secName || "") + "</td></tr>"; }
       var pw = plannedWeeks(it), pl = planOf(it), s = sum(pl), b = it.bobotCalc || 0;
-      h += "<tr><td>" + esc(it.wbs) + "</td><td>" + esc(nm(it)) + "</td><td>" + esc(it.unit || "") + '</td><td class="num">' + q(+it.vol || 0) + '</td><td class="num">' + nf(b, 3) + '</td><td class="num">' + (pw.length ? pw[0] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] - pw[0] + 1 : "") + "</td>";
+      var pred = (it.ref && it.ref.pred) || it.pred || "";
+      h += "<tr><td>" + esc(it.wbs) + "</td><td>" + esc(nm(it)) + (crit[it.wbs] ? " " + badge("bad", "Kritis") : "") + "</td><td>" + (pred ? esc(pred) : '<span class="muted">—</span>') + "</td><td>" + esc(it.unit || "") + '</td><td class="num">' + q(+it.vol || 0) + '</td><td class="num">' + nf(b, 3) + '</td><td class="num">' + (pw.length ? pw[0] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] - pw[0] + 1 : "") + "</td>";
       for (var i = 0; i < n; i++) h += '<td class="num' + (pl[i] > 0 ? " kl-on" : "") + '">' + (pl[i] > 0 ? nf(b * pl[i] / s, 2) : "") + "</td>";
       h += "</tr>";
     });
@@ -518,7 +606,7 @@
     return h + "</tbody></table></div></section>";
   }
 
-  /* ---- breakdown material per item AHSP + pengaturan kemasan pasar, waste %, dan lead time per material ---- */
+  /* ---- breakdown material per item AHSP + pengaturan kemasan pasar, MAR, vendor, waste %, dan lead time ---- */
   function viewMaterial(m) {
     var tot = {}, ed = canEdit();
     var h = delayedBanner(m) + '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB) × (1 + waste lapangan %).</p>';
@@ -543,29 +631,35 @@
 
     var list = Object.keys(tot).map(function (k) { return tot[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     var grandBuy = 0;
-    h += '<section class="panel"><h2>Kebutuhan material proyek &amp; konversi item pasar</h2><p class="muted small">Kunci <strong>kemasan/merek pasar</strong> yang disetujui klien, atur <strong>Waste %</strong> lapangan, dan sesuaikan <strong>Lead time (hari)</strong> per material. Kolom <strong>Belanja riil (Rp)</strong> dihitung dari <em>Jumlah dibeli × Harga kemasan pasar</em>.</p>' +
-      '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material (AHSP)</th><th class="num">Total butuh</th><th>Kemasan pasar (satuan beli)</th><th class="num">Waste %</th><th class="num">Lead (hr)</th><th class="num">Jumlah dibeli</th><th class="num">Belanja riil (Rp)</th></tr></thead><tbody>' +
+    h += '<section class="panel"><h2>Kebutuhan material proyek &amp; konversi item pasar</h2><p class="muted small">Merek dari <strong>MAR disetujui</strong> otomatis diprioritaskan pada kemasan pasar. Anda juga dapat mengunci kemasan, menunjuk <strong>Vendor / Toko</strong> (otomatis mengisi dari MAR / riwayat PO), mengatur <strong>Waste %</strong>, dan <strong>Lead time (hari)</strong>.</p>' +
+      '<datalist id="kl-vnd-list">' + m.vnd.names.map(function (vn) { return '<option value="' + esc(vn) + '"></option>'; }).join("") + "</datalist>" +
+      '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material (AHSP)</th><th class="num">Total butuh</th><th>Kemasan pasar (satuan beli)</th><th>Vendor / Toko</th><th class="num">Waste %</th><th class="num">Lead (hr)</th><th class="num">Jumlah dibeli</th><th class="num">Belanja riil (Rp)</th></tr></thead><tbody>' +
       (list.length ? list.map(function (x) {
-        var opts = buyOptions(m, x), b = buyUnit(m, x, x.qty), nBuy = b ? Math.ceil(x.qty / b.isi - 1e-9) : Math.ceil(x.qty - 1e-9);
+        var opts = buyOptions(m, x), b = buyUnit(m, x, x.qty, x.for), nBuy = b ? Math.ceil(x.qty / b.isi - 1e-9) : Math.ceil(x.qty - 1e-9);
         var cost = buyCost(x.qty, x.price, b, b ? nBuy : null); grandBuy += cost;
+        var mar = marFor(m, x, x.for), autoVnd = vendorFor(m, x, x.for), setVnd = (m.h.vendorMap && x.code && m.h.vendorMap[x.code]) || "";
+        var marTag = mar ? '<br>' + badge(mar.klienOk ? "ok" : "info", "MAR ✓ " + (mar.merek || mar.no)) : "";
         var curPkg = (m.h.pkg && m.h.pkg[x.code]) || (b ? b.code : "__BASE__");
         var pkgSel = opts.length && ed
           ? '<select class="dc-in kl-pkg" data-k-f="pkg" data-c="' + esc(x.code) + '" aria-label="Kemasan ' + esc(x.name) + '">' +
             opts.map(function (o) { return '<option value="' + esc(o.code) + '"' + (curPkg === o.code ? " selected" : "") + ">" + esc(o.buyUnit) + (o.merek ? " · " + esc(o.merek) : "") + " (isi " + nf(o.isi, 2) + ", Rp " + nf(o.price) + ")</option>"; }).join("") +
             '<option value="__BASE__"' + (curPkg === "__BASE__" ? " selected" : "") + '>Satuan AHSP (' + esc(x.unit) + ")</option></select>"
           : (b ? esc(b.buyUnit) + ' <span class="muted small">' + esc(b.merek || "") + " (isi " + nf(b.isi, 2) + ")</span>" : '<span class="muted">' + esc(x.unit) + "</span>");
+        var vIn = ed
+          ? '<input type="text" list="kl-vnd-list" class="dc-in kl-vnd" data-k-f="vmap" data-c="' + esc(x.code) + '" value="' + esc(setVnd) + '" placeholder="' + esc(autoVnd) + '" aria-label="Vendor ' + esc(x.name) + '">'
+          : esc(autoVnd);
         var wVal = wastePctOf(m, x), lVal = leadFor(m, x);
         var wIn = ed ? '<input type="number" min="0" max="30" step="1" class="dc-in kl-mini" data-k-f="waste" data-c="' + esc(x.code) + '" value="' + wVal + '" aria-label="Waste % ' + esc(x.name) + '">' : wVal + "%";
         var lIn = ed ? '<input type="number" min="0" max="60" step="1" class="dc-in kl-mini" data-k-f="lmap" data-c="' + esc(x.code) + '" value="' + lVal + '" aria-label="Lead time ' + esc(x.name) + '">' : lVal;
-        return "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td>" + pkgSel +
+        return "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + marTag + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td>" + pkgSel + "</td><td>" + vIn +
           '</td><td class="num">' + wIn + '</td><td class="num">' + lIn + '</td><td class="num"><strong>' + nBuy + " " + esc(b ? b.buyUnit : x.unit) + '</strong></td><td class="num">' + nf(cost) + "</td></tr>";
-      }).join("") : '<tr><td colspan="8" class="dc-empty">Belum ada material (isi kode AHSP di RAB dan panggil AHSP dari master).</td></tr>') +
-      (list.length ? '</tbody><tfoot><tr><td colspan="7">Total estimasi belanja riil (kemasan pasar)</td><td class="num"><strong>Rp ' + nf(grandBuy) + "</strong></td></tr></tfoot>" : "</tbody>") +
+      }).join("") : '<tr><td colspan="9" class="dc-empty">Belum ada material (isi kode AHSP di RAB dan panggil AHSP dari master).</td></tr>') +
+      (list.length ? '</tbody><tfoot><tr><td colspan="8">Total estimasi belanja riil (kemasan pasar)</td><td class="num"><strong>Rp ' + nf(grandBuy) + "</strong></td></tr></tfoot>" : "</tbody>") +
       "</table></div></section>";
     return h;
   }
 
-  /* ---- ringkasan belanja (dengan carry-over sisa kemasan + lead time per material + harga pasar riil!) ---- */
+  /* ---- ringkasan belanja (carry-over sisa kemasan + lead time + MAR + grouping vendor + MOQ) ---- */
   function buyPlan(m, N, from, pola) {
     var today = S.today(), by = {};
     N.forEach(function (d) {
@@ -602,7 +696,7 @@
           carry[mk] = Math.max(0, prevCarry - o.qty);
           return;   // seluruh kebutuhan hari ini sudah tertutup sisa kemasan dari pembelian sebelumnya!
         }
-        var b = buyUnit(m, o, netQty);
+        var b = buyUnit(m, o, netQty, o.for);
         var nBuy = b ? Math.ceil(netQty / b.isi - 1e-9) : null;
         var boughtBase = b ? nBuy * b.isi : netQty;
         var nextCarry = Math.max(0, boughtBase - netQty);
@@ -614,6 +708,8 @@
         o.pkg = b;
         o.buyN = nBuy;
         o.buyCost = buyCost(netQty, o.price, b, nBuy);
+        o.mar = marFor(m, o, o.for);
+        o.vendor = vendorFor(m, o, o.for);
         outMats.push(o);
       });
       if (outMats.length) {
@@ -624,37 +720,94 @@
     return result;
   }
 
+  /* Gabungkan daftar belanja per Vendor / Toko agar ongkir & MOQ optimal */
+  function groupByVendor(m, plan) {
+    var byV = {};
+    plan.forEach(function (g) {
+      g.mats.forEach(function (x) {
+        var v = x.vendor || "Belum ditentukan";
+        var vg = byV[v] || (byV[v] = { vendor: v, mats: {}, late: false, minDate: g.date });
+        if (g.late) vg.late = true;
+        if (g.date < vg.minDate) vg.minDate = g.date;
+        var mk = x.code + "|" + x.name;
+        var o = vg.mats[mk] || (vg.mats[mk] = { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, qty: 0, lead: x.lead, buyDate: g.date, use: [], for: [], mar: x.mar, vendor: v });
+        o.qty += x.qty;
+        if (g.date < o.buyDate) o.buyDate = g.date;
+        x.use.forEach(function (ud) { if (o.use.indexOf(ud) < 0) o.use.push(ud); });
+        x.for.forEach(function (w) { if (o.for.indexOf(w) < 0) o.for.push(w); });
+      });
+    });
+    return Object.keys(byV).sort().map(function (vk) {
+      var vg = byV[vk], total = 0;
+      var mats = Object.keys(vg.mats).map(function (mk) {
+        var o = vg.mats[mk];
+        o.use.sort();
+        var b = buyUnit(m, o, o.qty, o.for);
+        var nBuy = b ? Math.ceil(o.qty / b.isi - 1e-9) : null;
+        o.pkg = b; o.buyN = nBuy; o.buyCost = buyCost(o.qty, o.price, b, nBuy);
+        total += o.buyCost;
+        return o;
+      }).sort(function (a, b) { return a.buyDate < b.buyDate ? -1 : a.buyDate > b.buyDate ? 1 : a.name < b.name ? -1 : 1; });
+      return { vendor: vg.vendor, info: m.vnd.by[normTxt(vg.vendor)] || null, late: vg.late, minDate: vg.minDate, mats: mats, total: total };
+    });
+  }
+
   function viewBelanja(m) {
     var today = S.today(), r = projRange(m), from = st.from || (r && today < r.from ? r.from : today), ahead = m.h.ahead, to = addDays(from, ahead - 1), lead = m.h.lead, ed = canEdit();
     var N = needs(m, from, to), DD = deductOrders(m, N, from), pola = m.h.pola || "minggu", plan = buyPlan(m, N, from, pola);
-    var h = delayedBanner(m) + '<section class="panel"><h2>Ringkasan belanja material (item pasar)</h2><p class="muted small">Tanggal beli = tanggal dipakai − waktu kirim tiap material (bisa diatur per material di tab Breakdown). Sisa kemasan dari tanggal beli sebelumnya otomatis dibawa (<em>carry-over</em>) agar tidak beli berlebih.</p>' +
+    var groupMode = st.groupBy || m.h.groupBy || "tanggal", moq = Math.max(0, +m.h.moq || 0);
+    var h = delayedBanner(m) + '<section class="panel"><h2>Ringkasan belanja material (item pasar)</h2><p class="muted small">Tanggal beli = tanggal dipakai − waktu kirim tiap material. Merek mengikuti <strong>MAR disetujui</strong>, sisa kemasan otomatis dibawa (<em>carry-over</em>), dan dapat dikelompokkan <strong>per Vendor / Toko</strong> dengan peringatan <strong>MOQ kirim</strong>.</p>' +
       '<div class="dc-tools kl-opts"><label>Mulai<input type="date" class="dc-in" data-k-f="from" value="' + esc(from) + '"></label>' +
       '<label>Rentang<select class="dc-in" data-k-f="ahead">' + [[7, "1 minggu"], [14, "2 minggu"], [21, "3 minggu"], [28, "4 minggu"]].map(function (o) { return '<option value="' + o[0] + '"' + (ahead === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
       (([7, 14, 21, 28].indexOf(ahead) < 0) ? '<option value="' + ahead + '" selected>' + ahead + " hari</option>" : "") + "</select></label>" +
       '<label>Atau hari<input type="number" min="1" max="120" class="dc-in kl-num" data-k-f="aheadN" value="' + ahead + '"' + (ed ? "" : " disabled") + "></label>" +
       '<label>Lead standar (hr)<input type="number" min="0" max="30" class="dc-in kl-num" data-k-f="lead" value="' + lead + '"' + (ed ? "" : " disabled") + "></label>" +
       '<label>Pola beli<select class="dc-in" data-k-f="pola"' + (ed ? "" : " disabled") + ">" + [["hari", "Tiap hari dipakai"], ["minggu", "Sekali seminggu, sebelum minggu pakai"], ["sekali", "Sekaligus di awal rentang"]].map(function (o) { return '<option value="' + o[0] + '"' + (pola === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label>Tampilan<select class="dc-in" data-k-f="groupBy">' + [["tanggal", "Per tanggal beli"], ["vendor", "Per vendor / toko"]].map(function (o) { return '<option value="' + o[0] + '"' + (groupMode === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label>MOQ kirim (Rp)<input type="number" min="0" step="100000" class="dc-in kl-moq" data-k-f="moq" value="' + moq + '"' + (ed ? "" : " disabled") + "></label>" +
       '<button type="button" class="btn btn--sm" data-k-act="print">Cetak / PDF</button></div>' +
       '<p class="small">Periode pakai: <strong>' + esc(dShort(from)) + " – " + esc(dShort(to)) + "</strong>." +
       (DD.n ? " " + DD.n + " material sudah dikurangi " + (DD.nStk ? "stok gudang (STK " + esc(DD.stkDate || "terbaru") + ") &amp; " : "") + "pesanan berjalan (PO/MR)." : " Belum ada stok gudang (STK) atau PO/MR aktif yang memotong kebutuhan.") + "</p>";
-    if (plan.length && S.atLeast("Staff")) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="mkmr" data-k="' + esc(from) + "|" + esc(to) + '">Buat Permintaan Material (MR) dari rentang ini</button><span class="muted small">Setiap baris MR otomatis diisi tanggal perlu masing-masing material &amp; kode DHSP.</span></div>';
+    if (plan.length && S.atLeast("Staff")) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="mkmr" data-k="' + esc(from) + "|" + esc(to) + '">Buat Permintaan Material (MR) semua item</button><span class="muted small">Setiap baris MR otomatis diisi tanggal perlu masing-masing material &amp; kode DHSP.</span></div>';
     if (!plan.length) return h + '<p class="muted">Tidak ada material yang perlu dibeli pada rentang ini.</p></section>';
+
     var grand = 0;
-    plan.forEach(function (g) {
-      var t = 0; g.mats.forEach(function (x) { t += x.buyCost; }); grand += t;
-      h += '<div class="kl-buyday"><h3>' + esc(dShort(g.date)) + " " + dt(g.date).getFullYear() + (g.date === today ? " " + badge("warn", "Hari ini") : "") + (g.late ? " " + badge("bad", "Terlambat: segera beli") : "") +
-        ' <span class="muted small">· ' + g.mats.length + " material · Rp " + nf(t) + "</span></h3>" +
-        '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Material</th><th class="num">Butuh bersih</th><th>Beli (pasar)</th><th class="num">Belanja riil (Rp)</th><th>Dipakai (lead)</th><th>Untuk WBS</th></tr></thead><tbody>' +
-        g.mats.map(function (x) {
-          var b = x.pkg;
-          var carryNote = x.carryUsed > 1e-4 ? '<br><span class="muted small">−' + q(x.carryUsed) + ' sisa kemarin</span>' : "";
-          var leftNote = x.carryLeft > 1e-4 ? '<br><span class="muted small">sisa +' + q(x.carryLeft) + " " + esc(x.unit) + "</span>" : "";
-          return "<tr><td>" + esc(x.code) + " " + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + carryNote + "</td><td><strong>" + (b ? x.buyN + " " + esc(b.buyUnit) : q(x.qty) + " " + esc(x.unit)) + "</strong>" + (b && b.merek ? ' <span class="muted small">' + esc(b.merek) + "</span>" : "") + leftNote +
-            '</td><td class="num">' + nf(x.buyCost) + "</td><td>" + esc(x.use.map(dShort).join(", ")) + ' <span class="muted small">(H−' + x.lead + ")</span></td><td>" + esc(x.for.join(", ")) + "</td></tr>";
-        }).join("") + "</tbody></table></div></div>";
-    });
+    if (groupMode === "vendor") {
+      var vgroups = groupByVendor(m, plan);
+      vgroups.forEach(function (vg) {
+        grand += vg.total;
+        var moqBadge = moq > 0 ? (vg.total < moq ? " " + badge("warn", "< MOQ Rp " + nf(moq) + " · gabung belanja") : " " + badge("ok", "≥ MOQ")) : "";
+        var contact = vg.info ? [vg.info.pic, vg.info.telp].filter(Boolean).join(" · ") : "";
+        h += '<div class="kl-buyday"><div class="kl-vhead"><h3>' + esc(vg.vendor) + (vg.late ? " " + badge("bad", "Ada item terlambat") : "") + moqBadge +
+          ' <span class="muted small">· ' + vg.mats.length + " material · Rp " + nf(vg.total) + (contact ? " · " + esc(contact) : "") + "</span></h3>" +
+          (S.atLeast("Staff") ? '<button type="button" class="btn btn--sm" data-k-act="mkmrv" data-k="' + esc(from) + "|" + esc(to) + '" data-v="' + esc(vg.vendor) + '">Buat MR vendor ini</button>' : "") + "</div>" +
+          '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Material</th><th class="num">Butuh bersih</th><th>Beli (pasar)</th><th class="num">Belanja riil (Rp)</th><th>Tgl beli / Dipakai</th><th>Untuk WBS</th></tr></thead><tbody>' +
+          vg.mats.map(function (x) {
+            var b = x.pkg;
+            var marTag = x.mar ? '<br>' + badge(x.mar.klienOk ? "ok" : "info", "MAR ✓ " + (x.mar.merek || x.mar.no)) : "";
+            return "<tr><td>" + esc(x.code) + " " + esc(x.name) + marTag + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td><strong>" + (b ? x.buyN + " " + esc(b.buyUnit) : q(x.qty) + " " + esc(x.unit)) + "</strong>" + (b && b.merek ? ' <span class="muted small">' + esc(b.merek) + "</span>" : "") +
+              '</td><td class="num">' + nf(x.buyCost) + "</td><td><strong>" + esc(dShort(x.buyDate)) + '</strong><br><span class="muted small">pakai ' + esc(x.use.map(dShort).join(", ")) + " (H−" + x.lead + ")</span></td><td>" + esc(x.for.join(", ")) + "</td></tr>";
+          }).join("") + "</tbody></table></div></div>";
+      });
+    } else {
+      plan.forEach(function (g) {
+        var t = 0; g.mats.forEach(function (x) { t += x.buyCost; }); grand += t;
+        var moqBadge = moq > 0 && t < moq ? " " + badge("warn", "< MOQ Rp " + nf(moq) + " · gabung belanja") : "";
+        h += '<div class="kl-buyday"><h3>' + esc(dShort(g.date)) + " " + dt(g.date).getFullYear() + (g.date === today ? " " + badge("warn", "Hari ini") : "") + (g.late ? " " + badge("bad", "Terlambat: segera beli") : "") + moqBadge +
+          ' <span class="muted small">· ' + g.mats.length + " material · Rp " + nf(t) + "</span></h3>" +
+          '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Material</th><th>Vendor / Toko</th><th class="num">Butuh bersih</th><th>Beli (pasar)</th><th class="num">Belanja riil (Rp)</th><th>Dipakai (lead)</th><th>Untuk WBS</th></tr></thead><tbody>' +
+          g.mats.map(function (x) {
+            var b = x.pkg;
+            var marTag = x.mar ? '<br>' + badge(x.mar.klienOk ? "ok" : "info", "MAR ✓ " + (x.mar.merek || x.mar.no)) : "";
+            var carryNote = x.carryUsed > 1e-4 ? '<br><span class="muted small">−' + q(x.carryUsed) + ' sisa kemarin</span>' : "";
+            var leftNote = x.carryLeft > 1e-4 ? '<br><span class="muted small">sisa +' + q(x.carryLeft) + " " + esc(x.unit) + "</span>" : "";
+            return "<tr><td>" + esc(x.code) + " " + esc(x.name) + marTag + "</td><td>" + esc(x.vendor || "—") + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + carryNote + "</td><td><strong>" + (b ? x.buyN + " " + esc(b.buyUnit) : q(x.qty) + " " + esc(x.unit)) + "</strong>" + (b && b.merek ? ' <span class="muted small">' + esc(b.merek) + "</span>" : "") + leftNote +
+              '</td><td class="num">' + nf(x.buyCost) + "</td><td>" + esc(x.use.map(dShort).join(", ")) + ' <span class="muted small">(H−' + x.lead + ")</span></td><td>" + esc(x.for.join(", ")) + "</td></tr>";
+          }).join("") + "</tbody></table></div></div>";
+      });
+    }
     h += '<p class="kl-grand">Total anggaran belanja riil (kemasan pasar): <strong>Rp ' + nf(grand) + "</strong></p>";
-    return h + '<p class="muted small">Anggaran dihitung dari jumlah kemasan pasar × harga pasar. Sisa kemasan otomatis diteruskan ke tanggal pakai berikutnya.</p></section>';
+    return h + '<p class="muted small">Anggaran dihitung dari jumlah kemasan pasar × harga pasar. Atur vendor langganan per material di tab <em>Breakdown material</em> atau daftarkan di <em>Vendor &amp; Subkon (VND)</em>.</p></section>';
   }
 
   /* ---- biaya mingguan: RAP rencana vs RAPL nyata ---- */
@@ -688,12 +841,13 @@
     return h + '<p class="muted small">Rincian sumber biaya nyata ada di <a href="' + link("konstruksi/rapl/") + '">RAPL (realisasi biaya)</a>.</p></section>';
   }
 
-  /* 1-klik Buat MR: tanggal perlu per baris mengikuti lead time & pemakaian masing-masing material + kode DHSP */
-  function makeMR(from, to) {
+  /* 1-klik Buat MR (semua item atau khusus per vendor/toko): tanggal perlu per baris, MAR & kode DHSP */
+  function makeMR(from, to, vendorFilter) {
     var K = matsRange(from, to), today = S.today(), m = M(), wi = weekIdx(m, from), per = wi >= 0 ? Math.floor(wi / 2) + 1 : 1;
-    if (!K.list.length) { if (window.DAUI && DAUI.alert) DAUI.alert("Tidak ada kekurangan material pada rentang ini."); return; }
-    var earliestNeed = K.list.reduce(function (minD, x) { return x.needDate < minD ? x.needDate : minD; }, K.list[0].needDate);
-    var items = K.list.map(function (x) {
+    var rows = vendorFilter ? K.list.filter(function (x) { return x.vendor === vendorFilter; }) : K.list;
+    if (!rows.length) { if (window.DAUI && DAUI.alert) DAUI.alert("Tidak ada kekurangan material pada rentang ini" + (vendorFilter ? " untuk vendor " + vendorFilter : "") + "."); return; }
+    var earliestNeed = rows.reduce(function (minD, x) { return x.needDate < minD ? x.needDate : minD; }, rows[0].needDate);
+    var items = rows.map(function (x) {
       return {
         kode: x.code || "",
         nama: x.name,
@@ -702,13 +856,14 @@
         wbs: x.for.length === 1 ? x.for[0] : "",
         tgl: x.needDate,
         hargaPasar: x.buy && x.buy.price > 0 ? x.buy.price : 0,
-        ket: "Kalender: " + q(x.qty) + " " + x.unit + ", dipakai " + dShort(x.first) + " (H−" + x.lead + ")" + (x.buy && x.buy.merek ? " · " + x.buy.merek : "") + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "")
+        ket: "Kalender: " + q(x.qty) + " " + x.unit + ", dipakai " + dShort(x.first) + " (H−" + x.lead + ")" + (x.mar ? " · " + x.mar.no + (x.mar.merek ? " (" + x.mar.merek + ")" : "") : (x.buy && x.buy.merek ? " · " + x.buy.merek : "")) + (x.vendor && !vendorFilter ? " · " + x.vendor : "") + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "")
       };
     });
-    var d = S.docs.create("MR", { data: { date: today, periode: String(per), perlu: earliestNeed, prioritas: earliestNeed < addDays(today, 3) ? "Mendesak" : "Normal", items: items, sumber: "Kalender " + from + " s.d. " + to } },
-      { pattern: "MR-{S}-{nnn}", note: "Dari Kalender & material (" + from + " – " + to + ")" });
+    var note = "Dari Kalender & material (" + from + " – " + to + (vendorFilter ? " · " + vendorFilter : "") + ")";
+    var d = S.docs.create("MR", { data: { date: today, periode: String(per), perlu: earliestNeed, prioritas: earliestNeed < addDays(today, 3) ? "Mendesak" : "Normal", items: items, vendor: vendorFilter || "", sumber: "Kalender " + from + " s.d. " + to + (vendorFilter ? " · Vendor: " + vendorFilter : ""), catatan: vendorFilter ? "Dikelompokkan untuk vendor/toko: " + vendorFilter : "" } },
+      { pattern: "MR-{S}-{nnn}", note: note });
     var go = function () { location.href = S.href("MR", d.id) || link("konstruksi/material/") + "#MR:" + d.id; };
-    if (window.DAUI && DAUI.toast) DAUI.toast("MR " + d.no + " dibuat. Membuka halaman Permintaan material…", "ok");
+    if (window.DAUI && DAUI.toast) DAUI.toast("MR " + d.no + (vendorFilter ? " (" + vendorFilter + ")" : "") + " dibuat. Membuka halaman Permintaan material…", "ok");
     Promise.race([S.flushPending ? S.flushPending() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go);
   }
 
@@ -738,6 +893,7 @@
       else if (a === "wk") { st.week = Math.max(0, st.week + (+k)); render(); }
       else if (a === "print") window.print();
       else if (a === "mkmr" && S.atLeast("Staff")) { var rg = String(k).split("|"); makeMR(rg[0], rg[1]); }
+      else if (a === "mkmrv" && S.atLeast("Staff")) { var rgv = String(k).split("|"); makeMR(rgv[0], rgv[1], b.getAttribute("data-v") || ""); }
       else if (!canEdit()) return;
       else if (a === "cell") { var cur = (H().marks[b.getAttribute("data-w")] || {})[k] || 0; setMark(b.getAttribute("data-w"), k, (cur + 1) % 3); render(); }
       else if (a === "done") { var c2 = (H().marks[b.getAttribute("data-w")] || {})[k] || 0; setMark(b.getAttribute("data-w"), k, c2 === 2 ? 1 : 2); render(); }
@@ -758,12 +914,15 @@
       if (f === "week") { st.week = +t.value; render(); }
       else if (f === "all") { st.all = t.checked; render(); }
       else if (f === "from") { st.from = t.value; render(); }
+      else if (f === "groupBy") { var gm = t.value === "vendor" ? "vendor" : "tanggal"; st.groupBy = gm; if (canEdit()) setH(function (h) { h.groupBy = gm; }); else render(); }
       else if (!canEdit()) return;
       else if (f === "ahead" || f === "aheadN") { var v = Math.max(1, Math.min(120, Math.round(+t.value || 14))); setH(function (h) { h.ahead = v; }); }
       else if (f === "pola") { var pv = t.value; setH(function (h) { h.pola = pv; }); }
       else if (f === "lead") { var l = Math.max(0, Math.min(30, Math.round(+t.value || 0))); setH(function (h) { h.lead = l; }); }
+      else if (f === "moq") { var mv = Math.max(0, Math.round(+t.value || 0)); setH(function (h) { h.moq = mv; }); }
       else if (f === "wd") { var wd = []; root.querySelectorAll('[data-k-f="wd"]').forEach(function (x) { if (x.checked) wd.push(+x.value); }); setH(function (h) { h.workdays = wd.length ? wd : [1, 2, 3, 4, 5, 6]; }); }
       else if (f === "pkg") { var c = t.getAttribute("data-c"); setH(function (h) { h.pkg[c] = t.value; }); }
+      else if (f === "vmap") { var cv = t.getAttribute("data-c"), vv = String(t.value || "").trim(); setH(function (h) { if (vv) h.vendorMap[cv] = vv; else delete h.vendorMap[cv]; }); }
       else if (f === "waste") { var c2 = t.getAttribute("data-c"), wv = Math.max(0, Math.min(30, +t.value || 0)); setH(function (h) { if (wv > 0) h.waste[c2] = wv; else delete h.waste[c2]; }); }
       else if (f === "lmap") { var c3 = t.getAttribute("data-c"), lv = Math.max(0, Math.min(60, Math.round(+t.value || 0))); setH(function (h) { h.leadMap[c3] = lv; }); }
       else if (f === "prof") { var wbs = t.getAttribute("data-w"); setH(function (h) { if (t.value === "rata") delete h.profile[wbs]; else h.profile[wbs] = t.value; }); }
@@ -799,11 +958,11 @@
     render(); renderDash();
   }
   var later = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { render(); renderDash(); }, 120); }; })();
-  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "STK", "BYR", "UPH", "ABS", "KAS", "RPL"].indexOf(d.type) >= 0) later(); });
+  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "STK", "BYR", "UPH", "ABS", "KAS", "RPL", "MAR", "VND"].indexOf(d.type) >= 0) later(); });
   if (S.ready) S.ready().then(start, start); else start();
 
   /* Kebutuhan material satu rentang (dipakai MR auto-fill & 1-klik Buat MR):
-     sudah dikurangi STK (stok gudang) + PO/MR aktif, lengkap dengan kode DHSP, lead time & needDate per item */
+     sudah dikurangi STK (stok gudang) + PO/MR aktif, lengkap dengan kode DHSP, MAR, vendor, lead time & needDate */
   function matsRange(from, to, excludeId) {
     var m = M(), today = S.today(), N = needs(m, from, to), agg = {}, noA = {}, D = deductOrders(m, N, from, excludeId);
     N.forEach(function (day) {
@@ -815,10 +974,12 @@
       });
     });
     var list = Object.keys(agg).map(function (k) {
-      var o = agg[k], b = buyUnit(m, o, o.qty), ld = leadFor(m, o);
+      var o = agg[k], b = buyUnit(m, o, o.qty, o.for), ld = leadFor(m, o);
       var nd = addDays(o.first, -ld); if (nd < today) nd = today;
       o.lead = ld;
       o.needDate = nd;
+      o.mar = marFor(m, o, o.for);
+      o.vendor = vendorFor(m, o, o.for);
       o.buy = b ? { code: b.code, unit: b.buyUnit, n: Math.ceil(o.qty / b.isi - 1e-9), isi: b.isi, price: +b.price || 0, merek: b.merek || "" } : null;
       return o;
     })

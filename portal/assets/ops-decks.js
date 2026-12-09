@@ -116,6 +116,32 @@
   function rabSections() { return (S.data("rab") || []).map(function (s) { return { value: s.no, label: s.no + ". " + s.name }; }); }
   function approved(type) { return S.docs.list({ type: type, status: "disetujui" }); }
 
+  function poPaid(poId, excludeByrId) {
+    return sum(S.docs.list({ type: "BYR", where: function (d) { return d.id !== excludeByrId && d.data && d.data.po === poId && d.status !== "dikembalikan" && d.status !== "ditolak"; } }), function (d) { return d.data.nilai; });
+  }
+  function poThreeWay(po) {
+    var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), paid = poPaid(po.id);
+    if (tot > 0 && paid > tot * 1.005) return { k: "bad", t: "Bayar > PO!", text: "ALARM 3-Way: Pembayaran (" + F.rp(paid) + ") melebihi total PO (" + F.rp(tot) + ").", paid: paid, recvVal: recvVal, pct: r.pct };
+    if (paid > recvVal * 1.01 + 1000 && r.pct < 0.999) return { k: "bad", t: "Bayar > Terima!", text: "ALARM 3-Way: Pembayaran (" + F.rp(paid) + ") melebihi nilai barang diterima PNR (" + F.rp(recvVal) + " · " + Math.round(r.pct * 100) + "%).", paid: paid, recvVal: recvVal, pct: r.pct };
+    if (r.pct >= 0.999 && paid > 0 && paid <= tot * 1.005) return { k: "ok", t: paid >= tot * 0.995 ? "3-Way Lunas" : "3-Way OK", text: "3-Way Match OK · PO " + F.rp(tot) + " · PNR 100% · Dibayar " + F.rp(paid) + ".", paid: paid, recvVal: recvVal, pct: r.pct };
+    if (r.pct > 0) return { k: "info", t: "Siap bayar", text: "PNR " + Math.round(r.pct * 100) + "% (" + F.rp(recvVal) + ") · Sudah dibayar " + F.rp(paid) + " · Sisa boleh dibayar " + F.rp(Math.max(0, recvVal - paid)) + ".", paid: paid, recvVal: recvVal, pct: r.pct };
+    return { k: "neutral", t: "Belum terima", text: "Menunggu penerimaan barang (PNR) · Total PO " + F.rp(tot) + ".", paid: paid, recvVal: recvVal, pct: r.pct };
+  }
+  function poRapCheck(po) {
+    var items = window.DACalc ? DACalc.rabItems() : [];
+    var rapMat = sum(items, function (it) { return num(it.hsMaterial) * num(it.vol); });
+    if (!(rapMat > 0) && window.DAPlus && DAPlus.rapDirect) {
+      try { rapMat = num(DAPlus.rapDirect().rap); } catch (e) {}
+    }
+    var others = sum(S.docs.list({ type: "PO", where: function (d) { return d.id !== po.id && d.status !== "dikembalikan" && d.status !== "ditolak"; } }), function (d) { return d.data.total; });
+    var cur = num(po.data.total), comm = others + cur;
+    if (!(rapMat > 0)) return { over: false, text: "Pagu RAP material belum terisi — isi RAP di Perencanaan untuk mengaktifkan alarm budget." };
+    var pct = comm / rapMat * 100, diff = rapMat - comm;
+    if (diff < 0) return { over: true, pct: pct, text: "ALARM OVER-BUDGET RAP! Kumulatif PO (" + F.rp(comm) + ") melebihi pagu RAP material (" + F.rp(rapMat) + ") sebesar " + F.rp(-diff) + " (" + F.num(pct, 1) + "%). Perlu justifikasi/CCO sebelum disetujui!" };
+    if (pct >= 90) return { over: false, warn: true, pct: pct, text: "Hati-hati mendekati pagu RAP: " + F.rp(comm) + " / " + F.rp(rapMat) + " (" + F.num(pct, 1) + "%, sisa " + F.rp(diff) + ")." };
+    return { over: false, pct: pct, text: "Aman dalam pagu RAP material: " + F.rp(comm) + " / " + F.rp(rapMat) + " (" + F.num(pct, 1) + "%, sisa " + F.rp(diff) + ")." };
+  }
+
   /* =========================================================
      D5 — PO & PNR
      ========================================================= */
@@ -123,20 +149,25 @@
     var x = d.data;
     if (x.mr && !(x.items || []).length && !x.itemsInit) {
       var mr = S.docs.get(x.mr);
-      if (mr) { x.items = mrItems(mr); x.itemsInit = true; }
+      if (mr) {
+        x.items = mrItems(mr); x.itemsInit = true;
+        if (!x.vendor && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) x.vendor = mr.data.vendor;
+        if (!x.kirim && mr.data.perlu) x.kirim = mr.data.perlu;
+      }
     }
   }
   DF.define({
     type: "PO", title: "Purchase Order", tabLabel: "Purchase Order (PO)", reportTitle: "PURCHASE ORDER", page: "pengadaan/", no: "PO-{S}-{nnn}",
     orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
     sign: [["Dibuat oleh", "Pengadaan"], ["Diperiksa oleh", "Site Manager"], ["Disetujui oleh", "Head"]],
-    intro: "Pesanan material ke vendor. PO yang disetujui Head dihitung sebagai komitmen biaya di Finance.",
+    intro: "Pesanan material ke vendor. Dilengkapi kontrol pagu RAP real-time dan 3-Way Matching (PO ↔ PNR ↔ BYR).",
     newLabel: "Buat PO",
     list: [
       { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
       { label: "Vendor", get: function (d) { return esc(d.data.vendor || "—"); } },
-      { label: "Total", num: true, get: function (d) { return F.rp(d.data.total); } },
-      { label: "Penerimaan", get: function (d) { return d.status === "disetujui" ? recvBadge(d) : '<span class="muted small">menunggu persetujuan</span>'; } }
+      { label: "Total", num: true, get: function (d) { var rc = poRapCheck(d); return F.rp(d.data.total) + (rc.over ? " " + badge("bad", "Over RAP") : ""); } },
+      { label: "Penerimaan", get: function (d) { return d.status === "disetujui" ? recvBadge(d) : '<span class="muted small">menunggu persetujuan</span>'; } },
+      { label: "3-Way", get: function (d) { var m = poThreeWay(d); return badge(m.k, m.t); } }
     ],
     summary: function (d) { return (d.data.vendor || "") + " · " + F.rp(d.data.total); },
     meta: function (d) { var mr = d.data.mr && S.docs.get(d.data.mr); return [["VENDOR", d.data.vendor || ""], ["REF. MR", mr ? mr.no : ""], ["TANGGAL KIRIM", F.date(d.data.kirim)]]; },
@@ -161,6 +192,8 @@
       { key: "subtotal", label: "Subtotal", type: "computed", format: "money", print: false },
       { key: "ppnNilai", label: "PPN", type: "computed", format: "money", print: false, show: function (d) { return !!d.data.pakaiPpn; } },
       { key: "total", label: "Total PO", type: "computed", format: "money", print: false },
+      { key: "kontrolRap", label: "Kontrol pagu RAP material", type: "computed", full: true, print: false },
+      { key: "match3Way", label: "Status 3-Way Match (PO ↔ PNR ↔ BYR)", type: "computed", full: true, print: false },
       { key: "catatan", label: "Catatan", type: "textarea" }
     ],
     compute: function (d) {
@@ -170,6 +203,8 @@
       x.subtotal = sum(x.items, function (r) { return r.jumlah; });
       x.ppnNilai = x.pakaiPpn ? round(x.subtotal * num(x.ppnPct) / 100) : 0;
       x.total = x.subtotal + x.ppnNilai;
+      x.kontrolRap = poRapCheck(d).text;
+      x.match3Way = poThreeWay(d).text;
     },
     onChange: function (d, p) {
       if (p === "mr") { var had = (d.data.items || []).length; d.data.itemsInit = false; autofillPO(d); if (!had && (d.data.items || []).length) later("PO"); }
@@ -350,12 +385,22 @@
       { key: "seksi", label: "Seksi RAB", type: "select", options: function () { return rabSections(); }, empty: "— ikut PO / belum dialokasikan —", help: "Untuk cost control per seksi." },
       { key: "penerima", label: "Dibayarkan kepada", type: "text" },
       { key: "nilai", label: "Nilai", type: "money", required: true },
+      { key: "cek3Way", label: "Verifikasi 3-Way Match (PO vs PNR vs Bayar)", type: "computed", full: true, print: false, show: function (d) { return !!d.data.po; } },
       { key: "ket", label: "Keterangan", type: "textarea" },
       { key: "bukti", label: "Bukti pembayaran (foto / PDF)", type: "files", accept: "image/*,application/pdf" }
     ],
     compute: function (d) {
       var x = d.data; if (!x.date) x.date = today();
       if (x.uph) { var u = S.docs.get(x.uph); if (u && u.data.abs) x.abs = u.data.abs; }
+      if (x.po) {
+        var po = S.docs.get(x.po);
+        if (po) {
+          var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), prevPaid = poPaid(po.id, d.id), afterPaid = prevPaid + num(x.nilai);
+          if (afterPaid > tot * 1.005) x.cek3Way = "⚠ PERINGATAN: Total bayar (" + F.rp(afterPaid) + ") melebihi nilai PO (" + F.rp(tot) + ")!";
+          else if (afterPaid > recvVal * 1.01 + 1000 && r.pct < 0.999) x.cek3Way = "⚠ PERINGATAN: Total bayar (" + F.rp(afterPaid) + ") melebihi nilai barang diterima PNR (" + F.rp(recvVal) + " · " + Math.round(r.pct * 100) + "%). Pastikan ini memang DP/tempo.";
+          else x.cek3Way = "OK · PO " + F.rp(tot) + " · Diterima PNR " + Math.round(r.pct * 100) + "% (" + F.rp(recvVal) + ") · Bayar sebelum ini " + F.rp(prevPaid) + ".";
+        }
+      } else x.cek3Way = "";
     },
     onChange: function (d, p) {
       var x = d.data;
@@ -831,7 +876,10 @@
   };
 
   var ACTS = {
-    "po-from-mr": function (id) { var mr = S.docs.get(id); return DF.createFrom("PO", { data: { mr: id, date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no); },
+    "po-from-mr": function (id) {
+      var mr = S.docs.get(id), mv = (mr && mr.data && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) ? mr.data.vendor : "";
+      return DF.createFrom("PO", { data: { mr: id, vendor: mv, kirim: (mr && mr.data && mr.data.perlu) || "", date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no);
+    },
     "pnr-from-po": function (id) { var po = S.docs.get(id); return DF.createFrom("PNR", { data: { po: id, date: today(), items: pnrRows(po), itemsInit: true }, links: [id] }, "Dari " + po.no); },
     "cc-snap": function () { return DF.createFrom("CC", { data: snapshot() }, "Snapshot cost control"); },
     "uph-from-abs": function (id) { var a = S.docs.get(id); return DF.createFrom("UPH", { data: { abs: id, week: a.data.week, seksi: weekSeksi(a.data.week), date: today(), rows: uphRowsFromAbs(a), rowsInit: true }, links: [id] }, "Dari " + a.no); },

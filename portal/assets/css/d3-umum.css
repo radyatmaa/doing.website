@@ -17,6 +17,7 @@
 .d3-sec > .table-wrap { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .d3-plan input { font: inherit; font-size: 13px; padding: 4px 4px; border: 1px solid #bbb; border-radius: 3px; background: #fff; text-align: right; }
 .d3-plan input.d3-ms, .d3-plan input.d3-dur { width: 52px; }
+.d3-plan input.d3-pred { width: 78px; text-align: left; }
 .d3-plan input.d3-wk { width: 62px; }
 .d3-plan input:disabled { background: var(--surface); }
 .d3-plan td, .d3-plan th { padding: 6px 6px; }
