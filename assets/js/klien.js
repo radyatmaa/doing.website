@@ -96,8 +96,9 @@
       app.appendChild(el("h2", { id: "persetujuan", text: "Menunggu keputusan Anda" }));
       var list = el("div", { class: "klien-appr" });
       appr.forEach(function (a) {
+        var typeLbl = a.type === "MAR" ? "Persetujuan material" : a.type === "GBR" ? "Pengesahan gambar kerja" : a.type === "BA" ? "Berita acara serah terima" : "Perubahan pekerjaan (CCO)";
         var card = el("article", { class: "klien-card" }, [
-          el("p", { class: "eyebrow", text: (a.type === "MAR" ? "Persetujuan material" : "Perubahan pekerjaan (CCO)") + " · " + (a.no || "") }),
+          el("p", { class: "eyebrow", text: typeLbl + " · " + (a.no || "") }),
           el("h3", { text: a.title || "" }), a.detail ? el("p", { text: a.detail }) : null]);
         if ((a.photos || []).length) card.appendChild(el("div", { class: "klien-thumbs" }, a.photos.map(function (ph) {
           return el("img", { src: photoUrl(ph.id), alt: ph.cap || a.title || "Foto", loading: "lazy", width: "160", height: "120", "data-lightbox": "", "data-lb-group": "appr-" + a.id, "data-lb-src": photoUrl(ph.id), "data-lb-caption": ph.cap || "" });

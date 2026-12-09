@@ -107,7 +107,7 @@ function cl_allow(PDO $db, string $project, array $snap): array {
     if ($docs) {
         $docs = array_values(array_unique(array_slice($docs, 0, 60)));
         $in = implode(',', array_fill(0, count($docs), '?'));
-        $st = $db->prepare("SELECT id FROM docs WHERE id IN ($in) AND project_code = ? AND doc_type IN ('MAR','CCO')");
+        $st = $db->prepare("SELECT id FROM docs WHERE id IN ($in) AND project_code = ? AND doc_type IN ('MAR','CCO','GBR','BA')");
         $st->execute(array_merge($docs, [$project]));
         $okDocs = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
     }
@@ -264,7 +264,12 @@ if ($action === 'decide') {
         $db->prepare('INSERT INTO client_actions (link_id, doc_id, decision, name, note, ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$link['id'], $docId, $decision, $name, $note, da_client_ip(), $now]);
         $targets = array_unique(array_filter([(string)$link['created_by'], (string)($doc['author'] ?? '')]));
-        $page = ($doc['type'] ?? '') === 'MAR' ? 'perencanaan/teknik/' : 'konstruksi/perubahan/';
+        $docType = (string)($doc['type'] ?? '');
+        $page = match ($docType) {
+            'MAR', 'GBR' => 'perencanaan/teknik/',
+            'BA' => 'konstruksi/berita-acara/',
+            default => 'konstruksi/perubahan/',
+        };
         foreach ($targets as $to) {
             $db->prepare('INSERT INTO notifications (id, target_user, title, body, link, read_by_json, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
                 ->execute(['n-' . bin2hex(random_bytes(8)), $to, ($doc['no'] ?? $docId) . ' ' . ($decision === 'setuju' ? 'disetujui' : 'ditolak') . ' klien (' . $name . ')', $note,

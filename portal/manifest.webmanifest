@@ -1,0 +1,26 @@
+{
+  "name": "do/ing architecture — Portal Internal",
+  "short_name": "do/ing Portal",
+  "description": "Portal manajemen desain & konstruksi internal do/ing architecture dengan dukungan mode offline lapangan.",
+  "start_url": "./dashboard/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f7f7f5",
+  "theme_color": "#111111",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "../favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

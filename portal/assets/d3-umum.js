@@ -64,8 +64,8 @@
   }
 
   /* grafik Kurva S (SVG buatan sendiri): batang = bobot rencana per minggu (sumbu kanan), garis tebal = kumulatif rencana,
-     garis putus-putus = realisasi (LH), garis tegak putus-putus = hari ini */
-  function chartSvg(ks, real, todayF, screen) {
+     garis tipis titik-titik = baseline awal terkunci, garis putus-putus = realisasi (LH), garis tegak putus-putus = hari ini */
+  function chartSvg(ks, real, todayF, screen, baseKs) {
     var n = ks.length; if (!n) return "";
     /* layar ponsel: kanvas sempit (360) agar huruf sumbu tetap terbaca; laporan/cetak selalu 760 */
     var nar = !!(screen && window.matchMedia && window.matchMedia("(max-width: 640px)").matches), FS = nar ? 12 : 11;
@@ -74,7 +74,7 @@
     function X(f) { return (L + f / n * pw).toFixed(1); }
     function Y(v) { return (T + ph - v / 100 * ph).toFixed(1); }
     function YB(v) { return (T + ph - v / maxP * ph).toFixed(1); }
-    var s = '<svg class="d3-svg" viewBox="0 0 ' + W + " " + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kurva S: bobot rencana per minggu, kumulatif rencana' + (real ? " dan realisasi" : "") + '">';
+    var s = '<svg class="d3-svg" viewBox="0 0 ' + W + " " + H + '" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kurva S: bobot rencana per minggu, kumulatif rencana' + (baseKs && baseKs.length ? ", baseline awal" : "") + (real ? " dan realisasi" : "") + '">';
     for (i = 0; i <= 5; i++) {
       var yy = Y(i * 20);
       s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="#ddd" stroke-width="1"/>' +
@@ -88,6 +88,13 @@
       if (pw / n >= (nar ? 24 : 22) || j % 2 === 0) s += '<text x="' + X(j + 0.5) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + FS + '" fill="#111">W' + k.w + "</text>";
     });
     s += '<text x="' + X(0) + '" y="' + (H - 16) + '" text-anchor="middle" font-size="' + (FS - 1) + '" fill="#111">MC0</text>';
+    if (baseKs && baseKs.length) {
+      var bp = [X(0) + "," + Y(0)];
+      baseKs.forEach(function (k, j) {
+        if (j + 1 <= n) bp.push(X(j + 1) + "," + Y(Math.min(100, Math.max(0, +k.cum || 0))));
+      });
+      if (bp.length > 1) s += '<polyline points="' + bp.join(" ") + '" fill="none" stroke="#767676" stroke-width="1.6" stroke-dasharray="3 3" stroke-linejoin="round"><title>Baseline awal terkunci (' + baseKs.length + ' minggu)</title></polyline>';
+    }
     var pts = [X(0) + "," + Y(0)];
     ks.forEach(function (k, j) { pts.push(X(j + 1) + "," + Y(k.cum)); });
     s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#111" stroke-width="2.4" stroke-linejoin="round"/>';
@@ -108,8 +115,9 @@
     }
     return s + "</svg>";
   }
-  function legendHtml(withReal) {
-    return '<p class="d3-legend report__note"><span class="d3-li"><span class="d3-lg d3-lg--bar"></span> Bobot rencana per minggu (skala kanan)</span> <span class="d3-li"><span class="d3-lg d3-lg--line"></span> Kumulatif rencana</span>' +
+  function legendHtml(withReal, withBase) {
+    return '<p class="d3-legend report__note"><span class="d3-li"><span class="d3-lg d3-lg--bar"></span> Bobot rencana per minggu (skala kanan)</span> <span class="d3-li"><span class="d3-lg d3-lg--line"></span> Kumulatif rencana aktif</span>' +
+      (withBase ? ' <span class="d3-li"><span class="d3-lg d3-lg--base"></span> Baseline kontrak awal</span>' : "") +
       (withReal ? ' <span class="d3-li"><span class="d3-lg d3-lg--dash"></span> Realisasi kumulatif (dari laporan harian)</span> <span class="d3-li"><span class="d3-lg d3-lg--today"></span> Hari ini</span>' : "") + "</p>";
   }
   function todayFrac() { var d = C.dayOf(S.today()); return d >= 1 ? d / 7 : 0; }
@@ -705,11 +713,62 @@
     return F.num(s, 3) + " ✓";
   }
   function msg(t, bad) { var m = document.getElementById("d3-msg"); if (m) { m.textContent = t || ""; m.className = "d3-msg" + (bad ? " is-bad" : ""); } }
+  function getBaseline(code) {
+    return S.data("baseline", code || J.projectCode || S.current()) || null;
+  }
+  async function lockBaseline(clearIt) {
+    if (!S.atLeast("Head")) return;
+    var code = J.projectCode || S.current();
+    if (!code) return;
+    if (clearIt) {
+      var okC = window.DAUI && DAUI.confirm ? await DAUI.confirm("Buka kunci & hapus snapshot Baseline Kontrak awal proyek ini?", { title: "Hapus Baseline", okLabel: "Hapus Baseline" }) : true;
+      if (!okC) return;
+      S.setData("baseline", null, code);
+      S.audit("Hapus baseline proyek", code);
+      refreshViz();
+      if (window.DAUI && DAUI.toast) DAUI.toast("Baseline proyek dihapus.", "info");
+      return;
+    }
+    var cur = getBaseline(code), n = nW(), tot = Math.round(C.rabTotal(J.rab)), ks = C.kurvaS(J.rab, n);
+    var okL = window.DAUI && DAUI.confirm
+      ? await DAUI.confirm((cur ? "Perbarui" : "Kunci") + " Baseline Kontrak proyek ini (RAB " + F.rp(tot) + " · " + n + " minggu)? Setelah terkunci, Kurva S & RAB akan menampilkan pembanding terhadap Baseline awal ini saat ada CCO atau EOT.", { title: cur ? "Perbarui Baseline Kontrak" : "Kunci Baseline Kontrak", okLabel: cur ? "Perbarui Baseline" : "Kunci Baseline" })
+      : true;
+    if (!okL) return;
+    if (J.timer) flush();
+    var snapBl = {
+      lockedAt: S.now(),
+      lockedBy: (S.session() || {}).name || (S.session() || {}).username || "",
+      rabTotal: tot,
+      weeks: n,
+      start: (weeksArr()[0] || {}).start || "",
+      itemsCount: C.rabItems(J.rab).length,
+      kurvaS: ks.map(function (k) { return { w: k.w, plan: k.plan, cum: k.cum }; })
+    };
+    S.setData("baseline", snapBl, code);
+    S.audit("Kunci baseline proyek", code + " · " + F.rp(tot) + " · " + n + " mg");
+    refreshViz();
+    if (window.DAUI && DAUI.toast) DAUI.toast("Baseline Kontrak berhasil dikunci (" + F.rp(tot) + " · " + n + " minggu).", "ok");
+  }
   function refreshViz() {
     var n = nW(), snap = snapshot(J.rab, J.real), viz = document.getElementById("d3-viz"), secs = document.getElementById("d3-secs");
     if (!viz) return;
+    var bl = getBaseline(), hasBl = !!(bl && bl.kurvaS && bl.kurvaS.length), canLock = S.atLeast("Head");
     var wk = weekNow(), cum = wk >= 1 ? (snap.kurvaS[Math.min(wk, n) - 1] || {}).cum : 0, real = C.realisasi({ upTo: S.today() }).total;
-    viz.innerHTML = '<div class="d3-chart">' + chartSvg(snap.kurvaS, J.real, todayFrac(), true) + "</div>" + legendHtml(true) +
+    var blBar = "";
+    if (hasBl) {
+      var dRab = Math.round(snap.total - (+bl.rabTotal || 0)), dWk = n - (+bl.weeks || n);
+      var blCumNow = wk >= 1 && bl.kurvaS[Math.min(wk, bl.kurvaS.length) - 1] ? (+bl.kurvaS[Math.min(wk, bl.kurvaS.length) - 1].cum || 0) : null;
+      blBar = '<div class="d3-basebar"><div>' + badge("info", "Baseline terkunci") + " <span>RAB awal <strong>" + F.rp(bl.rabTotal) + "</strong>" +
+        (dRab ? " (CCO/revisi " + (dRab > 0 ? "+" : "−") + F.rp(Math.abs(dRab)) + ")" : " (sesuai awal)") +
+        " · Durasi awal <strong>" + bl.weeks + " mg</strong>" + (dWk ? " (EOT " + (dWk > 0 ? "+" : "") + dWk + " mg)" : "") +
+        (blCumNow != null && wk <= n ? " · Target baseline W" + wk + ": " + F.num(blCumNow, 1) + "%" : "") +
+        '</span></div>' +
+        (canLock ? '<div class="btn-row"><button type="button" class="btn btn--sm" data-d3act="baseline-lock">Perbarui baseline</button><button type="button" class="btn btn--sm" data-d3act="baseline-clear">Buka kunci</button></div>' : "") + "</div>";
+    } else if (canLock) {
+      blBar = '<div class="d3-basebar"><span class="muted">Baseline kontrak belum dikunci — kunci setelah RAB &amp; jadwal disepakati agar dampak CCO/EOT selalu terlihat di Kurva S.</span>' +
+        '<button type="button" class="btn btn--sm btn--primary" data-d3act="baseline-lock">Kunci Baseline Kontrak</button></div>';
+    }
+    viz.innerHTML = blBar + '<div class="d3-chart">' + chartSvg(snap.kurvaS, J.real, todayFrac(), true, hasBl ? bl.kurvaS : null) + "</div>" + legendHtml(true, hasBl) +
       '<p class="small">' + (wk >= 1 && wk <= n ? "Minggu ke-" + wk + ": rencana kumulatif <strong>" + F.num(cum, 2) + "%</strong>, realisasi <strong>" + F.num(real, 2) + "%</strong>, deviasi <strong>" + F.num(real - cum, 2) + " poin</strong>." : wk > n ? "Masa pelaksanaan telah lewat." : "Pekerjaan belum dimulai.") + "</p>";
     if (secs) secs.innerHTML = "<h3>Bobot rencana per seksi × minggu</h3>" + secTable(snap, false);
   }
@@ -914,6 +973,8 @@
       var act = b.getAttribute("data-d3act"), n = nW();
       if (act === "wkadd") { var w0 = (weeksArr()[0] || {}).start || S.today(); setWeeks(w0, n + (+b.getAttribute("data-n") || 0)); return; }
       if (act === "autoshift") { autoShiftDeps(); return; }
+      if (act === "baseline-lock") { lockBaseline(false); return; }
+      if (act === "baseline-clear") { lockBaseline(true); return; }
       if (act === "openall" || act === "closeall") { root.querySelectorAll("details.d3-sec").forEach(function (d) { d.open = act === "openall"; J.open[d.getAttribute("data-sec")] = d.open; }); return; }
       var tr = b.closest("tr"); if (!tr) return;
       var it = itemOf(tr), bob = +tr.getAttribute("data-bobot"), plan = zeros(n);

@@ -10,7 +10,7 @@ D4_SUBNAV = bp.SUBNAV["D4"]
 
 PAGES = [
     ("konstruksi/material", "Permintaan material", "MR", "Permintaan material ke Pengadaan: isi otomatis dari Kalender & material (RAB, AHSP proyek, dan jadwal), lalu buat PO setelah disetujui."),
-    ("konstruksi/inspeksi", "Inspeksi", "LPI", "Laporan pemeriksaan sesuai RPB; butir tidak sesuai dapat langsung dijadikan NCR."),
+    ("konstruksi/inspeksi", "Inspeksi mutu &amp; K3", "LPI K3", "Laporan pemeriksaan mutu (LPI) sesuai RPB serta log K3 / SMKK &amp; Toolbox Meeting lapangan."),
     ("konstruksi/ncr", "Ketidaksesuaian (NCR)", "NCR", "Temuan, akar penyebab, tindakan koreksi, dan dampak biaya/waktu."),
     ("konstruksi/perubahan", "Perubahan pekerjaan (CCO)", "CCO", "Usulan pekerjaan tambah/kurang; setelah disetujui dapat diterapkan ke RAB."),
     ("konstruksi/berita-acara", "Berita acara", "BA", "Mulai kerja, serah terima sebagian, BAST-1, BAST-2, dan pemeriksaan kemajuan."),

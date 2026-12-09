@@ -820,8 +820,51 @@
     h += '<div class="panel"><div class="panel__head"><h2>Rekap pajak per masa (dari paket tagihan disetujui)</h2></div>' +
       ptable(["Masa", "Tagihan", "DPP jasa", "PPN keluaran", "PPh dipotong klien", "PPh setor sendiri", "Batas setor / lapor", "Status"], rows, null, [1, 2, 3, 4, 5]) +
       '<p class="muted small">Acuan: PP 9/2022 (PPh Final jasa konstruksi), PMK 131/2024 (PPN 12% DPP nilai lain 11/12), UU 10/2020 (Bea Meterai). Pelaporan melalui Coretax DJP. Konsultasikan kasus khusus dengan konsultan pajak.</p></div>';
+
+    // Pelacak Bukti Potong PPh 4(2) (Bupot Unifikasi), Faktur Pajak & NTPN per tagihan
+    var trackRows = [];
+    var missBupot = 0, missFaktur = 0, missNtpn = 0;
+    bills.forEach(function (b) {
+      var x = b.data || {}, t2 = DATax.calc(x.dpp, x.tax);
+      var needF = t2.ppn > 0, hasF = !!(x.noFaktur && String(x.noFaktur).trim());
+      var needB = t2.withheld && t2.pph > 0, hasB = !!(x.buktiPotong && String(x.buktiPotong).trim());
+      var needN = !t2.withheld && t2.pph > 0, hasN = !!(x.ntpn && String(x.ntpn).trim());
+      if (needF && !hasF) missFaktur++;
+      if (needB && !hasB) missBupot++;
+      if (needN && !hasN) missNtpn++;
+      var fCell = !needF ? '<span class="muted small">Non-PKP</span>' : (hasF ? badge("ok", "Lengkap") + '<br><span class="muted small">' + esc(x.noFaktur) + "</span>" : badge("warn", "Belum diisi"));
+      var pCell = needB
+        ? (hasB ? badge("ok", "Bupot ada") + '<br><span class="muted small">' + esc(x.buktiPotong) + "</span>" : badge("bad", "Bupot belum diterima"))
+        : (needN ? (hasN ? badge("ok", "NTPN ada") + '<br><span class="muted small">' + esc(x.ntpn) + "</span>" : badge("warn", "Belum setor NTPN")) : "—");
+      var act = (needB && !hasB) ? '<button type="button" class="btn btn--sm" data-plus-wa-bupot="' + esc(b.id) + '">Minta Bupot WA</button>' : "";
+      trackRows.push([docLink(b), F.dateShort(x.date), F.rp(t2.dpp), F.rp(t2.pph), fCell, pCell, act]);
+    });
+    var missTot = missBupot + missFaktur + missNtpn;
+    h += '<div class="panel"><div class="panel__head"><h2>Pelacak Faktur Pajak &amp; Bukti Potong PPh 4(2)</h2>' +
+      (bills.length ? (missTot ? badge("warn", missTot + " dokumen belum lengkap") : badge("ok", "Semua lengkap")) : "") + "</div>" +
+      (bills.length
+        ? ptable(["Tagihan", "Tanggal", "DPP", "PPh 4(2)", "Faktur Pajak", "Bukti Potong / NTPN", ""], trackRows, null, [2, 3])
+        : '<p class="muted small">Belum ada Paket Tagihan (BIL) yang disetujui. Setelah BIL disetujui, kelengkapan Faktur Pajak &amp; Bukti Potong PPh 4(2) otomatis dilacak di sini.</p>') +
+      "</div>";
     return h;
   };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-plus-wa-bupot]"); if (!b) return;
+    var doc = S.docs.get(b.getAttribute("data-plus-wa-bupot")); if (!doc) return;
+    var x = doc.data || {}, t = DATax.calc(x.dpp, x.tax), p = S.project() || {};
+    var ph = "";
+    try {
+      var ld = S.docs.list({ type: "LEAD", scope: "global", where: function (d) { return d.data && d.data.proyek === p.code; } })[0];
+      if (ld && ld.data && ld.data.kontak) ph = String(ld.data.kontak).replace(/[^\s,;]+@[^\s,;]+/g, "");
+    } catch (err) {}
+    var txt = "Yth. Bapak/Ibu " + (p.client || "Pemberi Tugas") + ",\n\n" +
+      "Mohon kesediaannya mengirimkan *Bukti Potong PPh Final Pasal 4(2) (Bupot Unifikasi)* untuk tagihan proyek *" + (p.name || p.code || "") + "*:\n" +
+      "• No. Tagihan: " + doc.no + " (" + F.date(x.date) + ")\n" +
+      "• DPP Jasa: " + F.rp(t.dpp) + "\n" +
+      "• PPh Final 4(2) (" + F.num(t.pphPct, 2) + "%): *" + F.rp(t.pph) + "*\n\n" +
+      "Bukti potong tersebut kami perlukan untuk arsip perpajakan & pelaporan SPT Tahunan. Terima kasih." + DAWA.sign();
+    DAWA.open(ph, txt);
+  });
 
   /* ---- Arus kas & Earned RAP ---- */
   function actualCost(upTo) {
