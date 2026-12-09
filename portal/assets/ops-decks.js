@@ -876,7 +876,10 @@
   };
 
   var ACTS = {
-    "po-from-mr": function (id) { var mr = S.docs.get(id); return DF.createFrom("PO", { data: { mr: id, date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no); },
+    "po-from-mr": function (id) {
+      var mr = S.docs.get(id), mv = (mr && mr.data && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) ? mr.data.vendor : "";
+      return DF.createFrom("PO", { data: { mr: id, vendor: mv, kirim: (mr && mr.data && mr.data.perlu) || "", date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no);
+    },
     "pnr-from-po": function (id) { var po = S.docs.get(id); return DF.createFrom("PNR", { data: { po: id, date: today(), items: pnrRows(po), itemsInit: true }, links: [id] }, "Dari " + po.no); },
     "cc-snap": function () { return DF.createFrom("CC", { data: snapshot() }, "Snapshot cost control"); },
     "uph-from-abs": function (id) { var a = S.docs.get(id); return DF.createFrom("UPH", { data: { abs: id, week: a.data.week, seksi: weekSeksi(a.data.week), date: today(), rows: uphRowsFromAbs(a), rowsInit: true }, links: [id] }, "Dari " + a.no); },
