@@ -128,13 +128,13 @@
 @media (prefers-reduced-motion: reduce) { .sidenav, .sidenav .navchev, .sidenav .navmore__btn::after { transition: none; } }
 @media print { .navtoggle, .mtabs, .navscrim { display: none !important; } }
 
-/* Bilah atas di ponsel: muat tanpa geser ke samping (urungkan/ulangi tetap ada di desktop & Ctrl+Z) */
+/* Bilah atas di ponsel: muat tanpa geser ke samping (tanpa overflow:hidden agar menu pop-up profil/notifikasi tidak terpotong!) */
 @media (max-width: 480px) {
-  .topbar { gap: 6px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); overflow: hidden; }
+  .topbar { gap: 4px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
   .topbar #ui-undo, .topbar #ui-redo { display: none; }
   .topbar .tb-wx { display: none; }   /* jam & lokasi: tetap ada di desktop */
   .topbar__brand .topbar__sub { display: none; }
-  .topbar__project { flex: 1 1 auto; min-width: 0; }
+  .topbar__project { flex: 1 1 0; min-width: 0; }
   .topbar__project select { width: 100%; max-width: none; min-width: 0; }
 }
 

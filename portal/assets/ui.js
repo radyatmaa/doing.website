@@ -742,13 +742,38 @@
 
     var bell = $("#ui-bell"), panel = $("#ui-notif");
     var acctBtn = $("#ui-acct-btn"), acctMenu = $("#ui-acct-menu");
-    function closePanel() { panel.hidden = true; bell.setAttribute("aria-expanded", "false"); }
-    function closeAcct() { acctMenu.hidden = true; acctBtn.setAttribute("aria-expanded", "false"); }
+    var scrim = document.getElementById("ui-pop-scrim");
+    if (!scrim) {
+      scrim = document.createElement("div");
+      scrim.id = "ui-pop-scrim";
+      scrim.className = "ui-pop-scrim";
+      scrim.hidden = true;
+      document.body.appendChild(scrim);
+    }
+    // Tambahkan tombol tutup (×) di kepala menu akun untuk ponsel
+    var acctHead = acctMenu.querySelector(".ui-acct__head");
+    if (acctHead && !acctHead.querySelector(".ui-acct__close")) {
+      var xBtn = document.createElement("button");
+      xBtn.type = "button";
+      xBtn.className = "ui-acct__close";
+      xBtn.setAttribute("aria-label", "Tutup menu akun");
+      xBtn.textContent = "×";
+      xBtn.addEventListener("click", function (ev) { ev.stopPropagation(); closeAcct(); acctBtn.focus(); });
+      acctHead.appendChild(xBtn);
+    }
+    function syncScrim() {
+      var anyOpen = !panel.hidden || !acctMenu.hidden;
+      scrim.hidden = !anyOpen;
+      document.body.classList.toggle("ui-pop-open", anyOpen);
+    }
+    function closePanel() { panel.hidden = true; bell.setAttribute("aria-expanded", "false"); syncScrim(); }
+    function closeAcct() { acctMenu.hidden = true; acctBtn.setAttribute("aria-expanded", "false"); syncScrim(); }
+    scrim.addEventListener("click", function () { closePanel(); closeAcct(); });
 
     bell.addEventListener("click", function (e) {
       e.stopPropagation();
       closeAcct();
-      if (panel.hidden) { fillPanel(panel, notifList()); panel.hidden = false; bell.setAttribute("aria-expanded", "true"); } else closePanel();
+      if (panel.hidden) { fillPanel(panel, notifList()); panel.hidden = false; bell.setAttribute("aria-expanded", "true"); syncScrim(); } else closePanel();
     });
     panel.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -766,8 +791,9 @@
         renderSyncPill();
         acctMenu.hidden = false;
         acctBtn.setAttribute("aria-expanded", "true");
+        syncScrim();
         var firstItem = acctMenu.querySelector('[role="menuitem"]');
-        if (firstItem) firstItem.focus();
+        if (firstItem && window.innerWidth > 700) firstItem.focus();
       } else closeAcct();
     });
     acctMenu.addEventListener("keydown", function (e) {

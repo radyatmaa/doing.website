@@ -162,6 +162,10 @@ body.sec-gate-open { overflow: hidden; }
   .sec-codes code { font-size: 14px; }
   .sec-qr svg { width: 180px; }
 }
+@media (max-width: 480px) {
+  .sec-dev { grid-template-columns: 1fr; grid-template-areas: "name" "meta" "btn"; gap: 6px; }
+  .sec-dev > .btn { width: 100%; justify-self: stretch; }
+}
 @media (max-width: 360px) { .sec-codes { grid-template-columns: 1fr; } }
 @media (hover: none) { .sec-opt:hover { border-color: #c8c8c3; } }
 @media (prefers-reduced-motion: reduce) {

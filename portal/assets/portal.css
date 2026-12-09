@@ -1218,3 +1218,107 @@ body .d4l-chip { flex: 0 0 auto; }
 @media (max-width: 860px) {
   body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button { min-height: 44px; }
 }
+
+/* =========================================================
+   [MOBILE-PRO] Optimasi menyeluruh HP (320px–700px) untuk seluruh halaman & pop-up portal
+   ========================================================= */
+
+/* Cegah geser horizontal tak sengaja tanpa mematahkan position:sticky / position:fixed */
+html, body { overflow-x: clip; max-width: 100%; }
+.shell, .content, .panel, .panel__head, .grid > * { min-width: 0; }
+.table-wrap, .fx-twrap, .rtable-wrap, .dc-twrap {
+  max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+}
+
+/* Backdrop & tombol tutup menu akun (aktif di ponsel) */
+.ui-pop-scrim { display: none; }
+.ui-acct__close { display: none; }
+.ui-acct__head { position: relative; }
+
+@media (max-width: 700px) {
+  .ui-pop-scrim {
+    display: block; position: fixed; inset: 0; z-index: 150;
+    background: rgba(10, 10, 10, .42); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  }
+  .ui-pop-scrim[hidden] { display: none; }
+  body.ui-pop-open { overflow: hidden; }
+
+  /* Menu Profil (.ui-acct__menu): tampil jelas sebagai kartu/lembar bawah mengambang, tak pernah terpotong topbar */
+  .ui-acct__menu {
+    position: fixed !important; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); top: auto !important;
+    width: auto !important; max-width: none; max-height: calc(100dvh - var(--topbar-h) - 24px);
+    overflow-y: auto; overscroll-behavior: contain; z-index: 165 !important;
+    border: 1px solid #0e0e0e; border-radius: 14px; padding: 10px;
+    box-shadow: 0 -10px 36px rgba(0, 0, 0, .28); animation: uiSheet .18s var(--ease);
+  }
+  .ui-acct__head { padding: 10px 44px 12px 10px; margin-bottom: 6px; }
+  .ui-acct__head strong { font-size: 15px; }
+  .ui-acct__head span { font-size: 13px; }
+  .ui-acct__close {
+    display: inline-grid; place-items: center; position: absolute; top: 4px; right: 2px;
+    width: 40px; height: 40px; border: 0; border-radius: 8px; background: var(--surface);
+    color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer;
+  }
+  .ui-acct__item { min-height: 48px; padding: 11px 12px; font-size: 14.5px; border-radius: 8px; }
+  .ui-acct__lbl { gap: 11px; }
+
+  /* Panel Notifikasi (.ui-notif): mengambang penuh di bawah topbar, di atas scrim */
+  .ui-notif {
+    position: fixed !important; left: 10px; right: 10px; top: calc(var(--topbar-h) + 8px) !important;
+    width: auto !important; max-width: none; max-height: calc(100dvh - var(--topbar-h) - 88px);
+    z-index: 165 !important; border-radius: 12px; box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  }
+  .ui-notif__list a { min-height: 48px; padding: 12px; }
+
+  /* Command Palette (.ui-cmd): ramah papan ketik HP (input 16px, tinggi adaptif) */
+  .ui-cmd { padding: 10px; align-items: start; }
+  .ui-cmd__box { max-height: calc(100dvh - 20px); border-radius: 10px; }
+  .ui-cmd__head { padding: 10px 12px; }
+  .ui-cmd__in { font-size: 16px; min-height: 40px; }
+  .ui-cmd__esc { min-height: 36px; padding: 4px 10px; }
+  .ui-cmd__item { min-height: 46px; padding: 10px 12px; font-size: 14px; }
+  .ui-cmd__foot { display: none; }
+
+  /* Lembar Modal (.ui-modal): rapi, sticky footer bersih, info profil/esign tidak meluber */
+  .ui-modal__box::before {
+    content: ""; display: block; width: 36px; height: 4px; border-radius: 99px;
+    background: #d0d0cc; margin: -6px auto 2px;
+  }
+  .ui-modal__btns {
+    padding: 12px 0 calc(4px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 16px -10px rgba(0, 0, 0, .14);
+  }
+  .ui-dl { grid-template-columns: minmax(90px, auto) minmax(0, 1fr); gap: 6px 10px; }
+  .ui-dl dd { min-width: 0; overflow-wrap: anywhere; }
+  .esign { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .esign__img { width: 100%; max-width: 220px; }
+}
+
+@media (max-width: 640px) {
+  .panel__head { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .panel__head .btn-row { width: 100%; }
+  .panel__head .btn-row .btn { flex: 1 1 auto; }
+  .form { grid-template-columns: 1fr; }
+}
+
+/* Bilah atas proporsional di layar 320px–480px: semua tombol muat tanpa terpotong */
+@media (max-width: 480px) {
+  .topbar { gap: 4px; padding: 0 max(6px, env(safe-area-inset-left)) 0 max(6px, env(safe-area-inset-left)); }
+  .navtoggle { min-width: 40px; width: 40px; height: 40px; padding: 0; margin-left: 0; }
+  .topbar__brand { min-width: 34px; width: 34px; min-height: 40px; padding: 0; }
+  .topbar .projpick { min-height: 40px; padding: 0 8px; font-size: 13.5px; }
+  .ui-tools { gap: 2px; }
+  .ui-cmdbtn, .ui-tbtn, .ui-acct__btn { min-width: 40px; width: 40px; min-height: 40px; height: 40px; padding: 0; }
+  .ui-sync { min-width: 34px; min-height: 40px; height: 40px; padding: 0 6px; }
+  .ui-acct__ava { width: 28px; height: 28px; font-size: 11px; }
+  body .subnav a, body .tabs [role="tab"], body .fx-tabs button, body .dc-tabs button, body .lk-tabs button {
+    min-height: 40px; padding: 6px 10px; font-size: 13px;
+  }
+  .ui-dl { grid-template-columns: 1fr; gap: 2px; }
+  .ui-dl dd { margin-bottom: 6px; }
+}
+
+@media print {
+  .ui-pop-scrim, .ui-acct__close { display: none !important; }
+}
+
