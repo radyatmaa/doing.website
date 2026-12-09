@@ -559,10 +559,12 @@
   function projRemove(code) {
     if (session().tier !== "CEO") throw new Error("Hanya CEO yang bisa menghapus proyek.");
     var l = projList().filter(function (p) { return p.code !== code; });
-    if (!l.length) throw new Error("Minimal satu proyek harus ada.");
     save("da_projects", l);
     storageKeys(localStorage).forEach(function (k) { if (k.indexOf("da_pd:" + code + ":") === 0 || k === "da_docs:" + code) del(k); });
-    if (load("da_project") === code) save("da_project", l[0].code);
+    if (load("da_project") === code) {
+      if (l.length) { save("da_project", l[0].code); emit("project", l[0].code); }
+      else { del("da_project"); emit("project", null); }
+    }
     audit("Hapus proyek", code); emit("projects", l);
     queueMutation("delete_project", { code: code });
   }
