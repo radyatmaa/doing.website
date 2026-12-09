@@ -7,18 +7,18 @@
   <title>D0 Dashboard perusahaan — Portal do/ing architecture</title>
   <meta name="description" content="Portal internal do/ing architecture: Dashboard perusahaan.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612091235">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612091235">
-  <link rel="stylesheet" href="../assets/css/nav.css?v=202612091235">
-  <link rel="stylesheet" href="../assets/css/security.css?v=202612091235">
-  <link rel="stylesheet" href="../assets/css/core.css?v=202612091235">
-  <script src="../assets/store.js?v=202612091235" defer></script>
-  <script src="../assets/ui.js?v=202612091235" defer></script>
-  <script src="../assets/portal.js?v=202612091235" defer></script>
-  <script src="../assets/report.js?v=202612091235" defer></script>
-  <script src="../assets/forms.js?v=202612091235" defer></script>
-  <script src="../assets/topbar.js?v=202612091235" defer></script>
-  <script src="../assets/core-decks.js?v=202612091235" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612091258">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612091258">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612091258">
+  <link rel="stylesheet" href="../assets/css/security.css?v=202612091258">
+  <link rel="stylesheet" href="../assets/css/core.css?v=202612091258">
+  <script src="../assets/store.js?v=202612091258" defer></script>
+  <script src="../assets/ui.js?v=202612091258" defer></script>
+  <script src="../assets/portal.js?v=202612091258" defer></script>
+  <script src="../assets/report.js?v=202612091258" defer></script>
+  <script src="../assets/forms.js?v=202612091258" defer></script>
+  <script src="../assets/topbar.js?v=202612091258" defer></script>
+  <script src="../assets/core-decks.js?v=202612091258" defer></script>
 </head>
 <body data-deck="D0" data-base="../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -72,6 +72,7 @@
         <p>Ringkasan seluruh proyek yang dapat Anda akses: nilai kontrak, tagihan, biaya, persetujuan, dan kondisi lapangan.</p>
       </header>
       <div id="dash-app" class="core">
+        <section class="panel core-focus" id="dash-focus" aria-live="polite" hidden></section>
         <div class="grid grid-4" id="dash-kpi" aria-live="polite"></div>
         <section class="panel" aria-labelledby="h-portfolio">
           <div class="panel__head"><h2 id="h-portfolio">Portofolio proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm btn--primary" href="../proyek/">Semua proyek</a></span></div>

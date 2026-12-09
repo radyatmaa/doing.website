@@ -782,11 +782,12 @@
   PANELS["po-mr"] = function () {
     var mrs = approved("MR"), pos = S.docs.list({ type: "PO" });
     var noPo = mrs.filter(function (m) { return !pos.some(function (p) { return p.data.mr === m.id && p.status !== "dikembalikan"; }); });
-    var h = '<h2>Permintaan material (MR) disetujui yang belum punya PO</h2>';
+    var mrNew = S.href("MR") ? S.href("MR") + ":new" : "../konstruksi/material/";
+    var h = '<div class="panel__head"><h2>Permintaan material (MR) disetujui yang belum punya PO</h2><span class="btn-row"><a class="btn btn--sm" href="' + esc(S.base() + "perencanaan/kalender/#belanja") + '">Ringkasan belanja</a><a class="btn btn--sm" href="' + esc(mrNew) + '">+ Buat MR</a></span></div>';
     h += ptable(["MR", "Tanggal", "Barang", "Perlu", ""], noPo.map(function (m) {
       return [docLink(m), F.dateShort(m.data.date), (m.data.items || []).length + " item", F.dateShort(m.data.perlu) || "—", '<button type="button" class="btn btn--sm btn--primary" data-ops-act="po-from-mr" data-id="' + esc(m.id) + '">Buat PO</button>'];
     }));
-    if (!noPo.length) h += '<p class="muted small">' + (mrs.length ? "Semua MR disetujui sudah punya PO." : "Belum ada MR disetujui — MR dibuat di Konstruksi → Material.") + "</p>";
+    if (!noPo.length) h += '<p class="muted small">' + (mrs.length ? "Semua MR disetujui sudah punya PO." : "Belum ada MR disetujui — buat MR lewat tombol di atas atau dari Ringkasan belanja material.") + "</p>";
     var open = pos.filter(function (p) { return p.status === "disetujui" && poRecv(p).pct < 0.9999; });
     h += '<h2 class="ops-h2">PO menunggu penerimaan</h2>' + ptable(["PO", "Vendor", "Kirim", "Total", "Penerimaan", ""], open.map(function (p) {
       return [docLink(p), esc(p.data.vendor), F.dateShort(p.data.kirim), F.rp(p.data.total), recvBadge(p), '<button type="button" class="btn btn--sm" data-ops-act="pnr-from-po" data-id="' + esc(p.id) + '">Catat penerimaan</button>'];
@@ -851,7 +852,12 @@
     var pls = S.docs.list({ type: "PL" }).filter(function (d) { return d.status !== "dikembalikan"; });
     var rows = [].concat.apply([], pls.map(function (d) { return d.data.rows || []; })), done = rows.filter(function (r) { return r.selesai; }).length;
     var grs = S.docs.list({ type: "GRS" }), open = grs.filter(function (g) { return !g.data.selesai; });
-    var baCell = function (d, j) { return d ? docLink(d) + " " + badge(d.status === "disetujui" ? "ok" : "warn", (S.STATUS[d.status] || [0, d.status])[1]) + ' <span class="muted small">' + F.dateShort(d.data.date) + "</span>" : badge("neutral", "Belum ada") + '<div><a href="' + esc((S.href("BA") || "#")) + '">Buat di Berita acara</a></div>'; };
+    var baCell = function (d, j) {
+      if (d) return docLink(d) + " " + badge(d.status === "disetujui" ? "ok" : "warn", (S.STATUS[d.status] || [0, d.status])[1]) + ' <span class="muted small">' + F.dateShort(d.data.date) + "</span>";
+      var act = j === "ST2" ? "ba-st2" : "ba-st1";
+      var btn = S.atLeast("Team Leader") ? '<button type="button" class="btn btn--sm btn--primary" data-ops-act="' + act + '">Buat BA ' + esc(j) + "</button>" : '<a class="btn btn--sm" href="' + esc((S.href("BA") || "#")) + '">Buka Berita acara</a>';
+      return badge("neutral", "Belum ada") + ' <span style="margin-left:6px">' + btn + "</span>";
+    };
     var h = "<h2>Status serah terima &amp; pemeliharaan</h2>";
     var cd;
     if (st1) {
@@ -869,7 +875,7 @@
       '<section class="panel kpi"><span class="label">Retensi</span>' + rc + "</section>" +
       '<section class="panel kpi"><span class="label">Punch list</span><span class="value">' + (rows.length ? F.num(done / rows.length * 100, 1) + "%" : "—") + '</span><span class="muted small">' + done + " dari " + rows.length + " temuan selesai · komplain terbuka: " + open.length + "</span></section></div>";
     h += ptable(["Syarat serah terima", "Dokumen / status"], [
-      ["Berita acara serah terima I (BA ST1)", baCell(st1)], ["Berita acara serah terima II / FHO (BA ST2)", baCell(st2)],
+      ["Berita acara serah terima I (BA ST1)", baCell(st1, "ST1")], ["Berita acara serah terima II / FHO (BA ST2)", baCell(st2, "ST2")],
       ["Punch list selesai", rows.length ? (done === rows.length ? badge("ok", "Selesai") : badge("warn", (rows.length - done) + " temuan terbuka")) : badge("neutral", "Belum ada punch list")],
       ["Komplain garansi tertutup", grs.length ? (open.length ? badge("warn", open.length + " terbuka") : badge("ok", "Semua selesai")) : badge("neutral", "Belum ada komplain")]]);
     return h;
@@ -883,7 +889,9 @@
     "pnr-from-po": function (id) { var po = S.docs.get(id); return DF.createFrom("PNR", { data: { po: id, date: today(), items: pnrRows(po), itemsInit: true }, links: [id] }, "Dari " + po.no); },
     "cc-snap": function () { return DF.createFrom("CC", { data: snapshot() }, "Snapshot cost control"); },
     "uph-from-abs": function (id) { var a = S.docs.get(id); return DF.createFrom("UPH", { data: { abs: id, week: a.data.week, seksi: weekSeksi(a.data.week), date: today(), rows: uphRowsFromAbs(a), rowsInit: true }, links: [id] }, "Dari " + a.no); },
-    "inv-retensi": function () { var n = terminList().length - 1; return DF.createFrom("INV", { data: { termin: n, date: today(), statusBayar: "Belum" } }, "Tagihan retensi"); }
+    "inv-retensi": function () { var n = terminList().length - 1; return DF.createFrom("INV", { data: { termin: n, date: today(), statusBayar: "Belum" } }, "Tagihan retensi"); },
+    "ba-st1": function () { var k = ktrDoc(); return DF.createFrom("BA", { data: { jenis: "ST1", date: today(), masaPemeliharaan: k ? num(k.data.pemeliharaanHari) : 90 } }, "BAST-1 dari Serah terima"); },
+    "ba-st2": function () { var st1 = S.docs.list({ type: "BA" }).filter(function (d) { return d.data.jenis === "ST1"; })[0]; return DF.createFrom("BA", { data: { jenis: "ST2", date: today(), refST1: st1 ? st1.id : "" } }, "BAST-2 dari Serah terima"); }
   };
 
   function renderPanels() {
