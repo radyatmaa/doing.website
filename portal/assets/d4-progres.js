@@ -1087,7 +1087,7 @@
         (dis ? "" : '<button type="button" class="btn btn--block" data-act="addrow" data-sec="alat">+ Tambah alat</button>') + "</details>";
       h += '<details class="d4l-sec" open><summary>6. Kendala dan tindakan<span class="d4l-s1" data-sum="6"></span></summary><label class="d4l-l"><span>Kendala</span><textarea data-f="kendala" rows="3"' + dis + ">" + esc(dd.kendala) + '</textarea></label><label class="d4l-l"><span>Tindakan / usulan</span><textarea data-f="tindakan" rows="3"' + dis + ">" + esc(dd.tindakan) + "</textarea></label>" +
         '<div class="d4l-g"><label><span>Toolbox meeting</span><select data-f="toolbox"' + dis + "><option" + (dd.toolbox === "Ya" ? " selected" : "") + ">Ya</option><option" + (dd.toolbox === "Tidak" ? " selected" : "") + '>Tidak</option></select></label><label><span>Insiden / nyaris celaka</span><input type="text" data-f="insiden" value="' + esc(dd.insiden) + '"' + dis + "></label></div></details>";
-      h += '<details class="d4l-sec" open><summary>7. Foto progres<span class="d4l-s1" data-sum="7"></span></summary>' + (dis ? "" : '<div class="d4l-cams"><label class="btn btn--primary d4l-big">Ambil foto<input type="file" accept="image/*" capture="environment" class="sr-only" id="d4l-cam"></label><label class="btn d4l-big">Pilih dari galeri<input type="file" accept="image/*" multiple class="sr-only" id="d4l-gal"></label></div><p class="small muted" id="d4l-fmsg">Foto dikompres otomatis agar ringan.</p>') +
+      h += '<details class="d4l-sec" open><summary>7. Foto progres<span class="d4l-s1" data-sum="7"></span></summary>' + (dis ? "" : '<div class="d4l-cams"><label class="btn btn--primary d4l-big">Ambil foto<input type="file" accept="image/*" capture="environment" class="sr-only" id="d4l-cam"></label><label class="btn d4l-big">Pilih dari galeri<input type="file" accept="image/*" multiple class="sr-only" id="d4l-gal"></label></div><label class="small" style="display:inline-flex;align-items:center;gap:6px;margin:6px 0 2px;cursor:pointer"><input type="checkbox" id="d4l-wm" checked> Stempel tanggal, proyek &amp; GPS pada foto</label><p class="small muted" id="d4l-fmsg">Foto dikompres otomatis &amp; distempel agar sah untuk laporan.</p>') +
         '<div id="d4l-fotos">' + photosHtml(dis) + "</div></details>";
       var more = '<button type="button" class="btn" data-act="pdf">PDF</button><button type="button" class="btn" data-act="view">Laporan</button>';
       h += '<div class="d4l-foot" aria-label="Lainnya">' + more + "</div>";
@@ -1246,9 +1246,10 @@
     function addPhotos(input) {
       var files = Array.prototype.slice.call(input.files || []); if (!files.length || ro()) return;
       var msg = root.querySelector("#d4l-fmsg"), before = 0, after = 0;
-      if (msg) msg.textContent = "Mengompres & menyimpan " + files.length + " foto…";
+      var wmEl = root.querySelector("#d4l-wm"), useWm = !wmEl || wmEl.checked;
+      if (msg) msg.textContent = (useWm ? "Memberi stempel & mengompres " : "Mengompres & menyimpan ") + files.length + " foto…";
       files.reduce(function (pr, f) {
-        return pr.then(function () { return DAFiles.upload(f, { preset: "laporan" }).then(function (m) { before += f.size; after += m.size; (st.doc.data.foto = st.doc.data.foto || []).push({ fileId: m.fileId, name: m.name, size: m.size, origSize: m.origSize, w: m.w, h: m.h, type: m.type, caption: "" }); }); });
+        return pr.then(function () { return DAFiles.upload(f, { preset: "laporan", watermark: useWm ? { docType: "LH", docNo: (st.doc && st.doc.no) || "LH" } : false }).then(function (m) { before += f.size; after += m.size; (st.doc.data.foto = st.doc.data.foto || []).push({ fileId: m.fileId, name: m.name, size: m.size, origSize: m.origSize, w: m.w, h: m.h, type: m.type, caption: "" }); }); });
       }, Promise.resolve()).then(function () {
         changed(); doSave(); root.querySelector("#d4l-fotos").innerHTML = photosHtml(""); DF.loadImages(root);
         if (msg) msg.textContent = files.length + " foto tersimpan · " + F.bytes(before) + " → " + F.bytes(after);

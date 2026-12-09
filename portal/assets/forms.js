@@ -202,9 +202,10 @@
     h += "</div>";
     if (!ro) {
       var acc = f.accept || (photo ? "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" : ".pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,image/jpeg,image/png,image/webp");
-      h += '<label class="btn btn--sm fx-upload">' + (photo ? "+ Tambah foto" : "+ Unggah file") +
-        '<input type="file" class="sr-only" data-upload="' + esc(path) + '"' + (acc ? ' accept="' + esc(acc) + '"' : "") + (f.multiple === false ? "" : " multiple") + "></label>";
-      h += '<span class="fx-meta" data-upmsg="' + esc(path) + '">' + (photo ? "Foto dikompres otomatis (maks 1920 px, ±300–450 KB) agar ringan dan tetap jelas." : "Gambar dikompres otomatis; PDF/CSV/TXT/Office disimpan aman (maks 25 MB).") + "</span>";
+      h += '<div class="fx-uprow"><label class="btn btn--sm fx-upload">' + (photo ? "+ Tambah foto" : "+ Unggah file") +
+        '<input type="file" class="sr-only" data-upload="' + esc(path) + '"' + (acc ? ' accept="' + esc(acc) + '"' : "") + (f.multiple === false ? "" : " multiple") + "></label>" +
+        (photo ? '<label class="small muted" style="display:inline-flex;align-items:center;gap:6px;margin-left:10px;cursor:pointer"><input type="checkbox" data-wm-opt="' + esc(path) + '" checked> Stempel tanggal &amp; GPS</label>' : "") + "</div>";
+      h += '<span class="fx-meta" data-upmsg="' + esc(path) + '">' + (photo ? "Foto dikompres otomatis (maks 1920 px) &amp; diberi stempel tanggal, proyek, dan GPS." : "Gambar dikompres otomatis; PDF/CSV/TXT/Office disimpan aman (maks 25 MB).") + "</span>";
     }
     return h;
   }
@@ -616,9 +617,12 @@
     if (msg) msg.textContent = "Mengompres & mengunggah " + files.length + " file…";
     var list = getP(this.doc.data, path) || [];
     var before = 0, after = 0;
+    var wmBox = this.el.querySelector('[data-wm-opt="' + cssEsc(path) + '"]');
+    var useWm = f.type === "photos" && (!wmBox || wmBox.checked);
     files.reduce(function (p, file) {
       return p.then(function () {
         return DAFiles.upload(file, { preset: f.preset || "laporan", compress: f.compress, project: self.doc.project,
+          watermark: useWm ? { docType: self.doc.type, docNo: self.doc.no } : false,
           docType: self.doc.project === "_global" ? self.doc.type : undefined, docId: self.doc.project === "_global" ? self.doc.id : undefined }).then(function (m) {
           before += file.size; after += m.size;
           list.push({ fileId: m.fileId, url: m.url || "", name: m.name, size: m.size, origSize: m.origSize, w: m.w, h: m.h, type: m.type, caption: "" });

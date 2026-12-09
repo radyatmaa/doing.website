@@ -1759,7 +1759,11 @@
       var errMsg = validateUploadFile(file);
       if (errMsg) return Promise.reject(new Error(errMsg));
       if (/^image\/(jpeg|png|webp)$/i.test(file.type) && opts.compress !== false) {
-        return DAImage.compress(file, opts).then(function (r) {
+        var prep = opts.watermark ? DAImage.resolveWatermark(opts) : Promise.resolve(null);
+        return prep.then(function (wm) {
+          var cOpts = wm ? Object.assign({}, opts, { watermark: wm }) : opts;
+          return DAImage.compress(file, cOpts);
+        }).then(function (r) {
           return DAFiles.put(r.blob, {
             name: r.name, type: r.blob.type, size: r.blob.size, w: r.width, h: r.height,
             origSize: file.size, origName: file.name, compressed: r.compressed,
@@ -1775,12 +1779,57 @@
   };
   function fmtBytes(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
 
-  /* ---------------- kompres foto ---------------- */
+  /* ---------------- kompres foto & auto-watermark lapangan (tanggal, jam, GPS) ---------------- */
   var webpOk = null;
   function supportsWebp() {
     if (webpOk !== null) return webpOk;
     try { var c = document.createElement("canvas"); c.width = c.height = 1; webpOk = c.toDataURL("image/webp").indexOf("data:image/webp") === 0; } catch (e) { webpOk = false; }
     return webpOk;
+  }
+  var gpsCache = { at: 0, text: "" };
+  function getGpsText() {
+    if (gpsCache.text && (Date.now() - gpsCache.at) < 600000) return Promise.resolve(gpsCache.text);
+    if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) return Promise.resolve("");
+    return new Promise(function (resolve) {
+      var settled = false;
+      var finish = function (val) { if (settled) return; settled = true; resolve(val || ""); };
+      var t = setTimeout(function () { finish(""); }, 2400);
+      try {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+          clearTimeout(t);
+          if (pos && pos.coords && isFinite(pos.coords.latitude) && isFinite(pos.coords.longitude)) {
+            gpsCache = { at: Date.now(), text: pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) };
+            finish(gpsCache.text);
+          } else finish("");
+        }, function () { clearTimeout(t); finish(""); }, { enableHighAccuracy: false, maximumAge: 300000, timeout: 2200 });
+      } catch (e) { clearTimeout(t); finish(""); }
+    });
+  }
+  function fmtStampNow() {
+    var d = new Date(), p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    var bln = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    return p2(d.getDate()) + " " + bln[d.getMonth()] + " " + d.getFullYear() + " · " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+  }
+  function drawWatermark(g, cw, ch, wm) {
+    if (!wm || (!wm.line1 && !wm.line2)) return;
+    var fs = Math.max(12, Math.min(24, Math.round(cw * 0.017)));
+    var padX = Math.round(fs * 0.9), padY = Math.round(fs * 0.55);
+    var lines = [wm.line1, wm.line2].filter(Boolean);
+    var lineH = Math.round(fs * 1.38);
+    var barH = padY * 2 + lineH * lines.length;
+    var y0 = Math.max(0, ch - barH);
+    g.save();
+    g.fillStyle = "rgba(14, 14, 14, 0.74)";
+    g.fillRect(0, y0, cw, barH);
+    g.fillStyle = "rgba(255, 255, 255, 0.24)";
+    g.fillRect(0, y0, cw, 1);
+    g.textBaseline = "top";
+    lines.forEach(function (txt, idx) {
+      g.font = (idx === 0 ? "600 " : "400 ") + (idx === 0 ? fs : Math.max(11, Math.round(fs * 0.92))) + "px ui-monospace, SFMono-Regular, Menlo, Consolas, sans-serif";
+      g.fillStyle = idx === 0 ? "#ffffff" : "rgba(255, 255, 255, 0.86)";
+      g.fillText(String(txt), padX, y0 + padY + idx * lineH, Math.max(40, cw - padX * 2));
+    });
+    g.restore();
   }
   var DAImage = {
     PRESETS: {
@@ -1790,11 +1839,25 @@
       logo: { maxSide: 512, quality: 0.9, target: 150 * 1024, keepAlpha: true },
       thumb: { maxSide: 480, quality: 0.75, target: 60 * 1024 }
     },
+    getGps: getGpsText,
+    resolveWatermark: function (opts) {
+      opts = opts || {};
+      var wmIn = typeof opts.watermark === "object" ? opts.watermark : {};
+      var p = projGet(opts.project || currentCode()) || {};
+      var tag = [p.code || opts.project || "", p.name || "", wmIn.docNo || wmIn.docType || opts.docType || ""].filter(Boolean).join(" · ");
+      return getGpsText().then(function (gps) {
+        var line1 = wmIn.line1 || ("do/ing · " + (tag || "Dokumentasi Lapangan"));
+        var locPart = gps ? ("GPS " + gps) : (p.location ? p.location : "");
+        var line2 = wmIn.line2 || (fmtStampNow() + (locPart ? " · " + locPart : ""));
+        return { line1: line1, line2: line2 };
+      });
+    },
     compress: function (file, opts) {
       if (file && ((file.type && BLOCKED_MIME_RE.test(file.type)) || BLOCKED_EXT_RE.test(file.name || ""))) {
         return Promise.reject(new Error("Format SVG/HTML tidak diizinkan. Gunakan JPG, PNG, atau WebP."));
       }
       opts = Object.assign({}, DAImage.PRESETS.laporan, opts && opts.preset ? DAImage.PRESETS[opts.preset] : {}, opts || {});
+      var hasWm = !!(opts.watermark && (opts.watermark.line1 || opts.watermark.line2));
       return new Promise(function (res, rej) {
         var url = URL.createObjectURL(file), img = new Image();
         img.onload = function () {
@@ -1805,6 +1868,7 @@
           var alpha = opts.keepAlpha && /png|webp/i.test(file.type);
           if (!alpha) { g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch); }
           g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cw, ch);
+          if (hasWm) drawWatermark(g, cw, ch, opts.watermark);
           URL.revokeObjectURL(url);
           var type = supportsWebp() ? "image/webp" : (alpha ? "image/png" : "image/jpeg");
           var q = opts.quality;
@@ -1824,7 +1888,7 @@
                 attempt();
                 return;
               }
-              var keepOrig = blob.size >= file.size && sc === 1 && /jpeg|webp/i.test(file.type) && blob.size <= opts.target;
+              var keepOrig = !hasWm && blob.size >= file.size && sc === 1 && /jpeg|webp/i.test(file.type) && blob.size <= opts.target;
               var out = keepOrig ? file : blob;
               var ext = (out.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
               res({ blob: out, width: cw, height: ch, quality: q, compressed: !keepOrig,

@@ -119,11 +119,31 @@
         var ord = ordered(d.id), items = [], tot = 0;
         (d.data.items || []).forEach(function (r) {
           var sisa = r2((+r.vol || 0) - (ord[key(r.nama)] || 0));
-          if (r.nama && sisa > 0) { var h = harga(r.nama), j = Math.round(sisa * h); tot += j; items.push({ nama: r.nama, sat: r.sat || "", vol: sisa, harga: h, jumlah: j, wbs: r.wbs || "" }); }
+          if (r.nama && sisa > 0) { var h = (+r.hargaPasar > 0 ? +r.hargaPasar : harga(r.nama)), j = Math.round(sisa * h); tot += j; items.push({ kode: r.kode || "", nama: r.nama, sat: r.sat || "", vol: sisa, harga: h, jumlah: j, wbs: r.wbs || "" }); }
         });
         if (!items.length) throw new Error("Semua material pada MR ini sudah dipesan lewat PO.");
-        var url = D.createFrom("PO", { data: { mr: d.id, date: today(), items: items, total: tot }, links: [d.id] }, "Dari " + d.no);
+        var mv = d.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(d.data.vendor) ? d.data.vendor : "";
+        var url = D.createFrom("PO", { data: { mr: d.id, vendor: mv, kirim: d.data.perlu || "", date: today(), items: items, total: tot }, links: [d.id] }, "Dari " + d.no);
         bust(); return url;
+      }
+    }, {
+      label: "Kirim MR via WhatsApp", show: function (d) { return (d.data.items || []).length > 0; },
+      run: function (d) {
+        var p = S.project() || {}, x = d.data || {};
+        var lines = [
+          "*PERMINTAAN MATERIAL — " + d.no + "*",
+          "Proyek: " + (p.name || p.code || "-") + (p.location ? " (" + p.location + ")" : ""),
+          "Perlu tgl: " + (x.perlu ? F.date(x.perlu) : "-") + " · Prioritas: " + (x.prioritas || "Normal"),
+          (x.vendor ? "Vendor acuan: " + x.vendor : ""),
+          "",
+          "*Daftar Material:*"
+        ].filter(Boolean);
+        (x.items || []).forEach(function (r, i) {
+          lines.push((i + 1) + ". " + (r.nama || "-") + " — " + (+r.vol || 0) + " " + (r.sat || "") + (r.wbs ? " [WBS " + r.wbs + "]" : "") + (r.tgl ? " · perlu " + F.dateShort(r.tgl) : ""));
+        });
+        if (x.catatan) lines.push("", "Catatan: " + x.catatan);
+        lines.push("", "Dikirim dari portal do/ing architecture.");
+        window.open("https://wa.me/?text=" + encodeURIComponent(lines.join("\n")), "_blank", "noopener,noreferrer");
       }
     }],
     fields: [
