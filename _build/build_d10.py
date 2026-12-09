@@ -16,7 +16,7 @@ def write(p, s):
 
 # ---------------------------------------------------------------- Halaman portal D10
 CSS = ["assets/css/d10.css"]
-SUB = [("Ringkasan &amp; situs", "jurnal"), ("Jurnal (artikel)", "jurnal/artikel"), ("Portofolio", "jurnal/portofolio"), ("Tim Studio", "jurnal/tim")]
+SUB = [("Ringkasan &amp; situs", "jurnal"), ("Konten Web (CMS)", "jurnal/konten"), ("Jurnal (artikel)", "jurnal/artikel"), ("Portofolio", "jurnal/portofolio"), ("Tim Studio", "jurnal/tim")]
 
 def field(fid, label, inner, full=False, hint=""):
     h = f'<span class="hint">{hint}</span>' if hint else ""
@@ -144,6 +144,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <div class="stats" id="st-stats"></div>
         <div class="btn-row">
           <a class="btn btn--primary" href="portofolio/">Editor portofolio</a>
+          <a class="btn btn--primary" href="konten/">Konten Web (CMS)</a>
           <a class="btn btn--primary" href="artikel/">Editor jurnal</a>
           <a class="btn btn--primary" href="tim/">Tim Studio (1:1)</a>
           <a class="btn" href="../../" target="_blank" rel="noopener">Beranda</a>
@@ -284,8 +285,65 @@ tim_body = '''      <div id="tm-root">
       </div>
       </div>'''
 
-bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, pengaturan halaman Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
+konten_body = '''      <div id="sc-root">
+      <div id="sc-denied" class="panel pf-denied" hidden>
+        <h2>Akses dibatasi</h2>
+        <p>Hanya CEO dan Head yang dapat menyunting konten teks &amp; foto situs publik.</p>
+        <p class="muted small">Peran Anda saat ini: <strong data-role-label>—</strong>.</p>
+      </div>
+      <div id="sc-app" hidden>
+        <section class="panel sc-topbar">
+          <div class="sc-topbar__info">
+            <h2 id="h-sc-main">Editor Konten Semua Halaman Publik (CMS)</h2>
+            <p class="pf-help" style="margin:4px 0 0">Semua <strong>18 kelompok halaman publik</strong> (ID &amp; EN) terhubung di sini. Kosongkan kolom mana pun untuk memakai teks/foto bawaan. Perubahan langsung tayang di situs dan aman saat deploy ulang.</p>
+            <p class="muted small" id="sc-meta" role="status" style="margin:6px 0 0">Memuat data konten…</p>
+          </div>
+          <div class="sc-topbar__actions">
+            <div class="pf-lang" role="group" aria-label="Bahasa konten">
+              <button type="button" data-sc-lang="id" aria-pressed="true">Indonesia (ID)</button>
+              <button type="button" data-sc-lang="en" aria-pressed="false">English (EN)</button>
+            </div>
+            <button class="btn btn--primary" id="sc-save" type="button">Simpan &amp; Terbitkan</button>
+            <button class="btn" id="sc-download" type="button">Unduh site-content.js</button>
+          </div>
+        </section>
+        <p class="form-msg" id="sc-msg" role="status" aria-live="polite" hidden></p>
+
+        <div class="sc-layout">
+          <aside class="panel sc-nav" aria-label="Daftar halaman publik">
+            <div class="sc-nav__head">
+              <label class="visually-hidden" for="sc-search">Cari halaman</label>
+              <input id="sc-search" type="search" placeholder="Cari halaman publik…" autocomplete="off">
+            </div>
+            <div class="sc-nav__list" id="sc-nav-list"></div>
+          </aside>
+
+          <section class="panel sc-editor" aria-live="polite">
+            <div class="sc-editor__head">
+              <div>
+                <p class="sc-editor__group" id="sc-page-group">—</p>
+                <h2 id="sc-page-title">Memuat…</h2>
+                <p class="muted small" id="sc-page-desc"></p>
+              </div>
+              <div class="btn-row" id="sc-page-links"></div>
+            </div>
+            <div id="sc-fields" class="sc-fields"></div>
+            <div class="sc-editor__foot">
+              <div class="btn-row">
+                <button class="btn btn--primary" id="sc-save-bottom" type="button">Simpan &amp; Terbitkan</button>
+                <button class="btn" id="sc-reset-page" type="button">Reset halaman ini ke bawaan</button>
+              </div>
+              <button class="btn btn--danger btn--sm" id="sc-reset-all" type="button">Reset seluruh situs ke bawaan</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      </div>'''
+
+bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, CMS semua halaman publik, Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
          scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js", "assets/site-files.js"], styles=CSS, subnav=SUB)
+bp.shell("D10", "jurnal/konten", "Jurnal &amp; situs", "Kelola teks, foto, FAQ, dan info kontak untuk seluruh halaman situs publik (ID &amp; EN).", konten_body,
+         scripts=["../assets/data/site-content.js", "assets/site-content-cms.js"], styles=CSS + ["assets/css/site-content-cms.css"], subnav=SUB, doc_title="Konten Web (CMS)")
 bp.shell("D10", "jurnal/artikel", "Jurnal &amp; situs", "Tulis dan terbitkan artikel jurnal untuk situs publik.", editor_body("jurnal"),
          scripts=["../assets/data/jurnal.js", "assets/portofolio.js"], styles=CSS, subnav=SUB, doc_title="Jurnal (artikel)")
 bp.shell("D10", "jurnal/portofolio", "Jurnal &amp; situs", "Tulis dan terbitkan cerita proyek untuk Beranda dan halaman Proyek di situs publik.", editor_body("portofolio"),
@@ -401,16 +459,16 @@ def public_page(lang):
     <section class="page-hero page-hero--arch" data-pf-listhead>
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 02B · {T['eyebrow'].upper()}</span><span>do/ing architecture</span></div>
-        <p class="eyebrow" data-reveal>{T['eyebrow']}</p>
-        <h1 class="reveal-line"><span>{T['h1']}</span></h1>
+        <p class="eyebrow" data-reveal data-cms="stories.eyebrow">{T['eyebrow']}</p>
+        <h1 class="reveal-line"><span data-cms="stories.h1">{T['h1']}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{T['lead']}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="stories.lead">{T['lead']}</p>
       </div>
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{T['h1']}" data-pf-listbody>
       <div class="container">
         <div class="cards" data-pf-cards></div>
-        <p data-pf-empty>{T['empty']}</p>
+        <p data-pf-empty data-cms="stories.empty">{T['empty']}</p>
         <noscript><p>{T['noscript']}</p></noscript>
         <p style="margin-top:var(--s5)"><a class="link-arrow" href="{up}{'proyek/' if lang=='id' else 'en/projects/'}">{T['allp']}</a></p>
       </div>
@@ -418,7 +476,9 @@ def public_page(lang):
     <div data-pf-article hidden></div>
   </main>
 
-  {ftr}  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
+  {ftr}  <script src="{up}assets/data/site-content.js" defer></script>
+  <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/portfolio.js" defer></script>
   <script src="{up}assets/js/portfolio.js?v={bp.V}" defer></script>
 </body>
@@ -525,7 +585,9 @@ def jurnal_read(lang):
     <div data-jd-article><div class="container"><p>{T['noscript']}</p></div></div>
   </main>
 
-  {ftr}  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
+  {ftr}  <script src="{up}assets/data/site-content.js" defer></script>
+  <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/jurnal.js" defer></script>
   <script src="{up}assets/js/jurnal-dinamis.js?v={bp.V}" defer></script>
 </body>

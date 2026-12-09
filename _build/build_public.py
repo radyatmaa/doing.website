@@ -229,16 +229,16 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
       <div class="grid">
         <div class="span-3">
           <p class="logo"><img src="{rel(depth, "assets/img/logo.svg")}?v={V}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
-          <p>{t["tagline"]}</p>
+          <p data-cms-global="tagline">{t["tagline"]}</p>
         </div>
         <div class="span-3">
           <details class="fcol" data-m-collapse open>
             <summary><h2>{t["f_contact"]}</h2></summary>
             <address>
-              {t["address"]}<br><br>
-              <a href="mailto:{EMAIL}">{EMAIL}</a><br>
-              <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
-              WhatsApp: {WA_DISPLAY}
+              <span data-cms-global="address">{t["address"]}</span><br><br>
+              <a href="mailto:{EMAIL}" data-cms-global="email">{EMAIL}</a><br>
+              <a href="tel:{PHONE.replace(" ", "")}" data-cms-global="phone">{PHONE}</a><br>
+              WhatsApp: <span data-cms-global="wa_display">{WA_DISPLAY}</span>
             </address>
           </details>
         </div>
@@ -262,21 +262,23 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
           <details class="fcol" data-m-collapse open>
             <summary><h2>{t["f_social"]}</h2></summary>
             <ul>
-              <li><a href="#">Instagram</a></li>
-              <li><a href="#">LinkedIn</a></li>
-              <li><a href="#">Google Maps</a></li>
+              <li><a href="#" data-cms-global="social_instagram">Instagram</a></li>
+              <li><a href="#" data-cms-global="social_linkedin">LinkedIn</a></li>
+              <li><a href="#" data-cms-global="social_maps">Google Maps</a></li>
             </ul>
           </details>
         </div>
       </div>
       <div class="footer-bottom">
-        <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
+        <p>© <span class="js-year">2026</span> do/ing architecture. <span data-cms-global="rights">{t["rights"]}</span></p>
         <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">Company profile</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
 
   <a class="wa-float" href="{wa(t["wa_msg"])}" aria-label="{t["wa_float_label"]}">{WA_ICON}<span>{t["wa_float"]}</span></a>
+  <script src="{rel(depth, "assets/data/site-content.js")}" defer></script>
+  <script src="{rel(depth, "assets/js/site-content.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
 {extra_scripts}</body>
 </html>
@@ -380,7 +382,7 @@ def empty_state(kind, lang, d):
 def empty_projects(d, lang):
     return empty_state("proyek", lang, d)
 
-def arch_ledger(items, aria_label):
+def arch_ledger(items, aria_label, cms_key=None):
     cols = "\n".join(
         f'          <div class="ledger__item" data-reveal style="--d:{idx}">'
         f'<span class="ledger__idx">{k}</span>'
@@ -390,22 +392,25 @@ def arch_ledger(items, aria_label):
         f'</div>'
         for idx, (k, val, suf, lbl, desc) in enumerate(items)
     )
+    lattr = f' data-cms-ledger="{cms_key}"' if cms_key else ""
     return f'''    <section class="ledger" aria-label="{aria_label}">
       <div class="container">
-        <div class="ledger__grid">
+        <div class="ledger__grid"{lattr}>
 {cols}
         </div>
       </div>
     </section>'''
 
-def arch_cta_band(d, lang, title, desc):
+def arch_cta_band(d, lang, title, desc, cms_prefix=None):
     L = lang == "id"; i = 0 if L else 1
+    t_attr = f' data-cms="{cms_prefix}.cta_title"' if cms_prefix else ""
+    d_attr = f' data-cms="{cms_prefix}.cta_desc"' if cms_prefix else ""
     return f'''    <section class="cta-band--arch" aria-label="{html.escape(title, quote=True)}">
       <div class="container statement__inner" data-reveal>
         <div class="statement__meta" aria-hidden="true"><span>+</span><span>{"MULAI DISKUSI" if L else "START A CONVERSATION"}</span><span>+</span></div>
         <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
-        <h2>{title}</h2>
-        <p class="lead">{desc}</p>
+        <h2{t_attr}>{title}</h2>
+        <p class="lead"{d_attr}>{desc}</p>
         <div class="btn-row">
           <a class="btn btn--light-solid" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
           <a class="btn btn--light" href="{rel(d, PAIRS["contact"][i])}">{"Isi brief proyek" if L else "Send a project brief"}</a>
@@ -469,24 +474,24 @@ def home(lang):
     hero_l1 = "Desain dan bangun," if L else "Design and build,"
     hero_l2 = "satu tim." if L else "one team."
     body = f'''    <section class="hero hero--arch" aria-labelledby="hero-title">
-      <div class="hero__media" data-parallax>{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
+      <div class="hero__media" data-parallax data-cms-img="home.hero">{img(d, "16x9", "rumah tropis dua lantai saat senja" if L else "two-storey tropical house at dusk", lazy=False, lang=lang)}</div>
       <div class="hero__grid" aria-hidden="true"></div>
       <div class="hero__top">
         <div class="container hero__bar">
-          <span class="hero__stamp">6°14′S 106°48′E · JAKARTA</span>
-          <span class="hero__stamp">{"DESIGN &amp; BUILD STUDIO" if L else "DESIGN &amp; BUILD STUDIO"} · SHEET 01</span>
+          <span class="hero__stamp" data-cms="home.stamp_left">6°14′S 106°48′E · JAKARTA</span>
+          <span class="hero__stamp" data-cms="home.stamp_right">{"DESIGN &amp; BUILD STUDIO" if L else "DESIGN &amp; BUILD STUDIO"} · SHEET 01</span>
         </div>
       </div>
       <div class="hero__body">
         <div class="container">
-          <p class="hero__eyebrow" data-reveal>{"do/ing architecture — Jakarta" if L else "do/ing architecture — Jakarta"}</p>
+          <p class="hero__eyebrow" data-reveal data-cms="home.eyebrow">{"do/ing architecture — Jakarta" if L else "do/ing architecture — Jakarta"}</p>
           <h1 id="hero-title" class="hero__title">
-            <span class="reveal-line"><span>{hero_l1}</span></span>
-            <span class="reveal-line"><span>{hero_l2}</span></span>
+            <span class="reveal-line"><span data-cms="home.hero_l1">{hero_l1}</span></span>
+            <span class="reveal-line"><span data-cms="home.hero_l2">{hero_l2}</span></span>
           </h1>
           <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
           <div class="hero__foot">
-            <p class="hero__sub" data-reveal style="--d:1">{HOME["hero_sub"][i]}</p>
+            <p class="hero__sub" data-reveal style="--d:1" data-cms="home.hero_sub">{HOME["hero_sub"][i]}</p>
             <div class="btn-row" data-reveal style="--d:2">
               <a class="btn btn--light-solid" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
               <a class="btn btn--light" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a>
@@ -500,7 +505,7 @@ def home(lang):
 
     <section class="ledger" id="ledger" aria-label="{"Ringkasan studio" if L else "Studio overview"}">
       <div class="container">
-        <div class="ledger__grid">
+        <div class="ledger__grid" data-cms-ledger="home.ledger">
 {ledger_html}
         </div>
       </div>
@@ -511,8 +516,8 @@ def home(lang):
         <div class="section__head section__head--arch" data-reveal>
           <div>
             <p class="eyebrow"><span class="idx-tag">01</span> {"Portofolio" if L else "Portfolio"}</p>
-            <h2 id="pilihan">{"Proyek pilihan" if L else "Selected projects"}</h2>
-            <p class="lead">{HOME["projects_lead"][i]}</p>
+            <h2 id="pilihan" data-cms="home.projects_title">{"Proyek pilihan" if L else "Selected projects"}</h2>
+            <p class="lead" data-cms="home.projects_lead">{HOME["projects_lead"][i]}</p>
           </div>
           <a class="btn btn--secondary" href="{rel(d, PAIRS["projects"][i])}">{"Semua proyek" if L else "All projects"}</a>
         </div>
@@ -540,11 +545,11 @@ def home(lang):
         <div class="section__head section__head--arch" data-reveal>
           <div>
             <p class="eyebrow"><span class="idx-tag">02</span> Design &amp; Build</p>
-            <h2 id="proses-ringkas">{"Satu pintu, lima langkah" if L else "One door, five steps"}</h2>
+            <h2 id="proses-ringkas" data-cms="home.steps_title">{"Satu pintu, lima langkah" if L else "One door, five steps"}</h2>
           </div>
           <a class="link-arrow" href="{rel(d, PAIRS["process"][i])}">{"Lihat proses lengkap →" if L else "See the full process →"}</a>
         </div>
-        <div class="arch-steps" data-arch-steps>
+        <div class="arch-steps" data-arch-steps data-cms-steps="home.steps">
           <div class="arch-steps__rail" aria-hidden="true"><span class="arch-steps__fill" data-step-fill></span></div>
           <ol class="steps steps--arch">
 {steps_html}
@@ -568,7 +573,7 @@ def home(lang):
           <span>+</span>
         </div>
         <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
-        <p>{HOME["statement"][i]}</p>
+        <p data-cms="home.statement" data-cms-em>{HOME["statement"][i]}</p>
         <div class="statement__foot" aria-hidden="true">
           <span>do/ing architecture</span>
           <span>{"DESIGN · RESEARCH · BUILD" if L else "DESIGN · RESEARCH · BUILD"}</span>
@@ -580,8 +585,8 @@ def home(lang):
       <div class="container grid cta-arch">
         <div class="span-5" data-reveal>
           <p class="eyebrow"><span class="idx-tag">03</span> {"Mulai proyek" if L else "Start a project"}</p>
-          <h2 id="cta">{"Diskusikan proyek Anda" if L else "Let’s talk about your project"}</h2>
-          <p class="lead">{HOME["cta_lead"][i]}</p>
+          <h2 id="cta" data-cms="home.cta_title">{"Diskusikan proyek Anda" if L else "Let’s talk about your project"}</h2>
+          <p class="lead" data-cms="home.cta_lead">{HOME["cta_lead"][i]}</p>
           <a class="btn btn--primary btn--lg" href="{wa(T[lang]["wa_msg"])}">{"Chat WhatsApp" if L else "Chat on WhatsApp"}</a>
         </div>
         <div class="span-7" data-reveal style="--d:1">
@@ -614,9 +619,9 @@ def projects_index(lang):
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 02 · {"PORTOFOLIO" if L else "PORTFOLIO"}</span><span>6°14′S 106°48′E · JAKARTA</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> {"Portofolio" if L else "Portfolio"}</p>
-        <h1 class="reveal-line"><span>{"Proyek" if L else "Projects"}</span></h1>
+        <h1 class="reveal-line"><span data-cms="projects.h1">{"Proyek" if L else "Projects"}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{PROJECTS_LEAD[i]}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="projects.lead">{PROJECTS_LEAD[i]}</p>
       </div>
     </section>
 {arch_ledger([
@@ -624,7 +629,7 @@ def projects_index(lang):
     ("02", "3", "", "Lingkup kerja" if L else "Work scopes", "Desain saja, bangun saja, atau Design & Build." if L else "Design only, build only, or Design & Build."),
     ("03", "1", "", "Satu kontrak" if L else "One contract", "Terintegrasi dari gambar hingga serah terima." if L else "Integrated from drawings to handover."),
     ("04", "6", "+", "Wilayah layanan" if L else "Service areas", "Jakarta, Bogor, Depok, Tangerang, Bekasi." if L else "Greater Jakarta and surrounding cities."),
-], "Ringkasan portofolio" if L else "Portfolio summary")}
+], "Ringkasan portofolio" if L else "Portfolio summary", cms_key="projects.ledger")}
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar proyek" if L else "Project list"}">
       <div class="container">
         <div class="filters filters--arch" data-pf-filters hidden>
@@ -643,7 +648,7 @@ def projects_index(lang):
         <p data-filter-empty hidden>{"Belum ada proyek untuk kombinasi filter ini." if L else "No projects match this filter yet."}</p>
       </div>
     </section>
-{arch_cta_band(d, lang, "Punya rencana membangun atau renovasi?" if L else "Planning a new build or renovation?", HOME["cta_lead"][i])}'''
+{arch_cta_band(d, lang, "Punya rencana membangun atau renovasi?" if L else "Planning a new build or renovation?", HOME["cta_lead"][i], cms_prefix="projects")}'''
     title = "Proyek: rumah, komersial, interior &amp; renovasi — do/ing architecture" if L else "Projects: houses, commercial, interiors &amp; renovations — do/ing architecture"
     desc = ("Portofolio rumah, ruang usaha, interior, dan renovasi oleh do/ing architecture: desain, build, dan Design &amp; Build di Jabodetabek."
             if L else "Houses, commercial spaces, interiors and renovations by do/ing architecture: design, build and Design &amp; Build in Greater Jakarta.")
@@ -658,17 +663,17 @@ def services_index(lang):
     path = PAIRS["services"][i]; d = path.count("/")
     cards = "\n".join(f'''          <article class="service-card" data-reveal style="--d:{min(idx, 4)}">
             <span class="service-card__no">{idx + 1:02d}</span>
-            <h2><a class="card__link" href="{rel(d, svc_path(lang, s))}">{s["h1"][i]}</a></h2>
-            <p>{s["lead"][i]}</p>
+            <h2><a class="card__link" href="{rel(d, svc_path(lang, s))}" data-cms="svc.{s["key"]}.h1">{s["h1"][i]}</a></h2>
+            <p data-cms="svc.{s["key"]}.lead">{s["lead"][i]}</p>
             <span class="service-card__more" aria-hidden="true">{"Pelajari layanan" if L else "Explore service"} →</span>
           </article>''' for idx, s in enumerate(SERVICES))
     body = f'''    <section class="page-hero page-hero--arch">
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 03 · {"LAYANAN" if L else "SERVICES"}</span><span>DESIGN · BUILD · INTERIOR</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> {"Layanan" if L else "Services"}</p>
-        <h1 class="reveal-line"><span>{"Layanan arsitek, kontraktor, dan interior di Jakarta" if L else "Architecture, construction and interior services in Jakarta"}</span></h1>
+        <h1 class="reveal-line"><span data-cms="services.h1">{"Layanan arsitek, kontraktor, dan interior di Jakarta" if L else "Architecture, construction and interior services in Jakarta"}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{"Pilih desain saja, bangun saja, atau keduanya dalam satu tim. Semua layanan tersedia di Jakarta, Bogor, Depok, Tangerang, dan Bekasi." if L else "Choose design only, build only, or both with one team. All services are available in Jakarta, Bogor, Depok, Tangerang and Bekasi."}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="services.lead">{"Pilih desain saja, bangun saja, atau keduanya dalam satu tim. Semua layanan tersedia di Jakarta, Bogor, Depok, Tangerang, dan Bekasi." if L else "Choose design only, build only, or both with one team. All services are available in Jakarta, Bogor, Depok, Tangerang and Bekasi."}</p>
       </div>
     </section>
 {arch_ledger([
@@ -676,7 +681,7 @@ def services_index(lang):
     ("02", "100", "%", "RAB rinci" if L else "Itemised BoQ", "Transparan per item pekerjaan sebelum bangun." if L else "Transparent per work item before construction."),
     ("03", "1", "", "Tim satu atap" if L else "Single team", "Tanpa lempar tanggung jawab di lapangan." if L else "No finger-pointing between studio and site."),
     ("04", "6", "+", "Kota Jabodetabek" if L else "Greater Jakarta", "Jakarta, Bogor, Depok, Tangerang, Bekasi." if L else "Jakarta, Bogor, Depok, Tangerang, Bekasi."),
-], "Ringkasan layanan" if L else "Services summary")}
+], "Ringkasan layanan" if L else "Services summary", cms_key="services.ledger")}
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar layanan" if L else "Service list"}">
       <div class="container">
         <div class="cards cards--2 service-cards">
@@ -684,7 +689,7 @@ def services_index(lang):
         </div>
       </div>
     </section>
-{arch_cta_band(d, lang, "Belum yakin layanan mana yang tepat?" if L else "Not sure which service fits your plan?", HOME["cta_lead"][i])}'''
+{arch_cta_band(d, lang, "Belum yakin layanan mana yang tepat?" if L else "Not sure which service fits your plan?", HOME["cta_lead"][i], cms_prefix="services")}'''
     title = "Layanan: Design &amp; Build, arsitek, kontraktor, renovasi, interior — do/ing architecture" if L else "Services: Design &amp; Build, architecture, construction, renovation, interiors — do/ing architecture"
     desc = ("Layanan do/ing architecture di Jabodetabek: Design &amp; Build, jasa arsitek, kontraktor rumah, renovasi rumah, dan desain interior."
             if L else "do/ing architecture services in Greater Jakarta: Design &amp; Build, architectural design, house construction, renovation and interior design.")
@@ -694,6 +699,7 @@ def services_index(lang):
 def service_page(lang, s):
     L = lang == "id"; i = 0 if L else 1
     path = svc_path(lang, s); d = path.count("/")
+    sk = s["key"]
     inc = "\n".join(f"          <li>{x}</li>" for x in s["inc"][i])
     rel_projects = [p for p in PROJECTS if (s["lingkup"] and p["lingkup"] == s["lingkup"]) or (s["tipe"] and p["tipe"] == s["tipe"])][:3]
     cards = "\n".join(card(d, lang, p) for p in rel_projects)
@@ -710,7 +716,7 @@ def service_page(lang, s):
       </div>
     </section>
 ''' if rel_projects else ""
-    others = "\n".join(f'<li><a href="{rel(d, svc_path(lang, o))}">{o["h1"][i]}</a></li>' for o in SERVICES if o is not s)
+    others = "\n".join(f'<li><a href="{rel(d, svc_path(lang, o))}" data-cms="svc.{o["key"]}.h1">{o["h1"][i]}</a></li>' for o in SERVICES if o is not s)
     wa_msg = (f"Halo do/ing architecture, saya ingin konsultasi {plain(s['name'][0]).lower()}." if L
               else f"Hello do/ing architecture, I'd like to ask about {plain(s['name'][1]).lower()}.")
     bc = [(T[lang]["home_label"], PAIRS["home"][i]), ("Layanan" if L else "Services", PAIRS["services"][i]), (s["name"][i], path)]
@@ -720,16 +726,16 @@ def service_page(lang, s):
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 03 · {"LAYANAN" if L else "SERVICE"}</span><span>JABODETABEK</span></div>
         {crumbs_html(d, lang, bc)}
         <p class="eyebrow" data-reveal>{"Layanan" if L else "Service"} · Jakarta &amp; {"sekitarnya" if L else "surroundings"}</p>
-        <h1 class="reveal-line"><span>{s["h1"][i]}</span></h1>
+        <h1 class="reveal-line"><span data-cms="svc.{sk}.h1">{s["h1"][i]}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{s["lead"][i]}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="svc.{sk}.lead">{s["lead"][i]}</p>
         <div class="btn-row" data-reveal style="--d:2"><a class="btn btn--primary" href="{wa(wa_msg)}">{"Konsultasi via WhatsApp" if L else "Ask on WhatsApp"}</a><a class="btn" href="{rel(d, PAIRS["contact"][i])}">{"Isi brief proyek" if L else "Send a project brief"}</a></div>
       </div>
     </header>
     <section class="section--tight" aria-labelledby="termasuk">
       <div class="container grid" data-reveal>
         <div class="span-4"><p class="eyebrow"><span class="idx-tag">01</span> {"Ruang lingkup" if L else "Scope"}</p><h2 id="termasuk">{"Yang termasuk" if L else "What’s included"}</h2></div>
-        <div class="span-8"><ul class="service-list">
+        <div class="span-8"><ul class="service-list" data-cms-list="svc.{sk}.inc">
 {inc}
         </ul></div>
       </div>
@@ -737,7 +743,7 @@ def service_page(lang, s):
     <section class="section--tight section--surface" aria-labelledby="cocok">
       <div class="container grid" data-reveal>
         <div class="span-4"><p class="eyebrow"><span class="idx-tag">02</span> {"Kesesuaian" if L else "Best fit"}</p><h2 id="cocok">{"Cocok untuk" if L else "Suited to"}</h2></div>
-        <div class="span-8"><p class="lead">{s["fit"][i]}</p>
+        <div class="span-8"><p class="lead" data-cms="svc.{sk}.fit">{s["fit"][i]}</p>
           <p><a class="link-arrow" href="{rel(d, PAIRS["process"][i])}">{"Lihat tahapan dan termin pembayaran →" if L else "See stages and payment schedule →"}</a></p></div>
       </div>
     </section>
@@ -745,7 +751,7 @@ def service_page(lang, s):
     <section class="section" aria-labelledby="faq-layanan">
       <div class="container grid" data-reveal>
         <div class="span-4"><p class="eyebrow"><span class="idx-tag">03</span> FAQ</p><h2 id="faq-layanan">{"Pertanyaan umum" if L else "Common questions"}</h2></div>
-        <div class="span-8 faq">
+        <div class="span-8 faq" data-cms-faq="svc.{sk}.faq">
 {faq_html}
         </div>
       </div>
@@ -820,10 +826,10 @@ def process(lang):
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 04 · {"PROSES" if L else "PROCESS"}</span><span>DESIGN &amp; BUILD</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> {"Proses" if L else "Process"}</p>
-        <h1 class="reveal-line"><span>{"Design &amp; Build satu pintu" if L else "Design &amp; Build under one roof"}</span></h1>
+        <h1 class="reveal-line"><span data-cms="process.h1">{"Design &amp; Build satu pintu" if L else "Design &amp; Build under one roof"}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{PROCESS["lead"][i]}</p>
-        <p class="prose" data-reveal style="--d:2">{PROCESS["intro"][i]}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="process.lead">{PROCESS["lead"][i]}</p>
+        <p class="prose" data-reveal style="--d:2" data-cms="process.intro">{PROCESS["intro"][i]}</p>
       </div>
     </section>
 {arch_ledger([
@@ -831,17 +837,17 @@ def process(lang):
     ("02", "7", "", "Tahap terukur" if L else "Clear milestones", "Dari survei lahan hingga masa pemeliharaan." if L else "From site survey to maintenance period."),
     ("03", "8", "", "Termin progres" if L else "Staged payments", "2 termin desain + 6 termin konstruksi terukur." if L else "2 design + 6 measured construction payments."),
     ("04", "6", " bln" if L else " mo", "Masa pemeliharaan" if L else "Maintenance", "Dengan retensi hingga serah terima akhir." if L else "With retention through final handover."),
-], "Ringkasan proses" if L else "Process summary")}
+], "Ringkasan proses" if L else "Process summary", cms_key="process.ledger")}
 
     <section class="section--tight" aria-labelledby="layanan">
       <div class="container" data-reveal>
         <p class="eyebrow"><span class="idx-tag">02</span> {"Skema kerja" if L else "Engagement options"}</p>
-        <h2 id="layanan">{"Dua cara bekerja dengan kami" if L else "Two ways to work with us"}</h2>
+        <h2 id="layanan" data-cms="process.options_title">{"Dua cara bekerja dengan kami" if L else "Two ways to work with us"}</h2>
         <div class="services">
           <article class="service">
             <p class="eyebrow">{"Opsi A" if L else "Option A"}</p>
-            <h3>{"Desain saja" if L else "Design only"}</h3>
-            <p>{PROCESS["opt_a"][i]}</p>
+            <h3 data-cms="process.opt_a_title">{"Desain saja" if L else "Design only"}</h3>
+            <p data-cms="process.opt_a">{PROCESS["opt_a"][i]}</p>
             <details class="m-more" data-m-collapse open>
               <summary>{"Lihat tahapan" if L else "View stages"}</summary>
               <ol class="timeline">
@@ -851,8 +857,8 @@ def process(lang):
           </article>
           <article class="service service--featured">
             <p class="eyebrow">{"Opsi B · Disarankan" if L else "Option B · Recommended"}</p>
-            <h3>Design &amp; Build</h3>
-            <p>{PROCESS["opt_b"][i]}</p>
+            <h3 data-cms="process.opt_b_title">Design &amp; Build</h3>
+            <p data-cms="process.opt_b">{PROCESS["opt_b"][i]}</p>
             <details class="m-more" data-m-collapse open>
               <summary>{"Lihat tahapan" if L else "View stages"}</summary>
               <ol class="timeline">
@@ -868,8 +874,8 @@ def process(lang):
     <section class="section section--surface" aria-labelledby="peta">
       <div class="container" data-reveal>
         <p class="eyebrow"><span class="idx-tag">03</span> {"Tahapan" if L else "Timeline"}</p>
-        <h2 id="peta">{"Peta tahapan" if L else "Step by step"}</h2>
-        <ol class="roadmap">
+        <h2 id="peta" data-cms="process.roadmap_title">{"Peta tahapan" if L else "Step by step"}</h2>
+        <ol class="roadmap" data-cms-roadmap="process.roadmap">
 {road_html}
         </ol>
       </div>
@@ -878,13 +884,13 @@ def process(lang):
     <section class="section" aria-labelledby="faq">
       <div class="container" data-reveal>
         <p class="eyebrow"><span class="idx-tag">04</span> FAQ</p>
-        <h2 id="faq">{"Pertanyaan yang sering diajukan" if L else "Frequently asked questions"}</h2>
-        <div class="faq">
+        <h2 id="faq" data-cms="process.faq_title">{"Pertanyaan yang sering diajukan" if L else "Frequently asked questions"}</h2>
+        <div class="faq" data-cms-faq="process.faq">
 {faq_html}
         </div>
       </div>
     </section>
-{arch_cta_band(d, lang, "Siap memulai tahap pertama?" if L else "Ready to begin stage one?", HOME["cta_lead"][i])}'''
+{arch_cta_band(d, lang, "Siap memulai tahap pertama?" if L else "Ready to begin stage one?", HOME["cta_lead"][i], cms_prefix="process")}'''
     title = "Proses Design &amp; Build satu pintu: tahapan dan termin — do/ing architecture" if L else "Design &amp; Build process: stages and payments — do/ing architecture"
     desc = ("Cara kerja Design &amp; Build satu pintu di do/ing architecture: tahapan, termin pembayaran, durasi, dan FAQ."
             if L else "How Design &amp; Build works at do/ing architecture: stages, payment schedule, durations and FAQ.")
@@ -895,7 +901,7 @@ def process(lang):
 def studio(lang):
     L = lang == "id"; i = 0 if L else 1
     path = PAIRS["studio"][i]; d = path.count("/")
-    parts_html = "\n".join(f'          <li data-reveal style="--d:{idx}"><span class="values__no">{idx + 1:02d}</span><h3>{p[i][0]}</h3><p>{p[i][1]}</p></li>' for idx, p in enumerate(STUDIO["parts"]))
+    parts_html = "\n".join(f'          <li data-reveal style="--d:{idx}"><span class="values__no">{idx + 1:02d}</span><h3 data-cms="studio.part{idx + 1}_t">{p[i][0]}</h3><p data-cms="studio.part{idx + 1}_d">{p[i][1]}</p></li>' for idx, p in enumerate(STUDIO["parts"]))
     alts = [("potret kepala desain dan riset", "portrait of the head of design and research"), ("potret kepala kontraktor dan bisnis", "portrait of the head of construction and business")]
     names = ["Bonaventura", "Radya Adyatma"]
     team_html = "\n".join(f'''          <article class="team-card">
@@ -904,14 +910,14 @@ def studio(lang):
             <p class="role">{t[i][0]}</p>
             <p class="team-card__bio">{t[i][1]}</p>
           </article>''' for k, t in enumerate(STUDIO["team"]))
-    vals_html = "\n".join(f'          <li data-reveal style="--d:{idx}"><span class="values__no">{idx + 1:02d}</span><h3>{v[i][0]}</h3><p>{v[i][1]}</p></li>' for idx, v in enumerate(STUDIO["values"]))
+    vals_html = "\n".join(f'          <li data-reveal style="--d:{idx}"><span class="values__no">{idx + 1:02d}</span><h3 data-cms="studio.val{idx + 1}_t">{v[i][0]}</h3><p data-cms="studio.val{idx + 1}_d">{v[i][1]}</p></li>' for idx, v in enumerate(STUDIO["values"]))
     body = f'''    <section class="page-hero page-hero--arch">
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 05 · STUDIO</span><span>PRACTISE · RESEARCH · BUILD</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> Studio</p>
-        <h1 class="reveal-line"><span>{STUDIO["h1"][i]}</span></h1>
+        <h1 class="reveal-line"><span data-cms="studio.h1">{STUDIO["h1"][i]}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{STUDIO["lead"][i]}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="studio.lead">{STUDIO["lead"][i]}</p>
       </div>
     </section>
 {arch_ledger([
@@ -919,11 +925,11 @@ def studio(lang):
     ("02", "1", "", "Satu atap" if L else "Under one roof", "Tim desain dan tim lapangan bekerja bersama." if L else "Designers and site builders work as one."),
     ("03", "100", "%", "Jujur biaya" if L else "Open cost", "RAB disusun dari harga lapangan nyata." if L else "Cost plans built from real site pricing."),
     ("04", "6", "+", "Wilayah kerja" if L else "Service areas", "Berbasis di Jakarta Selatan untuk Jabodetabek." if L else "Based in South Jakarta for Greater Jakarta."),
-], "Ringkasan studio" if L else "Studio summary")}
+], "Ringkasan studio" if L else "Studio summary", cms_key="studio.ledger")}
     <section class="section--tight" aria-labelledby="nama">
       <div class="container">
         <p class="eyebrow" data-reveal><span class="idx-tag">02</span> {"Identitas" if L else "Identity"}</p>
-        <h2 id="nama" data-reveal>{"Arti nama Do/ing" if L else "What Do/ing means"}</h2>
+        <h2 id="nama" data-reveal data-cms="studio.parts_title">{"Arti nama Do/ing" if L else "What Do/ing means"}</h2>
         <ul class="values values--arch">
 {parts_html}
         </ul>
@@ -931,8 +937,8 @@ def studio(lang):
     </section>
     <section class="section" aria-labelledby="pendekatan">
       <div class="container grid" data-reveal>
-        <div class="span-5"><p class="eyebrow"><span class="idx-tag">03</span> {"Metode" if L else "Method"}</p><h2 id="pendekatan">{"Pendekatan kerja" if L else "How we work"}</h2></div>
-        <div class="span-7"><p>{STUDIO["approach"][0][i]}</p><p>{STUDIO["approach"][1][i]}</p></div>
+        <div class="span-5"><p class="eyebrow"><span class="idx-tag">03</span> {"Metode" if L else "Method"}</p><h2 id="pendekatan" data-cms="studio.approach_title">{"Pendekatan kerja" if L else "How we work"}</h2></div>
+        <div class="span-7"><p data-cms="studio.approach1">{STUDIO["approach"][0][i]}</p><p data-cms="studio.approach2">{STUDIO["approach"][1][i]}</p></div>
       </div>
     </section>
     <section class="section section--surface" aria-labelledby="tim">
@@ -940,9 +946,9 @@ def studio(lang):
         <div class="section__head section__head--arch" data-reveal>
           <div>
             <p class="eyebrow"><span class="idx-tag">04</span> {"Orang-orang di balik studio" if L else "People behind the studio"}</p>
-            <h2 id="tim">{"Tim kami" if L else "Our team"}</h2>
+            <h2 id="tim" data-cms="studio.team_title">{"Tim kami" if L else "Our team"}</h2>
           </div>
-          <p class="muted" style="margin:0">{"Klik foto atau profil anggota tim untuk membaca ringkasan pengalaman." if L else "Click any team member to view their quick resume."}</p>
+          <p class="muted" style="margin:0" data-cms="studio.team_note">{"Klik foto atau profil anggota tim untuk membaca ringkasan pengalaman." if L else "Click any team member to view their quick resume."}</p>
         </div>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
         <div class="team-grid" data-team-grid data-root="{"" if d == 0 else "../" * d}">
@@ -953,7 +959,7 @@ def studio(lang):
     <section class="section" aria-labelledby="nilai">
       <div class="container">
         <p class="eyebrow" data-reveal><span class="idx-tag">05</span> {"Prinsip" if L else "Principles"}</p>
-        <h2 id="nilai" data-reveal>{"Nilai studio" if L else "Studio values"}</h2>
+        <h2 id="nilai" data-reveal data-cms="studio.values_title">{"Nilai studio" if L else "Studio values"}</h2>
         <ul class="values values--arch">
 {vals_html}
         </ul>
@@ -963,8 +969,8 @@ def studio(lang):
       <div class="container cp cp--embed">
         <div class="cp__text">
           <p class="eyebrow">{"Dokumen studio · A5" if L else "Studio document · A5"}</p>
-          <h2 id="profil">Company profile</h2>
-          <p class="lead">{"Ringkasan studio, layanan, dan cara kerja kami. Balik halamannya di sini, atau buka laman profil perusahaan untuk mengunduh PDF." if L else "A summary of our studio, services and way of working. Turn the pages here, or open the company profile page to download the PDF."}</p>
+          <h2 id="profil" data-cms="studio.cp_title">Company profile</h2>
+          <p class="lead" data-cms="studio.cp_lead">{"Ringkasan studio, layanan, dan cara kerja kami. Balik halamannya di sini, atau buka laman profil perusahaan untuk mengunduh PDF." if L else "A summary of our studio, services and way of working. Turn the pages here, or open the company profile page to download the PDF."}</p>
           <p class="cp__actions"><a class="btn btn--primary" href="{rel(d, "profil-perusahaan/" if L else "en/company-profile/")}">Company profile</a>
             <a class="btn btn--secondary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a></p>
           <p class="cp__hint muted">{"Klik atau geser halaman untuk membalik. Di keyboard: tombol panah kiri/kanan." if L else "Click or drag a page to turn it. On a keyboard: left/right arrow keys."}</p>
@@ -999,9 +1005,9 @@ def journal(lang):
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 06 · {"JURNAL" if L else "JOURNAL"}</span><span>STUDIO &amp; SITE NOTES</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> {"Jurnal" if L else "Journal"}</p>
-        <h1 class="reveal-line"><span>{"Catatan dari studio dan lapangan" if L else "Notes from the studio and the site"}</span></h1>
+        <h1 class="reveal-line"><span data-cms="journal.h1">{"Catatan dari studio dan lapangan" if L else "Notes from the studio and the site"}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{"Panduan membangun, catatan lapangan, dan riset kecil dari proyek-proyek kami." if L else "Building guides, site notes and small research from our projects."}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="journal.lead">{"Panduan membangun, catatan lapangan, dan riset kecil dari proyek-proyek kami." if L else "Building guides, site notes and small research from our projects."}</p>
       </div>
     </section>
     <section class="section--tight" style="padding-bottom:var(--s12)" aria-label="{"Daftar artikel" if L else "Articles"}">
@@ -1009,7 +1015,7 @@ def journal(lang):
         {empty_state("jurnal", lang, d)}
       </div>
     </section>
-{arch_cta_band(d, lang, "Ada pertanyaan soal desain atau bangun rumah?" if L else "Questions about designing or building a home?", HOME["cta_lead"][i])}'''
+{arch_cta_band(d, lang, "Ada pertanyaan soal desain atau bangun rumah?" if L else "Questions about designing or building a home?", HOME["cta_lead"][i], cms_prefix="journal")}'''
     title = "Jurnal: panduan membangun &amp; catatan lapangan — do/ing architecture" if L else "Journal: building guides &amp; site notes — do/ing architecture"
     desc = ("Artikel panduan membangun rumah, catatan lapangan, dan riset desain dari do/ing architecture."
             if L else "House-building guides, site notes and design research from do/ing architecture.")
@@ -1024,9 +1030,9 @@ def contact(lang):
       <div class="container">
         <div class="page-hero__meta" aria-hidden="true"><span>SHEET 07 · {"KONTAK" if L else "CONTACT"}</span><span>6°14′S 106°48′E · JAKARTA</span></div>
         <p class="eyebrow" data-reveal><span class="idx-tag">01</span> {"Kontak" if L else "Contact"}</p>
-        <h1 class="reveal-line"><span>{"Ceritakan rencana Anda" if L else "Tell us your plans"}</span></h1>
+        <h1 class="reveal-line"><span data-cms="contact.h1">{"Ceritakan rencana Anda" if L else "Tell us your plans"}</span></h1>
         <hr class="arch-rule" data-draw-line aria-hidden="true">
-        <p class="lead" data-reveal style="--d:1">{CONTACT["lead"][i]}</p>
+        <p class="lead" data-reveal style="--d:1" data-cms="contact.lead">{CONTACT["lead"][i]}</p>
         <div data-reveal style="--d:2"><a class="btn btn--primary btn--lg" href="{wa(T[lang]["wa_msg"])}">{"Chat WhatsApp sekarang" if L else "Chat on WhatsApp now"}</a></div>
       </div>
     </section>
@@ -1034,17 +1040,17 @@ def contact(lang):
       <div class="container grid" data-reveal>
         <div class="span-5">
           <p class="eyebrow"><span class="idx-tag">02</span> {"Alamat &amp; jam kerja" if L else "Location &amp; hours"}</p>
-          <h2 id="info">{"Info studio" if L else "Studio details"}</h2>
+          <h2 id="info" data-cms="contact.info_title">{"Info studio" if L else "Studio details"}</h2>
           <dl class="contact-list">
-            <dt>Email</dt><dd><a href="mailto:{EMAIL}">{EMAIL}</a></dd>
-            <dt>{"Telepon" if L else "Phone"}</dt><dd><a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a></dd>
-            <dt>WhatsApp</dt><dd>{WA_DISPLAY}</dd>
-            <dt>{"Alamat" if L else "Address"}</dt><dd>{T[lang]["address"]}</dd>
-            <dt>{"Jam kerja" if L else "Office hours"}</dt><dd>{T[lang]["hours"]}</dd>
-            <dt>{"Area layanan" if L else "Service area"}</dt><dd>Jakarta, Bogor, Depok, Tangerang, Bekasi</dd>
+            <dt>Email</dt><dd><a href="mailto:{EMAIL}" data-cms-global="email">{EMAIL}</a></dd>
+            <dt>{"Telepon" if L else "Phone"}</dt><dd><a href="tel:{PHONE.replace(" ", "")}" data-cms-global="phone">{PHONE}</a></dd>
+            <dt>WhatsApp</dt><dd data-cms-global="wa_display">{WA_DISPLAY}</dd>
+            <dt>{"Alamat" if L else "Address"}</dt><dd data-cms-global="address">{T[lang]["address"]}</dd>
+            <dt>{"Jam kerja" if L else "Office hours"}</dt><dd data-cms-global="hours">{T[lang]["hours"]}</dd>
+            <dt>{"Area layanan" if L else "Service area"}</dt><dd data-cms="contact.area">Jakarta, Bogor, Depok, Tangerang, Bekasi</dd>
           </dl>
         </div>
-        <div class="span-7 map-box">
+        <div class="span-7 map-box" data-cms-img="contact.map">
           {img(d, "16x9", "peta lokasi studio" if L else "map of studio location", prefix="Peta placeholder" if L else "Map placeholder")}
         </div>
       </div>
@@ -1053,8 +1059,8 @@ def contact(lang):
       <div class="container grid cta-arch" data-reveal>
         <div class="span-4">
           <p class="eyebrow"><span class="idx-tag">03</span> Brief</p>
-          <h2 id="brief">{"Form brief proyek" if L else "Project brief form"}</h2>
-          <p>{CONTACT["brief"][i]}</p>
+          <h2 id="brief" data-cms="contact.brief_title">{"Form brief proyek" if L else "Project brief form"}</h2>
+          <p data-cms="contact.brief">{CONTACT["brief"][i]}</p>
         </div>
         <div class="span-8">
           {brief_form(d, lang, full=True)}
@@ -1074,9 +1080,9 @@ def thanks(lang):
     body = f'''    <section class="section notfound notfound--arch">
       <div class="container">
         <div class="empty-state" data-reveal>
-          <p class="eyebrow">{"Brief terkirim" if L else "Brief sent"}</p>
-          <h1>{"Terima kasih." if L else "Thank you."}</h1>
-          <p class="lead" style="margin-inline:auto">{"Brief Anda sudah kami terima. Kami akan menghubungi Anda lewat WhatsApp di hari kerja." if L else "We have received your brief and will contact you on WhatsApp within working hours."}</p>
+          <p class="eyebrow" data-cms="thanks.eyebrow">{"Brief terkirim" if L else "Brief sent"}</p>
+          <h1 data-cms="thanks.h1">{"Terima kasih." if L else "Thank you."}</h1>
+          <p class="lead" style="margin-inline:auto" data-cms="thanks.lead">{"Brief Anda sudah kami terima. Kami akan menghubungi Anda lewat WhatsApp di hari kerja." if L else "We have received your brief and will contact you on WhatsApp within working hours."}</p>
           <div class="btn-row" style="justify-content:center">
             <a class="btn btn--primary" href="{wa(T[lang]["wa_msg"])}">{"Lanjut chat WhatsApp" if L else "Continue on WhatsApp"}</a>
             <a class="btn" href="{rel(d, PAIRS["projects"][i])}">{"Lihat proyek" if L else "View projects"}</a>
@@ -1111,9 +1117,9 @@ def notfound():
   <main id="isi" class="notfound notfound--arch">
     <div class="container">
       <div class="empty-state">
-        <p class="eyebrow">ERROR · 404</p>
-        <h1>Halaman tidak ditemukan.</h1>
-        <p class="lead" style="margin-inline:auto">Mungkin alamatnya berubah atau salah ketik. <span lang="en">Page not found.</span></p>
+        <p class="eyebrow" data-cms="notfound.eyebrow">ERROR · 404</p>
+        <h1 data-cms="notfound.h1">Halaman tidak ditemukan.</h1>
+        <p class="lead" style="margin-inline:auto" data-cms="notfound.lead">Mungkin alamatnya berubah atau salah ketik. <span lang="en">Page not found.</span></p>
         <div class="btn-row" style="justify-content:center">
           <a class="btn btn--primary" href="/">Ke Beranda</a>
           <a class="btn" href="/proyek/">Lihat Proyek</a>
@@ -1123,6 +1129,8 @@ def notfound():
     </div>
   </main>
   <footer class="site-footer"><div class="container"><p>© 2026 do/ing architecture</p></div></footer>
+  <script src="/assets/data/site-content.js" defer></script>
+  <script src="/assets/js/site-content.js?v={V}" defer></script>
 </body>
 </html>
 '''
@@ -1207,16 +1215,16 @@ def _ssg_template(lang):
       <div class="grid">
         <div class="span-3">
           <p class="logo"><img src="{{{{BASE_PATH}}}}assets/img/logo.svg?v={V}" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
-          <p>{t["tagline"]}</p>
+          <p data-cms-global="tagline">{t["tagline"]}</p>
         </div>
         <div class="span-3">
           <details class="fcol" data-m-collapse open>
             <summary><h2>{t["f_contact"]}</h2></summary>
             <address>
-              {t["address"]}<br><br>
-              <a href="mailto:{EMAIL}">{EMAIL}</a><br>
-              <a href="tel:{PHONE.replace(" ", "")}">{PHONE}</a><br>
-              WhatsApp: {WA_DISPLAY}
+              <span data-cms-global="address">{t["address"]}</span><br><br>
+              <a href="mailto:{EMAIL}" data-cms-global="email">{EMAIL}</a><br>
+              <a href="tel:{PHONE.replace(" ", "")}" data-cms-global="phone">{PHONE}</a><br>
+              WhatsApp: <span data-cms-global="wa_display">{WA_DISPLAY}</span>
             </address>
           </details>
         </div>
@@ -1240,21 +1248,23 @@ def _ssg_template(lang):
           <details class="fcol" data-m-collapse open>
             <summary><h2>{t["f_social"]}</h2></summary>
             <ul>
-              <li><a href="#">Instagram</a></li>
-              <li><a href="#">LinkedIn</a></li>
-              <li><a href="#">Google Maps</a></li>
+              <li><a href="#" data-cms-global="social_instagram">Instagram</a></li>
+              <li><a href="#" data-cms-global="social_linkedin">LinkedIn</a></li>
+              <li><a href="#" data-cms-global="social_maps">Google Maps</a></li>
             </ul>
           </details>
         </div>
       </div>
       <div class="footer-bottom">
-        <p>© <span class="js-year">2026</span> do/ing architecture. {t["rights"]}</p>
+        <p>© <span class="js-year">2026</span> do/ing architecture. <span data-cms-global="rights">{t["rights"]}</span></p>
         <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}">Company profile</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
 
   <a class="wa-float" href="{wa(t["wa_msg"])}" aria-label="{t["wa_float_label"]}">{WA_ICON}<span>{t["wa_float"]}</span></a>
+  <script src="{{{{BASE_PATH}}}}assets/data/site-content.js" defer></script>
+  <script src="{{{{BASE_PATH}}}}assets/js/site-content.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/site.js?v={V}" defer></script>
 </body>
 </html>
@@ -1756,7 +1766,7 @@ def scope_selector(d, lang):
     return f"""
     <section class="section section--surface scope" aria-labelledby="pilih-lingkup">
       <div class="container">
-        <div class="section__head"><div><p class="eyebrow">{"Pemilih lingkup" if L else "Scope finder"}</p><h2 id="pilih-lingkup">{"Belum yakin butuh layanan apa? Jawab tiga pertanyaan." if L else "Not sure which service you need? Answer three questions."}</h2></div></div>
+        <div class="section__head"><div><p class="eyebrow">{"Pemilih lingkup" if L else "Scope finder"}</p><h2 id="pilih-lingkup" data-cms="home.scope_title">{"Belum yakin butuh layanan apa? Jawab tiga pertanyaan." if L else "Not sure which service you need? Answer three questions."}</h2></div></div>
         <form class="scope__form" data-scope data-lang="{lang}" data-wa="{WA_NUM}" data-brief-url="{brief}" data-svc="{html.escape(json.dumps(svc, ensure_ascii=False), quote=True)}">{groups}
           <div class="scope__result" aria-live="polite" hidden></div>
         </form>
@@ -1810,9 +1820,9 @@ def company_profile(lang):
     fb_block = flipbook_block(lang, d)
     body = f"""    <section class="cp container" aria-labelledby="cp-title">
       <div class="cp__text">
-        <p class="eyebrow">Company profile · A5</p>
-        <h1 id="cp-title">{"Profil perusahaan" if L else "Company profile"}</h1>
-        <p class="lead">{T[lang]["tagline"]}</p>
+        <p class="eyebrow" data-cms="profile.eyebrow">Company profile · A5</p>
+        <h1 id="cp-title" data-cms="profile.h1">{"Profil perusahaan" if L else "Company profile"}</h1>
+        <p class="lead" data-cms="profile.lead">{T[lang]["tagline"]}</p>
         <p class="cp__actions no-print"><a class="btn btn--primary btn--lg" href="{rel(d, path)}" data-profile-dl data-profile-dl-only hidden>{"Unduh company profile (PDF)" if L else "Download company profile (PDF)"}</a>
           <button class="btn btn--secondary" type="button" data-print data-cp-print>{"Cetak ringkasan / simpan PDF" if L else "Print summary / save as PDF"}</button>
           <a class="btn btn--secondary" href="{wa(T[lang]["wa_msg"])}">{"Diskusikan proyek" if L else "Discuss a project"}</a></p>
@@ -1820,12 +1830,12 @@ def company_profile(lang):
           <div><dt>{"Format" if L else "Format"}</dt><dd>{"A5 tegak" if L else "A5 portrait"}</dd></div>
           <div><dt>{"Halaman" if L else "Pages"}</dt><dd data-fb-count>8</dd></div>
         </dl>
-        <p class="cp__hint muted no-print">{"Klik atau geser halaman untuk membalik. Di keyboard: tombol panah kiri/kanan." if L else "Click or drag a page to turn it. On a keyboard: left/right arrow keys."}</p>
+        <p class="cp__hint muted no-print" data-cms="profile.hint">{"Klik atau geser halaman untuk membalik. Di keyboard: tombol panah kiri/kanan." if L else "Click or drag a page to turn it. On a keyboard: left/right arrow keys."}</p>
       </div>
 {fb_block}    </section>
     <article class="profile container" aria-labelledby="ringkasan">
-      <header class="profile__head"><h2 id="ringkasan">{"Ringkasan profil" if L else "Profile summary"}</h2></header>
-      <section><h2>{"Tentang kami" if L else "About us"}</h2><p>{HOME["hero_sub"][i]}</p><p>{HOME["statement"][i]}</p></section>
+      <header class="profile__head"><h2 id="ringkasan" data-cms="profile.summary_title">{"Ringkasan profil" if L else "Profile summary"}</h2></header>
+      <section><h2>{"Tentang kami" if L else "About us"}</h2><p data-cms="home.hero_sub">{HOME["hero_sub"][i]}</p><p data-cms="home.statement" data-cms-em>{HOME["statement"][i]}</p></section>
       <section><h2>{"Layanan" if L else "Services"}</h2><ul class="profile__grid">
 {svc}
         </ul></section>
@@ -1836,7 +1846,7 @@ def company_profile(lang):
 {prom}
         </ul></section>
       <section class="profile__contact"><h2>{"Kontak" if L else "Contact"}</h2>
-        <p>{T[lang]["address"]}<br>{EMAIL} · {PHONE} · WhatsApp {WA_DISPLAY}<br>{SITE.replace("https://", "")}</p></section>
+        <p><span data-cms-global="address">{T[lang]["address"]}</span><br><span data-cms-global="email">{EMAIL}</span> · <span data-cms-global="phone">{PHONE}</span> · WhatsApp <span data-cms-global="wa_display">{WA_DISPLAY}</span><br>{SITE.replace("https://", "")}</p></section>
     </article>"""
     title = ("Profil perusahaan do/ing architecture — Design &amp; Build Jakarta" if L else "do/ing architecture company profile — Design &amp; Build Jakarta")
     desc = ("Profil perusahaan do/ing architecture: layanan dan cara kerja. Bisa diunduh sebagai PDF." if L
@@ -1849,8 +1859,8 @@ def client_page():
     path = "klien/"; d = 1
     body = """    <section class="section klien" aria-live="polite">
       <div class="container" id="klien-app" data-api="../portal/api/client.php">
-        <p class="eyebrow">Portal klien</p>
-        <h1>Memuat data proyek…</h1>
+        <p class="eyebrow" data-cms="client.eyebrow">Portal klien</p>
+        <h1 data-cms="client.loading">Memuat data proyek…</h1>
         <noscript><p>Halaman ini membutuhkan JavaScript.</p></noscript>
       </div>
     </section>"""

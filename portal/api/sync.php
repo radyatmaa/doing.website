@@ -472,18 +472,20 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . "  <main id=\"isi\">\n" . $articleBody . "  </main>\n\n"
          . "  <footer class=\"site-footer\">\n    <div class=\"container\">\n      <div class=\"grid\">\n"
          . '        <div class="span-3"><p class="logo"><img src="' . da_ssg_esc($rel . 'assets/img/logo.svg') . "\" alt=\"do/ing architecture\" width=\"190\" height=\"26\" loading=\"lazy\"></p>"
-         . '<p>' . ($L ? 'Studio Design &amp; Build di Jakarta. Satu tim dari sketsa pertama sampai serah terima kunci.' : 'A Design &amp; Build studio in Jakarta. One team from the first sketch to the handover of keys.') . "</p></div>\n"
-         . '        <div class="span-3"><h2>' . ($L ? 'Kontak' : 'Contact') . '</h2><address>'
+         . '<p data-cms-global="tagline">' . ($L ? 'Studio Design &amp; Build di Jakarta. Satu tim dari sketsa pertama sampai serah terima kunci.' : 'A Design &amp; Build studio in Jakarta. One team from the first sketch to the handover of keys.') . "</p></div>\n"
+         . '        <div class="span-3"><h2>' . ($L ? 'Kontak' : 'Contact') . '</h2><address><span data-cms-global="address">'
          . ($L ? 'Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, Jakarta Selatan 12000' : 'Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, South Jakarta 12000')
-         . "<br><br><a href=\"mailto:halo@doing-architecture.com\">halo@doing-architecture.com</a><br><a href=\"tel:+622100000000\">+62 21 0000 0000</a></address></div>\n"
+         . "</span><br><br><a href=\"mailto:halo@doing-architecture.com\" data-cms-global=\"email\">halo@doing-architecture.com</a><br><a href=\"tel:+622100000000\" data-cms-global=\"phone\">+62 21 0000 0000</a></address></div>\n"
          . '        <div class="span-2"><h2>' . ($L ? 'Layanan' : 'Services') . "</h2><ul>\n" . $footerSvcHtml . "</ul></div>\n"
          . '        <div class="span-2"><h2>' . ($L ? 'Navigasi' : 'Navigation') . "</h2><ul>\n" . $footerNavHtml . "</ul></div>\n"
-         . '        <div class="span-2"><h2>' . ($L ? 'Media sosial' : 'Social media') . "</h2><ul><li><a href=\"#\">Instagram</a></li><li><a href=\"#\">LinkedIn</a></li></ul></div>\n"
+         . '        <div class="span-2"><h2>' . ($L ? 'Media sosial' : 'Social media') . "</h2><ul><li><a href=\"#\" data-cms-global=\"social_instagram\">Instagram</a></li><li><a href=\"#\" data-cms-global=\"social_linkedin\">LinkedIn</a></li><li><a href=\"#\" data-cms-global=\"social_maps\">Google Maps</a></li></ul></div>\n"
          . "      </div>\n      <div class=\"footer-bottom\">\n"
-         . '        <p>© <span class="js-year">' . gmdate('Y') . '</span> do/ing architecture. ' . ($L ? 'Hak cipta dilindungi.' : 'All rights reserved.') . "</p>\n"
+         . '        <p>© <span class="js-year">' . gmdate('Y') . '</span> do/ing architecture. <span data-cms-global="rights">' . ($L ? 'Hak cipta dilindungi.' : 'All rights reserved.') . "</span></p>\n"
          . '        <p><a href="' . da_ssg_esc($rel . 'portal/') . '">' . ($L ? 'Masuk' : 'Sign in') . "</a></p>\n"
          . "      </div>\n    </div>\n  </footer>\n\n"
          . '  <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=' . $waMsg . '" aria-label="WhatsApp">' . $waIcon . "<span>WhatsApp</span></a>\n"
+         . '  <script src="' . da_ssg_esc($rel . 'assets/data/site-content.js') . "\" defer></script>\n"
+         . '  <script src="' . da_ssg_esc($rel . 'assets/js/site-content.js?v=' . $ver) . "\" defer></script>\n"
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/site.js?v=' . $ver) . "\" defer></script>\n"
          . "</body>\n</html>\n";
 }
