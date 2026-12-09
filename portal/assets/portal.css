@@ -1242,6 +1242,7 @@ html, body { overflow-x: clip; max-width: 100%; }
   }
   .ui-pop-scrim[hidden] { display: none; }
   body.ui-pop-open { overflow: hidden; }
+  body.ui-pop-open .topbar { z-index: 160; }
 
   /* Menu Profil (.ui-acct__menu): tampil jelas sebagai kartu/lembar bawah mengambang, tak pernah terpotong topbar */
   .ui-acct__menu {
