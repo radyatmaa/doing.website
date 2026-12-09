@@ -127,6 +127,18 @@
         bust(); return url;
       }
     }, {
+      label: "Bandingkan 3 vendor (RFQ)", show: function (d) { return d.status === "disetujui" && (d.data.items || []).length > 0; },
+      run: function (d) {
+        var ord = ordered(d.id), items = [];
+        (d.data.items || []).forEach(function (r) {
+          var sisa = r2((+r.vol || 0) - (ord[key(r.nama)] || 0));
+          if (r.nama && sisa > 0) { var h = (+r.hargaPasar > 0 ? +r.hargaPasar : harga(r.nama)); items.push({ kode: r.kode || "", nama: r.nama, sat: r.sat || "", vol: sisa, h1: h || "", h2: "", h3: "", wbs: r.wbs || "" }); }
+        });
+        if (!items.length) throw new Error("Semua material pada MR ini sudah dipesan lewat PO.");
+        var mv = d.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(d.data.vendor) ? d.data.vendor : "";
+        return D.createFrom("RFQ", { data: { mr: d.id, v1: mv, perlu: d.data.perlu || "", date: today(), items: items, itemsInit: true }, links: [d.id] }, "RFQ dari " + d.no);
+      }
+    }, {
       label: "Kirim MR via WhatsApp", show: function (d) { return (d.data.items || []).length > 0; },
       run: function (d) {
         var p = S.project() || {}, x = d.data || {};
@@ -305,6 +317,115 @@
         help: "Tahan = pekerjaan pada titik ini tidak boleh dilanjutkan sampai ketidaksesuaian ditutup." },
       { key: "catatan", label: "Catatan / rekomendasi", type: "textarea" },
       { key: "foto", label: "Foto inspeksi", type: "photos", printLabel: "Foto inspeksi" }
+    ]
+  });
+
+  /* ======================================================
+     K3 — Inspeksi K3 / SMKK & Toolbox Meeting (Permen PUPR 10/2021)
+     ====================================================== */
+  var K3_KEGIATAN = ["Toolbox Meeting (TBM)", "Safety Induction Pekerja Baru", "Inspeksi APD & Area Kerja", "Laporan Insiden / Near-Miss"];
+  var K3_INSIDEN = ["Zero Accident (Nihil Kecelakaan)", "Near-Miss (Hampir Celaka)", "Cedera Ringan (P3K)", "Cedera Sedang / Berat"];
+  var K3_DEFAULT_ROWS = [
+    { item: "Helm keselamatan (Safety Helmet) dipakai seluruh pekerja", status: "Patuh", catatan: "" },
+    { item: "Rompi reflektif & sepatu keselamatan (Safety Shoes)", status: "Patuh", catatan: "" },
+    { item: "Full Body Harness & tali pengaman untuk pekerjaan ketinggian > 1,8 m", status: "Patuh", catatan: "" },
+    { item: "Perancah / scaffolding stabil, terkunci & diberi papan kerja", status: "Patuh", catatan: "" },
+    { item: "Panel listrik kerja rapi, kabel tidak terkelupas & ada ELCB", status: "Patuh", catatan: "" },
+    { item: "Kotak P3K terisi & APAR tersedia di area mudah dijangkau", status: "Patuh", catatan: "" },
+    { item: "Area kerja bersih (housekeeping), rambu & barikade lubang terpasang", status: "Patuh", catatan: "" }
+  ];
+  function k3Score(d) {
+    var rows = ((d && d.data && d.data.cek) || []).filter(function (r) { return r.item && r.status && r.status !== "N/A"; });
+    if (!rows.length) return null;
+    var ok = rows.filter(function (r) { return r.status === "Patuh"; }).length;
+    return Math.round(ok / rows.length * 100);
+  }
+  function k3InsBadge(v) {
+    if (!v || /^Zero Accident/i.test(v)) return badge("ok", "Zero Accident");
+    if (/Near-Miss/i.test(v)) return badge("warn", "Near-Miss");
+    return badge("bad", v);
+  }
+  D.define({
+    type: "K3", title: "K3 / SMKK & Toolbox Meeting", tabLabel: "K3 / SMKK (K3)", reportTitle: "LAPORAN K3 / SMKK & TOOLBOX MEETING", newLabel: "Catat K3 / Toolbox",
+    no: "K3-{S}-{nnn}", orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
+    sign: [["Petugas K3 / Pengawas", "Pelaksana"], ["Diperiksa oleh", "Site Manager"], ["Diketahui oleh", "Head Konstruksi"]],
+    intro: "Catatan harian/mingguan keselamatan kerja (SMKK — Permen PUPR 10/2021): Toolbox Meeting, kepatuhan APD, status Zero Accident, dan foto bertanda stempel GPS.",
+    list: [
+      { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
+      { label: "Kegiatan", get: function (d) { return esc(d.data.kegiatan || "—"); } },
+      { label: "Peserta", num: true, get: function (d) { return (+d.data.peserta || 0) ? String(+d.data.peserta) + " org" : "—"; } },
+      { label: "Kepatuhan APD", num: true, get: function (d) { var sc = k3Score(d); return sc == null ? "—" : badge(sc >= 90 ? "ok" : sc >= 70 ? "warn" : "bad", sc + "%"); } },
+      { label: "Insiden", get: function (d) { return k3InsBadge(d.data.insiden); } }
+    ],
+    summary: function (d) { return (d.data.kegiatan || "K3") + " — " + cut(d.data.topik, 60); },
+    meta: function (d) {
+      var sc = k3Score(d);
+      return [["TANGGAL", F.date(d.data.date)], ["KEGIATAN", d.data.kegiatan || ""], ["PESERTA", (+d.data.peserta || 0) ? d.data.peserta + " orang" : ""], ["KEPATUHAN K3", sc != null ? sc + "%" : "—"], ["STATUS INSIDEN", d.data.insiden || "Zero Accident"]];
+    },
+    compute: function (d) {
+      var x = d.data;
+      if (!x.date) x.date = today();
+      if (!x.kegiatan) x.kegiatan = K3_KEGIATAN[0];
+      if (!x.insiden) x.insiden = K3_INSIDEN[0];
+      var sc = k3Score(d);
+      x.skorK3 = sc != null ? (sc + "%") : "Belum diisi";
+    },
+    validate: function (d) { return d.data.topik ? [] : ["topik / lokasi inspeksi K3"]; },
+    actions: [
+      { label: "Buat NCR K3 dari temuan",
+        show: function (d) {
+          var bad = ((d.data.cek || []).some(function (r) { return r.status === "Tidak patuh" || r.status === "Perlu perbaikan"; })) || (d.data.insiden && !/^Zero Accident/i.test(d.data.insiden));
+          return !!bad;
+        },
+        run: function (d) {
+          var x = d.data || {}, fails = (x.cek || []).filter(function (r) { return r.status === "Tidak patuh" || r.status === "Perlu perbaikan"; });
+          var desc = fails.map(function (r) { return "• [" + r.status + "] " + r.item + (r.catatan ? " (" + r.catatan + ")" : ""); }).join("\n");
+          if (x.insiden && !/^Zero Accident/i.test(x.insiden)) desc = "Insiden: " + x.insiden + "\n" + desc;
+          if (x.uraian) desc += (desc ? "\n\n" : "") + x.uraian;
+          return D.createFrom("NCR", {
+            data: { date: today(), kategori: "K3", tingkat: /Sedang|Berat/i.test(x.insiden || "") ? "Kritis" : "Mayor", uraian: ("Temuan K3 dari " + d.no + " (" + (x.topik || "") + "):\n" + desc).trim(), acuan: "SMKK — Permen PUPR 10/2021", statusNcr: "Terbuka" },
+            links: [d.id]
+          }, "NCR K3 dari " + d.no);
+        } },
+      { label: "Kirim ringkasan K3 via WhatsApp", show: function (d) { return !!d.data.topik; },
+        run: function (d) {
+          var p = S.project() || {}, x = d.data || {}, sc = k3Score(d);
+          var fails = (x.cek || []).filter(function (r) { return r.status === "Tidak patuh" || r.status === "Perlu perbaikan"; });
+          var lines = [
+            "*LAPORAN K3 / SMKK — " + d.no + "*",
+            "Proyek: " + (p.name || p.code || "-"),
+            "Tanggal: " + (x.date ? F.date(x.date) : "-") + " · " + (x.kegiatan || "K3"),
+            "Topik / Lokasi: " + (x.topik || "-") + ((+x.peserta || 0) ? " (" + x.peserta + " pekerja)" : ""),
+            "Kepatuhan APD/Area: *" + (sc != null ? sc + "%" : "-") + "* · Status: *" + (x.insiden || "Zero Accident") + "*"
+          ];
+          if (fails.length) {
+            lines.push("", "*Perlu perhatian:*");
+            fails.forEach(function (r, i) { lines.push((i + 1) + ". " + r.item + " — " + r.status + (r.catatan ? " (" + r.catatan + ")" : "")); });
+          }
+          if (x.uraian) lines.push("", "Catatan: " + x.uraian);
+          lines.push("", "Dikirim dari portal do/ing architecture.");
+          window.open("https://wa.me/?text=" + encodeURIComponent(lines.join("\n")), "_blank", "noopener,noreferrer");
+        } }
+    ],
+    fields: [
+      { key: "date", label: "Tanggal", type: "date", required: true, meta: true },
+      { key: "kegiatan", label: "Jenis kegiatan K3", type: "select", required: true, options: K3_KEGIATAN, default: K3_KEGIATAN[0], meta: true },
+      { key: "peserta", label: "Jumlah pekerja hadir", type: "number", min: 0 },
+      { key: "topik", label: "Topik toolbox / lokasi inspeksi", type: "text", full: true, required: true, placeholder: "mis. Briefing kerja ketinggian lantai 2 & cek panel listrik" },
+      { key: "_s1", type: "section", label: "Checklist Kepatuhan APD & Area (SMKK)" },
+      { key: "cek", label: "Butir pemeriksaan K3", type: "table", addLabel: "Tambah butir K3", seedLabel: "Isi checklist standar K3 / APD",
+        seed: function () { return K3_DEFAULT_ROWS.map(function (r) { return Object.assign({}, r); }); },
+        newRow: function () { return { item: "", status: "Patuh", catatan: "" }; },
+        columns: [
+          { key: "item", label: "Item K3 / APD", type: "text", width: "44%" },
+          { key: "status", label: "Status", type: "select", options: ["Patuh", "Perlu perbaikan", "Tidak patuh", "N/A"], width: "18%" },
+          { key: "catatan", label: "Temuan / tindakan segera", type: "text", width: "38%" }
+        ] },
+      { key: "skorK3", label: "Skor kepatuhan K3", type: "computed" },
+      { key: "_s2", type: "section", label: "Status insiden & dokumentasi" },
+      { key: "insiden", label: "Status insiden", type: "select", required: true, options: K3_INSIDEN, default: K3_INSIDEN[0], meta: true },
+      { key: "uraian", label: "Catatan bahaya / kronologi / tindakan segera", type: "textarea" },
+      { key: "foto", label: "Foto toolbox meeting / inspeksi APD", type: "photos", printLabel: "Dokumentasi K3" }
     ]
   });
 

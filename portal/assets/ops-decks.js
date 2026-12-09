@@ -206,8 +206,180 @@
   }
 
   /* =========================================================
-     D5 — PO & PNR
+     D5 — RFQ (3-Vendor Matrix), PO & PNR
      ========================================================= */
+  function rfqItemsFromMr(mr) {
+    return ((mr && mr.data.items) || []).map(function (it) {
+      var h = num(it.hargaPasar) > 0 ? num(it.hargaPasar) : hargaGuess(it.nama);
+      return { kode: it.kode || "", nama: it.nama || "", sat: it.sat || "", vol: num(it.vol), h1: h || "", h2: "", h3: "", wbs: it.wbs || "" };
+    });
+  }
+  function rfqRowBest(r, d) {
+    var x = (d && d.data) || {}, cand = [];
+    if (num(r.h1) > 0) cand.push({ k: "V1", v: x.v1 || "V1", h: num(r.h1) });
+    if (num(r.h2) > 0) cand.push({ k: "V2", v: x.v2 || "V2", h: num(r.h2) });
+    if (num(r.h3) > 0) cand.push({ k: "V3", v: x.v3 || "V3", h: num(r.h3) });
+    if (!cand.length) return "—";
+    cand.sort(function (a, b) { return a.h - b.h; });
+    return cand[0].k + " (" + F.num(cand[0].h) + ")";
+  }
+  function rfqSummary(d) {
+    var x = (d && d.data) || {}, items = x.items || [];
+    var t1 = 0, t2 = 0, t3 = 0;
+    items.forEach(function (r) {
+      var v = num(r.vol);
+      t1 += round(v * num(r.h1));
+      t2 += round(v * num(r.h2));
+      t3 += round(v * num(r.h3));
+    });
+    var bids = [];
+    if (t1 > 0) bids.push({ idx: 1, key: "Vendor 1", name: x.v1 || "Vendor 1", syarat: x.syarat1 || "", tot: t1 });
+    if (t2 > 0) bids.push({ idx: 2, key: "Vendor 2", name: x.v2 || "Vendor 2", syarat: x.syarat2 || "", tot: t2 });
+    if (t3 > 0) bids.push({ idx: 3, key: "Vendor 3", name: x.v3 || "Vendor 3", syarat: x.syarat3 || "", tot: t3 });
+    bids.sort(function (a, b) { return a.tot - b.tot; });
+    var best = bids[0] || null, worst = bids.length > 1 ? bids[bids.length - 1] : null;
+    var save = best && worst ? worst.tot - best.tot : 0;
+    var savePct = worst && worst.tot > 0 ? (save / worst.tot * 100) : 0;
+    return { t1: t1, t2: t2, t3: t3, best: best, worst: worst, save: save, savePct: savePct };
+  }
+  function rfqWinner(d) {
+    var x = (d && d.data) || {}, w = x.pemenang || "Vendor 1";
+    var idx = w === "Vendor 3" ? 3 : w === "Vendor 2" ? 2 : 1;
+    var name = x["v" + idx] || "", syarat = x["syarat" + idx] || "", hk = "h" + idx;
+    var items = (x.items || []).map(function (r) {
+      var v = num(r.vol), h = num(r[hk]);
+      return { kode: r.kode || "", nama: r.nama || "", sat: r.sat || "", vol: v, harga: h, jumlah: round(v * h), wbs: r.wbs || "" };
+    }).filter(function (r) { return r.nama && r.vol > 0; });
+    return { idx: idx, vendor: name, syarat: syarat, items: items, total: sum(items, function (r) { return r.jumlah; }) };
+  }
+  function rfqWaText(d, vName) {
+    var x = d.data || {}, p = S.project() || {};
+    var lines = [
+      "*PERMINTAAN PENAWARAN HARGA (RFQ) — " + d.no + "*",
+      "Kepada Yth. *" + (vName || "Bapak/Ibu Vendor") + "*,",
+      "Proyek: " + (p.name || p.code || "-") + (p.location ? " (" + p.location + ")" : ""),
+      "Target kirim: " + (x.perlu ? F.date(x.perlu) : "Segera"),
+      "",
+      "*Mohon penawaran harga satuan & estimasi pengiriman untuk daftar berikut:*"
+    ];
+    (x.items || []).forEach(function (r, i) {
+      lines.push((i + 1) + ". " + (r.nama || "-") + " — " + num(r.vol) + " " + (r.sat || ""));
+    });
+    lines.push("", "Mohon cantumkan harga satuan, syarat pembayaran (tunai/tempo), dan ketersediaan stok. Terima kasih — do/ing architecture.");
+    return lines.join("\n");
+  }
+  function autofillRFQ(d) {
+    var x = d.data;
+    if (x.mr && !(x.items || []).length && !x.itemsInit) {
+      var mr = S.docs.get(x.mr);
+      if (mr) {
+        x.items = rfqItemsFromMr(mr); x.itemsInit = true;
+        if (!x.perlu && mr.data.perlu) x.perlu = mr.data.perlu;
+        if (!x.v1 && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) x.v1 = mr.data.vendor;
+      }
+    }
+  }
+  DF.define({
+    type: "RFQ", title: "Perbandingan Harga (RFQ 3-Vendor)", tabLabel: "Perbandingan harga (RFQ)", reportTitle: "BERITA ACARA PERBANDINGAN PENAWARAN (RFQ)", page: "pengadaan/", no: "RFQ-{S}-{nn}",
+    orientation: "landscape", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
+    sign: [["Disusun oleh", "Pengadaan"], ["Diperiksa oleh", "Site Manager"], ["Disetujui oleh", "Head"]],
+    intro: "Bandingkan penawaran hingga 3 vendor dari permintaan material (MR), kirim permintaan harga via WhatsApp, lalu buat PO langsung ke pemenang.",
+    newLabel: "Buat RFQ 3-Vendor",
+    list: [
+      { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
+      { label: "Kandidat vendor", get: function (d) { return esc([d.data.v1, d.data.v2, d.data.v3].filter(Boolean).join(" vs ") || "—"); } },
+      { label: "Pemenang", get: function (d) { var w = rfqWinner(d); return w.vendor ? "<strong>" + esc(w.vendor) + "</strong>" : "—"; } },
+      { label: "Nilai pemenang", num: true, get: function (d) { return F.rp(rfqWinner(d).total); } },
+      { label: "Hemat", num: true, get: function (d) { var s = rfqSummary(d); return s.save > 0 ? badge("ok", F.rp(s.save)) : "—"; } }
+    ],
+    summary: function (d) { var w = rfqWinner(d); return (w.vendor || "RFQ") + " · " + F.rp(w.total); },
+    meta: function (d) { var mr = d.data.mr && S.docs.get(d.data.mr); return [["REF. MR", mr ? mr.no : ""], ["TARGET KIRIM", F.date(d.data.perlu)], ["PEMENANG", rfqWinner(d).vendor || "—"]]; },
+    fields: [
+      { type: "section", label: "Acuan & kandidat vendor" },
+      { key: "mr", label: "Ref. permintaan material (MR)", type: "doc", docType: "MR", where: function (d) { return d.status === "disetujui"; }, help: "Memilih MR otomatis mengisi daftar item bila masih kosong." },
+      { key: "date", label: "Tanggal RFQ", type: "date", required: true },
+      { key: "perlu", label: "Target kirim ke lokasi", type: "date" },
+      { key: "v1", label: "Vendor 1 (kandidat utama)", type: "text", required: true, list: vendorNames },
+      { key: "syarat1", label: "Syarat bayar & lead time V1", type: "text", list: ["Tunai saat barang diterima", "Tempo 7 hari", "Tempo 14 hari", "Tempo 30 hari"] },
+      { key: "v2", label: "Vendor 2 (pembanding)", type: "text", list: vendorNames },
+      { key: "syarat2", label: "Syarat bayar & lead time V2", type: "text", list: ["Tunai saat barang diterima", "Tempo 7 hari", "Tempo 14 hari", "Tempo 30 hari"] },
+      { key: "v3", label: "Vendor 3 (pembanding)", type: "text", list: vendorNames },
+      { key: "syarat3", label: "Syarat bayar & lead time V3", type: "text", list: ["Tunai saat barang diterima", "Tempo 7 hari", "Tempo 14 hari", "Tempo 30 hari"] },
+      { type: "section", label: "Matriks harga satuan 3 vendor" },
+      { key: "items", label: "Perbandingan harga per item", type: "table", addLabel: "Tambah item", seedLabel: "Isi item dari MR",
+        seed: function (d) { var mr = d.data.mr && S.docs.get(d.data.mr); return mr ? rfqItemsFromMr(mr) : []; },
+        columns: [
+          { key: "nama", label: "Nama barang", type: "text", width: "22%" },
+          { key: "sat", label: "Sat.", type: "text", width: "6%" },
+          { key: "vol", label: "Vol", type: "number", width: "7%" },
+          { key: "h1", label: "Harga V1", type: "money", width: "14%" },
+          { key: "h2", label: "Harga V2", type: "money", width: "14%" },
+          { key: "h3", label: "Harga V3", type: "money", width: "14%" },
+          { key: "best", label: "Termurah", type: "computed", width: "13%", calc: function (r, d) { return rfqRowBest(r, d); } },
+          { key: "wbs", label: "Item RAB", type: "wbs", width: "10%" }
+        ] },
+      { type: "section", label: "Ringkasan & penetapan pemenang" },
+      { key: "tot1", label: "Total Vendor 1", type: "computed", format: "money" },
+      { key: "tot2", label: "Total Vendor 2", type: "computed", format: "money" },
+      { key: "tot3", label: "Total Vendor 3", type: "computed", format: "money" },
+      { key: "hematInfo", label: "Analisis penghematan", type: "computed", full: true, print: false },
+      { key: "pemenang", label: "Vendor pemenang", type: "select", required: true, options: ["Vendor 1", "Vendor 2", "Vendor 3"], default: "Vendor 1" },
+      { key: "alasan", label: "Alasan pemilihan (harga, tempo, ketersediaan, mutu)", type: "textarea" }
+    ],
+    compute: function (d) {
+      var x = d.data; if (!x.date) x.date = today();
+      autofillRFQ(d);
+      if (!x.pemenang) x.pemenang = "Vendor 1";
+      var s = rfqSummary(d);
+      x.tot1 = s.t1; x.tot2 = s.t2; x.tot3 = s.t3;
+      x.hematInfo = s.best
+        ? ("Termurah: " + s.best.name + " (" + F.rp(s.best.tot) + ")" + (s.save > 0 ? " · Hemat " + F.rp(s.save) + " (" + F.num(s.savePct, 1) + "%) vs penawaran tertinggi (" + s.worst.name + ")." : " · Masukkan harga Vendor 2/3 untuk melihat penghematan."))
+        : "Isi harga satuan minimal 1 vendor untuk membandingkan total.";
+    },
+    onChange: function (d, p) {
+      if (p === "mr") { var had = (d.data.items || []).length; d.data.itemsInit = false; autofillRFQ(d); if (!had && (d.data.items || []).length) later("RFQ"); }
+    },
+    afterRender: function (el, d, c, m) { MOUNTS.RFQ = m; },
+    validate: function (d) {
+      var m = [], it = d.data.items || [];
+      if (!it.length) m.push("minimal satu item perbandingan");
+      var w = rfqWinner(d);
+      if (!w.vendor) m.push("nama vendor pemenang belum diisi");
+      else if (!(w.total > 0)) m.push("harga satuan untuk " + w.vendor + " belum diisi");
+      return m;
+    },
+    actions: [
+      { label: "Buat PO Pemenang", show: function (d) { return d.status === "disetujui" && !!rfqWinner(d).vendor && rfqWinner(d).total > 0; },
+        run: function (d) {
+          var w = rfqWinner(d), links = [d.id];
+          if (d.data.mr) links.push(d.data.mr);
+          return DF.createFrom("PO", { data: { mr: d.data.mr || "", vendor: w.vendor, syarat: w.syarat, kirim: d.data.perlu || "", date: today(), items: w.items, itemsInit: true, total: w.total, catatan: "Pemenang perbandingan harga " + d.no + (d.data.alasan ? " — " + d.data.alasan : "") }, links: links }, "Dari " + d.no);
+        } },
+      { label: "Minta harga V1 (WA)", show: function (d) { return !!(d.data.v1 && (d.data.items || []).length); },
+        run: function (d) { var v = vendorInfo(d.data.v1); waOpen(v.telp || v.kontak || "", rfqWaText(d, d.data.v1)); } },
+      { label: "Minta harga V2 (WA)", show: function (d) { return !!(d.data.v2 && (d.data.items || []).length); },
+        run: function (d) { var v = vendorInfo(d.data.v2); waOpen(v.telp || v.kontak || "", rfqWaText(d, d.data.v2)); } },
+      { label: "Minta harga V3 (WA)", show: function (d) { return !!(d.data.v3 && (d.data.items || []).length); },
+        run: function (d) { var v = vendorInfo(d.data.v3); waOpen(v.telp || v.kontak || "", rfqWaText(d, d.data.v3)); } }
+    ],
+    report: function (d) {
+      var x = d.data, s = rfqSummary(d), w = rfqWinner(d), mr = x.mr && S.docs.get(x.mr);
+      var rows = (x.items || []).map(function (r, i) {
+        return [String(i + 1), esc(r.nama), esc(r.sat), F.num(r.vol, 2), num(r.h1) ? F.num(r.h1) : "—", num(r.h2) ? F.num(r.h2) : "—", num(r.h3) ? F.num(r.h3) : "—", esc(rfqRowBest(r, d))];
+      });
+      var cols = [
+        { l: "No", w: "4%", c: "ctr" }, { l: "Nama barang" }, { l: "Sat.", w: "6%", c: "ctr" }, { l: "Vol", w: "7%", c: "num" },
+        { l: x.v1 || "Vendor 1", w: "14%", c: "num" }, { l: x.v2 || "Vendor 2", w: "14%", c: "num" }, { l: x.v3 || "Vendor 3", w: "14%", c: "num" }, { l: "Termurah", w: "12%" }
+      ];
+      var foot = [[{ s: 4, h: "TOTAL PENAWARAN", c: "num" }, { h: s.t1 ? F.rp(s.t1) : "—", c: "num" }, { h: s.t2 ? F.rp(s.t2) : "—", c: "num" }, { h: s.t3 ? F.rp(s.t3) : "—", c: "num" }, { h: s.save > 0 ? "Hemat " + F.rp(s.save) : "—" }]];
+      return kv([["Ref. MR", mr ? mr.no : ""], ["Tanggal RFQ", F.date(x.date)], ["Target kirim", F.date(x.perlu)],
+        ["Syarat V1 / V2 / V3", [x.v1 && x.syarat1 ? x.v1 + ": " + x.syarat1 : "", x.v2 && x.syarat2 ? x.v2 + ": " + x.syarat2 : "", x.v3 && x.syarat3 ? x.v3 + ": " + x.syarat3 : ""].filter(Boolean).join(" · ")],
+        ["Vendor pemenang", (w.vendor || "—") + (w.total ? " (" + F.rp(w.total) + ")" : "")]]) +
+        rtable(cols, rows, foot, "Matriks perbandingan penawaran") +
+        (x.alasan ? '<div class="report__text"><strong>Alasan penetapan pemenang</strong><p>' + esc(x.alasan).replace(/\n/g, "<br>") + "</p></div>" : "");
+    }
+  });
+
   function autofillPO(d) {
     var x = d.data;
     if (x.mr && !(x.items || []).length && !x.itemsInit) {
@@ -784,6 +956,87 @@
     ]
   });
 
+  var MOM_JENIS = ["Rapat Mingguan Proyek", "Koordinasi Klien / Owner", "Koordinasi Desain & MEP", "Koordinasi Subkon / Mandor", "Pre-Construction Meeting (PCM)", "Lainnya"];
+  function momOpenCount(d) {
+    var rows = (d && d.data && d.data.tindakLanjut) || [];
+    var done = rows.filter(function (r) { return r.status === "Selesai"; }).length;
+    return { total: rows.length, done: done, open: rows.length - done };
+  }
+  function momWaText(d) {
+    var x = d.data || {}, p = S.project() || {};
+    var lines = [
+      "*NOTULEN RAPAT (MoM) — " + d.no + "*",
+      "Proyek: " + (p.name || p.code || "-"),
+      "Jenis: " + (x.jenis || "Rapat Proyek"),
+      "Tanggal: " + (x.date ? F.date(x.date) : "-") + (x.waktu ? " · " + x.waktu : "") + (x.tempat ? " · " + x.tempat : ""),
+      "Agenda: *" + (x.agenda || "-") + "*",
+      ""
+    ];
+    if (x.ringkasan) lines.push("*Keputusan / Pembahasan:*", x.ringkasan, "");
+    var rows = x.tindakLanjut || [];
+    if (rows.length) {
+      lines.push("*Tindak Lanjut (Action Items):*");
+      rows.forEach(function (r, i) {
+        lines.push((i + 1) + ". [" + (r.status || "Terbuka") + "] " + (r.uraian || "-") + (r.pic ? " — PIC: " + r.pic : "") + (r.target ? " (Target " + F.dateShort(r.target) + ")" : ""));
+      });
+      lines.push("");
+    }
+    lines.push("Dicatat di portal do/ing architecture.");
+    return lines.join("\n");
+  }
+  DF.define({
+    type: "MOM", title: "Notulen Rapat (MoM)", tabLabel: "Notulen rapat (MOM)", reportTitle: "NOTULEN RAPAT PROYEK (MINUTES OF MEETING)", page: "administrasi/", no: "MOM-{S}-{nn}",
+    orientation: "portrait", workflow: false, create: "Staff", sharedEdit: "Staff",
+    sign: [["Notulis", "Pencatat"], ["Pimpinan Rapat", "Project Manager"]],
+    intro: "Catat keputusan rapat koordinasi dengan klien, arsitek, maupun subkon beserta daftar tindak lanjut (PIC & target selesai). Tindak lanjut terbuka otomatis dipantau di panel atas.",
+    newLabel: "Buat notulen rapat",
+    list: [
+      { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
+      { label: "Jenis rapat", get: function (d) { return esc(d.data.jenis || "—"); } },
+      { label: "Agenda", get: function (d) { return esc(String(d.data.agenda || "").slice(0, 60)); } },
+      { label: "Tindak lanjut", get: function (d) { var c = momOpenCount(d); return !c.total ? badge("neutral", "Tanpa tugas") : c.open ? badge("warn", c.open + " terbuka / " + c.total) : badge("ok", "Semua selesai"); } }
+    ],
+    summary: function (d) { return (d.data.jenis || "Rapat") + " — " + String(d.data.agenda || "").slice(0, 60); },
+    meta: function (d) { return [["TANGGAL", F.date(d.data.date)], ["JENIS RAPAT", d.data.jenis || ""], ["PIMPINAN", d.data.pimpinan || ""]]; },
+    fields: [
+      { type: "section", label: "Identitas rapat" },
+      { key: "date", label: "Tanggal rapat", type: "date", required: true },
+      { key: "waktu", label: "Waktu", type: "text", placeholder: "mis. 10:00 – 11:30 WIB" },
+      { key: "tempat", label: "Tempat / media", type: "text", placeholder: "mis. Direksi keet / Zoom" },
+      { key: "jenis", label: "Jenis rapat", type: "select", required: true, options: MOM_JENIS, default: MOM_JENIS[0] },
+      { key: "pimpinan", label: "Pimpinan rapat", type: "text", list: userNames },
+      { key: "agenda", label: "Agenda utama", type: "text", full: true, required: true },
+      { key: "peserta", label: "Daftar hadir peserta (nama & peran/instansi)", type: "textarea" },
+      { type: "section", label: "Keputusan & tindak lanjut" },
+      { key: "ringkasan", label: "Pembahasan & keputusan rapat", type: "textarea", required: true },
+      { key: "tindakLanjut", label: "Daftar tindak lanjut (Action Items)", type: "table", addLabel: "Tambah tindak lanjut",
+        newRow: function () { return { uraian: "", pic: "", target: addDays(today(), 7), status: "Terbuka", catatan: "" }; },
+        columns: [
+          { key: "uraian", label: "Tugas / tindak lanjut", type: "text", width: "36%" },
+          { key: "pic", label: "PIC", type: "text", list: userNames, width: "18%" },
+          { key: "target", label: "Target", type: "date", width: "16%" },
+          { key: "status", label: "Status", type: "select", options: ["Terbuka", "Proses", "Selesai"], width: "14%" },
+          { key: "catatan", label: "Keterangan", type: "text", width: "16%" }
+        ] },
+      { key: "foto", label: "Foto rapat / sketsa papan tulis", type: "photos" }
+    ],
+    compute: function (d) { var x = d.data; if (!x.date) x.date = today(); if (!x.jenis) x.jenis = MOM_JENIS[0]; },
+    actions: [
+      { label: "Kirim Notulen via WhatsApp", show: function (d) { return !!d.data.agenda; },
+        run: function (d) { waOpen("", momWaText(d)); } }
+    ],
+    report: function (d) {
+      var x = d.data;
+      var rows = (x.tindakLanjut || []).map(function (r, i) {
+        return [String(i + 1), esc(r.uraian || ""), esc(r.pic || "—"), F.dateShort(r.target) || "—", esc(r.status || "Terbuka"), esc(r.catatan || "")];
+      });
+      return kv([["Jenis rapat", x.jenis], ["Tanggal / waktu", F.date(x.date) + (x.waktu ? " (" + x.waktu + ")" : "")], ["Tempat", x.tempat], ["Pimpinan rapat", x.pimpinan], ["Agenda", x.agenda]]) +
+        (x.peserta ? '<div class="report__text"><strong>Peserta hadir</strong><p>' + esc(x.peserta).replace(/\n/g, "<br>") + "</p></div>" : "") +
+        '<div class="report__text"><strong>Pembahasan &amp; keputusan rapat</strong><p>' + esc(x.ringkasan || "").replace(/\n/g, "<br>") + "</p></div>" +
+        rtable([{ l: "No", w: "5%", c: "ctr" }, { l: "Tindak lanjut" }, { l: "PIC", w: "16%" }, { l: "Target", w: "13%" }, { l: "Status", w: "11%" }, { l: "Ket.", w: "16%" }], rows, null, "Daftar tindak lanjut (Action Items)");
+    }
+  });
+
   /* =========================================================
      D9 — PL, GRS
      ========================================================= */
@@ -854,7 +1107,8 @@
     var mrNew = S.href("MR") ? S.href("MR") + ":new" : "../konstruksi/material/";
     var h = '<div class="panel__head"><h2>Permintaan material (MR) disetujui yang belum punya PO</h2><span class="btn-row"><a class="btn btn--sm" href="' + esc(S.base() + "perencanaan/kalender/#belanja") + '">Ringkasan belanja</a><a class="btn btn--sm" href="' + esc(mrNew) + '">+ Buat MR</a></span></div>';
     h += ptable(["MR", "Tanggal", "Barang", "Perlu", ""], noPo.map(function (m) {
-      return [docLink(m), F.dateShort(m.data.date), (m.data.items || []).length + " item", F.dateShort(m.data.perlu) || "—", '<button type="button" class="btn btn--sm btn--primary" data-ops-act="po-from-mr" data-id="' + esc(m.id) + '">Buat PO</button>'];
+      return [docLink(m), F.dateShort(m.data.date), (m.data.items || []).length + " item", F.dateShort(m.data.perlu) || "—",
+        '<span class="btn-row"><button type="button" class="btn btn--sm" data-ops-act="rfq-from-mr" data-id="' + esc(m.id) + '">Bandingkan RFQ</button><button type="button" class="btn btn--sm btn--primary" data-ops-act="po-from-mr" data-id="' + esc(m.id) + '">Buat PO</button></span>'];
     }));
     if (!noPo.length) h += '<p class="muted small">' + (mrs.length ? "Semua MR disetujui sudah punya PO." : "Belum ada MR disetujui — buat MR lewat tombol di atas atau dari Ringkasan belanja material.") + "</p>";
     var open = pos.filter(function (p) { return p.status === "disetujui" && poRecv(p).pct < 0.9999; });
@@ -953,10 +1207,26 @@
   PANELS["adm-exp"] = function () {
     var l = S.docs.list({ type: "LGL" }).map(function (d) { return { d: d, s: lglStatus(d) }; }).filter(function (r) { return r.s.days !== null && r.s.days <= 30; }).sort(function (a, b) { return a.s.days - b.s.days; });
     var h = "<h2>Dokumen legal yang perlu diperpanjang (&lt; 30 hari)</h2>";
-    if (!l.length) return h + '<p class="muted small">Tidak ada dokumen yang akan kedaluwarsa dalam 30 hari.</p>';
-    return h + ptable(["Dokumen", "Jenis", "Berlaku s.d.", "Status"], l.map(function (r) {
+    if (!l.length) h += '<p class="muted small">Tidak ada dokumen yang akan kedaluwarsa dalam 30 hari.</p>';
+    else h += ptable(["Dokumen", "Jenis", "Berlaku s.d.", "Status"], l.map(function (r) {
       return ['<a href="#LGL:' + esc(r.d.id) + '">' + esc(r.d.no) + "</a>", esc(r.d.data.jenis || ""), F.dateShort(r.d.data.berlaku), badge(r.s.k, r.s.t)];
     }));
+    var openMom = [];
+    S.docs.list({ type: "MOM" }).forEach(function (d) {
+      ((d.data && d.data.tindakLanjut) || []).forEach(function (r) {
+        if (!r.uraian || r.status === "Selesai") return;
+        var days = r.target ? diffDays(today(), r.target) : 999;
+        openMom.push({ d: d, r: r, days: days });
+      });
+    });
+    openMom.sort(function (a, b) { return a.days - b.days; });
+    h += '<h2 class="ops-h2">Tindak lanjut rapat (MoM) yang masih terbuka</h2>';
+    if (!openMom.length) h += '<p class="muted small">Tidak ada butir tindak lanjut rapat yang terbuka.</p>';
+    else h += ptable(["Notulen", "Tindak lanjut", "PIC", "Target", "Status"], openMom.slice(0, 12).map(function (x) {
+      var due = !x.r.target ? badge("neutral", "—") : x.days < 0 ? badge("bad", "Lewat " + (-x.days) + " hr") : x.days <= 3 ? badge("warn", x.days + " hr lagi") : badge("info", F.dateShort(x.r.target));
+      return ['<a href="#MOM:' + esc(x.d.id) + '">' + esc(x.d.no) + "</a>", esc(x.r.uraian), esc(x.r.pic || "—"), due, badge(x.r.status === "Proses" ? "info" : "warn", x.r.status || "Terbuka")];
+    }));
+    return h;
   };
 
   PANELS["ser-status"] = function () {
@@ -1012,6 +1282,10 @@
   };
 
   var ACTS = {
+    "rfq-from-mr": function (id) {
+      var mr = S.docs.get(id), mv = (mr && mr.data && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) ? mr.data.vendor : "";
+      return DF.createFrom("RFQ", { data: { mr: id, v1: mv, perlu: (mr && mr.data && mr.data.perlu) || "", date: today(), items: rfqItemsFromMr(mr), itemsInit: true }, links: [id] }, "RFQ dari " + mr.no);
+    },
     "po-from-mr": function (id) {
       var mr = S.docs.get(id), mv = (mr && mr.data && mr.data.vendor && !/^Kategori |^Belum ditentukan$/i.test(mr.data.vendor)) ? mr.data.vendor : "";
       return DF.createFrom("PO", { data: { mr: id, vendor: mv, kirim: (mr && mr.data && mr.data.perlu) || "", date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no);

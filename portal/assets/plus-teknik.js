@@ -260,19 +260,64 @@
      ========================================================= */
   function ktrSelesai() { var k = P.ktrDoc(); return k ? k.data.selesai || "" : ""; }
   function eotPrevDays(d) { return P.sum(S.docs.list({ type: "EOT", where: function (x) { return x.id !== d.id && x.status === "disetujui" && (x.seq || 0) < (d.seq || 1e9); } }), function (x) { return x.data.hariSetuju; }); }
+  async function applyEotToSchedule(d, c, mount) {
+    if (!S.atLeast("Head") || d.status !== "disetujui" || d.data.diterapkan) return;
+    var hari = Math.round(num(d.data.hariSetuju) || num(d.data.hariAju));
+    if (!(hari > 0)) return;
+    var addW = Math.max(1, Math.ceil(hari / 7));
+    var wks = S.data("weeks") || [], curW = wks.length || ((S.project() || {}).weeks || 24), newW = Math.min(260, curW + addW);
+    var ok = window.DAUI && DAUI.confirm
+      ? await DAUI.confirm("Terapkan EOT " + d.no + " (+" + hari + " hari → +" + addW + " minggu)? Durasi jadwal proyek akan diperpanjang dari " + curW + " menjadi " + newW + " minggu, array rencana mingguan RAB disesuaikan, dan durasi Kontrak (KTR) ikut diperbarui.", { title: "Terapkan EOT ke Jadwal & Kontrak", okLabel: "Terapkan +" + addW + " minggu" })
+      : true;
+    if (!ok) return;
+    var start = (wks[0] && wks[0].start) || (S.project() || {}).start || today();
+    if (S.weeksFrom) S.setData("weeks", S.weeksFrom(start, newW));
+    var rab = S.data("rab") || [];
+    if (rab.length) {
+      rab.forEach(function (sec) {
+        (sec.subs || []).forEach(function (sub) {
+          (sub.items || []).forEach(function (it) {
+            var pl = it.plan || [];
+            while (pl.length < newW) pl.push(0);
+            it.plan = pl;
+          });
+        });
+      });
+      S.setData("rab", rab);
+    }
+    if (S.projects && S.projects.update) {
+      try { S.projects.update(S.current(), { weeks: newW }); } catch (e) {}
+    }
+    var ktr = P.ktrDoc();
+    if (ktr && ktr.data) {
+      ktr.data.durasiMinggu = newW;
+      ktr.data.eotHari = num(ktr.data.eotHari) + hari;
+      S.docs.save(ktr);
+    }
+    d.data.diterapkan = { tgl: today(), oleh: S.session().username, hari: hari, addWeeks: addW, newWeeks: newW };
+    S.docs.save(d);
+    S.audit("Terapkan EOT ke jadwal", d.no + " (+" + hari + " hr / +" + addW + " mg → W" + newW + ")");
+    if (window.DAUI && DAUI.toast) DAUI.toast("EOT " + d.no + " diterapkan: jadwal & kontrak diperpanjang ke " + newW + " minggu.", "ok", { ms: 4000 });
+    if (mount) mount.edit(S.docs.get(d.id));
+  }
   DF.define({
     type: "EOT", title: "Perpanjangan Waktu (EOT)", tabLabel: "EOT", reportTitle: "PERMOHONAN PERPANJANGAN WAKTU PELAKSANAAN", page: "perencanaan/teknik/", no: "EOT-{S}-{nn}",
     orientation: "portrait", create: "Team Leader", approve: { check: "Head", approve: "CEO" },
     sign: [["Diajukan oleh", "Project Manager"], ["Diperiksa oleh", "Head Konstruksi"], ["Disetujui oleh", "Pemberi tugas / Direktur"]],
-    intro: "Klaim tambahan waktu karena keterlambatan di luar kendali kontraktor. Hari yang disetujui menggeser tanggal selesai kontrak dan perhitungan denda.",
+    intro: "Klaim tambahan waktu karena keterlambatan di luar kendali kontraktor. Setelah disetujui, CEO/Head dapat langsung menerapkannya ke Jadwal & Kontrak.",
     newLabel: "Ajukan EOT",
     list: [
       { label: "Penyebab", get: function (d) { return esc(cut(d.data.penyebab, 36)); } },
       { label: "Diajukan", num: true, get: function (d) { return num(d.data.hariAju) + " hr"; } },
       { label: "Disetujui", num: true, get: function (d) { return d.status === "disetujui" ? num(d.data.hariSetuju) + " hr" : "—"; } },
-      { label: "Selesai baru", get: function (d) { return F.dateShort(d.data.selesaiBaru); } }
+      { label: "Selesai baru", get: function (d) { return F.dateShort(d.data.selesaiBaru); } },
+      { label: "Jadwal", get: function (d) { return d.data.diterapkan ? badge("ok", "Diterapkan (+" + d.data.diterapkan.addWeeks + " mg)") : badge("neutral", "Belum"); } }
     ],
     summary: function (d) { return (d.data.penyebab || "") + " · " + num(d.data.hariAju) + " hari"; },
+    actions: [
+      { label: "Terapkan ke Jadwal & Kontrak", show: function (d) { return d.status === "disetujui" && !d.data.diterapkan && S.atLeast("Head") && num(d.data.hariSetuju) > 0; },
+        run: applyEotToSchedule }
+    ],
     fields: [
       { key: "penyebab", label: "Penyebab", type: "select", required: true, options: ["RFI terlambat dijawab / perubahan desain", "Pekerjaan tambah (CCO)", "Cuaca ekstrem", "Keterlambatan pembayaran", "Keterlambatan izin / akses lokasi", "Keadaan kahar (force majeure)", "Lainnya"] },
       { key: "refNo", label: "Dokumen acuan (RFI / CCO / LH)", type: "text" },
@@ -296,7 +341,8 @@
     report: function (d) {
       var x = d.data;
       return kv([["Penyebab", x.penyebab], ["Dokumen acuan", x.refNo], ["Tanggal kejadian", F.date(x.tglKejadian)], ["Diajukan", num(x.hariAju) + " hari kalender"], ["Disetujui", num(x.hariSetuju) + " hari kalender"],
-        ["Selesai kontrak awal", F.date(x.selesaiAwal)], ["EOT sebelumnya", num(x.eotLalu) + " hari"], ["Tanggal selesai baru", F.date(x.selesaiBaru)]]) +
+        ["Selesai kontrak awal", F.date(x.selesaiAwal)], ["EOT sebelumnya", num(x.eotLalu) + " hari"], ["Tanggal selesai baru", F.date(x.selesaiBaru)],
+        ["Status penerapan", x.diterapkan ? ("Diterapkan " + F.date(x.diterapkan.tgl) + " (+" + x.diterapkan.addWeeks + " minggu → " + x.diterapkan.newWeeks + " minggu)") : "Belum diterapkan"]]) +
         textBlock("Uraian & bukti", x.uraian) +
         '<p class="report__note">Perpanjangan waktu yang disetujui menjadi bagian tidak terpisahkan dari kontrak; denda keterlambatan dihitung dari tanggal selesai baru.</p>';
     }
@@ -444,12 +490,26 @@
       var b = bills.filter(function (x) { return +x.data.termin === i; })[0];
       return { no: tm.no, label: tm.label, pct: tm.pct, value: tm.value, syarat: tm.syarat || "", status: b ? (b.data.statusBayar === "Lunas" ? "Lunas" : "Ditagihkan") : "Belum", jatuhTempo: b ? b.data.jatuhTempo || "" : "" };
     });
-    var appr = S.docs.list({ type: "MAR", status: ["disetujui"] }).concat(S.docs.list({ type: "CCO", status: ["disetujui"] })).map(function (d) {
-      var x = d.data;
-      return { id: d.id, type: d.type, no: d.no, title: d.type === "MAR" ? (x.material + " — " + (x.merek || "") + " " + (x.tipe || "")) : (x.alasan || x.uraian || d.title || "Perubahan pekerjaan"),
-        detail: d.type === "MAR" ? (x.spesifikasi || "") : ("Nilai bersih " + F.rp(x.total || 0) + (num(x.hari) ? " · tambahan waktu " + x.hari + " hari" : "")),
-        photos: photosOf([d], 4), decision: clientDecision(d) };
-    });
+    var gbrAppr = S.docs.list({ type: "GBR", status: ["disetujui"] }).filter(function (d) { return !gbrSupersededBy(d); });
+    var baAppr = S.docs.list({ type: "BA", status: ["disetujui"] }).filter(function (d) { return ["ST1", "ST2", "STS"].indexOf(d.data && d.data.jenis) >= 0; });
+    var appr = S.docs.list({ type: "MAR", status: ["disetujui"] })
+      .concat(S.docs.list({ type: "CCO", status: ["disetujui"] }))
+      .concat(gbrAppr)
+      .concat(baAppr)
+      .map(function (d) {
+        var x = d.data || {};
+        if (d.type === "MAR") {
+          return { id: d.id, type: "MAR", no: d.no, title: (x.material || "") + " — " + (x.merek || "") + " " + (x.tipe || ""), detail: x.spesifikasi || "", photos: photosOf([d], 4), decision: clientDecision(d) };
+        }
+        if (d.type === "CCO") {
+          return { id: d.id, type: "CCO", no: d.no, title: x.alasan || x.uraian || d.title || "Perubahan pekerjaan", detail: "Nilai bersih " + F.rp(x.total || 0) + (num(x.hari) ? " · tambahan waktu " + x.hari + " hari" : ""), photos: photosOf([d], 4), decision: clientDecision(d) };
+        }
+        if (d.type === "GBR") {
+          return { id: d.id, type: "GBR", no: d.no, title: (x.noGambar ? x.noGambar + " — " : "") + (x.judul || "Gambar kerja"), detail: [x.tahap || "", x.disiplin || "", "Rev. " + (x.revNo || 0)].filter(Boolean).join(" · "), photos: photosOf([d], 4), decision: clientDecision(d) };
+        }
+        var baLbl = x.jenis === "ST2" ? "Serah Terima Kedua (BAST-2 / FHO)" : x.jenis === "STS" ? "Serah Terima Sebagian" : "Serah Terima Pertama (BAST-1 / PHO)";
+        return { id: d.id, type: "BA", no: d.no, title: baLbl + (x.date ? " — " + F.date(x.date) : ""), detail: x.ringkasan || x.catatan || ("Konfirmasi berita acara proyek " + (p.name || p.code || "")), photos: photosOf([d], 4), decision: clientDecision(d) };
+      });
     return {
       project: { code: p.code, name: p.name, location: p.location, start: p.start, weeks: wk.length, client: p.client || "" },
       generated: S.now(), progress: num(DACalc.realisasi({}).total), planNow: num(DACalc.planCumAt(t)),
@@ -478,7 +538,7 @@
     var can = S.atLeast("Team Leader"), ph = WA.clientPhone();
     loadKlienReg();
     var h = '<div class="panel"><div class="panel__head"><h2>Tautan portal klien</h2>' + (can ? '<button type="button" class="btn btn--primary btn--sm" data-plus-act="link-new">Buat tautan baru</button>' : "") + "</div>" +
-      '<p class="muted small">Klien membuka halaman baca-saja berisi Kurva S rencana vs realisasi, foto progres, status termin, serta tombol setuju/tolak untuk MAR & CCO. Isi halaman = snapshot saat Anda menekan “Perbarui isi”. Tautan bisa dicabut kapan saja.</p>' +
+      '<p class="muted small">Klien membuka halaman baca-saja berisi Kurva S rencana vs realisasi, foto progres, status termin, serta persetujuan digital untuk MAR, CCO, Gambar Kerja (GBR), dan Berita Acara (BAST). Isi halaman = snapshot saat Anda menekan “Perbarui isi”. Tautan bisa dicabut kapan saja.</p>' +
       (LINKS.err ? '<p class="form-error">' + esc(LINKS.err) + "</p>" : "") +
       ptable(["Label", "Dibuat", "Berlaku s.d.", "Isi diperbarui", "Dibuka", "Status", ""], LINKS.list.map(function (l) {
         return [esc(l.label || "—"), F.dateShort((l.created_at || "").slice(0, 10)), F.dateShort((l.expires_at || "").slice(0, 10)), l.snapshot_at ? F.time(l.snapshot_at) : badge("warn", "Belum"), String(l.views || 0),

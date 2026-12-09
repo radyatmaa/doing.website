@@ -481,11 +481,11 @@ function da_doc_page_path(string $type): string {
         'RPB' => 'perencanaan/pengawasan/', 'LPB' => 'perencanaan/pengawasan/', 'DOK' => 'perencanaan/dokumen/',
         'LH' => 'konstruksi/harian/', 'ABS' => 'konstruksi/absensi/', 'LM' => 'konstruksi/mingguan/',
         'LB' => 'konstruksi/bulanan/', 'OPN' => 'konstruksi/opname/', 'MR' => 'konstruksi/material/',
-        'LPI' => 'konstruksi/inspeksi/', 'NCR' => 'konstruksi/ncr/', 'CCO' => 'konstruksi/perubahan/',
+        'LPI' => 'konstruksi/inspeksi/', 'K3' => 'konstruksi/inspeksi/', 'NCR' => 'konstruksi/ncr/', 'CCO' => 'konstruksi/perubahan/',
         'BA' => 'konstruksi/berita-acara/', 'LEAD' => 'crm/', 'PNW' => 'crm/', 'VND' => 'data/',
-        'KRY' => 'hr/', 'UPH' => 'hr/', 'PO' => 'pengadaan/', 'PNR' => 'pengadaan/',
+        'KRY' => 'hr/', 'UPH' => 'hr/', 'RFQ' => 'pengadaan/', 'PO' => 'pengadaan/', 'PNR' => 'pengadaan/',
         'INV' => 'finance/', 'BYR' => 'finance/', 'CC' => 'finance/', 'SRT' => 'administrasi/',
-        'LGL' => 'administrasi/', 'PL' => 'serah-terima/', 'GRS' => 'serah-terima/', 'ART' => 'jurnal/',
+        'LGL' => 'administrasi/', 'MOM' => 'administrasi/', 'PL' => 'serah-terima/', 'GRS' => 'serah-terima/', 'ART' => 'jurnal/',
         'RPL' => 'perencanaan/rapl/', 'RAPL' => 'perencanaan/rapl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
         'HP' => 'perencanaan/teknik/', 'EOT' => 'perencanaan/teknik/', 'STK' => 'pengadaan/stok/', 'BIL' => 'finance/billing/',
         'KAS' => 'finance/kas-kecil/', 'MDR' => 'hr/mandor/', 'KSB' => 'hr/mandor/', 'LBR' => 'hr/mandor/', 'IZN' => 'administrasi/perizinan/',
@@ -600,6 +600,9 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 if ($old !== false && is_array($oldArr = json_decode((string)$old, true)) && count($oldArr) > 0) {
                     throw new RuntimeException('RAB hanya dapat dihapus oleh CEO.', 403);
                 }
+            }
+            if ($kind === 'baseline' && $userLv < 4) {
+                throw new RuntimeException('Baseline proyek hanya dapat dikunci atau diubah oleh Head atau CEO.', 403);
             }
             $db->prepare('REPLACE INTO project_data (project_code, kind, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)')
                ->execute([$projectCode, $kind, json_encode($op['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username'], $now]);

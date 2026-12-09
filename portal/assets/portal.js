@@ -2734,6 +2734,10 @@
 
   /* ---------- 13. Mulai ---------- */
   document.addEventListener("DOMContentLoaded", function () {
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      var swBase = document.body.getAttribute("data-base") || "./";
+      navigator.serviceWorker.register(swBase + "sw.js", { scope: swBase }).catch(function () {});
+    }
     if (document.body.getAttribute("data-page") === "login") { initLogin(); return; }
     initShell().then(function (s) {
       if (!s) return;

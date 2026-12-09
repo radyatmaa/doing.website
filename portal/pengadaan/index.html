@@ -7,18 +7,21 @@
   <title>D5 Pengadaan &amp; logistik — Portal do/ing architecture</title>
   <meta name="description" content="Portal internal do/ing architecture: Pengadaan &amp; logistik.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612091428">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612091428">
-  <link rel="stylesheet" href="../assets/css/nav.css?v=202612091428">
-  <link rel="stylesheet" href="../assets/css/security.css?v=202612091428">
-  <link rel="stylesheet" href="../assets/css/ops.css?v=202612091428">
-  <script src="../assets/store.js?v=202612091428" defer></script>
-  <script src="../assets/ui.js?v=202612091428" defer></script>
-  <script src="../assets/portal.js?v=202612091428" defer></script>
-  <script src="../assets/report.js?v=202612091428" defer></script>
-  <script src="../assets/forms.js?v=202612091428" defer></script>
-  <script src="../assets/topbar.js?v=202612091428" defer></script>
-  <script src="../assets/ops-decks.js?v=202612091428" defer></script>
+  <link rel="manifest" href="../manifest.webmanifest">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="../assets/portal.css?v=202612091459">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612091459">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612091459">
+  <link rel="stylesheet" href="../assets/css/security.css?v=202612091459">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612091459">
+  <script src="../assets/store.js?v=202612091459" defer></script>
+  <script src="../assets/ui.js?v=202612091459" defer></script>
+  <script src="../assets/portal.js?v=202612091459" defer></script>
+  <script src="../assets/report.js?v=202612091459" defer></script>
+  <script src="../assets/forms.js?v=202612091459" defer></script>
+  <script src="../assets/topbar.js?v=202612091459" defer></script>
+  <script src="../assets/ops-decks.js?v=202612091459" defer></script>
 </head>
 <body data-deck="D5" data-base="../" data-scope="proyek">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -69,11 +72,11 @@
       <header>
         <p class="muted small"><span data-active-project>Proyek</span></p>
         <h1>Pengadaan &amp; logistik</h1>
-        <p>Dari permintaan material ke Purchase Order, lalu penerimaan barang di lokasi. Status PO mengikuti penerimaan.</p>
+        <p>Dari permintaan material, perbandingan harga 3 vendor (RFQ), Purchase Order, hingga penerimaan barang di lokasi.</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Pengadaan &amp; logistik"><ul><li><a href="../pengadaan/" aria-current="page">PO &amp; penerimaan</a></li><li><a href="../pengadaan/stok/">Stok, waste &amp; MOS</a></li></ul></nav>
+      <nav class="subnav" aria-label="Sub-halaman Pengadaan &amp; logistik"><ul><li><a href="../pengadaan/" aria-current="page">RFQ, PO &amp; penerimaan</a></li><li><a href="../pengadaan/stok/">Stok, waste &amp; MOS</a></li></ul></nav>
       <section data-ops="po-mr" aria-live="polite"></section>
-      <div data-forms="PO PNR"></div>
+      <div data-forms="RFQ PO PNR"></div>
       <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
     </main>
   </div>

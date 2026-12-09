@@ -486,7 +486,7 @@
     HP: "perencanaan/teknik/", EOT: "perencanaan/teknik/",
     // D4 Konstruksi
     LH: "konstruksi/harian/", ABS: "konstruksi/absensi/", LM: "konstruksi/mingguan/", LB: "konstruksi/bulanan/",
-    OPN: "konstruksi/opname/", MR: "konstruksi/material/", LPI: "konstruksi/inspeksi/", NCR: "konstruksi/ncr/",
+    OPN: "konstruksi/opname/", MR: "konstruksi/material/", LPI: "konstruksi/inspeksi/", K3: "konstruksi/inspeksi/", NCR: "konstruksi/ncr/",
     CCO: "konstruksi/perubahan/", BA: "konstruksi/berita-acara/", RPL: "konstruksi/rapl/",
     // D5–D9 proyek & perusahaan
     LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", PKJ: "hr/", UPH: "hr/",
@@ -494,9 +494,9 @@
     KAR: "perusahaan/hr/karyawan/", ABK: "perusahaan/hr/absensi/", CUTI: "perusahaan/hr/absensi/", GAJI: "perusahaan/hr/gaji/",
     SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/",
     JU: "perusahaan/finance/jurnal/", COA: "perusahaan/finance/jurnal/", LKSET: "perusahaan/finance/laporan/",
-    PO: "pengadaan/", PNR: "pengadaan/", STK: "pengadaan/stok/",
+    RFQ: "pengadaan/", PO: "pengadaan/", PNR: "pengadaan/", STK: "pengadaan/stok/",
     INV: "finance/", BIL: "finance/billing/", BYR: "finance/", CC: "finance/", KAS: "finance/kas-kecil/",
-    SRT: "administrasi/", LGL: "administrasi/", IZN: "administrasi/perizinan/",
+    SRT: "administrasi/", LGL: "administrasi/", MOM: "administrasi/", IZN: "administrasi/perizinan/",
     PL: "serah-terima/", GRS: "serah-terima/",
     ART: "jurnal/"
   };

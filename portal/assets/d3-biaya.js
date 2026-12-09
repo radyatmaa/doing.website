@@ -1120,6 +1120,14 @@
       var h = '<div class="dc-kpis"><div class="dc-kpi"><span>Total RAB</span><strong>' + "Rp " + nf(tot, 2) + '</strong></div><div class="dc-kpi"><span>Pembulatan (Rp 10.000)</span><strong>' + rp(rd) + '</strong></div><div class="dc-kpi"><span>Jumlah item</span><strong>' + nf(n) + "</strong></div>" +
         '<div class="dc-kpi"><span>Luas</span><strong>' + esc((S.project() || {}).area ? nf(S.project().area, 2) + " m²" : "—") + "</strong></div></div>";
       h += '<p class="small"><em>' + esc(cap(F.terbilang(rd))) + "</em></p>";
+      var bl = S.data("baseline", sv.projectCode);
+      if (bl && bl.lockedAt) {
+        var bTot = +bl.rabTotal || 0, bDiff = tot - bTot, bPct = bTot > 0 ? (bDiff / bTot * 100) : 0;
+        h += '<p class="small" style="padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)">' +
+          badge("info", "Baseline terkunci") + " RAB awal: <strong>" + rp(bTot) + "</strong> (dikunci " + esc(F.dateShort(String(bl.lockedAt).slice(0, 10))) +
+          (bl.lockedBy ? " oleh " + esc(bl.lockedBy) : "") + ") · Selisih CCO/revisi: <strong>" + (bDiff >= 0 ? "+" : "−") + rp(Math.abs(bDiff)) +
+          " (" + (bDiff >= 0 ? "+" : "−") + nf(Math.abs(bPct), 1) + "%)</strong> · <a href=\"../jadwal/\">Lihat Kurva S Baseline</a></p>";
+      }
       if (rab.length) h += '<details class="dc-rekap"><summary>Rekapitulasi per seksi</summary><table class="dc-table"><thead><tr><th>No</th><th>Uraian</th><th class="num">Jumlah (Rp)</th><th class="num">Bobot %</th></tr></thead><tbody>' +
         rab.map(function (s) { return "<tr>" + td(esc(s.no), "ctr") + td(esc(s.name)) + td(nf(s.total, 2), "num") + td(tot ? nf(s.total / tot * 100, 3) : "0", "num") + "</tr>"; }).join("") + "</tbody></table></details>";
       h += '<p class="muted small">Kurva S dan laporan harian memakai RAB ini: perubahan volume atau harga ikut mengubah bobot item di <a href="../jadwal/">Jadwal &amp; Kurva S</a> dan <a href="../../konstruksi/harian/">laporan harian</a>. Kode WBS item lama tidak berubah. RAP/margin diisi di <a href="../rap/">RAP</a>; harga dari analisa di <a href="../ahsp/">AHSP</a>.</p>';

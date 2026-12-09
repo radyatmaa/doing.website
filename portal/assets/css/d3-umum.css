@@ -6,8 +6,10 @@
 .d3-li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .d3-lg--bar { width: 12px; height: 12px; background: #c9c9c9; }
 .d3-lg--line { width: 22px; border-top: 3px solid #111; }
+.d3-lg--base { width: 22px; border-top: 2px dotted #767676; }
 .d3-lg--dash { width: 22px; border-top: 2px dashed #111; }
 .d3-lg--today { width: 22px; border-top: 1px dotted #111; }
+.d3-basebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: 13px; }
 .d3-rchart { margin: 4px 0; }
 .d3-rchart .d3-svg { max-height: none; }
 .d3-msg { min-height: 20px; font-size: 13px; margin: 4px 0 8px; color: var(--ink-muted); }

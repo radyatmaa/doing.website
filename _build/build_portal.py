@@ -30,8 +30,8 @@ SUBNAV = {
  "D4": [("Ringkasan", "konstruksi"), ("Input lapangan", "konstruksi/lapangan"), ("Harian", "konstruksi/harian"),
         ("Absensi", "konstruksi/absensi"), ("Mingguan", "konstruksi/mingguan"), ("Bulanan", "konstruksi/bulanan"),
         ("Opname", "konstruksi/opname"), ("RAPL (realisasi biaya)", "konstruksi/rapl", "D3"), ("Material", "konstruksi/material"),
-        ("Inspeksi", "konstruksi/inspeksi"), ("NCR", "konstruksi/ncr"), ("Perubahan", "konstruksi/perubahan"), ("Berita acara", "konstruksi/berita-acara")],
- "D5": _esc_nav([("PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
+        ("Inspeksi &amp; K3", "konstruksi/inspeksi"), ("NCR", "konstruksi/ncr"), ("Perubahan", "konstruksi/perubahan"), ("Berita acara", "konstruksi/berita-acara")],
+ "D5": _esc_nav([("RFQ, PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
  "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
        ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
  "D7": _esc_nav([("Pekerja proyek & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
@@ -40,7 +40,7 @@ SUBNAV = {
  "CO_D7": _esc_nav([("Ringkasan", "perusahaan/hr"), ("Karyawan perusahaan", "perusahaan/hr/karyawan"), ("Absensi & cuti", "perusahaan/hr/absensi"), ("Penggajian", "perusahaan/hr/gaji")]),
  "CO_D8": _esc_nav([("Ringkasan", "perusahaan/administrasi"), ("Surat & arsip", "perusahaan/administrasi/surat"), ("Legalitas & izin usaha", "perusahaan/administrasi/legal"),
        ("Aset & inventaris", "perusahaan/administrasi/aset"), ("Kontrak & langganan", "perusahaan/administrasi/kontrak")]),
- "D8": _esc_nav([("Surat & legal", "administrasi"), ("Perizinan PBG / SIMBG", "administrasi/perizinan")]),
+ "D8": _esc_nav([("Surat, legal & rapat", "administrasi"), ("Perizinan PBG / SIMBG", "administrasi/perizinan")]),
 }
 PLUS_SC = ["assets/plus-biaya.js", "assets/plus-teknik.js"]
 PLUS_ST = ["assets/css/plus.css"]
@@ -179,6 +179,9 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <title>{code} {doc_title or title} — Portal do/ing architecture</title>
   <meta name="description" content="Portal internal do/ing architecture: {doc_title or title}.">
   <link rel="icon" href="{P}../favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="{P}manifest.webmanifest">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="{P}assets/portal.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/nav.css?v={V}">
@@ -245,6 +248,9 @@ def login():
   <title>Masuk — Portal do/ing architecture</title>
   <meta name="description" content="Halaman masuk portal internal do/ing architecture.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="assets/portal.css?v={V}">
   <link rel="stylesheet" href="assets/css/security.css?v={V}">
   <script src="assets/store.js?v={V}" defer></script>
