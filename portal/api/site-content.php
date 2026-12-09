@@ -144,11 +144,24 @@ if (defined('DA_SITE_CONTENT_AS_LIB') && DA_SITE_CONTENT_AS_LIB) {
     return;
 }
 
+set_exception_handler(function (Throwable $e): void {
+    error_log('site-content.php: ' . $e->getMessage());
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode(['ok' => false, 'message' => 'Terjadi kesalahan server saat memproses konten web.'], JSON_UNESCAPED_UNICODE);
+});
+
+da_api_headers('application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
-    $user = da_require_auth($db);
+    $user = da_require_auth();
     $st = $db->prepare("SELECT data_json, version, updated_by, updated_at FROM cms_settings WHERE kind = 'site_content'");
     $st->execute();
     $row = $st->fetch();
@@ -180,13 +193,13 @@ if ($method !== 'POST') {
     da_json(['ok' => false, 'message' => 'Metode tidak didukung.'], 405);
 }
 
-$user = da_require_auth($db);
-da_require_csrf();
+$user = da_require_auth();
 if (da_tier_level((string)$user['tier']) < 4) {
     da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat mengubah konten situs publik.'], 403);
 }
 
 $in = da_read_json();
+da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 $action = strtolower(trim((string)($in['action'] ?? 'save')));
 
 if ($action === 'sync') {
