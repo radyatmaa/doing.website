@@ -181,7 +181,7 @@ function da_migrate_legacy_data(): void {
 /* ---------------- Cermin berkas publik (tahan deploy ulang) ---------------- */
 
 /** Folder publik yang dicerminkan: path relatif dari akar situs. */
-const DA_PUBLIC_MIRROR = ['assets/uploads', 'assets/files', 'assets/data/site-files.json'];
+const DA_PUBLIC_MIRROR = ['assets/uploads', 'assets/files', 'assets/data/site-files.json', 'assets/data/site-content.js'];
 
 function da_public_mirror_dir(): ?string {
     return da_data_persistent() ? da_data_dir() . '/public' : null;
@@ -325,6 +325,21 @@ function da_after_deploy(PDO $db): void {
             } catch (Throwable $e) {
                 error_log('do/ing portal: bangun ulang halaman statis gagal: ' . $e->getMessage());
             }
+        }
+        // Konten teks & foto halaman publik (CMS) selalu mengikuti basis data.
+        try {
+            $hasSiteContent = (int)$db->query("SELECT COUNT(*) FROM cms_settings WHERE kind = 'site_content'")->fetchColumn() > 0;
+            if ($hasSiteContent) {
+                if (!defined('DA_SITE_CONTENT_AS_LIB')) {
+                    define('DA_SITE_CONTENT_AS_LIB', true);
+                }
+                require_once __DIR__ . '/site-content.php';
+                if (function_exists('da_write_site_content_js')) {
+                    da_write_site_content_js($db, 'deploy');
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('do/ing portal: tulis ulang konten web CMS gagal: ' . $e->getMessage());
         }
         da_setting_set($db, 'deploy_sig', $sig, 'sistem');
         if ($restored > 0) {

@@ -285,10 +285,10 @@ if ($scope === 'public') {
         da_json(['ok' => false, 'message' => 'Media publik hanya menerima gambar raster JPG, PNG, atau WebP.'], 400);
     }
     $kind = strtolower(trim((string)($_POST['kind'] ?? 'portofolio')));
-    if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'general'], true)) {
+    if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'general', 'site'], true)) {
         $kind = 'portofolio';
     }
-    if (in_array($kind, ['portofolio', 'tim'], true) && da_tier_level((string)$user['tier']) < 4) {
+    if (in_array($kind, ['portofolio', 'tim', 'site'], true) && da_tier_level((string)$user['tier']) < 4) {
         da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat mengunggah media ' . $kind . '.'], 403);
     }
 

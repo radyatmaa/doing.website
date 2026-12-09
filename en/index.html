@@ -33,7 +33,7 @@
   <link rel="manifest" href="../site.webmanifest">
   <meta name="theme-color" content="#ffffff">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="../assets/css/site.css?v=202612090628">
+  <link rel="stylesheet" href="../assets/css/site.css?v=202612090616">
   <!-- Verifikasi mesin pencari: isi kodenya lalu hapus tanda komentar
   <meta name="google-site-verification" content="KODE-GOOGLE">
   <meta name="msvalidate.01" content="KODE-BING">
@@ -204,7 +204,7 @@
 
   <header class="site-header">
     <div class="container site-header__inner">
-      <a class="logo" href="../en/"><img src="../assets/img/logo.svg?v=202612090628" alt="do/ing architecture" width="190" height="26"></a>
+      <a class="logo" href="../en/"><img src="../assets/img/logo.svg?v=202612090616" alt="do/ing architecture" width="190" height="26"></a>
       <nav class="nav" id="site-nav" aria-label="Main menu">
         <ul>
         <li><a href="../en/projects/">Projects</a></li>
@@ -225,24 +225,24 @@
 
   <main id="isi">
     <section class="hero hero--arch" aria-labelledby="hero-title">
-      <div class="hero__media" data-parallax><img src="../assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Placeholder photo: two-storey tropical house at dusk" fetchpriority="high"></div>
+      <div class="hero__media" data-parallax data-cms-img="home.hero"><img src="../assets/img/placeholder/16x9.svg" width="1600" height="900" alt="Placeholder photo: two-storey tropical house at dusk" fetchpriority="high"></div>
       <div class="hero__grid" aria-hidden="true"></div>
       <div class="hero__top">
         <div class="container hero__bar">
-          <span class="hero__stamp">6°14′S 106°48′E · JAKARTA</span>
-          <span class="hero__stamp">DESIGN &amp; BUILD STUDIO · SHEET 01</span>
+          <span class="hero__stamp" data-cms="home.stamp_left">6°14′S 106°48′E · JAKARTA</span>
+          <span class="hero__stamp" data-cms="home.stamp_right">DESIGN &amp; BUILD STUDIO · SHEET 01</span>
         </div>
       </div>
       <div class="hero__body">
         <div class="container">
-          <p class="hero__eyebrow" data-reveal>do/ing architecture — Jakarta</p>
+          <p class="hero__eyebrow" data-reveal data-cms="home.eyebrow">do/ing architecture — Jakarta</p>
           <h1 id="hero-title" class="hero__title">
-            <span class="reveal-line"><span>Design and build,</span></span>
-            <span class="reveal-line"><span>one team.</span></span>
+            <span class="reveal-line"><span data-cms="home.hero_l1">Design and build,</span></span>
+            <span class="reveal-line"><span data-cms="home.hero_l2">one team.</span></span>
           </h1>
           <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
           <div class="hero__foot">
-            <p class="hero__sub" data-reveal style="--d:1">We design and build homes, commercial spaces and interiors across Greater Jakarta — one team, one contract, from the first sketch to the handover of keys.</p>
+            <p class="hero__sub" data-reveal style="--d:1" data-cms="home.hero_sub">We design and build homes, commercial spaces and interiors across Greater Jakarta — one team, one contract, from the first sketch to the handover of keys.</p>
             <div class="btn-row" data-reveal style="--d:2">
               <a class="btn btn--light-solid" href="../en/projects/">View projects</a>
               <a class="btn btn--light" href="https://wa.me/62XXXXXXXXXX?text=Hello%20do/ing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Discuss a project</a>
@@ -256,7 +256,7 @@
 
     <section class="ledger" id="ledger" aria-label="Studio overview">
       <div class="container">
-        <div class="ledger__grid">
+        <div class="ledger__grid" data-cms-ledger="home.ledger">
           <div class="ledger__item" data-reveal style="--d:0"><span class="ledger__idx">01</span><strong class="ledger__val"><span data-ticker="1" data-suffix="">1</span></strong><span class="ledger__label">Integrated team</span><span class="ledger__desc">Architects and builders at one table.</span></div>
           <div class="ledger__item" data-reveal style="--d:1"><span class="ledger__idx">02</span><strong class="ledger__val"><span data-ticker="5" data-suffix="">5</span></strong><span class="ledger__label">Clear stages</span><span class="ledger__desc">From first sketch to key handover.</span></div>
           <div class="ledger__item" data-reveal style="--d:2"><span class="ledger__idx">03</span><strong class="ledger__val"><span data-ticker="100" data-suffix="%">100%</span></strong><span class="ledger__label">Open cost plan</span><span class="ledger__desc">Itemised before construction begins.</span></div>
@@ -270,8 +270,8 @@
         <div class="section__head section__head--arch" data-reveal>
           <div>
             <p class="eyebrow"><span class="idx-tag">01</span> Portfolio</p>
-            <h2 id="pilihan">Selected projects</h2>
-            <p class="lead">Homes, commercial spaces, interiors and renovations that we designed, built, or both.</p>
+            <h2 id="pilihan" data-cms="home.projects_title">Selected projects</h2>
+            <p class="lead" data-cms="home.projects_lead">Homes, commercial spaces, interiors and renovations that we designed, built, or both.</p>
           </div>
           <a class="btn btn--secondary" href="../en/projects/">All projects</a>
         </div>
@@ -299,11 +299,11 @@
         <div class="section__head section__head--arch" data-reveal>
           <div>
             <p class="eyebrow"><span class="idx-tag">02</span> Design &amp; Build</p>
-            <h2 id="proses-ringkas">One door, five steps</h2>
+            <h2 id="proses-ringkas" data-cms="home.steps_title">One door, five steps</h2>
           </div>
           <a class="link-arrow" href="../en/process/">See the full process →</a>
         </div>
-        <div class="arch-steps" data-arch-steps>
+        <div class="arch-steps" data-arch-steps data-cms-steps="home.steps">
           <div class="arch-steps__rail" aria-hidden="true"><span class="arch-steps__fill" data-step-fill></span></div>
           <ol class="steps steps--arch">
         <li class="arch-step is-active" data-step-item data-step-no="01" data-step-title="Consultation" data-step-out="Brief summary, initial site analysis and indicative budget range." data-step-dur="1–2 weeks"><button type="button" class="arch-step__btn" aria-pressed="true"><span class="arch-step__no">01</span><span class="arch-step__head"><h3>Consultation</h3><span class="arch-step__dur">1–2 weeks</span></span><p>We listen to your needs, your site and your budget. Free and without obligation.</p></button></li>
@@ -324,7 +324,7 @@
 
     <section class="section section--surface scope" aria-labelledby="pilih-lingkup">
       <div class="container">
-        <div class="section__head"><div><p class="eyebrow">Scope finder</p><h2 id="pilih-lingkup">Not sure which service you need? Answer three questions.</h2></div></div>
+        <div class="section__head"><div><p class="eyebrow">Scope finder</p><h2 id="pilih-lingkup" data-cms="home.scope_title">Not sure which service you need? Answer three questions.</h2></div></div>
         <form class="scope__form" data-scope data-lang="en" data-wa="62XXXXXXXXXX" data-brief-url="../en/contact/" data-svc="{&quot;db&quot;: {&quot;name&quot;: &quot;Design &amp; Build&quot;, &quot;href&quot;: &quot;../en/services/design-and-build/&quot;}, &quot;arsitek&quot;: {&quot;name&quot;: &quot;Architectural design&quot;, &quot;href&quot;: &quot;../en/services/architectural-design/&quot;}, &quot;kontraktor&quot;: {&quot;name&quot;: &quot;House construction&quot;, &quot;href&quot;: &quot;../en/services/house-construction/&quot;}, &quot;renovasi&quot;: {&quot;name&quot;: &quot;House renovation&quot;, &quot;href&quot;: &quot;../en/services/house-renovation/&quot;}, &quot;interior&quot;: {&quot;name&quot;: &quot;Interior design &amp; build&quot;, &quot;href&quot;: &quot;../en/services/interior-design/&quot;}}">
           <fieldset class="scope__q"><legend>What would you like to build?</legend><div class="chip-row"><label class="chip-opt"><input type="radio" name="sc-tipe" value="rumah"><span>New house</span></label><label class="chip-opt"><input type="radio" name="sc-tipe" value="renovasi"><span>Renovation / extension</span></label><label class="chip-opt"><input type="radio" name="sc-tipe" value="interior"><span>Interior</span></label><label class="chip-opt"><input type="radio" name="sc-tipe" value="komersial"><span>Commercial / office / café</span></label></div></fieldset>
           <fieldset class="scope__q"><legend>How far along are you?</legend><div class="chip-row"><label class="chip-opt"><input type="radio" name="sc-tahap" value="ide"><span>Just an idea, no drawings</span></label><label class="chip-opt"><input type="radio" name="sc-tahap" value="lahan"><span>Land or building ready</span></label><label class="chip-opt"><input type="radio" name="sc-tahap" value="gambar"><span>I already have design drawings</span></label><label class="chip-opt"><input type="radio" name="sc-tahap" value="izin"><span>Drawings and permit (PBG) ready</span></label></div></fieldset>
@@ -342,7 +342,7 @@
           <span>+</span>
         </div>
         <hr class="arch-rule arch-rule--light" data-draw-line aria-hidden="true">
-        <p>A good drawing is only finished when <em>the building stands</em>.</p>
+        <p data-cms="home.statement" data-cms-em>A good drawing is only finished when <em>the building stands</em>.</p>
         <div class="statement__foot" aria-hidden="true">
           <span>do/ing architecture</span>
           <span>DESIGN · RESEARCH · BUILD</span>
@@ -354,8 +354,8 @@
       <div class="container grid cta-arch">
         <div class="span-5" data-reveal>
           <p class="eyebrow"><span class="idx-tag">03</span> Start a project</p>
-          <h2 id="cta">Let’s talk about your project</h2>
-          <p class="lead">Tell us your plans on WhatsApp or with this short form. We reply on the same working day.</p>
+          <h2 id="cta" data-cms="home.cta_title">Let’s talk about your project</h2>
+          <p class="lead" data-cms="home.cta_lead">Tell us your plans on WhatsApp or with this short form. We reply on the same working day.</p>
           <a class="btn btn--primary btn--lg" href="https://wa.me/62XXXXXXXXXX?text=Hello%20do/ing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project.">Chat on WhatsApp</a>
         </div>
         <div class="span-7" data-reveal style="--d:1">
@@ -384,17 +384,17 @@
     <div class="container">
       <div class="grid">
         <div class="span-3">
-          <p class="logo"><img src="../assets/img/logo.svg?v=202612090628" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
-          <p>A Design &amp; Build studio in Jakarta. One team from the first sketch to the handover of keys.</p>
+          <p class="logo"><img src="../assets/img/logo.svg?v=202612090616" alt="do/ing architecture" width="190" height="26" loading="lazy"></p>
+          <p data-cms-global="tagline">A Design &amp; Build studio in Jakarta. One team from the first sketch to the handover of keys.</p>
         </div>
         <div class="span-3">
           <details class="fcol" data-m-collapse open>
             <summary><h2>Contact</h2></summary>
             <address>
-              Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, South Jakarta 12000<br><br>
-              <a href="mailto:halo@doing-architecture.com">halo@doing-architecture.com</a><br>
-              <a href="tel:+622100000000">+62 21 0000 0000</a><br>
-              WhatsApp: +62 8XX XXXX XXXX
+              <span data-cms-global="address">Jl. Lorem Ipsum No. 00<br>Kebayoran Baru, South Jakarta 12000</span><br><br>
+              <a href="mailto:halo@doing-architecture.com" data-cms-global="email">halo@doing-architecture.com</a><br>
+              <a href="tel:+622100000000" data-cms-global="phone">+62 21 0000 0000</a><br>
+              WhatsApp: <span data-cms-global="wa_display">+62 8XX XXXX XXXX</span>
             </address>
           </details>
         </div>
@@ -427,23 +427,25 @@
           <details class="fcol" data-m-collapse open>
             <summary><h2>Social media</h2></summary>
             <ul>
-              <li><a href="#">Instagram</a></li>
-              <li><a href="#">LinkedIn</a></li>
-              <li><a href="#">Google Maps</a></li>
+              <li><a href="#" data-cms-global="social_instagram">Instagram</a></li>
+              <li><a href="#" data-cms-global="social_linkedin">LinkedIn</a></li>
+              <li><a href="#" data-cms-global="social_maps">Google Maps</a></li>
             </ul>
           </details>
         </div>
       </div>
       <div class="footer-bottom">
-        <p>© <span class="js-year">2026</span> do/ing architecture. All rights reserved.</p>
+        <p>© <span class="js-year">2026</span> do/ing architecture. <span data-cms-global="rights">All rights reserved.</span></p>
         <p><a href="../en/company-profile/">Company profile</a> · <a href="../portal/">Sign in</a></p>
       </div>
     </div>
   </footer>
 
   <a class="wa-float" href="https://wa.me/62XXXXXXXXXX?text=Hello%20do/ing%20architecture%2C%20I%20would%20like%20to%20discuss%20a%20project." aria-label="Chat with do/ing architecture on WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-4-.6-5.7-1.6l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7 0a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8 1 3.9.8a3.3 3.3 0 0 0 2.2-1.5 2.7 2.7 0 0 0 .2-1.5c-.1-.2-.3-.3-.6-.4z"/></svg><span>WhatsApp</span></a>
-  <script src="../assets/js/site.js?v=202612090628" defer></script>
+  <script src="../assets/data/site-content.js" defer></script>
+  <script src="../assets/js/site-content.js?v=202612090616" defer></script>
+  <script src="../assets/js/site.js?v=202612090616" defer></script>
   <script src="../assets/data/portfolio.js" defer></script>
-  <script src="../assets/js/portfolio.js?v=202612090628" defer></script>
+  <script src="../assets/js/portfolio.js?v=202612090616" defer></script>
 </body>
 </html>
