@@ -93,3 +93,13 @@
 .pf-help code { overflow-wrap: anywhere; }
 .pf-who { font-size: 13px; color: var(--ink-muted); margin: 0 0 var(--s1); }
 @media (max-width: 860px) { .pf-bar .btn { flex: 1 1 auto; } }
+@media (max-width: 640px) {
+  .pf-cards { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+  .pf-bar { padding: 6px 8px; gap: 6px; }
+  .pf-spacer { display: none; }
+  .pf-lang { flex-wrap: wrap; }
+  .pf-lang button { min-height: 40px; flex: 1 1 auto; }
+  .pf-ctl { opacity: 1; gap: 4px; margin-bottom: 4px; }
+  .pf-ctl button { width: 38px; height: 38px; font-size: 14px; }
+  .pf-fmt { max-width: calc(100vw - 16px); flex-wrap: wrap; }
+}
