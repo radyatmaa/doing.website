@@ -66,7 +66,10 @@
       reportTitle: "DATA LEAD",
       intro: "Calon klien dari formulir situs web, WhatsApp, atau referensi.",
       list: [
-        { label: "Calon klien", get: function (d) { return "<strong>" + esc(d.data.nama || "") + "</strong><br><span class=\"muted small\">" + esc(d.data.kebutuhan || "") + "</span>"; } },
+        { label: "Calon klien", get: function (d) {
+          var stale = ["Menang", "Kalah"].indexOf(d.data.tahap) < 0 ? ageDays(d.updated || d.created) : null;
+          return "<strong>" + esc(d.data.nama || "") + "</strong>" + (stale != null && stale > 3 ? " " + badge("warn", "Follow-up " + stale + " hr") : "") + '<br><span class="muted small">' + esc(d.data.kebutuhan || "") + "</span>";
+        } },
         { label: "Tahap", get: function (d) { return '<span data-tahap="' + esc(d.data.tahap || "") + '">' + badge(TAHAP_TONE[d.data.tahap] || "neutral", d.data.tahap || "—") + "</span>"; } },
         { label: "Anggaran", num: true, get: function (d) { return d.data.anggaran ? rp(d.data.anggaran) : ""; } },
         { label: "Lokasi", get: function (d) { return esc(d.data.lokasi || ""); } }
@@ -94,18 +97,82 @@
           run: function (d) { location.href = S.base() + "perusahaan/klien/#new?lead=" + encodeURIComponent(d.id); } },
         { label: "Buka di registri klien", show: function (d) { return S.atLeast("Team Leader") && !!d.data.clientId; },
           run: function (d) { location.href = S.base() + "perusahaan/klien/#" + encodeURIComponent(d.data.clientId); } },
-        { label: "Jadikan proyek", show: function (d) { return S.atLeast("Head") && !d.data.proyek && d.data.tahap !== "Kalah"; },
+        { label: "Jadikan proyek (+ Klien & Draf Kontrak)", show: function (d) { return S.atLeast("Head") && !d.data.proyek && d.data.tahap !== "Kalah"; },
           run: async function (d) {
             if (!S.atLeast("Head")) { sayInfo("Hanya CEO dan Head yang bisa menjadikan lead sebagai proyek."); return; }
             var D = d.data, short = String(D.nama || "").split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "BARU";
-            var ok = await askConf("Buat proyek baru untuk " + D.nama + "? Anda lalu diarahkan ke halaman proyek untuk melengkapi datanya.", { title: "Jadikan proyek", okLabel: "Buat proyek" });
+            var pnws = S.docs.list({ type: "PNW", scope: "global", where: function (x) { return x.data && x.data.lead === d.id && x.status !== "dikembalikan"; } });
+            var bestPnw = pnws.filter(function (x) { return x.status === "disetujui"; })[0] || pnws[0] || null;
+            var dealVal = (bestPnw && +bestPnw.data.nilai) ? +bestPnw.data.nilai : (+D.anggaran || 0);
+            var ok = await askConf("Buat proyek baru untuk " + D.nama + " (nilai " + rp(dealVal) + ")? Sistem sekaligus mendaftarkan klien ke registri dan menyiapkan draf Kontrak (KTR).", { title: "Konversi Lead → Proyek", okLabel: "Buat proyek & draf kontrak" });
             if (!ok) return;
             var p = S.projects.create({ short: short, name: (D.kebutuhan ? D.kebutuhan + " " : "Proyek ") + D.nama, client: D.nama, location: D.lokasi || "",
-              value: +D.anggaran || 0, start: S.today(), stage: "Desain" });
+              value: dealVal, start: S.today(), stage: "Desain" });
+            // 1. Otomatis daftarkan / tautkan klien di registri server
+            if (window.fetch) {
+              try {
+                var csrf = (window.DAPortal && DAPortal.csrf) ? DAPortal.csrf() : "";
+                if (!csrf) { try { csrf = sessionStorage.getItem("da_csrf") || ""; } catch (e) {} }
+                if (!D.clientId) {
+                  var rawK = String(D.kontak || "");
+                  var emM = rawK.match(/[^\s,;]+@[^\s,;]+\.[^\s,;]+/);
+                  var em = emM ? emM[0] : "";
+                  var hpDigits = rawK.replace(em, "").replace(/\D+/g, "");
+                  if (hpDigits.indexOf("00") === 0) hpDigits = hpDigits.slice(2);
+                  if (hpDigits.indexOf("0") === 0) hpDigits = "62" + hpDigits.slice(1);
+                  else if (hpDigits.indexOf("8") === 0) hpDigits = "62" + hpDigits;
+                  var hp = /^\d{8,15}$/.test(hpDigits) ? hpDigits : "";
+                  var cr = await fetch(S.apiUrl("clients.php"), {
+                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "save", csrf: csrf,
+                      client: { jenis: "Orang pribadi", nama: D.nama, hp: hp, email: em, alamat: D.lokasi || "", alamatProyek: D.lokasi || "", projects: [p.code], leadId: d.id }
+                    })
+                  });
+                  var cj = await cr.json().catch(function () { return null; });
+                  if (cj && cj.ok && cj.item && cj.item.id) D.clientId = cj.item.id;
+                } else {
+                  await fetch(S.apiUrl("clients.php"), {
+                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "link", csrf: csrf, clientId: D.clientId, project: p.code, linked: true })
+                  });
+                }
+              } catch (e) {}
+            }
+            // 2. Otomatis siapkan draf Kontrak (KTR) sesuai skema d3-umum.js
+            try {
+              S.docs.create("KTR", {
+                data: {
+                  tanggal: S.today(),
+                  pihak1: D.nama || "",
+                  pihak2: "do/ing architecture",
+                  domisili: "Jakarta Selatan",
+                  asumsi: true,
+                  nilai: dealVal,
+                  mulai: S.today(),
+                  durasiMinggu: p.weeks || 24,
+                  pemeliharaanHari: 90,
+                  retensiPct: 5,
+                  dendaPct: 0.1,
+                  dendaMaksPct: 5,
+                  termin: [
+                    { label: "Uang Muka (DP)", pct: 25, progress: 0, syarat: "Setelah penandatanganan kontrak" },
+                    { label: "Termin 1", pct: 30, progress: 40, syarat: "Progres fisik mencapai 40%" },
+                    { label: "Termin 2", pct: 25, progress: 75, syarat: "Progres fisik mencapai 75%" },
+                    { label: "Termin 3 (BAST-1)", pct: 15, progress: 100, syarat: "Serah terima pertama (BAST-1)" },
+                    { label: "Retensi (BAST-2)", pct: 5, progress: 100, syarat: "Akhir masa pemeliharaan (BAST-2)" }
+                  ]
+                }
+              }, { project: p.code, pattern: "KTR-{S}-{nn}", note: bestPnw ? ("Draf otomatis dari " + d.no + " & " + bestPnw.no) : ("Draf otomatis dari " + d.no) });
+            } catch (e) {}
             D.proyek = p.code; D.tahap = "Menang";
-            d.history.push({ t: S.now(), by: S.session().username, action: "Dijadikan proyek", note: p.code });
+            d.history.push({ t: S.now(), by: S.session().username, action: "Dijadikan proyek + klien + draf KTR", note: p.code });
             S.docs.save(d); S.audit("Lead dijadikan proyek", d.no + " → " + p.code);
-            location.href = S.base() + "proyek/#edit=" + encodeURIComponent(p.code);
+            S.setCurrent(p.code);
+            if (window.DAUI && DAUI.toast) DAUI.toast("Proyek " + p.code + ", registri klien & draf Kontrak siap!", "ok", { ms: 3500 });
+            var go = function () { location.href = S.base() + "proyek/#edit=" + encodeURIComponent(p.code); };
+            if (S.flushPending) Promise.race([S.flushPending(), new Promise(function (r) { setTimeout(r, 2500); })]).then(go, go);
+            else go();
           } }
       ]
     });
@@ -333,7 +400,10 @@
       var cs = leads.filter(function (d) { return d.data.tahap === t; });
       return '<div class="kanban__col' + (crmFilter === t ? " is-on" : "") + '"><h2><button type="button" class="crm-stage" data-stage="' + t + '" aria-pressed="' + (crmFilter === t) + '">' + t + "</button>" + badge(TAHAP_TONE[t], String(cs.length)) + "</h2>" +
         (cs.map(function (d) {
-          return '<div class="lead-card"><a href="#LEAD:' + esc(d.id) + '"><strong>' + esc(d.data.nama) + '</strong></a><span class="muted small">' + esc([d.data.kebutuhan, d.data.lokasi].filter(Boolean).join(" · ")) + "</span>" +
+          var stale = ["Menang", "Kalah"].indexOf(t) < 0 ? ageDays(d.updated || d.created) : null;
+          return '<div class="lead-card"><a href="#LEAD:' + esc(d.id) + '"><strong>' + esc(d.data.nama) + "</strong></a>" +
+            (stale != null && stale > 3 ? " " + badge("warn", "Follow-up " + stale + " hr") : "") +
+            '<span class="muted small">' + esc([d.data.kebutuhan, d.data.lokasi].filter(Boolean).join(" · ")) + "</span>" +
             (d.data.anggaran ? "<span>" + esc(rp(d.data.anggaran)) + "</span>" : "") +
             '<select class="crm-move" data-move="' + esc(d.id) + '" aria-label="Pindahkan tahap ' + esc(d.data.nama) + '">' + TAHAP.map(function (x) { return "<option" + (x === t ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></div>";
         }).join("") || '<p class="muted small">Kosong</p>') + "</div>";

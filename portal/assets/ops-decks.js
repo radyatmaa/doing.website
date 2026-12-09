@@ -30,7 +30,7 @@
   function later(type) {   // render ulang formulir setelah baris diisi otomatis
     setTimeout(function () { var m = MOUNTS[type]; if (m && m.doc) { m.save(true); m.edit(m.doc); } }, 0);
   }
-  function go(url) { if (typeof url === "string") location.href = url; }
+  function go(url) { if (typeof url === "string" && url) location.href = url; }
 
   /* kerangka laporan */
   function kv(rows) {
@@ -66,6 +66,69 @@
   function vendorNames() { try { return S.docs.list({ type: "VND", scope: "global" }).map(function (d) { return d.data.nama; }).filter(Boolean); } catch (e) { return []; } }
   function vendorInfo(name) {
     try { return S.docs.list({ type: "VND", scope: "global" }).filter(function (d) { return d.data.nama === name; }).map(function (d) { return d.data; })[0] || {}; } catch (e) { return {}; }
+  }
+  function waPhone(raw) {
+    var d = String(raw || "").replace(/\D/g, "");
+    if (!d) return "";
+    if (d.indexOf("0") === 0) d = "62" + d.slice(1);
+    else if (d.indexOf("8") === 0) d = "62" + d;
+    return d;
+  }
+  function waOpen(phone, text) {
+    var p = waPhone(phone);
+    var url = "https://wa.me/" + (p ? p : "") + "?text=" + encodeURIComponent(text);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+  function clientPhone() {
+    try {
+      var p = S.project() || {}; if (!p.code) return "";
+      var ld = S.docs.list({ type: "LEAD", scope: "global", where: function (d) { return d.data && d.data.proyek === p.code; } })[0];
+      if (!ld || !ld.data || !ld.data.kontak) return "";
+      var d = waPhone(String(ld.data.kontak).replace(/[^\s,;]+@[^\s,;]+/g, ""));
+      return /^\d{8,15}$/.test(d) ? d : "";
+    } catch (e) { return ""; }
+  }
+  function poWaText(d) {
+    var x = d.data || {}, p = S.project() || {};
+    var lines = [
+      "*PURCHASE ORDER — " + d.no + "*",
+      "Proyek: " + (p.name || p.code || "-") + (p.location ? " (" + p.location + ")" : ""),
+      "Kepada: " + (x.vendor || "-"),
+      "Tgl Kirim: " + (x.kirim ? F.date(x.kirim) : "-") + (x.syarat ? " · " + x.syarat : ""),
+      "",
+      "*Daftar Pesanan:*"
+    ];
+    (x.items || []).forEach(function (r, i) {
+      lines.push((i + 1) + ". " + (r.nama || "-") + " — " + num(r.vol) + " " + (r.sat || "") + " × " + F.rp(r.harga) + " = " + F.rp(r.jumlah));
+    });
+    lines.push("");
+    if (x.pakaiPpn) {
+      lines.push("Subtotal: " + F.rp(x.subtotal));
+      lines.push("PPN " + num(x.ppnPct) + "%: " + F.rp(x.ppnNilai));
+    }
+    lines.push("*Total PO: " + F.rp(x.total) + "*");
+    if (x.catatan) lines.push("Catatan: " + x.catatan);
+    lines.push("", "Mohon konfirmasi ketersediaan & jadwal pengiriman. Sertakan nomor " + d.no + " pada surat jalan. Terima kasih — do/ing architecture.");
+    return lines.join("\n");
+  }
+  function invWaText(d) {
+    var x = d.data || {}, p = S.project() || {}, t = terminOf(x.termin);
+    var tag = invTagihan(x), net = invNeto(x), paid = invDiterima(x), sisa = Math.max(0, net - paid);
+    var lines = [
+      "Yth. Bapak/Ibu *" + (p.client || "Klien") + "*,",
+      "",
+      "Kami menyampaikan ringkasan tagihan termin proyek *" + (p.name || p.code || "") + "*:",
+      "• No. Tagihan: *" + d.no + "*",
+      "• Termin: " + (t ? "T" + t.no + " — " + t.label : "-"),
+      "• Tagihan (+PPN): " + F.rp(tag),
+      "• Neto dibayarkan (setelah PPh): *" + F.rp(net) + "*",
+      (paid > 0 ? "• Sudah diterima: " + F.rp(paid) + " (Sisa: *" + F.rp(sisa) + "*)" : ""),
+      "• Jatuh tempo: " + (x.jatuhTempo ? F.date(x.jatuhTempo) : "-"),
+      (x.rekening ? "• Rekening: " + x.rekening : ""),
+      "",
+      "Terima kasih atas kepercayaan dan kerja sama Bapak/Ibu — do/ing architecture."
+    ].filter(function (v) { return v !== ""; });
+    return lines.join("\n");
   }
   function norm(s) { return String(s || "").trim().toLowerCase(); }
   function hargaGuess(name) {   // harga acuan dari DHSP bahan (bila nama sama)
@@ -217,7 +280,9 @@
     },
     actions: [
       { label: "Catat penerimaan barang (PNR)", show: function (d) { return d.status === "disetujui"; },
-        run: function (d) { return DF.createFrom("PNR", { data: { po: d.id, date: today() }, links: [d.id] }, "Dari " + d.no); } }
+        run: function (d) { return DF.createFrom("PNR", { data: { po: d.id, date: today() }, links: [d.id] }, "Dari " + d.no); } },
+      { label: "Kirim PO via WhatsApp", show: function (d) { return (d.data.items || []).length > 0; },
+        run: function (d) { var v = vendorInfo(d.data.vendor); waOpen(v.telp || v.kontak || "", poWaText(d)); } }
     ],
     report: function (d, c) {
       var x = d.data, v = vendorInfo(x.vendor), p = c.project || {};
@@ -345,6 +410,10 @@
       if (p === "termin") { var t = terminOf(x.termin); if (t) x.nilai = t.value; if (!x.opn) { var o = approved("OPN")[0]; if (o) { x.opn = o.id; later("INV"); } } }
       if (p === "date") x.jatuhTempo = addDays(x.date, 14);
     },
+    actions: [
+      { label: "Kirim tagihan via WhatsApp", show: function (d) { return num(d.data.nilai) > 0; },
+        run: function (d) { waOpen(clientPhone(), invWaText(d)); } }
+    ],
     afterRender: function (el, d, c, m) { MOUNTS.INV = m; },
     report: function (d, c) {
       var x = d.data, p = c.project || {}, t = terminOf(x.termin), k = x.kontrak && S.docs.get(x.kontrak), o = x.opn && S.docs.get(x.opn);
@@ -816,6 +885,50 @@
     h += '<h3 class="ops-h2">Arus kas per bulan</h3>' + ptable(["Bulan", "Ditagih", "Kas masuk", "Kas keluar", "Saldo kumulatif"], kas.map(function (k) {
       return [esc(k.bulan), F.rp(k.ditagih), F.rp(k.masuk), F.rp(k.keluar), (k.saldo < 0 ? badge("bad", "Defisit") + " " : "") + F.rp(k.saldo)];
     }), null, [1, 2, 3, 4]);
+
+    /* ---- AR Aging (Piutang Klien Belum Lunas) ---- */
+    var arRows = [];
+    approved("INV").forEach(function (d) {
+      var net = invNeto(d.data), paid = invDiterima(d.data), sisa = Math.max(0, net - paid);
+      if (sisa <= 0) return;
+      var jt = d.data.jatuhTempo || "", ov = jt ? diffDays(jt, today()) : 0;
+      var t = terminOf(d.data.termin);
+      arRows.push({ doc: d, label: t ? "T" + t.no + " " + t.label : "Termin", jt: jt, ov: ov, net: net, sisa: sisa, isInv: true });
+    });
+    approved("BIL").forEach(function (d) {
+      var net = num(d.data.neto) || num(d.data.tagihan), paid = d.data.statusBayar === "Lunas" ? net : d.data.statusBayar === "Sebagian" ? num(d.data.diterima) : 0;
+      var sisa = Math.max(0, net - paid);
+      if (sisa <= 0) return;
+      var jt = d.data.jatuhTempo || "", ov = jt ? diffDays(jt, today()) : 0;
+      arRows.push({ doc: d, label: d.data.terminLabel || "Paket termin", jt: jt, ov: ov, net: net, sisa: sisa, isInv: false });
+    });
+    arRows.sort(function (a, b) { return b.ov - a.ov; });
+    h += '<h3 class="ops-h2">Piutang klien belum lunas (AR Aging)</h3>';
+    if (!arRows.length) h += '<p class="muted small">Tidak ada piutang tagihan disetujui yang belum lunas.</p>';
+    else h += ptable(["Dokumen", "Termin", "Jatuh tempo", "Umur piutang", "Sisa tagihan", ""], arRows.map(function (r) {
+      var ag = !r.jt ? badge("neutral", "—") : r.ov <= 0 ? badge("ok", "Belum jatuh tempo") : r.ov <= 7 ? badge("warn", "Lewat " + r.ov + " hr (1–7)") : r.ov <= 30 ? badge("bad", "Lewat " + r.ov + " hr (8–30)") : badge("bad", "Lewat " + r.ov + " hr (>30)");
+      return [docLink(r.doc), esc(r.label), F.dateShort(r.jt) || "—", ag, F.rp(r.sisa), r.isInv ? '<button type="button" class="btn btn--sm" data-ops-act="wa-inv" data-id="' + esc(r.doc.id) + '">Ingatkan WA</button>' : ""];
+    }), ["Total piutang", "", "", "", F.rp(sum(arRows, function (r) { return r.sisa; })), ""], [4]);
+
+    /* ---- AP Aging (Hutang Supplier: PO Diterima Belum Lunas) ---- */
+    var apRows = [];
+    approved("PO").forEach(function (po) {
+      var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), paid = poPaid(po.id);
+      var dueVal = r.pct > 0 ? Math.max(0, recvVal - paid) : 0;
+      if (!(dueVal > 100)) return;
+      var v = vendorInfo(po.data.vendor), m3 = poThreeWay(po);
+      var daysM = /(\d+)/.exec(String(po.data.syarat || "")), tempoDays = daysM ? +daysM[1] : 0;
+      var baseDate = po.data.kirim || po.data.date || today(), jt = addDays(baseDate, tempoDays), ov = diffDays(jt, today());
+      apRows.push({ po: po, vendor: po.data.vendor || "—", rek: v.rekening || "", syarat: po.data.syarat || "—", jt: jt, ov: ov, recvVal: recvVal, paid: paid, sisa: dueVal, m3: m3 });
+    });
+    apRows.sort(function (a, b) { return b.ov - a.ov; });
+    h += '<h3 class="ops-h2">Hutang supplier (AP Aging · barang sudah diterima PNR)</h3>';
+    if (!apRows.length) h += '<p class="muted small">Tidak ada hutang PO (semua barang diterima sudah lunas dibayar atau belum ada PNR).</p>';
+    else h += ptable(["PO", "Vendor & rekening", "Syarat / est. tempo", "3-Way", "Sisa bayar", ""], apRows.map(function (r) {
+      var jtBadge = r.ov > 0 ? badge("bad", "Lewat " + r.ov + " hr") : badge("neutral", F.dateShort(r.jt));
+      return [docLink(r.po), "<strong>" + esc(r.vendor) + "</strong>" + (r.rek ? '<br><span class="muted small">' + esc(r.rek) + "</span>" : ""), esc(r.syarat) + "<br>" + jtBadge, badge(r.m3.k, r.m3.t), F.rp(r.sisa), '<button type="button" class="btn btn--sm btn--primary" data-ops-act="byr-from-po" data-id="' + esc(r.po.id) + '">Catat bayar</button>'];
+    }), ["Total hutang siap bayar", "", "", "", F.rp(sum(apRows, function (r) { return r.sisa; })), ""], [4]);
+
     return h;
   };
 
@@ -847,6 +960,7 @@
   };
 
   PANELS["ser-status"] = function () {
+    var p = S.project() || {};
     var ba = S.docs.list({ type: "BA" }), pick = function (j) { return ba.filter(function (d) { return d.data.jenis === j; })[0]; };
     var st1 = pick("ST1"), st2 = pick("ST2"), k = ktrDoc(), hari = k ? num(k.data.pemeliharaanHari) : 0;
     var pls = S.docs.list({ type: "PL" }).filter(function (d) { return d.status !== "dikembalikan"; });
@@ -878,6 +992,22 @@
       ["Berita acara serah terima I (BA ST1)", baCell(st1, "ST1")], ["Berita acara serah terima II / FHO (BA ST2)", baCell(st2, "ST2")],
       ["Punch list selesai", rows.length ? (done === rows.length ? badge("ok", "Selesai") : badge("warn", (rows.length - done) + " temuan terbuka")) : badge("neutral", "Belum ada punch list")],
       ["Komplain garansi tertutup", grs.length ? (open.length ? badge("warn", open.length + " terbuka") : badge("ok", "Semua selesai")) : badge("neutral", "Belum ada komplain")]]);
+
+    /* ---- Rapor Penutupan Proyek (Post-Mortem) & 1-Klik Portofolio Web ---- */
+    var nilaiK = k ? num(k.data.nilai) : num(p.value);
+    var costRows = costData(), totRap = sum(costRows, function (r) { return r.rap; }), totReal = sum(costRows, function (r) { return r.realisasi; });
+    if (window.DAPlus && DAPlus.actualCost) { try { var ac = DAPlus.actualCost().total; if (ac > totReal) totReal = ac; } catch (e) {} }
+    var marginPlan = nilaiK > 0 && totRap > 0 ? nilaiK - totRap : null;
+    var marginAct = nilaiK > 0 && totReal > 0 ? nilaiK - totReal : null;
+    var marginPct = marginAct != null && nilaiK > 0 ? (marginAct / nilaiK * 100) : null;
+    var prog = window.DACalc && DACalc.realisasi ? DACalc.realisasi({}).total : 0;
+    h += '<div class="panel__head ops-h2"><h3>Rapor penutupan proyek (Post-Mortem)</h3>' +
+      (S.atLeast("Head") ? '<button type="button" class="btn btn--sm btn--primary" data-ops-act="to-portfolio">Kirim ke draf Portofolio Web →</button>' : "") + "</div>" +
+      '<div class="grid grid-4 ops-kpi">' +
+      '<div class="panel kpi"><span class="label">Nilai kontrak</span><span class="value">' + (nilaiK ? F.rp(nilaiK) : "—") + '</span><span class="muted small">Progres fisik ' + F.pct(prog, 1) + "</span></div>" +
+      '<div class="panel kpi"><span class="label">Target RAP</span><span class="value">' + (totRap ? F.rp(totRap) : "—") + '</span><span class="muted small">' + (marginPlan != null ? "Target margin " + F.rp(marginPlan) : "RAP belum diisi") + "</span></div>" +
+      '<div class="panel kpi"><span class="label">Biaya aktual</span><span class="value">' + (totReal ? F.rp(totReal) : "—") + '</span><span class="muted small">' + (totRap > 0 && totReal > 0 ? (totReal <= totRap ? "Hemat " + F.rp(totRap - totReal) : "Melebihi RAP " + F.rp(totReal - totRap)) : "Realisasi biaya") + "</span></div>" +
+      '<div class="panel kpi"><span class="label">Margin aktual</span><span class="value">' + (marginAct != null ? F.rp(marginAct) : "—") + '</span><span class="muted small">' + (marginPct != null ? F.num(marginPct, 1) + "% dari kontrak" : "Menunggu biaya") + "</span></div></div>";
     return h;
   };
 
@@ -887,11 +1017,28 @@
       return DF.createFrom("PO", { data: { mr: id, vendor: mv, kirim: (mr && mr.data && mr.data.perlu) || "", date: today(), items: mrItems(mr), itemsInit: true }, links: [id] }, "Dari " + mr.no);
     },
     "pnr-from-po": function (id) { var po = S.docs.get(id); return DF.createFrom("PNR", { data: { po: id, date: today(), items: pnrRows(po), itemsInit: true }, links: [id] }, "Dari " + po.no); },
+    "byr-from-po": function (id) {
+      var po = S.docs.get(id); if (!po) return "";
+      var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), paid = poPaid(po.id), sisa = Math.max(0, recvVal - paid);
+      return DF.createFrom("BYR", { data: { kategori: "Material", po: po.id, penerima: po.data.vendor || "", nilai: sisa || tot, date: today(), ket: "Pembayaran " + po.no + " (" + Math.round(r.pct * 100) + "% diterima PNR)" }, links: [po.id] }, "Bayar " + po.no);
+    },
+    "wa-inv": function (id) { var inv = S.docs.get(id); if (inv) waOpen(clientPhone(), invWaText(inv)); return ""; },
     "cc-snap": function () { return DF.createFrom("CC", { data: snapshot() }, "Snapshot cost control"); },
     "uph-from-abs": function (id) { var a = S.docs.get(id); return DF.createFrom("UPH", { data: { abs: id, week: a.data.week, seksi: weekSeksi(a.data.week), date: today(), rows: uphRowsFromAbs(a), rowsInit: true }, links: [id] }, "Dari " + a.no); },
     "inv-retensi": function () { var n = terminList().length - 1; return DF.createFrom("INV", { data: { termin: n, date: today(), statusBayar: "Belum" } }, "Tagihan retensi"); },
     "ba-st1": function () { var k = ktrDoc(); return DF.createFrom("BA", { data: { jenis: "ST1", date: today(), masaPemeliharaan: k ? num(k.data.pemeliharaanHari) : 90 } }, "BAST-1 dari Serah terima"); },
-    "ba-st2": function () { var st1 = S.docs.list({ type: "BA" }).filter(function (d) { return d.data.jenis === "ST1"; })[0]; return DF.createFrom("BA", { data: { jenis: "ST2", date: today(), refST1: st1 ? st1.id : "" } }, "BAST-2 dari Serah terima"); }
+    "ba-st2": function () { var st1 = S.docs.list({ type: "BA" }).filter(function (d) { return d.data.jenis === "ST1"; })[0]; return DF.createFrom("BA", { data: { jenis: "ST2", date: today(), refST1: st1 ? st1.id : "" } }, "BAST-2 dari Serah terima"); },
+    "to-portfolio": function () {
+      var p = S.project() || {}; if (!p.code) return "";
+      var payload = {
+        code: p.code, name: p.name || p.code, location: p.location || "", area: p.area || "",
+        type: p.type || "Rumah tinggal", scope: p.scope || "Design & Build",
+        year: String(new Date().getFullYear()),
+        summary: "Proyek " + (p.type || "arsitektur") + " " + (p.name || "") + (p.location ? " di " + p.location : "") + (p.area ? " seluas " + p.area + " m²" : "") + " (" + (p.scope || "Design & Build") + ")."
+      };
+      try { sessionStorage.setItem("da_pf_import:" + p.code, JSON.stringify(payload)); } catch (e) {}
+      return S.base() + "jurnal/portofolio/#from-project=" + encodeURIComponent(p.code);
+    }
   };
 
   function renderPanels() {

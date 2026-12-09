@@ -1094,6 +1094,42 @@
     document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
     renderList();
     var m = /^#buka=([\w-]+)/.exec(location.hash || "");
+    var fp = /^#from-project=([^&]+)/.exec(location.hash || "");
+    var fpCode = fp ? decodeURIComponent(fp[1]) : "";
+    function openFromProject(code) {
+      if (K.name !== "portofolio" || !canEdit()) return;
+      var payload = null;
+      try { payload = JSON.parse(sessionStorage.getItem("da_pf_import:" + code) || "null"); } catch (e) {}
+      if (!payload && window.DAStore && DAStore.projects && DAStore.projects.get) {
+        var pr = DAStore.projects.get(code);
+        if (pr) payload = { code: pr.code, name: pr.name, location: pr.location, area: pr.area, type: pr.type, scope: pr.scope, year: String(new Date().getFullYear()), summary: "" };
+      }
+      if (!payload) return;
+      try { sessionStorage.removeItem("da_pf_import:" + code); } catch (e) {}
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      var e = newEntry();
+      e.t.id.title = payload.name || payload.code || "";
+      e.slug = slugify(e.t.id.title);
+      e.location = payload.location || "";
+      e.year = payload.year || String(new Date().getFullYear());
+      var areaNum = String(payload.area || "").replace(/[^0-9.,]/g, "").slice(0, 8);
+      e.area = areaNum;
+      var tp = String(payload.type || "").toLowerCase();
+      e.type = /komersial|kafe|kantor|ruko/.test(tp) ? "komersial" : /renov/.test(tp) ? "renovasi" : /interior/.test(tp) ? "interior" : "rumah";
+      var sc = String(payload.scope || "").toLowerCase();
+      e.scope = /desain saja/.test(sc) ? "desain" : /bangun saja|build saja/.test(sc) ? "build" : "db";
+      e.t.id.sub = [payload.location, areaNum ? areaNum + " m²" : "", payload.scope].filter(Boolean).join(" · ");
+      e.t.id.summary = payload.summary || ("Proyek " + (payload.type || "arsitektur") + " di " + (payload.location || "Indonesia") + " dengan lingkup " + (payload.scope || "Design & Build") + ".");
+      e.t.id.blocks = [
+        { k: "h", text: "Ringkasan proyek" },
+        { k: "p", runs: [{ x: e.t.id.summary }] },
+        { k: "h", text: "Pendekatan desain & konstruksi" },
+        { k: "p", runs: [{ x: "Lengkapi narasi konsep arsitektur, pemilihan material utama, dan unggah foto hasil akhir di sini sebelum menerbitkan ke website publik." }] }
+      ];
+      openEditor(e);
+      persist(false);
+      if (window.DAUI && DAUI.toast) DAUI.toast("Draf portofolio dibuat dari proyek " + (payload.code || "") + ". Tinggal lengkapi foto & terbitkan.", "ok", { ms: 4200 });
+    }
     if (m) {
       var hit = allEntries().filter(function (e) { return e.id === m[1]; })[0];
       if (hit && canEditEntry(hit)) openEditor(hit);
@@ -1106,6 +1142,7 @@
           if (hit2 && canEditEntry(hit2)) openEditor(hit2);
         }
       }
+      if (fpCode && !cur) openFromProject(fpCode);
     });
   }
 
