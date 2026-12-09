@@ -51,6 +51,13 @@
     var izn = S.docs.list({ type: "IZN", where: live }), iznDone = izn.filter(function (d) { return d.status === "disetujui" || /terbit|selesai|disetujui/i.test(String(d.data.status || "")); }).length;
     var cost = null, rap = null;
     if (window.DAPlus) { try { cost = DAPlus.actualCost().total; rap = DAPlus.rapDirect().rap; } catch (e) { cost = null; } }
+    /* Earned Value Management (EVM): BAC = RAP (cadangan Nilai Kontrak), EV = BAC × Realisasi %, CPI = EV / AC, EAC = BAC / CPI */
+    var bac = (rap && rap > 0) ? rap : value;
+    var ev = hasRab && bac > 0 ? bac * (real / 100) : 0;
+    var cpi = (cost != null && cost > 0 && ev > 0) ? (ev / cost) : null;
+    var eac = (cpi != null && cpi > 0 && bac > 0) ? Math.round(bac / cpi) : null;
+    var vac = (eac != null && bac > 0) ? (bac - eac) : null;
+    var cpiBadge = cpi == null ? badge("neutral", "—") : badge(cpi >= 1 ? "ok" : cpi >= 0.9 ? "warn" : "bad", F.num(cpi, 2));
 
     var termTotal = DACalc.termin();
     var tr = termTotal.length ? '<details class="pd-termin"><summary>Termin pembayaran kontrak (' + termTotal.length + ")</summary><ul class=\"list\">" + termTotal.map(function (t) {
@@ -64,20 +71,20 @@
       (hasRab ? '<div class="bars" aria-label="Progres ' + esc(p.name) + '">' +
         '<div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:' + Math.min(100, plan) + '%;display:block"></span></span><span class="num">' + esc(F.pct(plan, 2)) + "</span></div>" +
         '<div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:' + Math.min(100, real) + '%;display:block"></span></span><span class="num">' + esc(F.pct(real, 2)) + "</span></div></div>" +
-        '<div class="meta-row"><span>Deviasi Kurva S</span>' + devBadge + "<span>SPI</span>" + spiBadge + "</div>"
+        '<div class="meta-row"><span>Deviasi Kurva S</span>' + devBadge + "<span>SPI</span>" + spiBadge + "<span>CPI</span>" + cpiBadge + "</div>"
         : '<p class="muted small">Rencana dan realisasi muncul setelah RAB dan jadwal diisi di <a href="' + esc(S.href("RAB") || "#") + '">Perencanaan</a>.</p>') +
       tr + '<p class="btn-row" style="margin-top:12px"><a class="btn btn--sm" href="../">Data proyek</a><a class="btn btn--sm" href="../klien/">Portal klien</a></p></article>';
 
     var costPct = cost != null && rap > 0 ? cost / rap * 100 : null;
     var kpi = [
-      ["Progres vs rencana", hasRab ? F.pct(real, 1) + " / " + F.pct(plan, 1) : "—", hasRab ? "realisasi / rencana hari ini" : "isi RAB & jadwal dulu"],
+      ["Progres vs rencana", hasRab ? F.pct(real, 1) + " / " + F.pct(plan, 1) : "—", hasRab ? "SPI " + (spi != null ? F.num(spi, 2) : "—") + " · realisasi / rencana" : "isi RAB & jadwal dulu"],
       ["Ditagih / dibayar", tm.n ? rp(tm.billed) : "—", tm.n ? rp(tm.paid) + " sudah dibayar · " + tm.n + " tagihan disetujui" : "belum ada tagihan disetujui"],
       ["Biaya vs RAP", cost != null ? rp(cost) : "—", cost == null ? "modul biaya tidak termuat" : rap > 0 ? F.pct(costPct, 1) + " dari RAP " + rp(rap) : "RAP belum diisi"],
+      ["EVM · CPI & proyeksi (EAC)", cpi != null ? "CPI " + F.num(cpi, 2) : "—", eac != null ? "Proyeksi akhir " + rp(eac) + " (" + (vac >= 0 ? "hemat " + rp(vac) : "tekor " + rp(-vac)) + ")" : "butuh realisasi LH & biaya aktual"],
       ["Perlu tindakan saya", String(pending.length), pending.length ? "dokumen menunggu Anda" : "tidak ada"],
       ["RFI terbuka", String(rfiOpen), rfiOpen ? "belum dijawab" : "semua terjawab"],
       ["Hold point aktif", String(holds), holds ? "item RAB terkunci" : "tidak ada penahan"],
-      ["Perizinan", izn.length ? iznDone + " / " + izn.length : "—", izn.length ? "izin selesai" : "belum ada data izin"],
-      ["Laporan harian", String(S.docs.list({ type: "LH" }).length), "dokumen di proyek ini"]
+      ["Perizinan & LH", izn.length ? iznDone + "/" + izn.length + " izin" : String(S.docs.list({ type: "LH" }).length) + " LH", String(S.docs.list({ type: "LH" }).length) + " laporan harian di proyek ini"]
     ];
     $("#pd-kpi").innerHTML = kpi.map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
 

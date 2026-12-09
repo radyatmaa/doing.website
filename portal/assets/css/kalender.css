@@ -90,11 +90,18 @@
 }
 .kl-warn a { color: #0e0e0e; font-weight: 600; text-decoration: underline; }
 .kl-pkg { max-width: 240px; min-height: 36px; font-size: 13px; }
+.kl-vnd { width: 160px; min-height: 36px; font-size: 13px; }
+.kl-moq.dc-in { width: 9.5em; }
 .kl-mini { width: 64px; min-height: 36px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 .kl-prof { min-width: 112px; min-height: 36px; font-size: 12.5px; }
+.kl-vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; }
+.kl-vhead h3 { margin: 0; font-size: 15px; }
 @media (max-width: 700px) {
   .kl-pkg { max-width: 200px; min-height: 40px; font-size: 14px; }
+  .kl-vnd { width: 150px; min-height: 40px; font-size: 14px; }
+  .kl-moq.dc-in { width: 100%; }
   .kl-mini { width: 68px; min-height: 40px; font-size: 15px; }
   .kl-prof { min-height: 40px; font-size: 14px; }
+  .kl-vhead .btn { width: 100%; }
 }
-@media print { .kl-warn { display: none !important; } }
+@media print { .kl-warn, .kl-vhead .btn { display: none !important; } }
