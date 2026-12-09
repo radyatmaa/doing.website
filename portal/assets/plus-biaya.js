@@ -679,7 +679,8 @@
       ((po && po.data.items) || []).forEach(function (it) { price[norm(it.nama)] = num(it.harga); });
       (p.data.items || []).forEach(function (it) {
         var k = norm(it.nama); if (!k) return;
-        var o = out[k] || (out[k] = { nama: it.nama, sat: it.sat || "", vol: 0, harga: 0 });
+        var o = out[k] || (out[k] = { kode: it.kode || "", nama: it.nama, sat: it.sat || "", vol: 0, harga: 0 });
+        if (!o.kode && it.kode) o.kode = it.kode;
         o.vol += num(it.volTerima); if (price[k]) o.harga = price[k];
       });
     });
@@ -690,7 +691,7 @@
     var old = {}; ((prev && prev.data.rows) || []).forEach(function (r) { old[norm(r.nama)] = r; });
     return Object.keys(rec).map(function (k) {
       var r = rec[k], o = old[k] || {};
-      return { nama: r.nama, sat: r.sat, diterima: Math.round(r.vol * 100) / 100, terpakai: num(o.terpakai), terpasang: num(o.terpasang), fisik: "", harga: r.harga, batasWaste: o.batasWaste != null ? o.batasWaste : 5 };
+      return { kode: r.kode || o.kode || "", nama: r.nama, sat: r.sat, diterima: Math.round(r.vol * 100) / 100, terpakai: num(o.terpakai), terpasang: num(o.terpasang), fisik: "", harga: r.harga, batasWaste: o.batasWaste != null ? o.batasWaste : 5 };
     });
   }
   function stkCalc(r) {
