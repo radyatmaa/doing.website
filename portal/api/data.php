@@ -565,10 +565,6 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 throw new RuntimeException('Hanya CEO atau Head yang dapat menghapus proyek.', 403);
             }
             $code = strtoupper(trim((string)($op['code'] ?? '')));
-            $cnt = (int)$db->query('SELECT COUNT(*) FROM projects')->fetchColumn();
-            if ($cnt <= 1) {
-                throw new RuntimeException('Minimal satu proyek harus ada.', 400);
-            }
             $st = $db->prepare('DELETE FROM projects WHERE code = ?');
             $st->execute([$code]);
             if ($st->rowCount() === 0) {

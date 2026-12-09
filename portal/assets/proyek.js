@@ -55,8 +55,11 @@
         "<td>" + (p.dataFile ? '<span class="badge badge--info">BoQ Excel</span>' : '<span class="badge badge--neutral">Isi di web</span>') + "</td>" +
         '<td class="fx-rowbtns">' + (p.code !== cur ? '<button class="btn btn--sm" type="button" data-pj="use" data-code="' + esc(p.code) + '">Jadikan aktif</button>' : "") +
         (canEdit ? '<button class="btn btn--sm" type="button" data-pj="edit" data-code="' + esc(p.code) + '">Sunting</button>' : "") +
-        (s.tier === "CEO" && list.length > 1 ? '<button class="btn btn--sm btn--danger" type="button" data-pj="del" data-code="' + esc(p.code) + '">Hapus</button>' : "") + "</td></tr>";
+        (s.tier === "CEO" ? '<button class="btn btn--sm btn--danger" type="button" data-pj="del" data-code="' + esc(p.code) + '">Hapus</button>' : "") + "</td></tr>";
     });
+    if (!list.length) {
+      h += '<tr><td colspan="' + (KL.ok ? 10 : 9) + '" class="muted">Belum ada proyek. ' + (canEdit ? 'Klik “+ Tambah proyek” untuk membuat proyek baru.' : "") + "</td></tr>";
+    }
     h += "</tbody></table></div>";
     if (!canEdit) h += '<p class="muted small">Hanya CEO dan Head yang bisa menambah atau mengubah proyek.</p>';
     h += '<div id="pj-form-host"></div>';
@@ -178,9 +181,15 @@
       else if (a === "cancel") { location.hash = ""; render(); }
       else if (a === "use") { S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.reload(); }
       else if (a === "del") {
-        var ok = window.DAUI && DAUI.confirm ? await DAUI.confirm("Hapus proyek " + code + " beserta semua data dan laporannya di browser ini? Tidak bisa dibatalkan.", { title: "Hapus proyek", okLabel: "Hapus", danger: true }) : false;
+        var isLast = S.projects.list().length <= 1;
+        var msgDel = "Hapus proyek " + code + " beserta seluruh data RAB, jadwal, dan dokumennya? Tindakan ini tidak dapat dibatalkan." +
+          (isLast ? " Ini adalah satu-satunya proyek yang tersisa — setelah dihapus, daftar proyek akan kosong hingga Anda menambahkan proyek baru." : "");
+        var ok = window.DAUI && DAUI.confirm ? await DAUI.confirm(msgDel, { title: "Hapus proyek", okLabel: "Hapus permanen", danger: true }) : false;
         if (!ok) return;
-        S.projects.remove(code); location.reload();
+        S.projects.remove(code);
+        var done = function () { location.reload(); };
+        if (S.flushPending) Promise.race([S.flushPending(), new Promise(function (r) { setTimeout(r, 2500); })]).then(done, done);
+        else done();
       }
     } catch (err) {
       if (window.DAUI && DAUI.alert) DAUI.alert(err.message);
