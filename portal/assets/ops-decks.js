@@ -75,8 +75,8 @@
   }
   function mrItems(mr) {
     return ((mr && mr.data.items) || []).map(function (it) {
-      var h = hargaGuess(it.nama), v = num(it.vol);
-      return { nama: it.nama || "", sat: it.sat || "", vol: v, harga: h, jumlah: round(v * h), wbs: it.wbs || "" };
+      var h = num(it.hargaPasar) > 0 ? num(it.hargaPasar) : hargaGuess(it.nama), v = num(it.vol);
+      return { kode: it.kode || "", nama: it.nama || "", sat: it.sat || "", vol: v, harga: h, jumlah: round(v * h), wbs: it.wbs || "" };
     });
   }
   function poRecv(po) {   // status penerimaan PO dari PNR (selain yang dikembalikan)
@@ -105,7 +105,7 @@
     var tmp = { id: (self && self.id) || "-", data: { po: po.id } };
     return (po.data.items || []).map(function (it) {
       var prior = priorReceived(tmp, it.nama), sisa = Math.max(0, num(it.vol) - prior);
-      return { nama: it.nama, sat: it.sat, volPesan: num(it.vol), sebelumnya: prior, volTerima: sisa, sisa: 0, kondisi: "Baik" };
+      return { kode: it.kode || "", nama: it.nama, sat: it.sat, volPesan: num(it.vol), sebelumnya: prior, volTerima: sisa, sisa: 0, kondisi: "Baik" };
     });
   }
   function terminList() { return window.DACalc ? DACalc.termin() : []; }

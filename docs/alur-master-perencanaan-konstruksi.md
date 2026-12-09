@@ -59,3 +59,14 @@ Satu kunci menghubungkan semuanya: **kode WBS item RAB**. Satu sumber angka per 
 4. Jadwal & Kurva S: isi tanggal mulai (MC0/W0, progres 0%) dan jumlah minggu; W1 = 7 hari pertama sejak tanggal mulai. Isi rencana mingguan per item; tambah minggu bila proyek mundur.
 5. Kalender: pecah ke jadwal harian bila perlu; lihat material per tanggal dan ringkasan belanja.
 6. Konstruksi: MR (dari Kalender › Ringkasan belanja atau "Isi otomatis") → PO → PNR. LH mengisi realisasi Kurva S dan Kalender; RAPL mengumpulkan biaya nyata, dibandingkan per minggu di Kalender › Biaya mingguan.
+
+## 5. Peningkatan Mesin Material Site Manager (PR #30)
+
+- **Mapping item pasar (`material-riil.json.gz`):** Penambahan +120 tautan `ref` DHSP terverifikasi (102 → 222 item tertaut) ditambah fallback pencocokan nama + satuan dasar.
+- **Kemasan pasar terkunci & proporsional:** Site Manager dapat mengunci kemasan/merek per material di tab *Breakdown material* (`harian.pkg`), serta pemilihan otomatis menghindari kemasan berlebih (mis. tronton 24 m³ untuk kebutuhan kecil).
+- **Anggaran belanja riil:** Kolom *Belanja riil (Rp)* menghitung `jumlah_kemasan × harga_kemasan_pasar`, dan `hargaPasar` diteruskan ke MR → PO.
+- **Carry-over sisa kemasan:** Sisa dari pembulatan ke atas (`Math.ceil`) pada tanggal beli sebelumnya otomatis mengurangi kebutuhan tanggal berikutnya agar tidak terjadi *over-order*.
+- **Potong stok gudang (`STK`) + pencocokan berbasis kode (`kode`):** Ringkasan belanja & MR memotong stok fisik opname `STK` terbaru dan PO/MR aktif melalui kode DHSP (`kode`) yang mengalir utuh dari `Kalender → MR → PO → PNR → STK`.
+- **Lead time per kategori/material & tanggal perlu per baris:** Lead time cerdas bawaan (Agregat 1 hr, Beton/Besi 3 hr, Finishing 7 hr, Kusen/Sanitair/MEP 14 hr) + override per material (`harian.leadMap`); setiap baris MR memakai `tgl` masing-masing item.
+- **Profil pemakaian material (`awal` / `rata` / `akhir`), Waste lapangan (%), & peringatan item molor:** Tersedia di *Jadwal harian*, *Breakdown material*, dan banner peringatan otomatis bila ada item ber-sisa volume yang jadwalnya sudah lewat.
+

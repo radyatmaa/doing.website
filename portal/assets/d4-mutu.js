@@ -140,10 +140,11 @@
           var p = +d.data.periode || periodNow(), out = [], a = periodStart(p), b = periodEnd(p);
           /* utama: kebutuhan dari Kalender & material (RAB × AHSP proyek × jadwal harian/mingguan), dalam satuan beli riil bila ada */
           if (window.DAKalender && DAKalender.mats && a && b) {
-            var K = DAKalender.mats(a, b, d.id);   // sudah dikurangi PO aktif + MR lain yang belum jadi PO
+            var K = DAKalender.mats(a, b, d.id);   // sudah dikurangi stok gudang (STK) + PO aktif + MR lain yang belum jadi PO
             K.list.forEach(function (x) {
-              out.push({ nama: x.name, sat: x.buy ? x.buy.unit : x.unit, vol: x.buy ? x.buy.n : r2(Math.ceil(x.qty * 100) / 100), wbs: x.for.length === 1 ? x.for[0] : "",
-                tgl: d.data.perlu || today(), ket: "Kalender: " + r2(x.qty) + " " + x.unit + ", mulai dipakai " + F.dateShort(x.first) + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "") });
+              out.push({ kode: x.code || "", nama: x.name, sat: x.buy ? x.buy.unit : x.unit, vol: x.buy ? x.buy.n : r2(Math.ceil(x.qty * 100) / 100), wbs: x.for.length === 1 ? x.for[0] : "",
+                tgl: x.needDate || d.data.perlu || today(), hargaPasar: x.buy && x.buy.price > 0 ? x.buy.price : 0,
+                ket: "Kalender: " + r2(x.qty) + " " + x.unit + ", dipakai " + F.dateShort(x.first) + " (H−" + (x.lead || 0) + ")" + (x.buy && x.buy.merek ? " · " + x.buy.merek : "") + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "") });
             });
             if (out.length) return out;
           }

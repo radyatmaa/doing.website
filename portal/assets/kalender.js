@@ -1,8 +1,10 @@
 /* Perencanaan › Kalender & material (perencanaan/kalender/) + kartu "Minggu ini" di Dashboard proyek.
-   Alur mengikuti BoQ LEIS: rencana MINGGUAN per item RAB (Jadwal & Kurva S, it.plan) → jadwal HARIAN (tanda x per hari,
-   kolom HARI KERJA dan CEK JADWAL) → checklist selesai per hari → breakdown material dari AHSP proyek per tanggal →
-   ringkasan belanja (tanggal harus dibeli = tanggal dipakai − waktu kirim) untuk 1–2 minggu ke depan, dalam satuan beli riil.
-   Data harian disimpan di data proyek "harian": { marks: {wbs: {tanggal: 1 rencana | 2 selesai}}, lead, ahead, workdays }.
+   Alur terintegrasi Site Manager:
+   RAB → RAP → Jadwal & Kurva S (mingguan) → Jadwal Harian (profil pakai: awal/rata/akhir + realisasi LH + deteksi item molor) →
+   Breakdown Material (AHSP proyek + faktor waste lapangan + pilihan kemasan pasar terkunci per proyek) →
+   Ringkasan Belanja (potong stok gudang STK + PO/MR berbasis kode & nama + carry-over sisa kemasan + lead time per kategori/material + harga beli kemasan riil) →
+   1-klik Buat MR (tanggal perlu per baris + kode material DHSP).
+   Data harian disimpan di data proyek "harian": { marks, lead, ahead, workdays, pola, pkg, waste, leadMap, profile }.
    Tanpa handler inline (CSP script-src 'self'). */
 (function () {
   "use strict";
@@ -24,25 +26,45 @@
   function badge(k, t) { return '<span class="badge badge--' + k + '">' + esc(t) + "</span>"; }
   function nm(it) { return String(it.name || "").replace(/^-\s*/, ""); }
   function link(p) { return S.base() + p; }
+  function normTxt(s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, " "); }
+  function unitEq(a, b) {
+    function cu(u) {
+      u = String(u || "").toLowerCase().replace("³", "3").replace("²", "2").replace(/\s+/g, "");
+      return ({ bh: "buah", pcs: "buah", btg: "batang", lbr: "lembar", m1: "m", "m'": "m", ltr: "liter", lt: "liter", l: "liter" })[u] || u;
+    }
+    return cu(a) === cu(b);
+  }
 
   /* ---------------- model ---------------- */
   function H() {
     var h = S.data("harian") || {};
-    h.marks = h.marks || {}; h.lead = h.lead == null ? 1 : +h.lead; h.ahead = +h.ahead || 14; h.workdays = h.workdays || [1, 2, 3, 4, 5, 6];
+    h.marks = h.marks || {};
+    h.lead = h.lead == null ? 1 : +h.lead;
+    h.ahead = +h.ahead || 14;
+    h.workdays = h.workdays || [1, 2, 3, 4, 5, 6];
+    h.pkg = h.pkg || {};         // { matCode: mrCode } — kemasan pasar terkunci per proyek
+    h.waste = h.waste || {};     // { matCode: pct } — faktor waste lapangan (%)
+    h.leadMap = h.leadMap || {}; // { matCode: days } — lead time khusus per material
+    h.profile = h.profile || {}; // { wbs: "rata" | "awal" | "akhir" } — profil pemakaian material
     return h;
   }
   function canEdit() { return S.atLeast("Staff"); }
+
   function M() {   // model proyek aktif, dihitung sekali per render
     var p = S.project() || {}, weeks = S.data("weeks") || [], rab = S.data("rab") || [], items = C.rabItems(rab), h = H();
     var hg = S.harga(), sets = {}, riil = ((S.lib("material:riil") || {}).items) || [];
-    (S.PSETS || ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"]).forEach(function (k) { sets[k] = S.ahsp(k) || {}; });   // termasuk kategori AHSP tambahan
-    // Master AHSP (bila sudah dimuat di halaman ini): cadangan untuk item RAB yang analisanya belum dipanggil ke proyek.
+    (S.PSETS || ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"]).forEach(function (k) { sets[k] = S.ahsp(k) || {}; });
     var master = {};
     (S.PSETS || []).filter(function (k) { return k !== "PROYEK" && k !== "RABSENDIRI"; }).forEach(function (k) { master[k] = S.libLoaded && S.libLoaded("ahsp:" + k) && S.masterAhsp ? (S.masterAhsp(k) || {}) : {}; });
-    var byRef = {}; riil.forEach(function (r) { if (r.ref) (byRef[r.ref] = byRef[r.ref] || []).push(r); });
-    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, master: master, byRef: byRef, mat: {}, lh: lhMap(), today: S.today(), fut: {} };
+    var byRef = {}, byCode = {};
+    riil.forEach(function (r) {
+      if (r.code) byCode[r.code] = r;
+      if (r.ref) (byRef[r.ref] = byRef[r.ref] || []).push(r);
+    });
+    return { p: p, weeks: weeks, items: items, h: h, hg: hg, sets: sets, master: master, riil: riil, byRef: byRef, byCode: byCode, mat: {}, lh: lhMap(), today: S.today(), fut: {} };
   }
-  /* Realisasi harian dari Laporan Harian (LH diajukan/diperiksa/disetujui): {by: {wbs: {tanggal: vol}}, tot: {wbs: vol}, n: jumlah LH} */
+
+  /* Realisasi harian dari Laporan Harian (LH diajukan/diperiksa/disetujui) */
   var LHST = ["diajukan", "diperiksa", "disetujui"];
   function lhMap() {
     var by = {}, tot = {}, n = 0;
@@ -57,6 +79,7 @@
     } catch (e) {}
     return { by: by, tot: tot, n: n };
   }
+
   function weekIdx(m, date) {
     for (var i = 0; i < m.weeks.length; i++) if (date >= m.weeks[i].start && date <= m.weeks[i].end) return i;
     return -1;
@@ -66,35 +89,69 @@
   function plannedWeeks(it) { var o = []; planOf(it).forEach(function (v, i) { if (v > 0) o.push(i); }); return o; }
   function marksIn(m, it, i) { var mk = m.h.marks[it.wbs] || {}; return weekDays(m, i).filter(function (d) { return mk[d]; }); }
   function isWork(m, d) { return m.h.workdays.indexOf(dow(d)) >= 0; }
-  /* volume pekerjaan item pada tanggal d. est = true bila minggu itu belum dijadwalkan harian (dibagi rata ke hari kerja). */
-  function dayVol(m, it, d) {
-    var lv = (m.lh.by[it.wbs] || {})[d];
-    if (lv) return { vol: lv, est: false, st: 2, lh: true };   // hari dengan LH = realisasi (selesai), volume dari LH
-    var r = planVol(m, it, d); if (!r) return null;
-    var done = m.lh.tot[it.wbs] || 0, vol = +it.vol || 0;
-    if (done > 0 && d >= m.today) {   // item sudah berjalan: sisa volume dibagi ke rencana mulai hari ini
-      if (done >= vol * 0.999) return null;
-      var f = futPlan(m, it); if (f > 0) r.vol = r.vol * (vol - done) / f;
-    }
-    return r;
+
+  /* Volume rencana harian item pada tanggal d, menghormati profil pakai:
+     - "rata"  : dibagi rata ke hari bertanda (atau hari kerja)
+     - "awal"  : 100% kebutuhan minggu jatuh di hari kerja pertama (mis. bekisting, pembesian)
+     - "akhir" : 100% kebutuhan minggu jatuh di hari kerja terakhir (mis. cor beton, finishing) */
+  function planVol(m, it, d) {
+    var i = weekIdx(m, d); if (i < 0) return null;
+    var pl = planOf(it), s = sum(pl); if (!s || !(pl[i] > 0)) return null;
+    var wv = (+it.vol || 0) * pl[i] / s;
+    var mk = marksIn(m, it, i), mark = (m.h.marks[it.wbs] || {})[d];
+    var activeDays = mk.length ? mk : weekDays(m, i).filter(function (x) { return isWork(m, x); });
+    if (!activeDays.length || activeDays.indexOf(d) < 0) return null;
+    var prof = (m.h.profile && m.h.profile[it.wbs]) || "rata";
+    var est = !mk.length, st = mk.length ? mark : 0;
+    if (prof === "awal") return d === activeDays[0] ? { vol: wv, est: est, st: st, prof: prof } : null;
+    if (prof === "akhir") return d === activeDays[activeDays.length - 1] ? { vol: wv, est: est, st: st, prof: prof } : null;
+    return { vol: wv / activeDays.length, est: est, st: st, prof: prof };
   }
-  function futPlan(m, it) {   // total volume rencana item dari hari ini sampai akhir jadwal
+
+  function futPlan(m, it) {
     if (m.fut[it.wbs] != null) return m.fut[it.wbs];
     var t = 0, last = m.weeks.length ? m.weeks[m.weeks.length - 1].end : m.today;
     for (var d = m.today; d <= last; d = addDays(d, 1)) { var x = planVol(m, it, d); if (x) t += x.vol; }
     return (m.fut[it.wbs] = t);
   }
-  function planVol(m, it, d) {
-    var i = weekIdx(m, d); if (i < 0) return null;
-    var pl = planOf(it), s = sum(pl); if (!s || !(pl[i] > 0)) return null;
-    var wv = (+it.vol || 0) * pl[i] / s, mk = marksIn(m, it, i), mark = (m.h.marks[it.wbs] || {})[d];
-    if (mk.length) return mark ? { vol: wv / mk.length, est: false, st: mark } : null;
-    var wd = weekDays(m, i).filter(function (x) { return isWork(m, x); });
-    return wd.indexOf(d) >= 0 ? { vol: wv / wd.length, est: true, st: 0 } : null;
+
+  function dayVol(m, it, d) {
+    var lv = (m.lh.by[it.wbs] || {})[d];
+    if (lv) return { vol: lv, est: false, st: 2, lh: true };
+    var r = planVol(m, it, d); if (!r) return null;
+    var done = m.lh.tot[it.wbs] || 0, vol = +it.vol || 0;
+    if (done > 0 && d >= m.today) {
+      if (done >= vol * 0.999) return null;
+      var f = futPlan(m, it); if (f > 0) r.vol = r.vol * (vol - done) / f;
+    }
+    return r;
   }
-  /* AHSP item: RAP do/ing (biaya pelaksanaan) bila ada di proyek, selain itu AHSP RAB-nya.
-     Bila analisanya belum dipanggil ke proyek, pakai master: RAP do/ing pasangannya dulu
-     (kode sama untuk PUPR, awalan JKT- untuk AHSP Jakarta), lalu AHSP RAB master. */
+
+  /* Deteksi pekerjaan molor: masih ada sisa volume (> 0,1%) tetapi jadwal minggunya sudah lewat (futPlan === 0) */
+  function delayedItems(m) {
+    var out = [];
+    m.items.forEach(function (it) {
+      var vol = +it.vol || 0, pw = plannedWeeks(it);
+      if (!(vol > 0) || !pw.length) return;
+      var done = m.lh.tot[it.wbs] || 0, rem = vol - done;
+      if (rem <= vol * 0.001) return;
+      var lastW = m.weeks[pw[pw.length - 1]];
+      if (lastW && lastW.end < m.today && futPlan(m, it) <= 1e-9) {
+        out.push({ it: it, vol: vol, done: done, rem: rem, lastEnd: lastW.end });
+      }
+    });
+    return out;
+  }
+  function delayedBanner(m) {
+    var dl = delayedItems(m);
+    if (!dl.length) return "";
+    return '<div class="kl-warn" role="alert"><strong>⚠ ' + dl.length + ' item pekerjaan melewati jadwal namun belum selesai</strong> (sisa volume tidak masuk belanja otomatis sampai dijadwal ulang): ' +
+      dl.slice(0, 5).map(function (x) { return '<span><strong>' + esc(x.it.wbs) + "</strong> " + esc(nm(x.it)) + " (sisa " + q(x.rem) + " " + esc(x.it.unit || "") + ")</span>"; }).join(" · ") +
+      (dl.length > 5 ? " · +" + (dl.length - 5) + " lainnya" : "") +
+      ' — <a href="' + link("perencanaan/jadwal/") + '">Perpanjang / atur ulang di Jadwal &amp; Kurva S →</a></div>';
+  }
+
+  /* AHSP item: RAP do/ing bila ada, selain itu AHSP RAB; fallback ke master bila dimuat */
   function ahspOf(m, it) {
     var rs = it.ahspRapSet && it.ahspRapSet !== "DOING" && m.sets[it.ahspRapSet] ? it.ahspRapSet : "DOING", rc = it.ahspRap || it.ahsp;
     if (rc && m.sets[rs][rc]) return { a: m.sets[rs][rc], set: rs, code: rc, A: m.sets[rs] };
@@ -106,7 +163,8 @@
     if (it.ahsp && MB[it.ahsp]) return { a: MB[it.ahsp], set: bs, code: it.ahsp, A: MB, master: true };
     return null;
   }
-  /* material per 1 satuan pekerjaan, termasuk urai pekerjaan penunjang (HSP.n → analisa tertaut) */
+
+  /* Material per 1 satuan pekerjaan (rekursif hingga 4 tingkat analisa penunjang) */
   function matPerUnit(m, it) {
     var k = it.wbs; if (m.mat[k]) return m.mat[k];
     var x = ahspOf(m, it), out = {};
@@ -116,8 +174,8 @@
         (g.rows || []).forEach(function (r) {
           var kf = (+r.koef || 0) * mult; if (!kf) return;
           if (r.link && A[r.link] && depth < 4) { walk(A[r.link], kf, depth + 1, A); return; }
-          var hit = C.dhspFind(r.code, r.name, "bahan", m.hg), key = r.code + "|" + String(r.name || "").trim().toLowerCase();
-          var o = out[key] || (out[key] = { code: r.code, name: hit ? hit.name : r.name, unit: (hit && hit.unit) || r.unit || "", koef: 0, price: hit ? +hit.price || 0 : +r.price || 0, cat: hit && hit.cat || "" });
+          var hit = C.dhspFind(r.code, r.name, "bahan", m.hg), key = r.code + "|" + normTxt(r.name);
+          var o = out[key] || (out[key] = { code: r.code, name: hit ? hit.name : r.name, unit: (hit && hit.unit) || r.unit || "", koef: 0, price: hit ? +hit.price || 0 : +r.price || 0, cat: (hit && hit.cat) || "" });
           o.koef += kf;
         });
       });
@@ -127,14 +185,76 @@
     m.mat[k] = { src: x, list: list };
     return m.mat[k];
   }
-  /* satuan beli riil (DA_05): pilih kemasan dengan satuan dasar sama */
-  function buyUnit(m, mat) {
-    var c = (m.byRef[mat.code] || []).filter(function (r) { return String(r.baseUnit || "").toLowerCase().replace("³", "3") === String(mat.unit || "").toLowerCase().replace("³", "3"); });
-    if (!c.length) return null;
-    c.sort(function (a, b) { return (a.price / a.isi) - (b.price / b.isi); });
-    return c[0];
+
+  /* Faktor waste lapangan (%) & lead time cerdas per kategori/material */
+  function wastePctOf(m, mat) {
+    var w = m.h.waste && mat.code && m.h.waste[mat.code] != null ? +m.h.waste[mat.code] : 0;
+    return isFinite(w) && w > 0 ? Math.min(30, w) : 0;
   }
-  /* kebutuhan material harian: [{date, works:[{it, vol, est, st}], mats:{key:{...qty}}}] */
+  function defaultLeadOf(m, mat) {
+    var base = Math.max(0, +m.h.lead || 0);
+    var cat = String(mat.cat || (mat.code ? mat.code.split(".")[0] : "")).toUpperCase();
+    var nmL = normTxt(mat.name);
+    if (/kusen|aluminium|upvc|sanitair|kloset|panel|lift|kaca tempered|granit impor/.test(nmL) || ["J", "K", "L", "M"].indexOf(cat) >= 0) return Math.max(base, 14);
+    if (/keramik|granit|marmer|pintu|jendela|atap|genteng/.test(nmL) || ["G", "H", "I"].indexOf(cat) >= 0) return Math.max(base, 7);
+    if (/besi|baja|wiremesh|readymix|ready mix|beton/.test(nmL) || ["B", "C"].indexOf(cat) >= 0) return Math.max(base, 3);
+    if (cat === "D") return Math.max(base, 2);
+    return base;
+  }
+  function leadFor(m, mat) {
+    if (m.h.leadMap && mat.code && m.h.leadMap[mat.code] != null && m.h.leadMap[mat.code] !== "") {
+      return Math.max(0, Math.min(60, Math.round(+m.h.leadMap[mat.code] || 0)));
+    }
+    return defaultLeadOf(m, mat);
+  }
+
+  /* Kandidat kemasan pasar (material-riil): utamakan ref DHSP, fallback cocokkan nama + satuan dasar */
+  function nameTokens(s) {
+    return normTxt(s).replace(/[^a-z0-9./]+/g, " ").split(" ").filter(function (w) { return w.length >= 2 && ["dan", "atau", "untuk", "lokal", "standar", "per", "uk"].indexOf(w) < 0; });
+  }
+  function buyOptions(m, mat) {
+    var list = (m.byRef[mat.code] || []).filter(function (r) { return unitEq(r.baseUnit, mat.unit) && +r.isi > 0; });
+    if (!list.length && mat.name) {
+      var mt = nameTokens(mat.name);
+      if (mt.length) {
+        list = m.riil.filter(function (r) {
+          if (!unitEq(r.baseUnit, mat.unit) || !(+r.isi > 0)) return false;
+          var rt = nameTokens(r.name), hit = 0;
+          mt.forEach(function (w) { if (rt.indexOf(w) >= 0) hit++; });
+          return hit >= 2 || (mt.length === 1 && hit === 1);
+        });
+      }
+    }
+    return list.slice().sort(function (a, b) { return (a.price / a.isi) - (b.price / b.isi); });
+  }
+
+  /* Pilih kemasan pasar:
+     1. Bila Site Manager sudah mengunci kemasan di proyek (h.pkg[code]), pakai itu.
+     2. Bila tidak, pilih kemasan paling ekonomis yang PROPORSIONAL dengan targetQty (tidak menyuruh beli tronton 24 m³ untuk kebutuhan 1 m³!). */
+  function buyUnit(m, mat, targetQty) {
+    var lockedCode = m.h.pkg && mat.code ? m.h.pkg[mat.code] : "";
+    if (lockedCode === "__BASE__") return null;   // Site Manager sengaja memilih satuan AHSP mentah
+    if (lockedCode && m.byCode[lockedCode] && unitEq(m.byCode[lockedCode].baseUnit, mat.unit)) {
+      return m.byCode[lockedCode];
+    }
+    var opts = buyOptions(m, mat);
+    if (!opts.length) return null;
+    if (targetQty != null && targetQty > 0) {
+      var practical = opts.filter(function (r) { return r.isi <= Math.max(targetQty * 2.2, 1); });
+      if (practical.length) return practical[0];
+      // Bila semua kemasan lebih besar dari 2.2x targetQty, ambil kemasan terkecil agar tidak boros
+      return opts.slice().sort(function (a, b) { return a.isi - b.isi; })[0];
+    }
+    return opts[0];
+  }
+
+  /* Biaya belanja riil: bila dibeli dalam kemasan pasar dengan harga pasar, pakai jumlah_beli × harga_kemasan */
+  function buyCost(qtyBase, basePrice, pkg, buyCount) {
+    if (pkg && +pkg.price > 0 && buyCount != null) return buyCount * (+pkg.price);
+    return qtyBase * (+basePrice || 0);
+  }
+
+  /* Kebutuhan material harian (sudah menerapkan faktor waste lapangan per material) */
   function needs(m, from, to) {
     var out = [];
     for (var d = from; d <= to; d = addDays(d, 1)) {
@@ -143,48 +263,138 @@
         var v = dayVol(m, it, d); if (!v || !v.vol) return;
         day.works.push({ it: it, vol: v.vol, est: v.est, st: v.st, lh: !!v.lh });
         matPerUnit(m, it).list.forEach(function (x) {
-          var key = x.code + "|" + x.name, o = day.mats[key] || (day.mats[key] = { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, qty: 0, for: [] });
-          o.qty += x.koef * v.vol; if (o.for.indexOf(it.wbs) < 0) o.for.push(it.wbs);
+          var key = x.code + "|" + x.name;
+          var o = day.mats[key] || (day.mats[key] = { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, qty: 0, for: [] });
+          var wf = 1 + wastePctOf(m, x) / 100;
+          o.qty += x.koef * v.vol * wf;
+          if (o.for.indexOf(it.wbs) < 0) o.for.push(it.wbs);
         });
       });
       out.push(day);
     }
     return out;
   }
-  /* pesanan yang sudah berjalan: PO (diajukan s.d. dibayar) + MR aktif yang belum dijadikan PO. {nama kecil: [{sat, vol}]} */
+
+  /* Pesanan berjalan: PO (diajukan s.d. dibayar) + MR aktif belum jadi PO.
+     Diindeks lewat KODE material (kode) DAN nama kecil (kompatibilitas mundur)! */
   var ORDST = ["diajukan", "diperiksa", "disetujui", "dibayar"];
   function orders(excludeId) {
-    var by = {}, poMr = {};
-    function add(r, dt0) { var k = String(r.nama || "").trim().toLowerCase(); if (!k || !(+r.vol > 0)) return; (by[k] = by[k] || []).push({ sat: String(r.sat || ""), vol: +r.vol, date: String(r.tgl || dt0 || "").slice(0, 10) }); }
+    var byCode = {}, byName = {}, poMr = {};
+    function add(r, dt0) {
+      var vol = +r.vol || 0; if (!(vol > 0)) return;
+      var rec = { sat: String(r.sat || ""), vol: vol, date: String(r.tgl || dt0 || "").slice(0, 10) };
+      var cd = String(r.kode || r.code || "").trim().toUpperCase();
+      var nmK = normTxt(r.nama);
+      if (cd) (byCode[cd] = byCode[cd] || []).push(rec);
+      else if (nmK) (byName[nmK] = byName[nmK] || []).push(rec);
+    }
     try {
-      S.docs.list({ type: "PO" }).forEach(function (po) { if (ORDST.indexOf(po.status) < 0) return; if (po.data && po.data.mr) poMr[po.data.mr] = 1; var pd = (po.data || {}).kirim || (po.data || {}).date; ((po.data || {}).items || []).forEach(function (r) { add(r, pd); }); });
-      S.docs.list({ type: "MR" }).forEach(function (mr) { if (mr.id === excludeId || poMr[mr.id] || ORDST.indexOf(mr.status) < 0) return; var md = (mr.data || {}).perlu || (mr.data || {}).date; ((mr.data || {}).items || []).forEach(function (r) { add(r, md); }); });
+      S.docs.list({ type: "PO" }).forEach(function (po) {
+        if (ORDST.indexOf(po.status) < 0) return;
+        if (po.data && po.data.mr) poMr[po.data.mr] = 1;
+        var pd = (po.data || {}).kirim || (po.data || {}).date;
+        ((po.data || {}).items || []).forEach(function (r) { add(r, pd); });
+      });
+      S.docs.list({ type: "MR" }).forEach(function (mr) {
+        if (mr.id === excludeId || poMr[mr.id] || ORDST.indexOf(mr.status) < 0) return;
+        var md = (mr.data || {}).perlu || (mr.data || {}).date;
+        ((mr.data || {}).items || []).forEach(function (r) { add(r, md); });
+      });
     } catch (e) {}
-    return by;
+    return { byCode: byCode, byName: byName };
   }
-  function unitEq(a, b) { return String(a || "").toLowerCase().replace("³", "3").replace(/\s+/g, "") === String(b || "").toLowerCase().replace("³", "3").replace(/\s+/g, ""); }
-  function orderedBase(m, x, O, from) {   // volume pesanan dalam satuan AHSP material x (satuan beli dikonversi lewat material riil): {early: sebelum from, late: from dst.}
-    var L = O[String(x.name || "").trim().toLowerCase()] || [], b = buyUnit(m, x), t = { early: 0, late: 0 };
-    L.forEach(function (o) { var v = unitEq(o.sat, x.unit) || !o.sat ? o.vol : b && unitEq(o.sat, b.buyUnit) ? o.vol * b.isi : 0; if (o.date && o.date < from) t.early += v; else t.late += v; });
+
+  /* Stok fisik gudang dari dokumen Stok Opname (STK) terbaru yang aktif */
+  function stockOnSite() {
+    var byCode = {}, byName = {}, date = "";
+    try {
+      var stks = S.docs.list({ type: "STK" }).filter(function (d) { return d.status !== "dikembalikan" && d.status !== "ditolak"; })
+        .sort(function (a, b) { return (b.seq || 0) - (a.seq || 0); });
+      var last = stks[0];
+      if (last && last.data && Array.isArray(last.data.rows)) {
+        date = String(last.data.date || "");
+        last.data.rows.forEach(function (r) {
+          var teori = (+r.diterima || 0) - (+r.terpakai || 0);
+          var fis = r.fisik === "" || r.fisik == null ? teori : (+r.fisik || 0);
+          if (!(fis > 0)) return;
+          var rec = { sat: String(r.sat || ""), vol: fis };
+          var cd = String(r.kode || r.code || "").trim().toUpperCase();
+          var nk = normTxt(r.nama);
+          if (cd) (byCode[cd] = byCode[cd] || []).push(rec);
+          if (nk) (byName[nk] = byName[nk] || []).push(rec);
+        });
+      }
+    } catch (e) {}
+    return { byCode: byCode, byName: byName, date: date };
+  }
+
+  function toBaseUnit(m, x, sat, vol) {
+    if (!sat || unitEq(sat, x.unit)) return vol;
+    var opts = buyOptions(m, x);
+    for (var i = 0; i < opts.length; i++) {
+      if (unitEq(sat, opts[i].buyUnit)) return vol * opts[i].isi;
+    }
+    var b = buyUnit(m, x);
+    if (b && unitEq(sat, b.buyUnit)) return vol * b.isi;
+    return 0;
+  }
+
+  function orderedBase(m, x, O, from) {
+    var cd = String(x.code || "").trim().toUpperCase();
+    var nk = normTxt(x.name);
+    var L = (cd && O.byCode[cd] ? O.byCode[cd] : []).concat(nk && O.byName[nk] ? O.byName[nk] : []);
+    var t = { early: 0, late: 0 };
+    L.forEach(function (o) {
+      var v = toBaseUnit(m, x, o.sat, o.vol);
+      if (!(v > 0)) return;
+      if (o.date && o.date < from) t.early += v; else t.late += v;
+    });
     return t;
   }
-  /* kurangi kebutuhan harian N (mulai from) dengan pesanan yang belum terpakai. Pesanan bertanggal (perlu/kirim) sebelum from dianggap
-     dipakai dulu untuk kebutuhan sejak awal jadwal sampai sebelum from; pesanan bertanggal from atau sesudahnya utuh untuk rentang ini.
-     Mengubah N di tempat (urut tanggal). Mengembalikan {ded: {kunci: qty}, n: jumlah material terpotong}. */
+
+  function stockBase(m, x, STK) {
+    var cd = String(x.code || "").trim().toUpperCase();
+    var nk = normTxt(x.name);
+    var L = (cd && STK.byCode[cd] && STK.byCode[cd].length) ? STK.byCode[cd] : (nk && STK.byName[nk] ? STK.byName[nk] : []);
+    var tot = 0;
+    L.forEach(function (o) { tot += toBaseUnit(m, x, o.sat, o.vol); });
+    return tot;
+  }
+
+  /* Kurangi kebutuhan harian N dengan (1) Stok Gudang (STK) + (2) PO & MR berjalan */
   function deductOrders(m, N, from, excludeId) {
-    var O = orders(excludeId), out = { ded: {}, n: 0 }; if (!Object.keys(O).length || !N.length) return out;
-    var r = projRange(m), before = {}, cov = {};
-    if (r && from > r.from) needs(m, r.from, addDays(from, -1)).forEach(function (d) { Object.keys(d.mats).forEach(function (k) { before[k] = (before[k] || 0) + d.mats[k].qty; }); });
+    var O = orders(excludeId), STK = stockOnSite();
+    var out = { ded: {}, n: 0, nStk: 0, stkDate: STK.date };
+    var hasO = Object.keys(O.byCode).length || Object.keys(O.byName).length;
+    var hasS = Object.keys(STK.byCode).length || Object.keys(STK.byName).length;
+    if ((!hasO && !hasS) || !N.length) return out;
+    var r = projRange(m), before = {}, cov = {}, stkUsed = {};
+    if (hasO && r && from > r.from) {
+      needs(m, r.from, addDays(from, -1)).forEach(function (d) {
+        Object.keys(d.mats).forEach(function (k) { before[k] = (before[k] || 0) + d.mats[k].qty; });
+      });
+    }
     N.forEach(function (d) {
       Object.keys(d.mats).forEach(function (k) {
         var x = d.mats[k];
-        if (cov[k] == null) { var ob = orderedBase(m, x, O, from); cov[k] = Math.max(0, ob.early - (before[k] || 0)) + ob.late; }
+        if (cov[k] == null) {
+          var ob = hasO ? orderedBase(m, x, O, from) : { early: 0, late: 0 };
+          var sb = hasS ? stockBase(m, x, STK) : 0;
+          if (sb > 0) stkUsed[k] = sb;
+          cov[k] = sb + Math.max(0, ob.early - (before[k] || 0)) + ob.late;
+        }
         var c = Math.min(cov[k], x.qty); if (!(c > 0)) return;
-        x.qty -= c; cov[k] -= c; if (!out.ded[k]) out.n++; out.ded[k] = (out.ded[k] || 0) + c;
+        x.qty -= c; cov[k] -= c;
+        if (!out.ded[k]) {
+          out.n++;
+          if (stkUsed[k] > 0) out.nStk++;
+        }
+        out.ded[k] = (out.ded[k] || 0) + c;
       });
     });
     return out;
   }
+
   function projRange(m) { return m.weeks.length ? { from: m.weeks[0].start, to: m.weeks[m.weeks.length - 1].end } : null; }
   function saveH(h) { return S.setData("harian", h); }
 
@@ -212,9 +422,9 @@
     var end = addDays(last, (7 - dt(last).getDay()) % 7), N = needs(m, start, end), by = {};
     N.forEach(function (d) { by[d.date] = d; });
     var buy = buyPlan(m, N, null, m.h.pola || "minggu"), buyBy = {}; buy.forEach(function (b) { buyBy[b.date] = b; });
-    var h = '<section class="panel"><div class="kl-head"><button type="button" class="btn btn--sm" data-k-act="mon" data-k="-1" aria-label="Bulan sebelumnya">←</button><h2>' + BULAN[mo] + " " + y + '</h2><button type="button" class="btn btn--sm" data-k-act="mon" data-k="1" aria-label="Bulan berikutnya">→</button>' +
+    var h = delayedBanner(m) + '<section class="panel"><div class="kl-head"><button type="button" class="btn btn--sm" data-k-act="mon" data-k="-1" aria-label="Bulan sebelumnya">←</button><h2>' + BULAN[mo] + " " + y + '</h2><button type="button" class="btn btn--sm" data-k-act="mon" data-k="1" aria-label="Bulan berikutnya">→</button>' +
       '<button type="button" class="btn btn--sm btn--ghost" data-k-act="today">Hari ini</button></div>' +
-      '<p class="muted small">Tiap tanggal menampilkan pekerjaan terjadwal (● rencana, ✓ selesai menurut Laporan Harian atau tanda manual, ○ perkiraan dari rencana mingguan) dan tanda 🛒 bila ada material yang harus dibeli. Pilih tanggal untuk melihat rincian pekerjaan dan materialnya.</p>' +
+      '<p class="muted small">Tiap tanggal menampilkan pekerjaan terjadwal (● rencana, ✓ selesai menurut Laporan Harian atau tanda manual, ○ perkiraan) dan tanda 🛒 bila ada material harus dibeli (menghitung waktu kirim per kategori material).</p>' +
       '<div class="kl-cal" role="grid" aria-label="Kalender ' + BULAN[mo] + " " + y + '"><div class="kl-dow" role="row">' + ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map(function (x) { return '<span role="columnheader">' + x + "</span>"; }).join("") + "</div>";
     for (var d = start; d <= end; d = addDays(d, 1)) {
       if (dow(d) === 1) h += '<div class="kl-row" role="row">';
@@ -229,6 +439,7 @@
     if (st.day) h += dayPanel(m, st.day);
     return h;
   }
+
   function dayPanel(m, d) {
     var x = needs(m, d, d)[0], wk = weekIdx(m, d), ed = canEdit();
     var h = '<section class="panel kl-daypanel" id="kl-day"><h2>' + esc(dShort(d)) + " " + dt(d).getFullYear() + (wk >= 0 ? ' <span class="muted small">· minggu ke-' + (wk + 1) + "</span>" : "") + "</h2>";
@@ -244,19 +455,21 @@
     h += "<h3>Material yang dipakai</h3>" + (mats.length ? matTable(m, mats, true) : '<p class="muted">Pekerjaan hari ini belum terhubung ke AHSP berisi bahan (isi kode AHSP di RAB).</p>');
     return h + "</section>";
   }
+
   function matTable(m, mats, withFor) {
-    var tot = 0, h = '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material</th><th class="num">Kebutuhan</th><th>Satuan beli</th><th class="num">Harga</th><th class="num">Jumlah (Rp)</th>' + (withFor ? "<th>Untuk WBS</th>" : "") + "</tr></thead><tbody>";
+    var tot = 0, h = '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material</th><th class="num">Kebutuhan</th><th>Satuan beli</th><th class="num">Harga pasar</th><th class="num">Estimasi belanja (Rp)</th>' + (withFor ? "<th>Untuk WBS</th>" : "") + "</tr></thead><tbody>";
     mats.forEach(function (x) {
-      var b = buyUnit(m, x), amt = x.qty * x.price; tot += amt;
-      h += "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td>" + (b ? Math.ceil(x.qty / b.isi - 1e-9) + " " + esc(b.buyUnit) : '<span class="muted">' + esc(x.unit) + "</span>") +
-        '</td><td class="num">' + nf(x.price) + '</td><td class="num">' + nf(amt) + "</td>" + (withFor ? "<td>" + esc(x.for.join(", ")) + "</td>" : "") + "</tr>";
+      var b = buyUnit(m, x, x.qty), nBuy = b ? Math.ceil(x.qty / b.isi - 1e-9) : null;
+      var amt = buyCost(x.qty, x.price, b, nBuy); tot += amt;
+      h += "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td>" + (b ? nBuy + " " + esc(b.buyUnit) : '<span class="muted">' + esc(x.unit) + "</span>") +
+        '</td><td class="num">' + nf(b && +b.price > 0 ? b.price : x.price) + '</td><td class="num">' + nf(amt) + "</td>" + (withFor ? "<td>" + esc(x.for.join(", ")) + "</td>" : "") + "</tr>";
     });
     return h + '</tbody><tfoot><tr><td colspan="5">Jumlah</td><td class="num">' + nf(tot) + "</td>" + (withFor ? "<td></td>" : "") + "</tr></tfoot></table></div>";
   }
 
-  /* ---- jadwal mingguan (format LEIS: MULAI, SELESAI, DURASI, W1..Wn) ---- */
+  /* ---- jadwal mingguan (format LEIS) ---- */
   function viewMingguan(m) {
-    var n = m.weeks.length, h = '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Dari rencana mingguan di <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a>. Ubah bobot per minggu di sana; jadwal harian mengikuti minggu yang terisi.</p>' +
+    var n = m.weeks.length, h = delayedBanner(m) + '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Dari rencana mingguan di <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a>. Ubah bobot per minggu di sana; jadwal harian mengikuti minggu yang terisi.</p>' +
       '<div class="dc-twrap"><table class="dc-table kl-gantt"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Sat</th><th class="num">Volume</th><th class="num">Bobot %</th><th class="num">Mulai</th><th class="num">Selesai</th><th class="num">Durasi (mg)</th>' +
       m.weeks.map(function (w) { return '<th class="num" title="' + esc(w.start) + '">W' + w.w + "</th>"; }).join("") + "</tr></thead><tbody>";
     var sec = null;
@@ -270,27 +483,30 @@
     return h + "</tbody></table></div></section>";
   }
 
-  /* ---- jadwal harian (format LEIS: HARI KERJA, CEK JADWAL, x per hari) ---- */
+  /* ---- jadwal harian (format LEIS + profil pemakaian material per WBS) ---- */
   function viewHarian(m) {
     var n = m.weeks.length; if (!n) return "";
     var today = S.today(), wi = st.week || Math.max(0, weekIdx(m, today)) || 0; if (wi >= n) wi = n - 1; st.week = wi;
     var days = weekDays(m, wi), ed = canEdit(), w = m.weeks[wi];
     var list = m.items.filter(function (it) { var lb = m.lh.by[it.wbs] || {}; return st.all || planOf(it)[wi] > 0 || marksIn(m, it, wi).length || days.some(function (d) { return lb[d]; }); });
-    var h = '<section class="panel"><h2>Jadwal harian · minggu ke-' + (wi + 1) + ' <span class="muted small">(' + esc(dShort(w.start)) + " – " + esc(dShort(w.end)) + ")</span></h2>" +
+    var h = delayedBanner(m) + '<section class="panel"><h2>Jadwal harian · minggu ke-' + (wi + 1) + ' <span class="muted small">(' + esc(dShort(w.start)) + " – " + esc(dShort(w.end)) + ")</span></h2>" +
       '<div class="dc-tools"><button type="button" class="btn btn--sm" data-k-act="wk" data-k="-1"' + (wi ? "" : " disabled") + '>← Minggu sebelumnya</button><select class="dc-in" data-k-f="week" aria-label="Pilih minggu">' +
       m.weeks.map(function (x, i) { return '<option value="' + i + '"' + (i === wi ? " selected" : "") + ">W" + x.w + " · " + esc(dShort(x.start)) + "</option>"; }).join("") + '</select><button type="button" class="btn btn--sm" data-k-act="wk" data-k="1"' + (wi < n - 1 ? "" : " disabled") + ">Minggu berikutnya →</button>" +
       '<label class="mi-chk"><input type="checkbox" data-k-f="all"' + (st.all ? " checked" : "") + "> Tampilkan semua item</label></div>" +
-      '<p class="muted small">Atur mingguan dulu, lalu tandai hari kerjanya di sini. Ketuk sel: kosong → <strong>x</strong> (rencana) → <strong>✓</strong> (selesai) → kosong. Item yang belum diberi tanda memakai perkiraan (dibagi rata ke hari kerja minggu itu) untuk kebutuhan material. Hari yang sudah ada <strong>Laporan Harian</strong> otomatis bertanda ✓ dengan volume LH; sisa volume item dibagi ke rencana mulai hari ini.</p>';
+      '<p class="muted small">Ketuk sel: kosong → <strong>x</strong> (rencana) → <strong>✓</strong> (selesai). Atur <strong>Profil pakai</strong> per pekerjaan: <em>Rata</em> (harian seperti bata/plester), <em>Awal</em> (100% hari pertama seperti bekisting/besi), atau <em>Akhir</em> (100% hari terakhir seperti cor beton).</p>';
     if (ed) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="auto">Isi otomatis minggu ini (hari kerja)</button><button type="button" class="btn btn--sm" data-k-act="clear">Kosongkan tanda minggu ini</button>' +
       '<span class="muted small">Hari kerja: ' + [1, 2, 3, 4, 5, 6, 0].map(function (k) { return '<label class="kl-wd"><input type="checkbox" data-k-f="wd" value="' + k + '"' + (m.h.workdays.indexOf(k) >= 0 ? " checked" : "") + "> " + DOW[k] + "</label>"; }).join("") + "</span></div>";
-    h += '<div class="dc-twrap"><table class="dc-table kl-daily"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Sat</th><th class="num">Volume minggu ini</th><th class="num">Realisasi LH</th><th class="num">Hari kerja</th><th>Cek jadwal</th>' +
+    h += '<div class="dc-twrap"><table class="dc-table kl-daily"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Sat</th><th class="num">Vol minggu</th><th class="num">LH</th><th>Profil pakai</th><th>Cek</th>' +
       days.map(function (d) { return '<th class="ctr' + (d === today ? " is-today" : "") + '">' + DOW[dow(d)] + "<br>" + dt(d).getDate() + "</th>"; }).join("") + "</tr></thead><tbody>";
     if (!list.length) h += '<tr><td colspan="14" class="dc-empty">Tidak ada pekerjaan yang direncanakan minggu ini.</td></tr>';
     list.forEach(function (it) {
       var pl = planOf(it), s = sum(pl), wv = s && pl[wi] > 0 ? (+it.vol || 0) * pl[wi] / s : 0, mk = m.h.marks[it.wbs] || {}, lb = m.lh.by[it.wbs] || {}, cnt = days.filter(function (d) { return mk[d] || lb[d]; }).length;
       var lw = 0; days.forEach(function (d) { lw += lb[d] || 0; });
-      var cek = !(pl[wi] > 0) ? (cnt ? badge("warn", "Di luar rencana mingguan") : badge("neutral", "Tidak direncanakan")) : cnt ? badge("ok", "OK") : badge("warn", "Belum dijadwalkan");
-      h += "<tr><td>" + esc(it.wbs) + "</td><td>" + esc(nm(it)) + "</td><td>" + esc(it.unit || "") + '</td><td class="num">' + (wv ? q(wv) : "") + '</td><td class="num">' + (lw ? q(lw) : "") + '</td><td class="num">' + cnt + "</td><td>" + cek + "</td>";
+      var prof = (m.h.profile && m.h.profile[it.wbs]) || "rata";
+      var cek = !(pl[wi] > 0) ? (cnt ? badge("warn", "Di luar rencana") : badge("neutral", "—")) : cnt ? badge("ok", "OK") : badge("warn", "Perkiraan");
+      var profSel = '<select class="dc-in kl-prof" data-k-f="prof" data-w="' + esc(it.wbs) + '" aria-label="Profil pakai ' + esc(it.wbs) + '"' + (ed ? "" : " disabled") + '>' +
+        [["rata", "Rata harian"], ["awal", "Awal tahap"], ["akhir", "Akhir tahap"]].map(function (o) { return '<option value="' + o[0] + '"' + (prof === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>";
+      h += "<tr><td>" + esc(it.wbs) + "</td><td>" + esc(nm(it)) + "</td><td>" + esc(it.unit || "") + '</td><td class="num">' + (wv ? q(wv) : "") + '</td><td class="num">' + (lw ? q(lw) : "") + "</td><td>" + profSel + "</td><td>" + cek + "</td>";
       days.forEach(function (d) {
         if (lb[d]) { h += '<td class="ctr"><span class="kl-cell kl-c2 kl-lh" title="Realisasi Laporan Harian: ' + esc(q(lb[d]) + " " + (it.unit || "")) + '">✓</span></td>'; return; }
         var v = mk[d] || 0, lab = v === 2 ? "✓" : v === 1 ? "x" : "";
@@ -302,85 +518,146 @@
     return h + "</tbody></table></div></section>";
   }
 
-  /* ---- breakdown material per item AHSP + total proyek (format LEIS: KEBUTUHAN MATERIAL) ---- */
+  /* ---- breakdown material per item AHSP + pengaturan kemasan pasar, waste %, dan lead time per material ---- */
   function viewMaterial(m) {
-    var tot = {}, h = '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB; bila kode belum ditarik ke proyek, dipakai master data perusahaan), termasuk bahan dari pekerjaan penunjang. Harga dari daftar Bahan, Jasa &amp; Sewa proyek.</p>';
+    var tot = {}, ed = canEdit();
+    var h = delayedBanner(m) + '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB) × (1 + waste lapangan %).</p>';
     var noA = 0;
     m.items.forEach(function (it) {
-      var mp = matPerUnit(m, it), vol = +it.vol || 0, rows = mp.list.map(function (x) { return { code: x.code, name: x.name, unit: x.unit, price: x.price, koef: x.koef, qty: x.koef * vol, for: [it.wbs] }; });
+      var mp = matPerUnit(m, it), vol = +it.vol || 0;
+      var rows = mp.list.map(function (x) {
+        var wf = 1 + wastePctOf(m, x) / 100;
+        return { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, koef: x.koef, qty: x.koef * vol * wf, for: [it.wbs] };
+      });
       if (!mp.src) noA++;
-      rows.forEach(function (r) { var k = r.code + "|" + r.name, o = tot[k] || (tot[k] = { code: r.code, name: r.name, unit: r.unit, price: r.price, qty: 0, for: [] }); o.qty += r.qty; o.for.push(it.wbs); });
+      rows.forEach(function (r) { var k = r.code + "|" + r.name, o = tot[k] || (tot[k] = { code: r.code, name: r.name, unit: r.unit, price: r.price, cat: r.cat, qty: 0, for: [] }); o.qty += r.qty; o.for.push(it.wbs); });
       var open = !!st.open[it.wbs];
       h += '<details class="d3-sec kl-item" data-k-det="' + esc(it.wbs) + '"' + (open ? " open" : "") + "><summary><strong>" + esc(it.wbs) + "</strong> " + esc(nm(it)) + ' <span class="muted small">' + q(vol) + " " + esc(it.unit || "") +
         (mp.src ? " · AHSP " + esc(mp.src.code) + " (" + esc((S.AHSP_META[mp.src.set] || {}).short || mp.src.set) + (mp.src.master ? ", master" : "") + ")" : "") + " · " + rows.length + " material</span>" + (mp.src ? "" : " " + badge("warn", "Tanpa AHSP")) + "</summary>";
-      if (open) h += rows.length ? '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material</th><th class="num">Koef / ' + esc(it.unit || "sat") + '</th><th class="num">Kebutuhan</th><th class="num">Harga</th><th class="num">Jumlah (Rp)</th></tr></thead><tbody>' +
+      if (open) h += rows.length ? '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material</th><th class="num">Koef / ' + esc(it.unit || "sat") + '</th><th class="num">Kebutuhan</th><th class="num">Harga AHSP</th><th class="num">Jumlah (Rp)</th></tr></thead><tbody>' +
         rows.map(function (r) { return "<tr><td>" + esc(r.code) + "</td><td>" + esc(r.name) + '</td><td class="num">' + nf(r.koef, 4) + '</td><td class="num">' + q(r.qty) + " " + esc(r.unit) + '</td><td class="num">' + nf(r.price) + '</td><td class="num">' + nf(r.qty * r.price) + "</td></tr>"; }).join("") + "</tbody></table></div>" : '<p class="muted small kl-pad">Tidak ada bahan di AHSP item ini.</p>';
       h += "</details>";
     });
     if (noA) h += '<p class="muted small">' + noA + ' item belum punya kode AHSP di RAB, jadi belum ada breakdown materialnya.</p>';
     h += "</section>";
+
     var list = Object.keys(tot).map(function (k) { return tot[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    h += '<section class="panel"><h2>Kebutuhan material proyek (satuan beli)</h2><p class="muted small">Total seluruh pekerjaan. Satuan beli dari daftar material riil lapangan (zak, batang, rit); bila tidak ada padanan, dibeli dalam satuan AHSP.</p>' +
-      '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material (sesuai AHSP)</th><th>Sat AHSP</th><th class="num">Total kebutuhan</th><th>Satuan beli (pasar)</th><th class="num">Isi / sat beli</th><th class="num">Jumlah dibeli</th><th class="num">Perkiraan (Rp)</th></tr></thead><tbody>' +
+    var grandBuy = 0;
+    h += '<section class="panel"><h2>Kebutuhan material proyek &amp; konversi item pasar</h2><p class="muted small">Kunci <strong>kemasan/merek pasar</strong> yang disetujui klien, atur <strong>Waste %</strong> lapangan, dan sesuaikan <strong>Lead time (hari)</strong> per material. Kolom <strong>Belanja riil (Rp)</strong> dihitung dari <em>Jumlah dibeli × Harga kemasan pasar</em>.</p>' +
+      '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Material (AHSP)</th><th class="num">Total butuh</th><th>Kemasan pasar (satuan beli)</th><th class="num">Waste %</th><th class="num">Lead (hr)</th><th class="num">Jumlah dibeli</th><th class="num">Belanja riil (Rp)</th></tr></thead><tbody>' +
       (list.length ? list.map(function (x) {
-        var b = buyUnit(m, x);
-        return "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + "</td><td>" + esc(x.unit) + '</td><td class="num">' + q(x.qty) + "</td><td>" + (b ? esc(b.buyUnit) + ' <span class="muted small">' + esc(b.merek || "") + "</span>" : '<span class="muted">' + esc(x.unit) + "</span>") +
-          '</td><td class="num">' + (b ? nf(b.isi, 3) : "1") + '</td><td class="num">' + (b ? Math.ceil(x.qty / b.isi - 1e-9) : Math.ceil(x.qty - 1e-9)) + '</td><td class="num">' + nf(x.qty * x.price) + "</td></tr>";
-      }).join("") : '<tr><td colspan="8" class="dc-empty">Belum ada material (isi kode AHSP di RAB dan panggil AHSP dari master).</td></tr>') + "</tbody></table></div></section>";
+        var opts = buyOptions(m, x), b = buyUnit(m, x, x.qty), nBuy = b ? Math.ceil(x.qty / b.isi - 1e-9) : Math.ceil(x.qty - 1e-9);
+        var cost = buyCost(x.qty, x.price, b, b ? nBuy : null); grandBuy += cost;
+        var curPkg = (m.h.pkg && m.h.pkg[x.code]) || (b ? b.code : "__BASE__");
+        var pkgSel = opts.length && ed
+          ? '<select class="dc-in kl-pkg" data-k-f="pkg" data-c="' + esc(x.code) + '" aria-label="Kemasan ' + esc(x.name) + '">' +
+            opts.map(function (o) { return '<option value="' + esc(o.code) + '"' + (curPkg === o.code ? " selected" : "") + ">" + esc(o.buyUnit) + (o.merek ? " · " + esc(o.merek) : "") + " (isi " + nf(o.isi, 2) + ", Rp " + nf(o.price) + ")</option>"; }).join("") +
+            '<option value="__BASE__"' + (curPkg === "__BASE__" ? " selected" : "") + '>Satuan AHSP (' + esc(x.unit) + ")</option></select>"
+          : (b ? esc(b.buyUnit) + ' <span class="muted small">' + esc(b.merek || "") + " (isi " + nf(b.isi, 2) + ")</span>" : '<span class="muted">' + esc(x.unit) + "</span>");
+        var wVal = wastePctOf(m, x), lVal = leadFor(m, x);
+        var wIn = ed ? '<input type="number" min="0" max="30" step="1" class="dc-in kl-mini" data-k-f="waste" data-c="' + esc(x.code) + '" value="' + wVal + '" aria-label="Waste % ' + esc(x.name) + '">' : wVal + "%";
+        var lIn = ed ? '<input type="number" min="0" max="60" step="1" class="dc-in kl-mini" data-k-f="lmap" data-c="' + esc(x.code) + '" value="' + lVal + '" aria-label="Lead time ' + esc(x.name) + '">' : lVal;
+        return "<tr><td>" + esc(x.code) + "</td><td>" + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td>" + pkgSel +
+          '</td><td class="num">' + wIn + '</td><td class="num">' + lIn + '</td><td class="num"><strong>' + nBuy + " " + esc(b ? b.buyUnit : x.unit) + '</strong></td><td class="num">' + nf(cost) + "</td></tr>";
+      }).join("") : '<tr><td colspan="8" class="dc-empty">Belum ada material (isi kode AHSP di RAB dan panggil AHSP dari master).</td></tr>') +
+      (list.length ? '</tbody><tfoot><tr><td colspan="7">Total estimasi belanja riil (kemasan pasar)</td><td class="num"><strong>Rp ' + nf(grandBuy) + "</strong></td></tr></tfoot>" : "</tbody>") +
+      "</table></div></section>";
     return h;
   }
 
-  /* ---- ringkasan belanja ---- */
-  /* kelompokkan kebutuhan harian per TANGGAL HARUS DIBELI (= tanggal dipakai − waktu kirim; tidak sebelum hari ini) */
+  /* ---- ringkasan belanja (dengan carry-over sisa kemasan + lead time per material + harga pasar riil!) ---- */
   function buyPlan(m, N, from, pola) {
-    var lead = Math.max(0, +m.h.lead || 0), today = S.today(), by = {};
-    var first = from ? (addDays(from, -lead) < today ? today : addDays(from, -lead)) : today;
+    var today = S.today(), by = {};
     N.forEach(function (d) {
       Object.keys(d.mats).forEach(function (k) {
         var x = d.mats[k]; if (!(x.qty > 0)) return;
+        var lead = leadFor(m, x);
         var bd = addDays(d.date, -lead), late = bd < today && d.date >= today; if (late) bd = today;
-        if (pola === "minggu") { var mo = addDays(addDays(d.date, -((dow(d.date) + 6) % 7)), -lead); bd = mo < today && d.date >= today ? today : mo; }   // satu kali beli untuk seluruh minggu pakai (Sen–Min)
-        else if (pola === "sekali" && from && d.date >= today) bd = first;
+        if (pola === "minggu") {
+          var mo = addDays(addDays(d.date, -((dow(d.date) + 6) % 7)), -lead);
+          late = mo < today && d.date >= today;
+          bd = late ? today : mo;
+        } else if (pola === "sekali" && from && d.date >= today) {
+          var first = addDays(from, -lead);
+          late = first < today;
+          bd = late ? today : first;
+        }
         var g = by[bd] || (by[bd] = { date: bd, mats: {}, late: false }); if (late) g.late = true;
-        var o = g.mats[k] || (g.mats[k] = { code: x.code, name: x.name, unit: x.unit, price: x.price, qty: 0, use: [], for: [] });
-        o.qty += x.qty; if (o.use.indexOf(d.date) < 0) o.use.push(d.date);
+        var o = g.mats[k] || (g.mats[k] = { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, qty: 0, lead: lead, use: [], for: [] });
+        o.qty += x.qty;
+        if (o.use.indexOf(d.date) < 0) o.use.push(d.date);
         x.for.forEach(function (w) { if (o.for.indexOf(w) < 0) o.for.push(w); });
       });
     });
-    return Object.keys(by).sort().map(function (k) { var g = by[k]; g.mats = Object.keys(g.mats).map(function (x) { return g.mats[x]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }); return g; });
+
+    /* Terapkan carry-over sisa kemasan lintas tanggal beli agar tidak terjadi inflasi pembulatan! */
+    var carry = {}, dates = Object.keys(by).sort(), result = [];
+    dates.forEach(function (dk) {
+      var g = by[dk], outMats = [];
+      Object.keys(g.mats).sort().forEach(function (mk) {
+        var o = g.mats[mk], prevCarry = carry[mk] || 0;
+        var netQty = Math.max(0, o.qty - prevCarry);
+        var usedCarry = Math.min(prevCarry, o.qty);
+        if (netQty <= 1e-9) {
+          carry[mk] = Math.max(0, prevCarry - o.qty);
+          return;   // seluruh kebutuhan hari ini sudah tertutup sisa kemasan dari pembelian sebelumnya!
+        }
+        var b = buyUnit(m, o, netQty);
+        var nBuy = b ? Math.ceil(netQty / b.isi - 1e-9) : null;
+        var boughtBase = b ? nBuy * b.isi : netQty;
+        var nextCarry = Math.max(0, boughtBase - netQty);
+        carry[mk] = nextCarry;
+        o.rawQty = o.qty;
+        o.qty = netQty;
+        o.carryUsed = usedCarry;
+        o.carryLeft = nextCarry;
+        o.pkg = b;
+        o.buyN = nBuy;
+        o.buyCost = buyCost(netQty, o.price, b, nBuy);
+        outMats.push(o);
+      });
+      if (outMats.length) {
+        outMats.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+        result.push({ date: g.date, late: g.late, mats: outMats });
+      }
+    });
+    return result;
   }
+
   function viewBelanja(m) {
     var today = S.today(), r = projRange(m), from = st.from || (r && today < r.from ? r.from : today), ahead = m.h.ahead, to = addDays(from, ahead - 1), lead = m.h.lead, ed = canEdit();
     var N = needs(m, from, to), DD = deductOrders(m, N, from), pola = m.h.pola || "minggu", plan = buyPlan(m, N, from, pola);
-    var h = '<section class="panel"><h2>Ringkasan belanja material</h2><p class="muted small">Hari apa harus membeli material apa, sesuai jadwal harian. Tanggal beli = tanggal material dipakai dikurangi waktu kirim, lalu digabung sesuai pola beli. Item yang belum dijadwalkan harian memakai perkiraan dari rencana mingguan.</p>' +
+    var h = delayedBanner(m) + '<section class="panel"><h2>Ringkasan belanja material (item pasar)</h2><p class="muted small">Tanggal beli = tanggal dipakai − waktu kirim tiap material (bisa diatur per material di tab Breakdown). Sisa kemasan dari tanggal beli sebelumnya otomatis dibawa (<em>carry-over</em>) agar tidak beli berlebih.</p>' +
       '<div class="dc-tools kl-opts"><label>Mulai<input type="date" class="dc-in" data-k-f="from" value="' + esc(from) + '"></label>' +
       '<label>Rentang<select class="dc-in" data-k-f="ahead">' + [[7, "1 minggu"], [14, "2 minggu"], [21, "3 minggu"], [28, "4 minggu"]].map(function (o) { return '<option value="' + o[0] + '"' + (ahead === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") +
       (([7, 14, 21, 28].indexOf(ahead) < 0) ? '<option value="' + ahead + '" selected>' + ahead + " hari</option>" : "") + "</select></label>" +
       '<label>Atau hari<input type="number" min="1" max="120" class="dc-in kl-num" data-k-f="aheadN" value="' + ahead + '"' + (ed ? "" : " disabled") + "></label>" +
-      '<label>Waktu kirim (hari)<input type="number" min="0" max="30" class="dc-in kl-num" data-k-f="lead" value="' + lead + '"' + (ed ? "" : " disabled") + "></label>" +
+      '<label>Lead standar (hr)<input type="number" min="0" max="30" class="dc-in kl-num" data-k-f="lead" value="' + lead + '"' + (ed ? "" : " disabled") + "></label>" +
       '<label>Pola beli<select class="dc-in" data-k-f="pola"' + (ed ? "" : " disabled") + ">" + [["hari", "Tiap hari dipakai"], ["minggu", "Sekali seminggu, sebelum minggu pakai"], ["sekali", "Sekaligus di awal rentang"]].map(function (o) { return '<option value="' + o[0] + '"' + (pola === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
       '<button type="button" class="btn btn--sm" data-k-act="print">Cetak / PDF</button></div>' +
       '<p class="small">Periode pakai: <strong>' + esc(dShort(from)) + " – " + esc(dShort(to)) + "</strong>." +
-      (DD.n ? " " + DD.n + " material sudah dikurangi pesanan berjalan (PO dan MR yang belum jadi PO)." : " Belum ada pesanan (PO/MR) yang memotong kebutuhan.") + "</p>";
-    if (plan.length && S.atLeast("Staff")) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="mkmr" data-k="' + esc(from) + "|" + esc(to) + '">Buat Permintaan Material (MR) dari rentang ini</button><span class="muted small">MR berisi kekurangan di atas dalam satuan beli; ajukan dari halaman Permintaan material.</span></div>';
+      (DD.n ? " " + DD.n + " material sudah dikurangi " + (DD.nStk ? "stok gudang (STK " + esc(DD.stkDate || "terbaru") + ") &amp; " : "") + "pesanan berjalan (PO/MR)." : " Belum ada stok gudang (STK) atau PO/MR aktif yang memotong kebutuhan.") + "</p>";
+    if (plan.length && S.atLeast("Staff")) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="mkmr" data-k="' + esc(from) + "|" + esc(to) + '">Buat Permintaan Material (MR) dari rentang ini</button><span class="muted small">Setiap baris MR otomatis diisi tanggal perlu masing-masing material &amp; kode DHSP.</span></div>';
     if (!plan.length) return h + '<p class="muted">Tidak ada material yang perlu dibeli pada rentang ini.</p></section>';
     var grand = 0;
     plan.forEach(function (g) {
-      var t = 0; g.mats.forEach(function (x) { t += x.qty * x.price; }); grand += t;
+      var t = 0; g.mats.forEach(function (x) { t += x.buyCost; }); grand += t;
       h += '<div class="kl-buyday"><h3>' + esc(dShort(g.date)) + " " + dt(g.date).getFullYear() + (g.date === today ? " " + badge("warn", "Hari ini") : "") + (g.late ? " " + badge("bad", "Terlambat: segera beli") : "") +
         ' <span class="muted small">· ' + g.mats.length + " material · Rp " + nf(t) + "</span></h3>" +
-        '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Material</th><th class="num">Kebutuhan</th><th>Beli</th><th class="num">Perkiraan (Rp)</th><th>Dipakai</th><th>Untuk WBS</th></tr></thead><tbody>' +
+        '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Material</th><th class="num">Butuh bersih</th><th>Beli (pasar)</th><th class="num">Belanja riil (Rp)</th><th>Dipakai (lead)</th><th>Untuk WBS</th></tr></thead><tbody>' +
         g.mats.map(function (x) {
-          var b = buyUnit(m, x);
-          return "<tr><td>" + esc(x.code) + " " + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + "</td><td><strong>" + (b ? Math.ceil(x.qty / b.isi - 1e-9) + " " + esc(b.buyUnit) : q(x.qty) + " " + esc(x.unit)) + "</strong>" + (b && b.merek ? ' <span class="muted small">' + esc(b.merek) + "</span>" : "") +
-            '</td><td class="num">' + nf(x.qty * x.price) + "</td><td>" + esc(x.use.map(dShort).join(", ")) + "</td><td>" + esc(x.for.join(", ")) + "</td></tr>";
+          var b = x.pkg;
+          var carryNote = x.carryUsed > 1e-4 ? '<br><span class="muted small">−' + q(x.carryUsed) + ' sisa kemarin</span>' : "";
+          var leftNote = x.carryLeft > 1e-4 ? '<br><span class="muted small">sisa +' + q(x.carryLeft) + " " + esc(x.unit) + "</span>" : "";
+          return "<tr><td>" + esc(x.code) + " " + esc(x.name) + '</td><td class="num">' + q(x.qty) + " " + esc(x.unit) + carryNote + "</td><td><strong>" + (b ? x.buyN + " " + esc(b.buyUnit) : q(x.qty) + " " + esc(x.unit)) + "</strong>" + (b && b.merek ? ' <span class="muted small">' + esc(b.merek) + "</span>" : "") + leftNote +
+            '</td><td class="num">' + nf(x.buyCost) + "</td><td>" + esc(x.use.map(dShort).join(", ")) + ' <span class="muted small">(H−' + x.lead + ")</span></td><td>" + esc(x.for.join(", ")) + "</td></tr>";
         }).join("") + "</tbody></table></div></div>";
     });
-    h += '<p class="kl-grand">Total perkiraan belanja: <strong>Rp ' + nf(grand) + "</strong></p>";
-    return h + '<p class="muted small">Jumlah beli dibulatkan ke atas per tanggal. Gabungkan pembelian bila toko sama untuk menghemat ongkos kirim.</p></section>';
+    h += '<p class="kl-grand">Total anggaran belanja riil (kemasan pasar): <strong>Rp ' + nf(grand) + "</strong></p>";
+    return h + '<p class="muted small">Anggaran dihitung dari jumlah kemasan pasar × harga pasar. Sisa kemasan otomatis diteruskan ke tanggal pakai berikutnya.</p></section>';
   }
 
-  /* ---- biaya mingguan: RAP rencana (item RAP × bobot minggu) vs RAPL nyata (dokumen lapangan, menurut tanggal) ---- */
+  /* ---- biaya mingguan: RAP rencana vs RAPL nyata ---- */
   function viewBiaya(m) {
     var n = m.weeks.length, P = window.DAPlus, rows = P && P.rapl ? (P.rapl().rows || []) : [];
     var plan = [], planB = [], act = [], actB = [], undated = 0, i;
@@ -395,8 +672,8 @@
       if (w < 0) { undated += v; return; }
       act[w] += v; if (r.kat === "bahan") actB[w] += v;
     });
-    var wNow = weekIdx(m, m.today), h = '<section class="panel"><h2>Biaya mingguan: RAP rencana vs RAPL nyata</h2>' +
-      '<p class="muted small">RAP rencana = nilai RAP tiap item RAB dibagi menurut bobot rencana mingguannya (Jadwal &amp; Kurva S). RAPL nyata = biaya dari PO/penerimaan, upah, kas kecil, dan pembayaran lain yang disetujui, dikelompokkan menurut tanggal dokumen. Selisih positif = lebih hemat dari rencana.</p>';
+    var wNow = weekIdx(m, m.today), h = delayedBanner(m) + '<section class="panel"><h2>Biaya mingguan: RAP rencana vs RAPL nyata</h2>' +
+      '<p class="muted small">RAP rencana = nilai RAP tiap item RAB dibagi menurut bobot rencana mingguannya. RAPL nyata = biaya dari PO/penerimaan, upah, kas kecil, dan pembayaran lain yang disetujui. Selisih positif = lebih hemat dari rencana.</p>';
     if (!P || !P.rapl) return h + '<p class="muted">Modul RAPL belum termuat.</p></section>';
     h += '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Minggu</th><th>Tanggal</th><th class="num">RAP rencana</th><th class="num">RAPL nyata</th><th class="num">Selisih</th><th class="num">Bahan rencana</th><th class="num">Bahan nyata</th><th class="num">RAP kumulatif</th><th class="num">RAPL kumulatif</th><th class="num">Selisih kumulatif</th></tr></thead><tbody>';
     var cp = 0, ca = 0;
@@ -410,20 +687,31 @@
     if (undated) h += '<p class="muted small">Rp ' + nf(undated) + " biaya nyata tanpa tanggal atau di luar jadwal tidak masuk minggu mana pun.</p>";
     return h + '<p class="muted small">Rincian sumber biaya nyata ada di <a href="' + link("konstruksi/rapl/") + '">RAPL (realisasi biaya)</a>.</p></section>';
   }
+
+  /* 1-klik Buat MR: tanggal perlu per baris mengikuti lead time & pemakaian masing-masing material + kode DHSP */
   function makeMR(from, to) {
     var K = matsRange(from, to), today = S.today(), m = M(), wi = weekIdx(m, from), per = wi >= 0 ? Math.floor(wi / 2) + 1 : 1;
     if (!K.list.length) { if (window.DAUI && DAUI.alert) DAUI.alert("Tidak ada kekurangan material pada rentang ini."); return; }
-    var perlu = addDays(K.list[0].first, -Math.max(0, +m.h.lead || 0)); if (perlu < today) perlu = today;
+    var earliestNeed = K.list.reduce(function (minD, x) { return x.needDate < minD ? x.needDate : minD; }, K.list[0].needDate);
     var items = K.list.map(function (x) {
-      return { nama: x.name, sat: x.buy ? x.buy.unit : x.unit, vol: x.buy ? x.buy.n : Math.ceil(x.qty * 100) / 100, wbs: x.for.length === 1 ? x.for[0] : "", tgl: perlu,
-        ket: "Kalender: " + q(x.qty) + " " + x.unit + ", mulai dipakai " + dShort(x.first) + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "") };
+      return {
+        kode: x.code || "",
+        nama: x.name,
+        sat: x.buy ? x.buy.unit : x.unit,
+        vol: x.buy ? x.buy.n : Math.ceil(x.qty * 100) / 100,
+        wbs: x.for.length === 1 ? x.for[0] : "",
+        tgl: x.needDate,
+        hargaPasar: x.buy && x.buy.price > 0 ? x.buy.price : 0,
+        ket: "Kalender: " + q(x.qty) + " " + x.unit + ", dipakai " + dShort(x.first) + " (H−" + x.lead + ")" + (x.buy && x.buy.merek ? " · " + x.buy.merek : "") + (x.for.length > 1 ? " · WBS " + x.for.join(", ") : "")
+      };
     });
-    var d = S.docs.create("MR", { data: { date: today, periode: String(per), perlu: perlu, prioritas: perlu < addDays(today, 3) ? "Mendesak" : "Normal", items: items, sumber: "Kalender " + from + " s.d. " + to } },
+    var d = S.docs.create("MR", { data: { date: today, periode: String(per), perlu: earliestNeed, prioritas: earliestNeed < addDays(today, 3) ? "Mendesak" : "Normal", items: items, sumber: "Kalender " + from + " s.d. " + to } },
       { pattern: "MR-{S}-{nnn}", note: "Dari Kalender & material (" + from + " – " + to + ")" });
     var go = function () { location.href = S.href("MR", d.id) || link("konstruksi/material/") + "#MR:" + d.id; };
     if (window.DAUI && DAUI.toast) DAUI.toast("MR " + d.no + " dibuat. Membuka halaman Permintaan material…", "ok");
-    Promise.race([S.flushPending ? S.flushPending() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go);   // kirim ke server dulu agar MR tidak hilang saat pindah halaman
+    Promise.race([S.flushPending ? S.flushPending() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go);
   }
+
   function render() {
     if (!root) return;
     var m = M(), e = empty(m), h = tabs();
@@ -475,6 +763,10 @@
       else if (f === "pola") { var pv = t.value; setH(function (h) { h.pola = pv; }); }
       else if (f === "lead") { var l = Math.max(0, Math.min(30, Math.round(+t.value || 0))); setH(function (h) { h.lead = l; }); }
       else if (f === "wd") { var wd = []; root.querySelectorAll('[data-k-f="wd"]').forEach(function (x) { if (x.checked) wd.push(+x.value); }); setH(function (h) { h.workdays = wd.length ? wd : [1, 2, 3, 4, 5, 6]; }); }
+      else if (f === "pkg") { var c = t.getAttribute("data-c"); setH(function (h) { h.pkg[c] = t.value; }); }
+      else if (f === "waste") { var c2 = t.getAttribute("data-c"), wv = Math.max(0, Math.min(30, +t.value || 0)); setH(function (h) { if (wv > 0) h.waste[c2] = wv; else delete h.waste[c2]; }); }
+      else if (f === "lmap") { var c3 = t.getAttribute("data-c"), lv = Math.max(0, Math.min(60, Math.round(+t.value || 0))); setH(function (h) { h.leadMap[c3] = lv; }); }
+      else if (f === "prof") { var wbs = t.getAttribute("data-w"); setH(function (h) { if (t.value === "rata") delete h.profile[wbs]; else h.profile[wbs] = t.value; }); }
     });
     root.addEventListener("toggle", function (e) { var w = e.target.getAttribute && e.target.getAttribute("data-k-det"); if (w != null) { var was = !!st.open[w]; st.open[w] = e.target.open; if (!was && e.target.open) render(); } }, true);
   }
@@ -487,10 +779,13 @@
     if (!S.project()) { el.innerHTML = ""; return; }
     var m = M(), today = S.today();
     if (!m.items.some(function (it) { return sum(it.plan) > 0; })) { el.innerHTML = '<section class="panel"><h2>Kalender proyek</h2><p class="muted">Rencana mingguan belum diisi. <a href="' + link("perencanaan/jadwal/") + '">Atur jadwal</a>.</p></section>'; return; }
-    var start = addDays(today, -((dow(today) + 6) % 7)), N = needs(m, start, addDays(start, 6)), buy = buyPlan(m, needs(m, today, addDays(today, 6 + m.h.lead)), null, m.h.pola || "minggu").filter(function (g) { return g.date <= addDays(today, 6); });
-    var h = '<section class="panel kl-dash"><h2>Kalender proyek · minggu ini</h2><div class="kl-strip">' + N.map(function (d) {
+    var start = addDays(today, -((dow(today) + 6) % 7)), N = needs(m, start, addDays(start, 6));
+    var buyN = needs(m, today, addDays(today, 21));
+    deductOrders(m, buyN, today);
+    var buy = buyPlan(m, buyN, null, m.h.pola || "minggu").filter(function (g) { return g.date <= addDays(today, 6); });
+    var h = '<section class="panel kl-dash"><h2>Kalender proyek · minggu ini</h2>' + delayedBanner(m) + '<div class="kl-strip">' + N.map(function (d) {
       var n = d.works.length, done = d.works.filter(function (w) { return w.st === 2; }).length;
-      return '<a class="kl-sday' + (d.date === today ? " is-today" : "") + '" href="' + link("perencanaan/kalender/") + '#hari=' + d.date + '"><span class="kl-num">' + esc(dShort(d.date)) + "</span><span>" + (n ? n + " pekerjaan" : "—") + "</span>" + (n ? '<span class="muted small">' + done + " selesai</span>" : "") + "</a>";
+      return '<a class="kl-sday' + (d.date === today ? " is-today" : "") + '" href="' + link("perencanaan/kalender/") + '#hari=' + d.date + '"><span class="kl-num">' + esc(dShort(d)) + "</span><span>" + (n ? n + " pekerjaan" : "—") + "</span>" + (n ? '<span class="muted small">' + done + " selesai</span>" : "") + "</a>";
     }).join("") + "</div>" +
       '<p class="small">' + (buy.length ? "Belanja 7 hari ke depan: " + buy.map(function (g) { return "<strong>" + esc(dShort(g.date)) + "</strong> " + g.mats.length + " material"; }).join(" · ") : "Tidak ada belanja material 7 hari ke depan.") + "</p>" +
       '<p><a class="btn btn--sm" href="' + link("perencanaan/kalender/") + '">Buka kalender</a> <a class="btn btn--sm" href="' + link("perencanaan/kalender/") + '#belanja">Ringkasan belanja</a></p></section>';
@@ -504,23 +799,33 @@
     render(); renderDash();
   }
   var later = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { render(); renderDash(); }, 120); }; })();
-  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "BYR", "UPH", "ABS", "KAS", "RPL"].indexOf(d.type) >= 0) later(); });
+  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "STK", "BYR", "UPH", "ABS", "KAS", "RPL"].indexOf(d.type) >= 0) later(); });
   if (S.ready) S.ready().then(start, start); else start();
-  /* kebutuhan material satu rentang, digabung per material (dipakai Permintaan Material/MR di Konstruksi):
-     [{code, name, unit, qty, price, first, for:[wbs], buy:{unit, n}|null}] + noAhsp = jumlah item terjadwal tanpa AHSP */
+
+  /* Kebutuhan material satu rentang (dipakai MR auto-fill & 1-klik Buat MR):
+     sudah dikurangi STK (stok gudang) + PO/MR aktif, lengkap dengan kode DHSP, lead time & needDate per item */
   function matsRange(from, to, excludeId) {
-    var m = M(), N = needs(m, from, to), agg = {}, noA = {}, D = deductOrders(m, N, from, excludeId);
+    var m = M(), today = S.today(), N = needs(m, from, to), agg = {}, noA = {}, D = deductOrders(m, N, from, excludeId);
     N.forEach(function (day) {
       day.works.forEach(function (w) { if (!ahspOf(m, w.it)) noA[w.it.wbs] = 1; });
       Object.keys(day.mats).forEach(function (k) {
         var x = day.mats[k], o = agg[k] || (agg[k] = { code: x.code, name: x.name, unit: x.unit, price: x.price, cat: x.cat, qty: 0, first: day.date, for: [] });
-        o.qty += x.qty; x.for.forEach(function (w) { if (o.for.indexOf(w) < 0) o.for.push(w); });
+        o.qty += x.qty;
+        x.for.forEach(function (w) { if (o.for.indexOf(w) < 0) o.for.push(w); });
       });
     });
-    var list = Object.keys(agg).map(function (k) { var o = agg[k], b = buyUnit(m, o); o.buy = b ? { unit: b.buyUnit, n: Math.ceil(o.qty / b.isi - 1e-9) } : null; return o; })
+    var list = Object.keys(agg).map(function (k) {
+      var o = agg[k], b = buyUnit(m, o, o.qty), ld = leadFor(m, o);
+      var nd = addDays(o.first, -ld); if (nd < today) nd = today;
+      o.lead = ld;
+      o.needDate = nd;
+      o.buy = b ? { code: b.code, unit: b.buyUnit, n: Math.ceil(o.qty / b.isi - 1e-9), isi: b.isi, price: +b.price || 0, merek: b.merek || "" } : null;
+      return o;
+    })
       .filter(function (o) { return o.qty > 0; })
-      .sort(function (a, b) { return a.first < b.first ? -1 : a.first > b.first ? 1 : a.name < b.name ? -1 : 1; });
-    return { list: list, noAhsp: Object.keys(noA).length, lead: m.h.lead, dikurangi: D.n };
+      .sort(function (a, b) { return a.needDate < b.needDate ? -1 : a.needDate > b.needDate ? 1 : a.name < b.name ? -1 : 1; });
+    return { list: list, noAhsp: Object.keys(noA).length, lead: m.h.lead, dikurangi: D.n, dikurangiStok: D.nStk, delayed: delayedItems(m).length };
   }
+
   window.DAKalender = { needs: function (from, to) { return needs(M(), from, to); }, mats: matsRange, render: render };
 })();
