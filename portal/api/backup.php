@@ -349,6 +349,12 @@ function da_backup_status(): array {
     $list = da_backup_list();
     $last = $list[0] ?? null;
     $keySrc = da_secret_key_info()[1];
+    $keyOk = true;
+    try {
+        $keyOk = da_key_check_db(da_db());
+    } catch (Throwable $e) {
+        $keyOk = true;
+    }
     return [
         'ok' => true,
         'last' => $last ? ['file' => $last['file'], 'time' => gmdate('c', $last['ts']), 'size' => $last['size']] : null,
@@ -358,6 +364,8 @@ function da_backup_status(): array {
         'count' => count($list),
         'keepDays' => DA_BACKUP_KEEP_DAYS,
         'keyOutsideWebroot' => da_key_outside_webroot(),
+        'keyMismatch' => !$keyOk,
+        'keyFingerprint' => substr(da_key_fingerprint(), 0, 12),
         'dataPersistent' => da_data_persistent(),
         'dataLocation' => da_data_dir_info()[1],
         'keySource' => $keySrc === 'env' ? 'env' : (da_key_outside_webroot() ? 'file-luar' : 'file-dalam'),

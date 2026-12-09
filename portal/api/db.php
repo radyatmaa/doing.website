@@ -1226,6 +1226,9 @@ function da_db(): PDO {
     da_ensure_schema($pdo);
     da_seed_defaults($pdo);
     da_migrate_security($pdo);
+    if (function_exists('da_key_check_db')) {
+        da_key_check_db($pdo);
+    }
     da_after_deploy($pdo);
 
     return $pdo;
