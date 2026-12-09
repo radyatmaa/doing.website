@@ -173,6 +173,52 @@
   }
   function openProject(code) { if (!S.projects.get(code)) { DAUI.toast("Proyek tidak ada di daftar Anda.", "warn"); return; } S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.href = "../proyek/dashboard/"; }
 
+  function renderCompanyFocus(ps, t) {
+    var el = $("#dash-focus"); if (!el) return;
+    var s = S.session() || {}, roleTag = (s.tier || "") + (s.division ? " · " + s.division : "");
+    var items = [];
+    var pendProjs = (ps || []).filter(function (p) { return p.pending > 0; });
+    if (t && t.pending > 0) {
+      var firstP = pendProjs[0];
+      items.push({ tone: "warn", title: t.pending + " dokumen menunggu persetujuan lintas proyek", sub: pendProjs.slice(0, 3).map(function (p) { return p.code + " (" + p.pending + ")"; }).join(" · "), proj: firstP ? firstP.code : "", href: "../proyek/dashboard/", cta: firstP ? "Buka " + firstP.code : "Tinjau" });
+    }
+    if (t && t.overdue > 0) {
+      items.push({ tone: "bad", title: "Piutang termin jatuh tempo: " + rp(t.overdue), sub: "Total piutang berjalan " + rp(t.outstanding || t.overdue) + " — cek penagihan ke klien.", href: "../perusahaan/finance/", cta: "Cek finance" });
+    }
+    var stale = (ps || []).filter(function (p) { var d = ageDays(p.lastReport); return p.status !== "arsip" && d != null && d > 3; });
+    if (stale.length) {
+      items.push({ tone: "warn", title: stale.length + " proyek belum ada Laporan Harian > 3 hari", sub: stale.slice(0, 4).map(function (p) { return p.code + " (" + ageDays(p.lastReport) + " hr lalu)"; }).join(" · "), proj: stale[0].code, href: "../konstruksi/lapangan/", cta: "Buka " + stale[0].code });
+    }
+    var holdProjs = (ps || []).filter(function (p) { return p.holdActive > 0 || p.rfiOpen > 0; });
+    if (holdProjs.length) {
+      items.push({ tone: "bad", title: holdProjs.length + " proyek memiliki Hold Point aktif / RFI terbuka", sub: holdProjs.slice(0, 4).map(function (p) { return p.code + " (" + (p.holdActive ? p.holdActive + " hold" : "") + (p.holdActive && p.rfiOpen ? ", " : "") + (p.rfiOpen ? p.rfiOpen + " RFI" : "") + ")"; }).join(" · "), proj: holdProjs[0].code, href: "../proyek/dashboard/", cta: "Periksa " + holdProjs[0].code });
+    }
+    var pendingAcct = $("#approval-list") ? $("#approval-list").children.length : 0;
+    if (s.tier === "CEO" && pendingAcct > 0) {
+      items.push({ tone: "warn", title: pendingAcct + " akun baru menunggu persetujuan CEO", sub: "Tinjau dan aktifkan akun tim di bawah halaman ini.", href: "#dash-appr-panel", cta: "Tinjau akun" });
+    }
+    // Pintasan aksi sesuai peran
+    var curCode = (S.current && !(S.companyMode && S.companyMode())) ? S.current() : "";
+    var acts = [];
+    if (curCode) acts.push('<a class="btn btn--sm btn--primary" href="../proyek/dashboard/">Proyek aktif (' + esc(curCode) + ")</a>");
+    if (s.tier === "CEO" || s.division === "Konstruksi") acts.push('<a class="btn btn--sm" href="../konstruksi/lapangan/">Input lapangan</a>');
+    if (s.tier === "CEO" || s.division === "Administrasi") acts.push('<a class="btn btn--sm" href="../crm/#LEAD:new">+ Lead baru</a>');
+    if (s.tier === "CEO" || s.division === "Finance") acts.push('<a class="btn btn--sm" href="../perusahaan/finance/">Finance kantor</a>');
+    if (!acts.length) acts.push('<a class="btn btn--sm btn--primary" href="../proyek/">Daftar proyek</a>');
+
+    el.hidden = false;
+    el.innerHTML =
+      '<div class="panel__head"><div><p class="core-eyebrow">Fokus hari ini · ' + esc(roleTag) + '</p><h2>' + (items.length ? items.length + " prioritas lintas proyek" : "Semua proyek terkendali hari ini") + '</h2></div><span class="btn-row">' + acts.slice(0, 3).join("") + "</span></div>" +
+      (items.length
+        ? '<ul class="core-focus__list">' + items.slice(0, 5).map(function (it) {
+            var btn = it.proj
+              ? '<button type="button" class="btn btn--sm" data-open="' + esc(it.proj) + '">' + esc(it.cta) + "</button>"
+              : '<a class="btn btn--sm" href="' + esc(it.href) + '">' + esc(it.cta) + "</a>";
+            return '<li class="core-focus__item"><span class="core-dot core-dot--' + it.tone + '" aria-hidden="true"></span><div class="core-focus__body"><strong>' + esc(it.title) + '</strong><span class="muted small">' + esc(it.sub) + "</span></div>" + btn + "</li>";
+          }).join("") + "</ul>"
+        : '<p class="muted small" style="margin:4px 0 0">Tidak ada persetujuan tertunda, laporan lapangan terlambat, atau piutang jatuh tempo.</p>');
+  }
+
   function renderCompany(res) {
     var ps = res.projects || [], t = res.totals || {};
     var has = function (k) { return ps.some(function (p) { return p[k] != null; }); };
@@ -182,6 +228,7 @@
     if (hasOver) kpi.push(["Piutang berjalan", t.outstanding != null ? rp(t.outstanding) : "—", t.overdue != null ? "jatuh tempo: " + rp(t.overdue) : "tagihan belum dibayar"]);
     kpi.push(["Perlu persetujuan", String(t.pending || 0), "dokumen menunggu di semua proyek"]);
     $("#dash-kpi").innerHTML = kpi.map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
+    renderCompanyFocus(ps, t);
 
     var cur = S.current();
     var head = ["Proyek", "Tahap", "Progres"].concat(hasBill ? ["Ditagih / dibayar"] : [], hasCost ? ["Biaya"] : [], ["Tunggu", "Catatan", "Laporan harian"]);
@@ -202,6 +249,7 @@
   }
   function renderFallback(why) {
     var s = S.session(), list = S.projects.list().filter(function (x) { return projAllowed(x, s); }), cur = S.current();
+    renderCompanyFocus([], {});
     $("#dash-kpi").innerHTML = "";
     $("#dash-portfolio").innerHTML = '<p class="muted small">' + esc(why) + " Menampilkan data dasar dari browser ini.</p>" +
       '<div class="table-wrap"><table class="table"><thead><tr><th>Proyek</th><th>Tahap</th><th class="num">Nilai kontrak</th></tr></thead><tbody>' + list.map(function (x) {
@@ -235,7 +283,7 @@
     }).catch(function () { renderFallback("Ringkasan lintas proyek belum tersedia dari server."); });
   }
   function initDash() {
-    $("#dash-portfolio").addEventListener("click", function (e) {
+    $("#dash-app").addEventListener("click", function (e) {
       var b = e.target.closest("[data-open]"); if (b) openProject(b.getAttribute("data-open"));
     });
     var ul = $("#approval-list");

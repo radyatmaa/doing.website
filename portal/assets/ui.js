@@ -550,9 +550,12 @@
     var box = document.createElement("div");
     box.className = "ui-tools";
     box.innerHTML =
-      '<button type="button" class="ui-cmdbtn" id="ui-cmd" aria-label="Cari cepat menu, proyek, atau dokumen (Ctrl+K)" title="Cari cepat (Ctrl+K)">' +
+      '<button type="button" class="ui-cmdbtn" id="ui-cmd" aria-label="Cari cepat menu, proyek, atau dokumen (Ctrl+K)" title="Cari cepat &amp; buat dokumen (Ctrl+K)">' +
         '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
         '<span class="ui-cmdbtn__lbl">Cari…</span><kbd class="ui-cmdbtn__kbd">Ctrl K</kbd></button>' +
+      '<button type="button" class="ui-addbtn" id="ui-quicknew" aria-label="Buat dokumen baru" title="Buat dokumen cepat (+)">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+        '<span class="ui-addbtn__lbl">Buat</span></button>' +
       '<button type="button" class="ui-tbtn" id="ui-undo" disabled aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
       '<button type="button" class="ui-tbtn" id="ui-redo" disabled aria-label="Ulangi" title="Ulangi (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
       '<button type="button" class="ui-sync ui-sync--synced" id="ui-sync" aria-live="polite"><span class="ui-sync__txt">Tersinkron</span></button>' +
@@ -590,59 +593,166 @@
     if (legacyChip) legacyChip.classList.add("ui-legacy-hidden");
     if (legacyLogout) legacyLogout.classList.add("ui-legacy-hidden");
 
-    /* Quick-Jump Command Palette (Ctrl+K / Cmd+K / '/') */
+    /* Universal Command Palette & Quick-Create (Ctrl+K / Cmd+K / '/') */
     var cmdOpen = (function () {
-      var el = null, inp = null, listEl = null, curItems = [], curIdx = 0, prevFocus = null;
+      var el = null, inp = null, listEl = null, chipsEl = null, curItems = [], curIdx = 0, curFilter = "all", prevFocus = null;
+      // Katalog lengkap seluruh portal (bahasa kerja sehari-hari + kode dokumen + sinonim)
+      // [title, sub, path, deck, cat("create"|"proyek"|"kantor"), minTier, keywords]
+      var CATALOG = [
+        // ---- Aksi Buat Cepat (+ Buat) ----
+        ["+ Input Lapangan Cepat (HP)", "Isi progres harian & foto lapangan dalam 1 layar", "konstruksi/lapangan/", "D4", "create", "Staff", "lh harian progres foto cepat lapangan"],
+        ["+ Buat Laporan Harian (LH)", "Catat volume terpasang, cuaca & pekerja hari ini", "konstruksi/harian/#LH:new", "D4", "create", "Staff", "lh laporan harian progres volume"],
+        ["+ Buat Absensi Mingguan (ABS)", "Rekap kehadiran tukang & upah mingguan", "konstruksi/absensi/#ABS:new", "D4", "create", "Staff", "abs absensi tukang pekerja hadir"],
+        ["+ Buat Permintaan Material (MR)", "Minta belanja material ke bagian pengadaan", "konstruksi/material/#MR:new", "D4", "create", "Staff", "mr minta material bahan belanja"],
+        ["+ Buat Purchase Order (PO)", "Terbitkan pesanan pembelian ke vendor/toko", "pengadaan/#PO:new", "D5", "create", "Staff", "po purchase order beli vendor supplier"],
+        ["+ Catat Penerimaan Barang (PNR)", "Terima material datang & foto surat jalan", "pengadaan/#PNR:new", "D5", "create", "Staff", "pnr terima barang surat jalan bongkar"],
+        ["+ Buat Tagihan Termin (INV)", "Buat invoice termin pembayaran klien", "finance/#INV:new", "D6", "create", "Staff", "inv invoice tagihan termin klien piutang"],
+        ["+ Catat Pengeluaran / Bayar (BYR)", "Bayar PO vendor, upah, atau biaya proyek", "finance/#BYR:new", "D6", "create", "Staff", "byr bayar pengeluaran transfer bukti"],
+        ["+ Catat Kas Kecil Proyek (KAS)", "Belanja operasional kecil / petty cash lapangan", "finance/kas-kecil/#KAS:new", "D6", "create", "Staff", "kas kecil petty cash bon nota"],
+        ["+ Ajukan Persetujuan Material (MAR)", "Approval sampel & merek material ke klien", "perencanaan/teknik/#MAR:new", "D3", "create", "Staff", "mar material approval merek sampel"],
+        ["+ Buat Inspeksi Lapangan (LPI)", "Cek mutu pekerjaan & buka hold point", "konstruksi/inspeksi/#LPI:new", "D4", "create", "Staff", "lpi inspeksi mutu qc checklist"],
+        ["+ Buat Laporan Cacat / NCR", "Catat pekerjaan tidak sesuai spesifikasi", "konstruksi/ncr/#NCR:new", "D4", "create", "Staff", "ncr cacat rusak ketidaksesuaian temuan"],
+        ["+ Buat Perubahan Pekerjaan (CCO)", "Usulan kerja tambah / kurang adendum", "konstruksi/perubahan/#CCO:new", "D4", "create", "Team Leader", "cco vo variation order tambah kurang adendum"],
+        ["+ Buat Opname / BAKP (OPN)", "Berita acara kemajuan pekerjaan untuk termin", "konstruksi/opname/#OPN:new", "D4", "create", "Team Leader", "opn opname bakp kemajuan termin"],
+        ["+ Buat Berita Acara (BA / BAST)", "Mulai kerja, BAST-1, BAST-2, atau pemeriksaan", "konstruksi/berita-acara/#BA:new", "D4", "create", "Team Leader", "ba bast st1 st2 serah terima mulai kerja"],
+        ["+ Buat Punch List Serah Terima (PL)", "Daftar temuan perbaikan jelang serah terima", "serah-terima/#PL:new", "D9", "create", "Staff", "pl punch list defect serah terima"],
+        ["+ Catat Komplain Garansi (GRS)", "Keluhan klien selama masa pemeliharaan", "serah-terima/#GRS:new", "D9", "create", "Staff", "grs garansi komplain pemeliharaan retensi"],
+        ["+ Tambah Lead Calon Klien", "Catat prospek baru di CRM", "crm/#LEAD:new", "D2", "create", "Staff", "lead prospek calon klien crm sales"],
+        ["+ Buat Surat Penawaran (PNW)", "Buat penawaran harga untuk lead", "crm/#PNW:new", "D2", "create", "Team Leader", "pnw penawaran proposal harga"],
+        ["+ Tambah Vendor / Subkon / Mandor", "Daftarkan toko bahan, subkon, atau mandor", "data/#VND:new", "D1", "create", "Staff", "vnd vendor toko supplier subkon mandor"],
+
+        // ---- Halaman Ruang Proyek ----
+        ["Dashboard Proyek", "Ringkasan Kurva S, SPI, CPI/EAC, peta tahapan & fokus hari ini", "proyek/dashboard/", "D0", "proyek", "", "dashboard proyek evm spi cpi eac ringkasan"],
+        ["Kontrak & Termin (KTR)", "Nilai kontrak, pasal, retensi & jadwal termin", "perencanaan/kontrak/", "D3", "proyek", "", "ktr kontrak spk termin retensi pemeliharaan"],
+        ["RAB (Rencana Anggaran Biaya)", "WBS pekerjaan, volume, AHSP & harga kontrak", "perencanaan/rab/", "D3", "proyek", "", "rab boq anggaran biaya kontrak wbs"],
+        ["RAP (Rencana Anggaran Pelaksanaan)", "Target biaya pelaksanaan, BTL & margin", "perencanaan/rap/", "D3", "proyek", "", "rap margin biaya pelaksanaan btl overhead"],
+        ["Jadwal & Kurva S (JDW)", "Bobot mingguan, dependensi FS, jalur kritis & auto-shift", "perencanaan/jadwal/", "D3", "proyek", "", "jdw jadwal kurva s gantt kritis prasyarat autoshift"],
+        ["Kalender & Jadwal Harian", "Kalender kerja, profil pemakaian material & biaya mingguan", "perencanaan/kalender/", "D3", "proyek", "", "kalender harian mingguan jadwal"],
+        ["Breakdown Material & Kemasan Pasar", "Konversi AHSP ke item pasar, waste %, lead time & vendor", "perencanaan/kalender/#material", "D3", "proyek", "", "breakdown material kemasan pasar waste lead time"],
+        ["Ringkasan Belanja Material (Per Vendor & MOQ)", "Jadwal beli material dikurangi stok & PO + 1-klik MR", "perencanaan/kalender/#belanja", "D3", "proyek", "", "belanja material toko vendor moq beli order"],
+        ["AHSP Proyek", "Analisa harga satuan pekerjaan proyek aktif", "perencanaan/ahsp/", "D3", "proyek", "", "ahsp analisa koefisien pupr dki"],
+        ["DHSP & Harga Bahan, Jasa, Sewa", "Daftar harga satuan dasar proyek", "perencanaan/harga/", "D3", "proyek", "", "dhsp harga dasar bahan upah sewa"],
+        ["Teknik: Gambar, MAR, RFI, Hold Point, EOT", "Register gambar, approval material, RFI & perpanjangan waktu", "perencanaan/teknik/", "D3", "proyek", "", "gbr gambar mar rfi hp hold point eot teknik"],
+        ["Pengawasan Berkala (RPB & LPB)", "Rencana dan laporan pengawasan berkala", "perencanaan/pengawasan/", "D3", "proyek", "", "rpb lpb pengawasan berkala"],
+        ["Dokumen Unggah Proyek (DOK)", "Arsip PDF, DWG, RKS, RKK & transmittal", "perencanaan/dokumen/", "D3", "proyek", "", "dok unggah file pdf dwg rks rkk"],
+        ["Konstruksi — Ringkasan", "Ikhtisar progres, opname, material & mutu lapangan", "konstruksi/", "D4", "proyek", "", "konstruksi lapangan ringkasan"],
+        ["Laporan Mingguan (LM)", "Rekap progres & kendala per minggu", "konstruksi/mingguan/", "D4", "proyek", "", "lm mingguan laporan"],
+        ["Laporan Bulanan (LB)", "Laporan progres bulanan untuk klien", "konstruksi/bulanan/", "D4", "proyek", "", "lb bulanan laporan"],
+        ["RAPL (Realisasi Biaya Lapangan)", "Biaya aktual lapangan per sumber & per item", "konstruksi/rapl/", "D3", "proyek", "", "rapl realisasi biaya aktual"],
+        ["Pengadaan — PO & Penerimaan (PNR)", "Daftar PO, 3-Way Match, alarm RAP & penerimaan barang", "pengadaan/", "D5", "proyek", "", "pengadaan po pnr 3way terima barang"],
+        ["Stok Opname, Waste & MOS (STK)", "Stok fisik gudang proyek & evaluasi waste", "pengadaan/stok/", "D5", "proyek", "", "stk stok gudang opname waste mos"],
+        ["Finance Proyek — Tagihan & Cost Control", "INV, BYR, eksposur RAP & arus kas", "finance/", "D6", "proyek", "", "finance proyek tagihan cost control inv byr"],
+        ["Paket Tagihan Termin (BIL)", "Bundel dokumen penagihan termin lengkap", "finance/billing/", "D6", "proyek", "", "bil billing paket tagihan termin"],
+        ["Pajak Proyek (PPN & PPh)", "Rekap PPN, PPh Final & bukti potong", "finance/pajak/", "D6", "proyek", "", "pajak ppn pph final faktur"],
+        ["Arus Kas & Earned RAP", "Cashflow proyek & earned value", "finance/arus-kas/", "D6", "proyek", "", "arus kas cashflow earned rap"],
+        ["Laporan Keuangan Proyek", "Laba rugi & ringkasan keuangan proyek", "finance/laporan/", "D6", "proyek", "", "laporan keuangan proyek laba rugi"],
+        ["HR Proyek — Pekerja & Upah Mingguan (UPH)", "Daftar tukang, BPJS Jakon & daftar upah", "hr/", "D7", "proyek", "", "hr pekerja tukang uph upah bpjs"],
+        ["Mandor Borongan, Kasbon & Lembur", "Opname mandor (MDR), kasbon (KSB) & lembur (LBR)", "hr/mandor/", "D7", "proyek", "", "mdr mandor borongan ksb kasbon lbr lembur"],
+        ["Administrasi — Surat & Legal Proyek", "Surat resmi (SRT) & dokumen legal (LGL)", "administrasi/", "D8", "proyek", "", "srt surat lgl legal administrasi"],
+        ["Perizinan PBG / SIMBG (IZN)", "Pelacakan izin mendirikan bangunan & SLF", "administrasi/perizinan/", "D8", "proyek", "", "izn izin pbg imb simbg slf"],
+        ["Serah Terima, Pemeliharaan & Retensi", "Status BAST-1, BAST-2, retensi, punch list & garansi", "serah-terima/", "D9", "proyek", "", "serah terima bast pho fho retensi pemeliharaan pl grs"],
+        ["Portal Klien (Tautan & WhatsApp)", "Kelola link laporan & persetujuan klien", "proyek/klien/", "D0", "proyek", "", "portal klien tautan link whatsapp"],
+
+        // ---- Halaman Ruang Kantor (Perusahaan) ----
+        ["Dashboard Perusahaan", "Ringkasan lintas proyek, kontrak, piutang & approval", "dashboard/", "D0", "kantor", "", "dashboard perusahaan kantor home beranda"],
+        ["Daftar Proyek", "Kelola seluruh proyek, tahap & proyek aktif", "proyek/", "D0", "kantor", "", "daftar proyek tambah proyek baru"],
+        ["Registri Klien Perusahaan", "Database klien & relasi proyek", "perusahaan/klien/", "D0", "kantor", "Team Leader", "klien customer database"],
+        ["CRM & Penawaran (Pipeline)", "Kanban lead, survei, penawaran & konversi proyek", "crm/", "D2", "kantor", "", "crm pipeline lead penawaran sales"],
+        ["Finance Perusahaan & Laporan Keuangan", "Konsolidasi keuangan, neraca & laba rugi perusahaan", "perusahaan/finance/", "D6", "kantor", "", "finance perusahaan kantor laporan neraca"],
+        ["Jurnal Umum & Bagan Akun (COA)", "Pembukuan akuntansi perusahaan", "perusahaan/finance/jurnal/", "D6", "kantor", "", "ju jurnal umum coa akun akuntansi"],
+        ["HR Perusahaan (Karyawan, Cuti, Gaji)", "Data karyawan studio, absensi, cuti & penggajian", "perusahaan/hr/", "D7", "kantor", "", "hr perusahaan karyawan cuti gaji payroll"],
+        ["Pengadaan Perusahaan (Lintas Proyek)", "Pantau PO & vendor seluruh proyek", "perusahaan/pengadaan/", "D5", "kantor", "", "pengadaan perusahaan lintas proyek"],
+        ["Administrasi Perusahaan (Surat, Legal, Aset)", "Arsip perusahaan, SBU/legalitas, inventaris & langganan", "perusahaan/administrasi/", "D8", "kantor", "", "administrasi perusahaan aset inventaris legalitas surat"],
+        ["Master Data — Vendor, AHSP & Harga Kota", "Data pool master AHSP, DHSP & harga per kota", "data/", "D1", "kantor", "", "master data pool vendor ahsp dhsp harga kota"],
+        ["Konten Web Publik (CMS)", "Sunting teks & foto seluruh 34 halaman website publik", "jurnal/konten/", "D10", "kantor", "", "cms konten web publik teks foto landing page"],
+        ["Portofolio Proyek Publik", "Atur urutan drag-drop, arsip & foto portofolio website", "jurnal/portofolio/", "D10", "kantor", "", "portofolio proyek website publik galeri"],
+        ["Tim Studio Publik", "Kelola profil 1:1 tim yang tampil di halaman Studio", "jurnal/tim/", "D10", "kantor", "", "tim studio publik anggota profil"],
+        ["Jurnal & Artikel Website", "Tulis dan terbitkan artikel jurnal publik", "jurnal/artikel/", "D10", "kantor", "", "jurnal artikel blog publik"],
+        ["Akses, Akun & Keamanan (2FA / Backup)", "Kelola akun tim, persetujuan CEO, audit & backup DB", "akses/", "D11", "kantor", "", "akses akun pengguna user 2fa backup keamanan"]
+      ];
+
+      function canItem(deck, minTier) {
+        var sess = S() && S().session ? S().session() : {};
+        if (minTier && S().atLeast && !S().atLeast(minTier)) return false;
+        if (!deck || sess.tier === "CEO") return true;
+        if (window.DAPortal && DAPortal.allowedDecks) {
+          try { return DAPortal.allowedDecks(sess).indexOf(deck) >= 0; } catch (e) {}
+        }
+        return true;
+      }
+
       function gather(q) {
         var out = [], seen = {}, qLow = String(q || "").trim().toLowerCase();
-        function push(grp, title, sub, meta, act) {
+        var tokens = qLow ? qLow.split(/\s+/).filter(Boolean) : [];
+        var hasProj = !!(S() && S().current && S().current() && !(S().companyMode && S().companyMode()));
+        var baseUrl = S() && S().base ? S().base() : "./";
+
+        function matches(hay) {
+          if (!tokens.length) return true;
+          var h = hay.toLowerCase();
+          for (var i = 0; i < tokens.length; i++) if (h.indexOf(tokens[i]) < 0) return false;
+          return true;
+        }
+        function push(grp, cat, title, sub, meta, kw, act) {
+          if (curFilter !== "all" && curFilter !== cat) return;
           var key = grp + "|" + title + "|" + sub;
           if (seen[key]) return;
-          if (qLow && (title + " " + sub + " " + meta + " " + grp).toLowerCase().indexOf(qLow) < 0) return;
+          if (!matches(title + " " + sub + " " + meta + " " + grp + " " + (kw || ""))) return;
           seen[key] = 1;
           out.push({ grp: grp, title: title, sub: sub, meta: meta, act: act });
         }
-        // 1. Sub-tab halaman saat ini
-        document.querySelectorAll(".subnav a[href]").forEach(function (a) {
-          push("Sub-halaman", a.textContent.trim(), document.querySelector(".content > header h1") ? document.querySelector(".content > header h1").textContent.trim() : "", "Tab", function () { location.href = a.href; });
+
+        // 1. Katalog cepat (+ Buat Baru, Proyek, Kantor) — patuh RBAC
+        CATALOG.forEach(function (c) {
+          var title = c[0], sub = c[1], path = c[2], deck = c[3], cat = c[4], minTier = c[5], kw = c[6];
+          if (!canItem(deck, minTier)) return;
+          var isProjPath = cat === "proyek" || (cat === "create" && ["crm/", "data/"].every(function (x) { return path.indexOf(x) !== 0; }));
+          if (isProjPath && !hasProj && cat === "create") return;
+          var grp = cat === "create" ? "Buat cepat" : cat === "proyek" ? "Ruang proyek" : "Ruang kantor";
+          var meta = cat === "create" ? "Buat" : deck;
+          push(grp, cat, title, sub, meta, kw, function () { location.href = baseUrl + path; });
         });
-        // 2. Menu navigasi yang terlihat (otomatis patuh RBAC)
-        document.querySelectorAll(".sidenav li:not([hidden]):not([data-navtpl]) a[href]").forEach(function (a) {
-          var lbl = a.textContent.trim();
-          if (!lbl) return;
-          var projRow = a.closest(".navproj");
-          var grpName = projRow ? ("Proyek · " + (projRow.querySelector(".navproj__code") ? projRow.querySelector(".navproj__code").textContent.trim() : "")) : "Menu Portal";
-          push(grpName, lbl, a.getAttribute("data-deck") || "", "", function () {
-            if (a.hasAttribute("data-proj") && S() && S().setCurrent) S().setCurrent(a.getAttribute("data-proj"));
-            location.href = a.href;
-          });
-        });
-        // 3. Ganti proyek aktif
-        if (S() && S().projects && S().projects.list) {
+
+        // 2. Ganti proyek aktif
+        if (S() && S().projects && S().projects.list && (curFilter === "all" || curFilter === "proyek")) {
           var curCode = S().current ? S().current() : "";
           S().projects.list().forEach(function (p) {
-            push("Ganti Proyek", p.name || p.code, p.code + (p.location ? " · " + p.location : ""), p.code === curCode ? "Aktif" : (p.stage || ""), function () {
+            push("Ganti proyek", "proyek", p.name || p.code, p.code + (p.location ? " · " + p.location : ""), p.code === curCode ? "Aktif" : (p.stage || ""), p.client || "", function () {
               if (p.code !== curCode) { S().setCurrent(p.code); location.reload(); }
             });
           });
         }
-        // 4. Dokumen proyek aktif
-        if (S() && S().docs && S().docs.list && qLow.length >= 2) {
+
+        // 3. Dokumen proyek aktif + dokumen global (LEAD/PNW/VND)
+        if (S() && S().docs && S().docs.list && (curFilter === "docs" || qLow.length >= 2)) {
           try {
-            S().docs.list({}).slice(0, 120).forEach(function (d) {
+            var docs = S().docs.list({}).slice(0, 120);
+            try { docs = docs.concat(S().docs.list({ scope: "global" }).slice(0, 60)); } catch (e2) {}
+            docs.forEach(function (d) {
               var href = S().href ? S().href(d.type, d.id) : null;
               if (!href) return;
-              push("Dokumen", (d.no || d.type) + (d.title ? " — " + d.title : ""), d.type, d.status || "", function () { location.href = href; });
+              var extra = (d.data && (d.data.vendor || d.data.nama || d.data.pelapor || d.data.material || d.data.judul)) || "";
+              push("Dokumen", "docs", (d.no || d.type) + (d.title ? " — " + d.title : (extra ? " — " + extra : "")), d.type + (extra && d.title ? " · " + extra : ""), d.status || "", extra, function () { location.href = href; });
             });
           } catch (e) {}
         }
-        return out.slice(0, 24);
+
+        return out.slice(0, curFilter === "all" && !qLow ? 16 : 32);
+      }
+      function paintChips() {
+        if (!chipsEl) return;
+        chipsEl.querySelectorAll("[data-cmd-f]").forEach(function (b) {
+          var on = b.getAttribute("data-cmd-f") === curFilter;
+          b.classList.toggle("is-on", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
       }
       function paint() {
+        paintChips();
         curItems = gather(inp ? inp.value : "");
         if (curIdx >= curItems.length) curIdx = 0;
         if (!curItems.length) {
-          listEl.innerHTML = '<div class="ui-cmd__empty">Tidak ada menu, proyek, atau dokumen yang cocok.</div>';
+          listEl.innerHTML = '<div class="ui-cmd__empty">Tidak ada menu, aksi, proyek, atau dokumen yang cocok. Coba kata kunci lain (mis. <em>terima barang</em>, <em>belanja</em>, <em>PO</em>, <em>BAST</em>).</div>';
           return;
         }
         var html = "", lastGrp = "";
@@ -664,21 +774,29 @@
         document.body.classList.remove("ui-modal-open");
         if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) {}
       }
-      function open() {
+      function open(initialFilter) {
         prevFocus = document.activeElement;
+        curFilter = initialFilter || "all";
         if (!el) {
           el = document.createElement("div");
           el.className = "ui-cmd";
           el.setAttribute("role", "dialog");
           el.setAttribute("aria-modal", "true");
-          el.setAttribute("aria-label", "Pencarian cepat portal");
+          el.setAttribute("aria-label", "Pencarian cepat & buat dokumen");
           el.innerHTML =
             '<div class="ui-cmd__back" data-cmd-close></div>' +
             '<div class="ui-cmd__box">' +
               '<div class="ui-cmd__head">' +
                 '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' +
-                '<input type="search" class="ui-cmd__in" placeholder="Loncat ke halaman, proyek, atau ketik nomor dokumen (PO-, INV-, LH-)…" aria-label="Cari cepat">' +
+                '<input type="search" class="ui-cmd__in" placeholder="Cari halaman, buat dokumen, atau ketik: terima barang, belanja, BAST, PO-…" aria-label="Cari cepat">' +
                 '<button type="button" class="ui-cmd__esc" data-cmd-close>Esc</button>' +
+              '</div>' +
+              '<div class="ui-cmd__chips" role="group" aria-label="Saring kategori">' +
+                '<button type="button" class="ui-cmd__chip" data-cmd-f="all">Semua</button>' +
+                '<button type="button" class="ui-cmd__chip" data-cmd-f="create">+ Buat baru</button>' +
+                '<button type="button" class="ui-cmd__chip" data-cmd-f="proyek">Proyek</button>' +
+                '<button type="button" class="ui-cmd__chip" data-cmd-f="kantor">Kantor</button>' +
+                '<button type="button" class="ui-cmd__chip" data-cmd-f="docs">Dokumen</button>' +
               '</div>' +
               '<div class="ui-cmd__list" role="listbox"></div>' +
               '<div class="ui-cmd__foot"><span>↑↓ pilih · Enter buka · Esc tutup</span><span>do/ing portal</span></div>' +
@@ -686,8 +804,11 @@
           document.body.appendChild(el);
           inp = el.querySelector(".ui-cmd__in");
           listEl = el.querySelector(".ui-cmd__list");
+          chipsEl = el.querySelector(".ui-cmd__chips");
           el.addEventListener("click", function (ev) {
             if (ev.target.closest("[data-cmd-close]")) { close(); return; }
+            var cf = ev.target.closest("[data-cmd-f]");
+            if (cf) { curFilter = cf.getAttribute("data-cmd-f"); curIdx = 0; paint(); inp.focus(); return; }
             var b = ev.target.closest("[data-cmd-idx]");
             if (b) {
               var it = curItems[parseInt(b.getAttribute("data-cmd-idx"), 10)];
@@ -713,18 +834,20 @@
       document.addEventListener("keydown", function (ev) {
         if ((ev.ctrlKey || ev.metaKey) && String(ev.key || "").toLowerCase() === "k") {
           ev.preventDefault();
-          if (el && !el.hidden) close(); else open();
+          if (el && !el.hidden) close(); else open("all");
         } else if (ev.key === "/" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
           var t = ev.target;
           if (!t || (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable)) {
-            if (!el || el.hidden) { ev.preventDefault(); open(); }
+            if (!el || el.hidden) { ev.preventDefault(); open("all"); }
           }
         }
       });
       return open;
     })();
     var cmdBtn = $("#ui-cmd");
-    if (cmdBtn) cmdBtn.addEventListener("click", cmdOpen);
+    if (cmdBtn) cmdBtn.addEventListener("click", function () { cmdOpen("all"); });
+    var quickNewBtn = $("#ui-quicknew");
+    if (quickNewBtn) quickNewBtn.addEventListener("click", function () { cmdOpen("create"); });
 
     $("#ui-undo").addEventListener("click", DAUndo.undo);
     $("#ui-redo").addEventListener("click", DAUndo.redo);

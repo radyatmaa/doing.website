@@ -16,6 +16,7 @@ def page(code, folder, title, intro, body, scripts=(), styles=()):
 # ---------------------------------------------------------------- D0
 def d0():
     body = '''      <div id="dash-app" class="core">
+        <section class="panel core-focus" id="dash-focus" aria-live="polite" hidden></section>
         <div class="grid grid-4" id="dash-kpi" aria-live="polite"></div>
         <section class="panel" aria-labelledby="h-portfolio">
           <div class="panel__head"><h2 id="h-portfolio">Portofolio proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm btn--primary" href="../proyek/">Semua proyek</a></span></div>

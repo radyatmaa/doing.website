@@ -111,7 +111,186 @@
       return "<tr><td>" + (hr ? '<a href="' + esc(hr) + '"><strong>' + esc(d.no) + "</strong></a>" : "<strong>" + esc(d.no) + "</strong>") + "</td><td>" + esc(typeName(d.type)) + "</td><td>" + statusBadge(d.status) + '</td><td class="small">' + esc(F.time(d.updated)) + "</td></tr>";
     }).join("") + "</tbody></table></div>" : '<p class="muted">Belum ada dokumen di proyek ini. Gunakan pintasan di atas untuk membuat yang pertama.</p>';
 
+    renderFocusAndJourney({ s: s, p: p, today: today, kt: kt, value: value, hasRab: hasRab, plan: plan, real: real, spi: spi, cpi: cpi, pending: pending, tm: tm, rfiOpen: rfiOpen, holds: holds, izn: izn, iznDone: iznDone, rap: rap, cost: cost });
     photos();
+  }
+
+  /* =========================================================
+     Fokus Hari Ini (berbasis peran) & Peta Tahapan Proyek (6 fase)
+     ========================================================= */
+  var activeStep = -1, lastCtx = null;
+  function renderFocusAndJourney(ctx) {
+    lastCtx = ctx;
+    var base = S.base ? S.base() : "../../";
+    var s = ctx.s || {}, p = ctx.p || {}, today = ctx.today;
+    var rabItems = DACalc.rabItems ? DACalc.rabItems() : [];
+    var hasSchedule = rabItems.some(function (it) { return (it.plan || []).some(function (v) { return +v > 0; }); });
+    var lhDocs = S.docs.list({ type: "LH", where: live });
+    var lhToday = lhDocs.some(function (d) { return d.data && d.data.date === today; });
+    var gbrN = S.docs.list({ type: "GBR", where: live }).length;
+    var dokN = S.docs.list({ type: "DOK", where: live }).length;
+    var marDocs = S.docs.list({ type: "MAR", where: live }), marOk = marDocs.filter(function (d) { return d.status === "disetujui"; }).length;
+    var rpbN = S.docs.list({ type: "RPB", where: live }).length;
+    var lpiN = S.docs.list({ type: "LPI", where: live }).length;
+    var ncrOpen = S.docs.list({ type: "NCR", where: function (d) { return live(d) && !/tutup|selesai/i.test(String((d.data || {}).statusNcr || "")); } }).length;
+    var mrApp = S.docs.list({ type: "MR", status: "disetujui" });
+    var pos = S.docs.list({ type: "PO", where: live });
+    var mrNoPo = mrApp.filter(function (m) { return !pos.some(function (po) { return po.data && po.data.mr === m.id; }); }).length;
+    var pnrs = S.docs.list({ type: "PNR", where: live });
+    var poOpenRecv = pos.filter(function (po) {
+      if (po.status !== "disetujui") return false;
+      var ord = 0, got = 0;
+      (po.data.items || []).forEach(function (it) { ord += num(it.vol); });
+      pnrs.filter(function (r) { return r.data && r.data.po === po.id; }).forEach(function (r) { (r.data.items || []).forEach(function (it) { got += num(it.volTerima); }); });
+      return ord > 0 && got < ord * 0.999;
+    }).length;
+    var poTotalAll = pos.reduce(function (acc, po) { return acc + num(po.data && po.data.total); }, 0);
+    var rapMat = rabItems.reduce(function (acc, it) { return acc + num(it.hsMaterial) * num(it.vol); }, 0);
+    var overRap = rapMat > 0 && poTotalAll > rapMat;
+    var weeks = S.data("weeks") || [];
+    var lhByWbs = {};
+    lhDocs.forEach(function (d) { ((d.data || {}).pekerjaan || []).forEach(function (r) { if (r.wbs && +r.vol > 0) lhByWbs[r.wbs] = (lhByWbs[r.wbs] || 0) + (+r.vol); }); });
+    var delayedN = 0;
+    rabItems.forEach(function (it) {
+      var vol = num(it.vol); if (!(vol > 0)) return;
+      var lastW = -1; (it.plan || []).forEach(function (v, idx) { if (+v > 0) lastW = idx; });
+      if (lastW >= 0 && weeks[lastW] && weeks[lastW].end < today && (lhByWbs[it.wbs] || 0) < vol * 0.999) delayedN++;
+    });
+    var ba = S.docs.list({ type: "BA", where: live });
+    var st1 = ba.filter(function (d) { return d.data && d.data.jenis === "ST1"; })[0];
+    var st2 = ba.filter(function (d) { return d.data && d.data.jenis === "ST2"; })[0];
+    var pls = S.docs.list({ type: "PL", where: live });
+    var plRows = [].concat.apply([], pls.map(function (d) { return (d.data && d.data.rows) || []; }));
+    var plOpen = plRows.filter(function (r) { return !r.selesai; }).length;
+    var grsOpen = S.docs.list({ type: "GRS", where: function (d) { return live(d) && !(d.data && d.data.selesai); } }).length;
+
+    /* ---- 1. Panel Fokus Hari Ini berbasis peran ---- */
+    var focusEl = $("#pd-focus");
+    if (focusEl) {
+      var alerts = [];
+      if (ctx.pending.length) alerts.push({ pri: 1, tone: "warn", title: ctx.pending.length + " dokumen menunggu tindakan Anda", sub: "Segera periksa atau tanda tangani agar alur kerja tim tidak tertahan.", href: S.href(ctx.pending[0].type, ctx.pending[0].id) || "#pd-approval-list", cta: "Tinjau sekarang" });
+      if (overRap) alerts.push({ pri: 1, tone: "bad", title: "Total PO material melebihi pagu RAP", sub: "Kumulatif PO " + rp(poTotalAll) + " melewati pagu bahan RAP " + rp(rapMat) + ".", href: base + "pengadaan/", cta: "Cek PO" });
+      if (ctx.cpi != null && ctx.cpi < 0.9) alerts.push({ pri: 2, tone: "bad", title: "Efisiensi biaya (CPI " + F.num(ctx.cpi, 2) + ") di bawah target", sub: "Biaya aktual tumbuh lebih cepat dari progres fisik — tinjau RAPL & belanja.", href: base + "konstruksi/rapl/", cta: "Buka RAPL" });
+      if (delayedN > 0) alerts.push({ pri: 2, tone: "warn", title: delayedN + " item pekerjaan melewati jadwal rencana", sub: "Belum 100% di Laporan Harian — lakukan Auto-shift agar belanja material ikut akurat.", href: base + "perencanaan/jadwal/", cta: "Atur jadwal" });
+      if (hasSchedule && !st1 && !lhToday && (!p.stage || /konstruksi|pelaksanaan/i.test(p.stage) || lhDocs.length > 0)) {
+        alerts.push({ pri: s.division === "Konstruksi" ? 1 : 3, tone: "info", title: "Laporan Harian (LH) hari ini belum diisi", sub: "Catat progres terpasang, cuaca, dan foto lapangan hari ini.", href: base + "konstruksi/lapangan/", cta: "Isi lapangan" });
+      }
+      if (mrNoPo > 0) alerts.push({ pri: s.division === "Finance" || s.division === "Konstruksi" ? 2 : 3, tone: "warn", title: mrNoPo + " MR disetujui belum dibuat PO", sub: "Material sudah diminta lapangan — segera terbitkan PO ke vendor.", href: base + "pengadaan/", cta: "Buat PO" });
+      if (poOpenRecv > 0) alerts.push({ pri: 3, tone: "info", title: poOpenRecv + " PO menunggu penerimaan barang (PNR)", sub: "Catat surat jalan saat material tiba agar stok & 3-Way Match akurat.", href: base + "pengadaan/", cta: "Catat PNR" });
+      if (ncrOpen > 0 || ctx.holds > 0) alerts.push({ pri: 2, tone: "bad", title: (ncrOpen ? ncrOpen + " NCR terbuka" : "") + (ncrOpen && ctx.holds ? " · " : "") + (ctx.holds ? ctx.holds + " Hold Point aktif" : ""), sub: "Selesaikan temuan mutu / inspeksi sebelum melanjutkan pekerjaan berikutnya.", href: ncrOpen ? base + "konstruksi/ncr/" : base + "perencanaan/teknik/", cta: "Tindak lanjuti" });
+      if (ctx.rfiOpen > 0) alerts.push({ pri: 3, tone: "warn", title: ctx.rfiOpen + " RFI teknis belum dijawab", sub: "Klarifikasi gambar/spesifikasi agar pekerjaan lapangan tidak berhenti.", href: base + "perencanaan/teknik/", cta: "Jawab RFI" });
+      if (!ctx.hasRab) alerts.push({ pri: 2, tone: "info", title: "Mulai perencanaan: susun RAB & Kontrak proyek", sub: "RAB menjadi sumber otomatis untuk RAP, Kurva S, breakdown material, dan opname.", href: base + "perencanaan/rab/", cta: "Susun RAB" });
+      else if (!hasSchedule) alerts.push({ pri: 2, tone: "info", title: "Jadwal & Kurva S proyek belum diisi", sub: "Isi bobot mingguan per WBS agar kalender harian & jadwal belanja material aktif.", href: base + "perencanaan/jadwal/", cta: "Isi jadwal" });
+      if (plOpen > 0 || grsOpen > 0) alerts.push({ pri: 3, tone: "warn", title: (plOpen ? plOpen + " punch list" : "") + (plOpen && grsOpen ? " & " : "") + (grsOpen ? grsOpen + " komplain garansi" : "") + " masih terbuka", sub: "Tuntaskan sebelum penerbitan BAST / pencairan retensi.", href: base + "serah-terima/", cta: "Buka serah terima" });
+
+      alerts.sort(function (a, b) { return a.pri - b.pri; });
+      var roleTag = (s.tier || "") + (s.division ? " · " + s.division : "");
+      focusEl.hidden = false;
+      focusEl.innerHTML =
+        '<div class="panel__head"><div><p class="pd-eyebrow">Fokus hari ini · ' + esc(roleTag) + '</p><h2>' + (alerts.length ? alerts.length + " hal perlu perhatian di proyek ini" : "Operasional proyek hari ini terkendali") + '</h2></div>' +
+        '<span class="btn-row"><a class="btn btn--sm btn--primary" href="' + esc(base + "konstruksi/lapangan/") + '">Input lapangan</a><a class="btn btn--sm" href="' + esc(base + "perencanaan/kalender/#belanja") + '">Belanja material</a></span></div>' +
+        (alerts.length
+          ? '<ul class="pd-focus__list">' + alerts.slice(0, 5).map(function (a) {
+              return '<li class="pd-focus__item"><span class="pd-dot pd-dot--' + a.tone + '" aria-hidden="true"></span><div class="pd-focus__body"><strong>' + esc(a.title) + '</strong><span class="muted small">' + esc(a.sub) + '</span></div><a class="btn btn--sm" href="' + esc(a.href) + '">' + esc(a.cta) + "</a></li>";
+            }).join("") + "</ul>"
+          : '<p class="muted small" style="margin:4px 0 0">Tidak ada persetujuan tertunda, jadwal molor, atau alarm biaya saat ini.</p>');
+    }
+
+    /* ---- 2. Peta Tahapan Proyek (6 Fase Interaktif) ---- */
+    var jEl = $("#pd-journey");
+    if (!jEl) return;
+    var steps = [
+      {
+        no: "01", title: "Desain & Gambar", sub: "Gambar, dokumen, MAR",
+        checks: [
+          { ok: gbrN > 0 || dokN > 0, label: "Register gambar & dokumen unggah", detail: gbrN + " gambar · " + dokN + " dokumen", href: base + "perencanaan/dokumen/", cta: "Buka dokumen" },
+          { ok: marOk > 0, label: "Persetujuan material (MAR)", detail: marOk + "/" + marDocs.length + " disetujui", href: base + "perencanaan/teknik/", cta: "Kelola MAR" }
+        ]
+      },
+      {
+        no: "02", title: "RAB, RAP & Kontrak", sub: "Anggaran & SPK",
+        checks: [
+          { ok: !!ctx.kt.doc, label: "Dokumen Kontrak & termin (KTR)", detail: ctx.kt.doc ? ctx.kt.doc.no + " · " + rp(ctx.value) : "Belum dibuat", href: base + "perencanaan/kontrak/", cta: "Buka Kontrak" },
+          { ok: ctx.hasRab, label: "RAB kontrak (WBS & volume)", detail: rabItems.length ? rabItems.length + " item WBS" : "Belum diisi", href: base + "perencanaan/rab/", cta: "Buka RAB" },
+          { ok: !!(ctx.rap && ctx.rap > 0), label: "RAP pelaksanaan (target biaya)", detail: ctx.rap > 0 ? rp(ctx.rap) : "Belum diisi", href: base + "perencanaan/rap/", cta: "Buka RAP" }
+        ]
+      },
+      {
+        no: "03", title: "Jadwal & Persiapan", sub: "Kurva S, Izin, RPB",
+        checks: [
+          { ok: hasSchedule, label: "Jadwal mingguan, Kurva S & prasyarat FS", detail: hasSchedule ? "Aktif (" + weeks.length + " minggu)" : "Belum dijadwalkan", href: base + "perencanaan/jadwal/", cta: "Buka Jadwal" },
+          { ok: ctx.izn.length > 0 && ctx.iznDone >= ctx.izn.length, label: "Perizinan PBG / SIMBG", detail: ctx.izn.length ? ctx.iznDone + "/" + ctx.izn.length + " selesai" : "Belum dicatat", href: base + "administrasi/perizinan/", cta: "Perizinan" },
+          { ok: rpbN > 0, label: "Rencana pengawasan berkala (RPB)", detail: rpbN ? rpbN + " rencana" : "Opsional / belum dibuat", href: base + "perencanaan/pengawasan/", cta: "Pengawasan" }
+        ]
+      },
+      {
+        no: "04", title: "Konstruksi", sub: "LH, Opname, Mutu",
+        checks: [
+          { ok: lhDocs.length > 0 && delayedN === 0, label: "Laporan Harian & realisasi progres", detail: lhDocs.length + " LH · progres " + F.pct(ctx.real, 1) + (delayedN ? " · " + delayedN + " molor" : ""), href: base + "konstruksi/lapangan/", cta: "Input lapangan" },
+          { ok: lpiN > 0 && ncrOpen === 0 && ctx.holds === 0, label: "Inspeksi mutu, NCR & Hold Point", detail: lpiN + " inspeksi · " + ncrOpen + " NCR terbuka · " + ctx.holds + " hold", href: base + "konstruksi/inspeksi/", cta: "Inspeksi" }
+        ]
+      },
+      {
+        no: "05", title: "Pengadaan & Biaya", sub: "MR, PO, PNR, Termin",
+        checks: [
+          { ok: pos.length > 0 && mrNoPo === 0 && !overRap, label: "Belanja material (Kalender → MR → PO)", detail: pos.length + " PO" + (mrNoPo ? " · " + mrNoPo + " MR belum PO" : "") + (overRap ? " · Over RAP" : ""), href: base + "perencanaan/kalender/#belanja", cta: "Ringkasan belanja" },
+          { ok: pnrs.length > 0 && poOpenRecv === 0, label: "Penerimaan barang (PNR) & 3-Way Match", detail: pnrs.length + " PNR" + (poOpenRecv ? " · " + poOpenRecv + " PO belum penuh" : ""), href: base + "pengadaan/", cta: "Pengadaan" },
+          { ok: ctx.tm.n > 0 && (ctx.cpi == null || ctx.cpi >= 0.95), label: "Penagihan termin & kontrol biaya (EVM)", detail: ctx.tm.n + " tagihan · " + (ctx.cpi != null ? "CPI " + F.num(ctx.cpi, 2) : "CPI —"), href: base + "finance/", cta: "Finance proyek" }
+        ]
+      },
+      {
+        no: "06", title: "Serah Terima", sub: "PL, BAST-1/2, Retensi",
+        checks: [
+          { ok: plRows.length > 0 && plOpen === 0, label: "Punch list (daftar cacat akhir)", detail: plRows.length ? (plRows.length - plOpen) + "/" + plRows.length + " selesai" : "Belum dibuat", href: base + "serah-terima/", cta: "Serah terima" },
+          { ok: !!st1 && st1.status === "disetujui", label: "Berita Acara Serah Terima I (BA ST1)", detail: st1 ? st1.no + " (" + st1.status + ")" : "Belum ada", href: base + "serah-terima/", cta: "Buka ST1" },
+          { ok: !!st2 && st2.status === "disetujui" && grsOpen === 0, label: "BA ST2 (FHO) & pencairan retensi", detail: st2 ? st2.no + " (" + st2.status + ")" : (grsOpen ? grsOpen + " komplain terbuka" : "Setelah masa pemeliharaan"), href: base + "serah-terima/", cta: "Buka ST2" }
+        ]
+      }
+    ];
+
+    if (activeStep < 0) {
+      var stg = String(p.stage || "").toLowerCase();
+      if (/serah|pemeliharaan|selesai/.test(stg) || st1) activeStep = 5;
+      else if (/konstruksi/.test(stg) || lhDocs.length > 0) activeStep = 3;
+      else if (ctx.hasRab && !hasSchedule) activeStep = 2;
+      else if (!ctx.hasRab && (gbrN > 0 || dokN > 0)) activeStep = 1;
+      else activeStep = 0;
+    }
+
+    function stepStatus(st) {
+      var done = st.checks.filter(function (c) { return c.ok; }).length, tot = st.checks.length;
+      if (done === tot) return { cls: "is-done", lbl: done + "/" + tot + " ✓" };
+      if (done > 0) return { cls: "is-prog", lbl: done + "/" + tot };
+      return { cls: "is-todo", lbl: "0/" + tot };
+    }
+
+    var cur = steps[activeStep] || steps[0];
+    jEl.hidden = false;
+    jEl.innerHTML =
+      '<div class="panel__head"><div><p class="pd-eyebrow">Peta alur kerja proyek</p><h2>Tahapan dari desain hingga serah terima</h2></div><span class="muted small">Pilih tahap untuk melihat checklist &amp; pintasan langsung</span></div>' +
+      '<div class="pd-steps" role="tablist" aria-label="Tahapan proyek">' +
+      steps.map(function (st, idx) {
+        var meta = stepStatus(st), on = idx === activeStep;
+        return '<button type="button" role="tab" class="pd-step ' + meta.cls + (on ? " is-sel" : "") + '" aria-selected="' + (on ? "true" : "false") + '" data-pd-step="' + idx + '">' +
+          '<span class="pd-step__top"><span class="pd-step__no">' + st.no + '</span><span class="pd-step__cnt">' + esc(meta.lbl) + '</span></span>' +
+          '<strong class="pd-step__title">' + esc(st.title) + '</strong>' +
+          '<span class="pd-step__sub">' + esc(st.sub) + "</span></button>";
+      }).join("") +
+      '</div><div class="pd-stepdetail">' +
+      '<ul class="pd-chklist">' +
+      cur.checks.map(function (c) {
+        return '<li class="pd-chk' + (c.ok ? " is-ok" : "") + '"><span class="pd-chk__mark" aria-hidden="true">' + (c.ok ? "✓" : "○") + '</span><div class="pd-chk__body"><strong>' + esc(c.label) + '</strong><span class="muted small">' + esc(c.detail) + '</span></div><a class="btn btn--sm" href="' + esc(c.href) + '">' + esc(c.cta) + "</a></li>";
+      }).join("") + "</ul></div>";
+
+    if (!jEl._pdBound) {
+      jEl._pdBound = true;
+      jEl.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-pd-step]");
+        if (!b) return;
+        activeStep = parseInt(b.getAttribute("data-pd-step"), 10) || 0;
+        if (lastCtx) renderFocusAndJourney(lastCtx);
+      });
+    }
   }
 
   function photos() {

@@ -186,4 +186,52 @@
 }
 .sidenav .navreset:hover { color: #0e0e0e; border-color: #0e0e0e; background: #f2f2f0; }
 .sidenav .navreset[hidden] { display: none; }
-@media print { .sidenav .navdrag, .sidenav .navreset { display: none !important; } }
+
+/* ---------- Sakelar Konteks [ Kantor | Proyek ] & Mode Ringkas ---------- */
+.sidenav .navscope {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+  padding: 3px; margin: 0 2px 12px;
+  background: #f2f2f0; border: 1px solid var(--line); border-radius: 7px;
+}
+.sidenav .navscope__btn {
+  all: unset; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 32px; padding: 0 8px; border-radius: 5px;
+  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-muted); cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.sidenav .navscope__btn:hover { color: #0e0e0e; }
+.sidenav .navscope__btn.is-active { background: #0e0e0e; color: #fff; }
+.sidenav .navscope__btn:focus-visible { outline: 2px solid #0e0e0e; outline-offset: 1px; }
+
+.sidenav .navmode {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: calc(100% - 4px); margin: 14px 2px 0; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 6px; background: #fafaf9;
+  color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.sidenav .navmode:hover { border-color: #0e0e0e; background: #f2f2f0; }
+.sidenav .navmode.is-on { border-color: #0e0e0e; background: #fff; }
+.sidenav .navmode__pill {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line);
+  background: #eaeae7; color: var(--ink-muted);
+}
+.sidenav .navmode.is-on .navmode__pill { background: #0e0e0e; border-color: #0e0e0e; color: #fff; }
+
+.subnav .subnav__moreli { display: flex; align-items: center; }
+.subnav .subnav__more {
+  border: 1px dashed #bdbdb8; border-radius: 6px; background: transparent; color: var(--ink-muted);
+  font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 10px; margin: 4px 0 4px 4px;
+  cursor: pointer; white-space: nowrap; transition: color .15s ease, border-color .15s ease, background .15s ease;
+}
+.subnav .subnav__more:hover { color: #0e0e0e; border-color: #0e0e0e; background: #f2f2f0; }
+
+@media (max-width: 860px) {
+  .sidenav .navscope__btn { min-height: 40px; font-size: 12.5px; }
+  .sidenav .navmode { min-height: 44px; font-size: 13.5px; }
+  .subnav .subnav__more { min-height: 36px; }
+}
+@media print { .sidenav .navdrag, .sidenav .navreset, .sidenav .navscope, .sidenav .navmode, .subnav .subnav__moreli { display: none !important; } }

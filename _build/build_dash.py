@@ -8,6 +8,8 @@ import build_portal as bp
 bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 
 body = '''      <div id="pd-app" class="pd">
+        <section class="panel pd-focus" id="pd-focus" aria-live="polite" hidden></section>
+        <section class="panel pd-journey" id="pd-journey" aria-label="Peta tahapan proyek" hidden></section>
         <div id="pd-card"><p class="muted">Memuat proyek aktif…</p></div>
         <div class="grid grid-4" id="pd-kpi" aria-live="polite"></div>
         <section class="panel" aria-labelledby="h-pd-links">

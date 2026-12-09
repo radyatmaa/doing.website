@@ -482,15 +482,22 @@
     // D3 Perencanaan
     KTR: "perencanaan/kontrak/", RAB: "perencanaan/rab/", RAP: "perencanaan/rap/", DHSP: "perencanaan/dhsp/",
     AHSP: "perencanaan/ahsp/", JDW: "perencanaan/jadwal/", RPB: "perencanaan/pengawasan/", LPB: "perencanaan/pengawasan/",
-    DOK: "perencanaan/dokumen/",
+    DOK: "perencanaan/dokumen/", GBR: "perencanaan/teknik/", MAR: "perencanaan/teknik/", RFI: "perencanaan/teknik/",
+    HP: "perencanaan/teknik/", EOT: "perencanaan/teknik/",
     // D4 Konstruksi
     LH: "konstruksi/harian/", ABS: "konstruksi/absensi/", LM: "konstruksi/mingguan/", LB: "konstruksi/bulanan/",
     OPN: "konstruksi/opname/", MR: "konstruksi/material/", LPI: "konstruksi/inspeksi/", NCR: "konstruksi/ncr/",
-    CCO: "konstruksi/perubahan/", BA: "konstruksi/berita-acara/",
-    // deck lain
-    LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", PKJ: "hr/", UPH: "hr/", KAR: "perusahaan/hr/karyawan/", ABK: "perusahaan/hr/absensi/", CUTI: "perusahaan/hr/absensi/", GAJI: "perusahaan/hr/gaji/",
-    SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/", JU: "perusahaan/finance/jurnal/", RPL: "konstruksi/rapl/", PO: "pengadaan/", PNR: "pengadaan/",
-    INV: "finance/", BYR: "finance/", CC: "finance/", SRT: "administrasi/", LGL: "administrasi/", PL: "serah-terima/", GRS: "serah-terima/",
+    CCO: "konstruksi/perubahan/", BA: "konstruksi/berita-acara/", RPL: "konstruksi/rapl/",
+    // D5–D9 proyek & perusahaan
+    LEAD: "crm/", PNW: "crm/", VND: "data/", KRY: "hr/", PKJ: "hr/", UPH: "hr/",
+    MDR: "hr/mandor/", KSB: "hr/mandor/", LBR: "hr/mandor/",
+    KAR: "perusahaan/hr/karyawan/", ABK: "perusahaan/hr/absensi/", CUTI: "perusahaan/hr/absensi/", GAJI: "perusahaan/hr/gaji/",
+    SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/",
+    JU: "perusahaan/finance/jurnal/", COA: "perusahaan/finance/jurnal/", LKSET: "perusahaan/finance/laporan/",
+    PO: "pengadaan/", PNR: "pengadaan/", STK: "pengadaan/stok/",
+    INV: "finance/", BIL: "finance/billing/", BYR: "finance/", CC: "finance/", KAS: "finance/kas-kecil/",
+    SRT: "administrasi/", LGL: "administrasi/", IZN: "administrasi/perizinan/",
+    PL: "serah-terima/", GRS: "serah-terima/",
     ART: "jurnal/"
   };
 

@@ -977,7 +977,17 @@ body { background: var(--surface); color: var(--ink); -webkit-font-smoothing: an
   background: rgba(255,255,255,.08); color: rgba(255,255,255,.78);
 }
 @media (max-width: 1120px) { .ui-cmdbtn__lbl, .ui-cmdbtn__kbd { display: none; } .ui-cmdbtn { width: 36px; padding: 0; justify-content: center; } }
-@media (max-width: 700px) { .ui-cmdbtn { min-width: 44px; min-height: 44px; height: 44px; } }
+@media (max-width: 700px) { .ui-cmdbtn { min-width: 44px; min-height: 44px; height: 44px; } .ui-addbtn { display: none; } }
+
+/* Tombol + Buat Cepat di topbar (desktop; di HP langsung lewat chip + Buat baru di Cari) */
+.ui-addbtn {
+  display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px;
+  border-radius: 6px; border: 1px solid rgba(255,255,255,.38); background: #fff; color: #0e0e0e;
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.ui-addbtn:hover { background: #eaeae7; border-color: #fff; }
+@media (max-width: 1120px) { .ui-addbtn__lbl { display: none; } .ui-addbtn { width: 34px; padding: 0; justify-content: center; } }
 
 /* Menu Akun dengan ikon datar */
 .ui-acct__lbl { display: inline-flex; align-items: center; gap: 9px; }
@@ -991,9 +1001,9 @@ body { background: var(--surface); color: var(--ink); -webkit-font-smoothing: an
 .ui-cmd[hidden] { display: none !important; }
 .ui-cmd__back { position: absolute; inset: 0; background: rgba(10,10,10,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .ui-cmd__box {
-  position: relative; z-index: 1; width: min(580px, 100%); background: #fff; color: var(--ink);
+  position: relative; z-index: 1; width: min(600px, 100%); background: #fff; color: var(--ink);
   border: 1px solid #0e0e0e; border-radius: 8px; box-shadow: 0 24px 64px rgba(0,0,0,.32);
-  overflow: hidden; display: flex; flex-direction: column; max-height: 74dvh;
+  overflow: hidden; display: flex; flex-direction: column; max-height: 76dvh;
   animation: uiIn .16s var(--ease);
 }
 .ui-cmd__head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
@@ -1003,6 +1013,18 @@ body { background: var(--surface); color: var(--ink); -webkit-font-smoothing: an
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; color: var(--ink-muted); cursor: pointer;
 }
+.ui-cmd__chips {
+  display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line);
+  background: #fafaf9; overflow-x: auto; scrollbar-width: none;
+}
+.ui-cmd__chips::-webkit-scrollbar { display: none; }
+.ui-cmd__chip {
+  flex: none; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: #fff;
+  color: var(--ink-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .14s ease, color .14s ease, border-color .14s ease;
+}
+.ui-cmd__chip:hover { color: #0e0e0e; border-color: #0e0e0e; }
+.ui-cmd__chip.is-on { background: #0e0e0e; border-color: #0e0e0e; color: #fff; }
 .ui-cmd__list { overflow-y: auto; padding: 6px; display: grid; gap: 2px; }
 .ui-cmd__grp { padding: 8px 10px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-muted); }
 .ui-cmd__item {
