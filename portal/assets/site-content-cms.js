@@ -513,8 +513,24 @@
     return PAGES[0];
   }
 
+  var DRAFT_KEY = "da_site_content_draft";
+  function saveDraftLocal() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ data: state.data, savedAt: Date.now() })); } catch (e) {}
+  }
+  function clearDraftLocal() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+  function loadDraftLocal() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && parsed.data && typeof parsed.data === "object" ? parsed : null;
+    } catch (e) { return null; }
+  }
   function markDirty() {
     state.dirty = true;
+    saveDraftLocal();
     updateMeta();
     renderNav();
   }
@@ -1073,6 +1089,21 @@
   /* ------------------------------------------------------------------
    * Simpan, Reset & Unduh Cadangan
    * ------------------------------------------------------------------ */
+  function parseApiResp(r) {
+    return r.text().then(function (txt) {
+      var j = null;
+      try { j = JSON.parse(txt); } catch (e) {}
+      if (!r.ok) {
+        throw new Error((j && j.message) || ("Gagal menghubungi server (HTTP " + r.status + ")."));
+      }
+      if (!j) throw new Error("Respons server tidak valid.");
+      return j;
+    });
+  }
+  function notify(msg, ok) {
+    showMsg(msg, ok);
+    if (window.DAUI && DAUI.toast) DAUI.toast(msg, ok ? "ok" : "bad", { ms: ok ? 3800 : 5000 });
+  }
   function saveAll() {
     if (state.saving) return;
     state.saving = true;
@@ -1090,11 +1121,12 @@
       },
       body: JSON.stringify({
         action: "save",
+        csrf: csrf(),
         page: currentPage().id,
         data: state.data
       })
     })
-      .then(function (r) { return r.json(); })
+      .then(parseApiResp)
       .then(function (res) {
         if (!res || !res.ok) throw new Error((res && res.message) || "Gagal menyimpan konten.");
         state.data = res.data || {};
@@ -1103,13 +1135,15 @@
         state.updatedBy = res.updatedBy || state.updatedBy;
         state.updatedAt = res.updatedAt || state.updatedAt;
         state.dirty = false;
+        clearDraftLocal();
         window.DA_SITE_CONTENT = state.data;
         updateMeta();
         renderNav();
-        showMsg("Berhasil disimpan & langsung tayang di situs publik (assets/data/site-content.js diperbarui).", true);
+        renderEditor();
+        notify("Berhasil disimpan & langsung tayang di situs publik (versi " + state.version + ").", true);
       })
       .catch(function (err) {
-        showMsg(err.message || "Gagal menyimpan ke server.", false);
+        notify(err.message || "Gagal menyimpan ke server.", false);
       })
       .finally(function () {
         state.saving = false;
@@ -1145,22 +1179,23 @@
         "Content-Type": "application/json",
         "X-CSRF-Token": csrf()
       },
-      body: JSON.stringify({ action: "reset" })
+      body: JSON.stringify({ action: "reset", csrf: csrf() })
     })
-      .then(function (r) { return r.json(); })
+      .then(parseApiResp)
       .then(function (res) {
         if (!res || !res.ok) throw new Error((res && res.message) || "Gagal mereset.");
         state.data = { global: {}, id: {}, en: {}, images: {} };
         state.version = res.version || 0;
         state.updatedAt = res.updatedAt || "";
         state.dirty = false;
+        clearDraftLocal();
         updateMeta();
         renderNav();
         renderEditor();
-        showMsg("Seluruh konten situs publik berhasil dikembalikan ke bawaan.", true);
+        notify("Seluruh konten situs publik berhasil dikembalikan ke bawaan.", true);
       })
       .catch(function (err) {
-        showMsg(err.message || "Gagal mereset konten.", false);
+        notify(err.message || "Gagal mereset konten.", false);
       });
   }
 
@@ -1213,9 +1248,16 @@
     $("sc-reset-all").addEventListener("click", resetAllSite);
     $("sc-download").addEventListener("click", downloadBackup);
 
+    window.addEventListener("beforeunload", function (e) {
+      if (state.dirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+
     // Muat data terbaru dari server (fallback ke window.DA_SITE_CONTENT bila offline)
-    fetch(base() + "api/site-content.php", { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
+    fetch(base() + "api/site-content.php?_=" + Date.now(), { credentials: "same-origin", cache: "no-store" })
+      .then(parseApiResp)
       .then(function (res) {
         if (res && res.ok) {
           state.data = res.data || {};
@@ -1232,6 +1274,12 @@
         }
       })
       .finally(function () {
+        var draft = loadDraftLocal();
+        if (draft && draft.data) {
+          state.data = draft.data;
+          state.dirty = true;
+          showMsg("Draf lokal yang belum diterbitkan dipulihkan. Klik Simpan & Terbitkan agar tayang ke website publik.", true);
+        }
         ensureBuckets();
         updateMeta();
         renderNav();
