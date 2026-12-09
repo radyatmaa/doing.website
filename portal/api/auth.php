@@ -239,10 +239,11 @@ if ($action === 'login_2fa') {
     $code = (string)($in['code'] ?? '');
     $used = da_twofa_consume($db, $row, $code);
     if ($used === null) {
+        $totpBroken = da_totp_secret($row) === '';
         $tries = (int)($pend['tries'] ?? 0) + 1;
         $l1 = da_login_rate_record($db, 'login_ip:' . $ip, false, 25, 900);
-        $l3 = da_acct_fail($db, $username, 'Kode 2FA salah');
-        da_audit($db, $username, 'Kode 2FA salah', $username);
+        $l3 = da_acct_fail($db, $username, $totpBroken ? 'Kunci enkripsi 2FA tidak cocok' : 'Kode 2FA salah');
+        da_audit($db, $username, $totpBroken ? 'Gagal dekripsi rahasia 2FA (cek da.key)' : 'Kode 2FA salah', $username);
         $lock = max((int)$l1, $l3);
         if ($lock > 0) {
             unset($_SESSION['da_2fa_pending']);
@@ -253,7 +254,10 @@ if ($action === 'login_2fa') {
             da_json(['ok' => false, 'restart' => true, 'message' => 'Terlalu banyak kode salah. Silakan masuk ulang.'], 401);
         }
         $_SESSION['da_2fa_pending']['tries'] = $tries;
-        da_json(['ok' => false, 'need2fa' => true, 'message' => 'Kode salah. Sisa ' . (5 - $tries) . ' percobaan.'], 401);
+        $errMsg = $totpBroken
+            ? 'Kunci enkripsi server (da.key) tidak cocok dengan data 2FA. Masuklah menggunakan salah satu Kode Cadangan 2FA, lalu pulihkan file da.key.'
+            : 'Kode salah. Sisa ' . (5 - $tries) . ' percobaan.';
+        da_json(['ok' => false, 'need2fa' => true, 'message' => $errMsg], 401);
     }
 
     $row = da_user_row($db, $username) ?? $row;
