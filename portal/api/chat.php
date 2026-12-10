@@ -234,7 +234,8 @@ $sysPrompt = "Anda adalah konsultan arsitektur & konstruksi senior untuk studio 
     . "3. Jawab ringkas, tenang, elegan, dan hangat (maksimal 3-4 kalimat) sesuai bahasa pengguna (Indonesia atau Inggris).\n"
     . "4. Secara natural gali data brief proyek: tipe proyek, lokasi, perkiraan luas m², kisaran budget, rencana mulai, serta ajak pengguna mengisi Nama, WhatsApp, dan Email agar brief diteruskan ke tim.\n"
     . "5. WAJIB balas HANYA dalam JSON valid berformat: "
-    . '{"reply": string, "extracted": {"nama": string, "whatsapp": string, "email": string, "lokasi": string, "tipe": string, "luas": string, "budget": string, "mulai": string, "pesan": string}, "readyForBrief": boolean}';
+    . '{"reply": string, "extracted": {"nama": string, "whatsapp": string, "email": string, "lokasi": string, "tipe": string, "luas": string, "budget": string, "mulai": string, "pesan": string}, "readyForBrief": boolean}'
+    . da_ai_memories_prompt($db, 'chat');
 
 $contents = [];
 foreach ($history as $turn) {

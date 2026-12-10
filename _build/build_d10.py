@@ -220,12 +220,21 @@ site_body = f'''      <div id="pf-root" data-kind="site">
               <label for="ai-model">Model Gemini</label>
               <select id="ai-model">
                 <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat &amp; hemat — disarankan)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (Generasi terbaru Google)</option>
                 <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Paling ringan)</option>
                 <option value="gemini-2.5-pro">gemini-2.5-pro (Kualitas editorial tertinggi)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash (Alternatif stabil)</option>
               </select>
+              <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <button class="btn btn--sm" id="ai-models-refresh" type="button">Muat model aktif dari Google</button>
+              </div>
+              <span class="hint">Jika Google memensiunkan model lama, sistem otomatis beralih ke model aktif.</span>
             </div>
             <div class="field">
+              <label for="ai-model-custom">Model ID kustom (opsional)</label>
+              <input id="ai-model-custom" maxlength="64" placeholder="Mis. gemini-3.8-flash (kosongkan untuk pakai pilihan di samping)">
+              <span class="hint">Isi jika ingin memakai model baru dari Google AI Studio sebelum masuk daftar.</span>
+            </div>
+            <div class="field field--full">
               <span class="label-like">Chatbox Konsultan AI di Situs Publik</span>
               <label class="check" style="margin-top:8px"><input id="ai-chat-on" type="checkbox"> Aktifkan pop-up “Tanya AI” di situs publik (otomatis buat Lead ke CRM D2)</label>
             </div>
@@ -244,6 +253,38 @@ site_body = f'''      <div id="pf-root" data-kind="site">
             <button class="btn" id="ai-cfg-test" type="button">Tes koneksi Gemini</button>
             <button class="btn btn--danger" id="ai-cfg-clear" type="button" hidden>Hapus API Key</button>
           </div>
+
+          <hr class="ai-mem-sep">
+          <h3 id="h-ai-mem" style="margin:0 0 6px">Memori &amp; Aturan Penting AI Studio (Knowledge Base)</h3>
+          <p class="pf-help">Unggah dokumen (<code>.txt</code>, <code>.md</code>, <code>.csv</code>, <code>.json</code>, atau <code>.pdf</code> teks, maks. 2 MB) atau tulis aturan langsung di bawah — mis. standar bahasa, kisaran biaya, prosedur survei, FAQ, promo, atau hal yang tidak boleh dijanjikan AI. Semua memori aktif otomatis dibaca oleh <strong>Chatbox Publik</strong> dan/atau <strong>Asisten Editorial</strong> dan aman saat deploy ulang.</p>
+
+          <div class="form" style="margin-top:10px">
+            <div class="field">
+              <label for="ai-mem-title">Judul aturan / dokumen memori</label>
+              <input id="ai-mem-title" maxlength="120" placeholder="Mis. Panduan Harga, SOP Survei &amp; Aturan Jawab Klien">
+            </div>
+            <div class="field">
+              <label for="ai-mem-scope">Berlaku untuk</label>
+              <select id="ai-mem-scope">
+                <option value="all">Semua (Chatbox Publik + Editorial)</option>
+                <option value="chat">Khusus Chatbox Konsultan AI Publik</option>
+                <option value="editorial">Khusus Editorial (Portofolio, Jurnal &amp; Tim)</option>
+              </select>
+            </div>
+            <div class="field field--full">
+              <label for="ai-mem-content">Isi aturan &amp; informasi penting (teks langsung)</label>
+              <textarea id="ai-mem-content" rows="5" maxlength="40000" placeholder="Contoh:&#10;- Jam operasional studio: Senin–Jumat 09.00–17.00 WIB.&#10;- Biaya survei lokasi Jabodetabek Rp 0 (gratis) untuk calon proyek serius.&#10;- Jangan pernah menjanjikan harga borongan fix per m² sebelum RAB disusun.&#10;- Gaya bahasa selalu tenang, arsitektural, tanpa kata hiperbola seperti 'mewah banget' atau 'murah meriah'."></textarea>
+            </div>
+          </div>
+          <p class="form-msg" id="ai-mem-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="ai-mem-save" type="button">Simpan aturan teks</button>
+            <button class="btn" id="ai-mem-cancel" type="button" hidden>Batal sunting</button>
+            <button class="btn" id="ai-mem-upload-btn" type="button">Unggah file memori (.txt / .md / .pdf / .csv / .json)</button>
+            <input id="ai-mem-file" type="file" accept=".txt,.md,.csv,.json,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf" hidden>
+          </div>
+          <p class="muted small" id="ai-mem-summary" style="margin-top:12px"></p>
+          <div class="ai-mem-list" id="ai-mem-list"></div>
         </div>
       </section>
       <section class="panel" aria-labelledby="h-waf" id="wa-float-root">
