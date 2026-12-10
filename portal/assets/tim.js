@@ -239,6 +239,7 @@
     cur = clone(m); delete cur._seed;
     $("#tm-list-view").hidden = true;
     $("#tm-editor-view").hidden = false;
+    var aiOut = $("#tm-ai-out"); if (aiOut) { aiOut.hidden = true; aiOut.textContent = ""; }
     hideMsg();
     $all("[data-tm]").forEach(function (f) {
       var k = f.getAttribute("data-tm");
@@ -327,6 +328,7 @@
       var c = clone(existing);
       delete c._seed;
       c.accountUsername = u.username;
+      if (!c.photo && u.studioPhoto) c.photo = u.studioPhoto;
       if (status) c.status = status;
       return c;
     }
@@ -340,8 +342,8 @@
       name: u.name || u.username,
       role: roleText,
       roleEn: roleText,
-      photo: "",
-      photoInfo: "",
+      photo: u.studioPhoto || "",
+      photoInfo: u.studioPhoto ? "Disinkronkan dari profil akun." : "",
       bio: cleanEsc(u.studioBio || ""),
       bioEn: "",
       education: "",
@@ -358,12 +360,20 @@
     if (idx >= 0) list[idx] = clone(item); else list.push(clone(item));
     return save(KEY, list);
   }
-  function syncAccountFlag(username, showPublic) {
+  function syncAccountFlag(username, showPublic, extra) {
     var users = load("da_users", []);
     if (!Array.isArray(users)) return;
     var un = String(username || "").toLowerCase(), changed = false;
     users.forEach(function (u) {
-      if (u && String(u.username || "").toLowerCase() === un) { u.showOnStudio = !!showPublic; changed = true; }
+      if (u && String(u.username || "").toLowerCase() === un) {
+        u.showOnStudio = !!showPublic;
+        if (extra && typeof extra === "object") {
+          if (typeof extra.photo === "string") u.studioPhoto = extra.photo;
+          if (typeof extra.role === "string") u.studioRole = extra.role;
+          if (typeof extra.bio === "string") u.studioBio = extra.bio;
+        }
+        changed = true;
+      }
     });
     if (changed) save("da_users", users);
   }
@@ -380,7 +390,26 @@
       var prof = findProfileForAccount(u);
       var shown = prof ? prof.status === "tayang" : false;
       var tr = el("tr");
-      var td1 = el("td"); td1.appendChild(el("strong", "", cleanEsc(u.name || u.username))); td1.appendChild(document.createElement("br")); td1.appendChild(el("span", "muted small", u.username));
+      var td1 = el("td");
+      var cell = el("div", "tm-acc-cell");
+      var avaSrc = (prof && prof.photo) || u.studioPhoto || "";
+      if (avaSrc) {
+        var avImg = document.createElement("img");
+        avImg.className = "tm-acc-ava";
+        avImg.src = avaSrc;
+        avImg.alt = cleanEsc(u.name || u.username);
+        avImg.loading = "lazy";
+        cell.appendChild(avImg);
+      } else {
+        var ini = (cleanEsc(u.name || u.username).trim().slice(0, 2) || "DA").toUpperCase();
+        cell.appendChild(el("span", "tm-acc-ava", ini));
+      }
+      var nameWrap = el("div");
+      nameWrap.appendChild(el("strong", "", cleanEsc(u.name || u.username)));
+      nameWrap.appendChild(document.createElement("br"));
+      nameWrap.appendChild(el("span", "muted small", u.username + (avaSrc ? " · Foto 1:1 terhubung" : " · Belum ada foto")));
+      cell.appendChild(nameWrap);
+      td1.appendChild(cell);
       var td2 = el("td", "", cleanEsc(u.tier + (u.division ? " · " + u.division : "")));
       var td3 = el("td"); td3.appendChild(el("span", "badge badge--" + (shown ? "ok" : "neutral"), shown ? "Tayang di /studio/" : "Disembunyikan"));
       var td4 = el("td");
@@ -392,7 +421,7 @@
         var p = ensureProfileForAccount(u, next ? "tayang" : "draf");
         p.updated = new Date().toISOString();
         upsertTeam(p);
-        syncAccountFlag(u.username, next);
+        syncAccountFlag(u.username, next, { photo: p.photo || "", role: p.role || "", bio: p.bio || "" });
         audit(next ? "Tampilkan karyawan di Studio" : "Sembunyikan karyawan dari Studio", u.username);
         renderList();
         syncAction("upsert_item", { item: p }).then(function (r1) {
@@ -476,9 +505,80 @@
       cur.photo = ""; cur.photoSrcset = ""; cur.ogImage = ""; cur.photoWidth = ""; cur.photoHeight = ""; cur.photoInfo = "";
       renderPhoto();
     });
+    function runTeamAi(task) {
+      if (!cur) return;
+      $all("[data-tm]").forEach(function (f) {
+        var k = f.getAttribute("data-tm");
+        cur[k] = k === "order" ? (f.value ? parseInt(f.value, 10) : "") : cleanEsc(f.value.trim());
+      });
+      if (!cur.name && !cur.bio && !cur.resume) {
+        showMsg("Isi nama, jabatan, atau bio terlebih dahulu sebelum memakai AI.", false);
+        return;
+      }
+      var b1 = $("#tm-ai-tr"), b2 = $("#tm-ai-polish"), out = $("#tm-ai-out");
+      if (b1) b1.disabled = true;
+      if (b2) b2.disabled = true;
+      if (out) { out.hidden = false; out.textContent = "Memproses profil dengan Gemini AI…"; }
+      var tok = csrfTok();
+      fetch(base() + "api/ai.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": tok },
+        body: JSON.stringify({
+          action: "team_ai",
+          csrf: tok,
+          task: task,
+          profile: {
+            name: cur.name || "",
+            role: cur.role || "",
+            bio: cur.bio || "",
+            resume: cur.resume || "",
+            education: cur.education || "",
+            experience: cur.experience || "",
+            specialties: cur.specialties || ""
+          }
+        })
+      }).then(function (r) {
+        return r.json().catch(function () { return { ok: false, message: "Server AI tidak tersedia (HTTP " + r.status + ")." }; });
+      }).then(function (d) {
+        if (!d || !d.ok || !d.result) {
+          showMsg((d && d.message) || "Gagal memproses AI profil tim.", false);
+          if (out) { out.hidden = true; out.textContent = ""; }
+          return;
+        }
+        var r = d.result;
+        ["role", "bio", "resume", "roleEn", "bioEn", "resumeEn"].forEach(function (k) {
+          if (typeof r[k] === "string" && r[k].trim()) cur[k] = cleanEsc(r[k].trim());
+        });
+        $all("[data-tm]").forEach(function (f) {
+          var k = f.getAttribute("data-tm");
+          var v = cur[k] == null ? "" : cur[k];
+          f.value = typeof v === "string" ? cleanEsc(v) : v;
+        });
+        showMsg((task === "polish" ? "Bio, grammar (ID), dan terjemahan EN berhasil dipoles" : "Profil berhasil diterjemahkan ke English") + " (" + (d.model || "Gemini") + "). Klik Simpan & sinkron untuk menyimpan.", true);
+        if (out) {
+          out.hidden = false;
+          out.textContent = r.notes ? "Catatan AI: " + r.notes : "Kolom profil telah diperbarui. Periksa hasilnya lalu klik Simpan & sinkron.";
+        }
+      }).catch(function () {
+        showMsg("Tidak dapat menghubungi endpoint AI di server.", false);
+        if (out) { out.hidden = true; out.textContent = ""; }
+      }).finally(function () {
+        if (b1) b1.disabled = false;
+        if (b2) b2.disabled = false;
+      });
+    }
+    var aiTr = $("#tm-ai-tr"); if (aiTr) aiTr.addEventListener("click", function () { runTeamAi("translate_en"); });
+    var aiPol = $("#tm-ai-polish"); if (aiPol) aiPol.addEventListener("click", function () { runTeamAi("polish"); });
     $("#tm-save").addEventListener("click", function () {
       saveCurrent(true);
-      if (cur && cur.accountUsername) syncAccountFlag(cur.accountUsername, cur.status === "tayang");
+      if (cur && cur.accountUsername) {
+        syncAccountFlag(cur.accountUsername, cur.status === "tayang", {
+          photo: cur.photo || "",
+          role: cur.role || "",
+          bio: cur.bio || ""
+        });
+      }
     });
     $("#tm-delete").addEventListener("click", async function () {
       var acc = cur && cur.accountUsername;

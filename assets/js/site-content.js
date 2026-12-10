@@ -109,23 +109,78 @@
       });
     }
     var waNum = (G.wa_num || "").replace(/\D/g, "");
+    var waFloatNum = (G.wa_float_num || "").replace(/\D/g, "") || waNum;
     var waMsg = (LANG === "en" ? G.wa_msg_en : G.wa_msg_id) || "";
-    if (waNum || waMsg) {
+    var waFloatMsg = (LANG === "en" ? (G.wa_float_msg_en || waMsg) : (G.wa_float_msg_id || waMsg)) || "";
+    if (waNum || waFloatNum || waMsg || waFloatMsg) {
       document.querySelectorAll('a[href^="https://wa.me/"]').forEach(function (a) {
         var href = a.getAttribute("href") || "";
-        var m = href.match(/^https:\/\/wa\.me\/(\d+)(?:\?text=(.*))?$/);
+        var m = href.match(/^https:\/\/wa\.me\/([0-9X]+)(?:\?text=(.*))?$/i);
         if (!m) return;
-        var num = waNum || m[1];
-        var txt = waMsg ? encodeURIComponent(waMsg) : (m[2] || "");
+        var isFloat = a.classList.contains("wa-float");
+        var num = (isFloat ? waFloatNum : waNum) || m[1];
+        var msgUse = isFloat ? waFloatMsg : waMsg;
+        var txt = msgUse ? encodeURIComponent(msgUse) : (m[2] || "");
         a.setAttribute("href", "https://wa.me/" + num + (txt ? ("?text=" + txt) : ""));
       });
-      // Update data-wa pada scope selector jika ada
-      if (waNum) {
+      if (waNum || waFloatNum) {
         document.querySelectorAll("[data-scope][data-wa]").forEach(function (f) {
-          f.setAttribute("data-wa", waNum);
+          f.setAttribute("data-wa", waNum || waFloatNum);
         });
       }
     }
+    // 2b. SEO Global & AI Search Discovery (meta keywords, site verification, title/desc beranda, JSON-LD)
+    function upsertMeta(attrName, attrVal, content) {
+      if (!content) return;
+      var m = document.head.querySelector('meta[' + attrName + '="' + attrVal + '"]');
+      if (!m) {
+        m = document.createElement("meta");
+        m.setAttribute(attrName, attrVal);
+        document.head.appendChild(m);
+      }
+      m.setAttribute("content", content);
+    }
+    var kw = LANG === "en" ? (G.seo_keywords_en || G.seo_keywords_id) : (G.seo_keywords_id || G.seo_keywords_en);
+    if (kw) upsertMeta("name", "keywords", kw);
+    if (G.seo_google_verify) upsertMeta("name", "google-site-verification", G.seo_google_verify);
+    if (G.seo_bing_verify) upsertMeta("name", "msvalidate.01", G.seo_bing_verify);
+    var pNorm = (location.pathname || "/").replace(/index\.html$/i, "");
+    var isHomePage = pNorm === "/" || pNorm === "/en/" || pNorm === "/en";
+    if (isHomePage) {
+      var sTitle = LANG === "en" ? G.seo_site_title_en : G.seo_site_title_id;
+      var sDesc = LANG === "en" ? G.seo_site_desc_en : G.seo_site_desc_id;
+      if (sTitle) {
+        document.title = sTitle;
+        upsertMeta("property", "og:title", sTitle);
+        upsertMeta("name", "twitter:title", sTitle);
+      }
+      if (sDesc) {
+        upsertMeta("name", "description", sDesc);
+        upsertMeta("property", "og:description", sDesc);
+        upsertMeta("name", "twitter:description", sDesc);
+      }
+    }
+    // Sinkronkan JSON-LD Organization/ArchitectureFirm dengan data kontak, sosmed, dan SEO CMS
+    try {
+      var ldScripts = document.querySelectorAll('script[type="application/ld+json"]');
+      ldScripts.forEach(function (sc) {
+        var obj = JSON.parse(sc.textContent || "null");
+        if (!obj || typeof obj !== "object") return;
+        var types = Array.isArray(obj["@type"]) ? obj["@type"] : [obj["@type"]];
+        if (types.indexOf("ArchitectureFirm") < 0 && types.indexOf("GeneralContractor") < 0 && types.indexOf("Organization") < 0) return;
+        if (G.email) obj.email = G.email;
+        if (G.phone) obj.telephone = G.phone;
+        var aiDesc = LANG === "en" ? (G.seo_ai_summary_en || G.seo_site_desc_en) : (G.seo_ai_summary_id || G.seo_site_desc_id);
+        if (aiDesc) obj.description = aiDesc;
+        if (G.seo_service_area) {
+          var areas = G.seo_service_area.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+          if (areas.length) obj.areaServed = areas.map(function (n) { return { "@type": "City", name: n }; });
+        }
+        var same = [G.social_instagram, G.social_linkedin, G.social_maps].map(safeHref).filter(function (u) { return /^https?:/i.test(u); });
+        if (same.length) obj.sameAs = same;
+        sc.textContent = JSON.stringify(obj);
+      });
+    } catch (e) {}
     var addr = LANG === "en" ? (G.address_en || G.address_id) : G.address_id;
     if (addr) {
       document.querySelectorAll('[data-cms-global="address"]').forEach(function (el) {

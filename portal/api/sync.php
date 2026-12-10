@@ -197,11 +197,14 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
 
     $titleText = trim((string)($view['title'] ?? '')) ?: $slug;
     $subText = trim((string)($view['sub'] ?? ''));
-    $descText = trim((string)($view['summary'] ?? '')) ?: $subText ?: ($titleText . ' — do/ing architecture.');
+    $seoTitle = trim((string)($view['seoTitle'] ?? ''));
+    $seoDesc = trim((string)($view['seoDesc'] ?? ''));
+    $seoKw = trim((string)($view['seoKeywords'] ?? $item['seoKeywords'] ?? ''));
+    $descText = $seoDesc !== '' ? $seoDesc : (trim((string)($view['summary'] ?? '')) ?: $subText ?: ($titleText . ' — do/ing architecture.'));
     if (mb_strlen($descText, 'UTF-8') > 160) {
         $descText = mb_substr($descText, 0, 157, 'UTF-8') . '…';
     }
-    $pageTitle = $titleText . ' — do/ing architecture';
+    $pageTitle = $seoTitle !== '' ? $seoTitle : ($titleText . ' — do/ing architecture');
 
     $blocks = is_array($view['blocks'] ?? null) ? $view['blocks'] : [];
     [$bodyBlocksHtml, $wordCount] = da_ssg_render_blocks($blocks, $rel, $siteRoot);
@@ -378,6 +381,9 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
             'mainEntityOfPage' => $canonUrl,
         ];
     }
+    if ($seoKw !== '') {
+        $mainLd['keywords'] = $seoKw;
+    }
 
     $ldFlags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_PRETTY_PRINT;
     $schemaJson = json_encode([$bcLd, $mainLd], $ldFlags);
@@ -508,6 +514,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/site-content.js?v=' . $ver) . "\" defer></script>\n"
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/site.js?v=' . $ver) . "\" defer></script>\n"
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/share.js?v=' . $ver) . "\" defer></script>\n"
+         . '  <script src="' . da_ssg_esc($rel . 'assets/js/chat.js?v=' . $ver) . "\" defer></script>\n"
          . "</body>\n</html>\n";
 }
 
@@ -691,22 +698,40 @@ function da_ssg_rebuild(PDO $db): array {
     $xml .= "</urlset>\n";
     da_ssg_write_atomic($siteRoot . '/sitemap.xml', $xml);
 
-    // Bangun ulang llms.txt
-    $llms = <<<'TXT'
-# do/ing architecture
+    // Bangun ulang llms.txt dari data CMS global + portofolio + jurnal + tim (ramah mesin AI & search engine)
+    $scGlobal = [];
+    try {
+        $rawSc = $db->query("SELECT data_json FROM cms_settings WHERE kind = 'site_content' LIMIT 1")->fetchColumn();
+        if (is_string($rawSc) && $rawSc !== '') {
+            $decSc = json_decode($rawSc, true);
+            if (is_array($decSc) && is_array($decSc['global'] ?? null)) {
+                $scGlobal = $decSc['global'];
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    $gEmail = trim((string)($scGlobal['email'] ?? '')) ?: 'halo@doing-architecture.com';
+    $gPhone = trim((string)($scGlobal['phone'] ?? '')) ?: '+62 21 0000 0000';
+    $gWaDisp = trim((string)($scGlobal['wa_display'] ?? '')) ?: (trim((string)($scGlobal['wa_float_num'] ?? $scGlobal['wa_num'] ?? '')) ?: '+62 8XX XXXX XXXX');
+    $gAddr = trim((string)($scGlobal['address_id'] ?? '')) ?: 'Kebayoran Baru, Jakarta Selatan, DKI Jakarta, Indonesia';
+    $gArea = trim((string)($scGlobal['seo_service_area'] ?? '')) ?: 'Jakarta, Bogor, Depok, Tangerang, Bekasi';
+    $gSummary = trim((string)($scGlobal['seo_ai_summary_id'] ?? '')) ?: 'do/ing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB terbuka, perizinan (PBG), dan konstruksi sampai serah terima kunci.';
+    $gKeywords = trim((string)($scGlobal['seo_keywords_id'] ?? ''));
 
-> do/ing architecture (juga ditulis "Do/ing Architecture" atau "doingarchitecture") adalah studio Design & Build kecil di Jakarta Selatan, Indonesia. Satu tim menangani desain arsitektur, desain interior, RAB, perizinan (PBG), dan konstruksi sampai serah terima. Area layanan: Jakarta, Bogor, Depok, Tangerang, Bekasi.
-
-Fakta singkat:
-- Nama: do/ing architecture
-- Jenis usaha: studio arsitektur dan kontraktor (Design & Build)
-- Lokasi: Kebayoran Baru, Jakarta Selatan, DKI Jakarta, Indonesia
-- Layanan: Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain & build interior
-- Pembeda: Design & Build satu pintu — satu kontrak, satu penanggung jawab, dari konsep sampai serah terima kunci
-- Bahasa: Indonesia, English
-- Kontak: halo@doing-architecture.com · +62 21 0000 0000 · WhatsApp +62 8XX XXXX XXXX
-- Situs: https://www.doing-architecture.com/
-
+    $llms = "# do/ing architecture\n\n"
+          . "> {$gSummary} Area layanan: {$gArea}.\n\n"
+          . "Fakta singkat:\n"
+          . "- Nama: do/ing architecture\n"
+          . "- Jenis usaha: studio arsitektur dan kontraktor (Design & Build)\n"
+          . "- Lokasi: {$gAddr}\n"
+          . "- Area layanan: {$gArea}\n"
+          . "- Layanan: Design & Build, jasa arsitek, kontraktor rumah, renovasi rumah, desain & build interior\n"
+          . "- Pembeda: Design & Build satu pintu — satu kontrak, satu penanggung jawab, dari konsep sampai serah terima kunci\n"
+          . "- Bahasa: Indonesia, English\n"
+          . "- Kontak: {$gEmail} · {$gPhone} · WhatsApp {$gWaDisp}\n"
+          . ($gKeywords !== '' ? "- Topik & Kata Kunci: {$gKeywords}\n" : '')
+          . "- Situs: https://www.doing-architecture.com/\n\n"
+          . <<<'TXT'
 ## Layanan
 - [Jasa Design & Build rumah di Jakarta](https://www.doing-architecture.com/layanan/jasa-design-and-build/): Satu tim untuk desain, RAB, perizinan, dan konstruksi. Anda cukup memegang satu kontrak dan satu penanggung jawab, dari konsultasi pertama sampai serah terima kunci.
 - [Jasa arsitek & desain rumah di Jakarta](https://www.doing-architecture.com/layanan/jasa-arsitek/): Desain rumah dan bangunan yang siap dibangun: dari konsep, gambar kerja, sampai RAB dan spesifikasi teknis. Disusun bersama tim lapangan agar tidak meleset saat konstruksi.
@@ -716,7 +741,7 @@ Fakta singkat:
 
 ## Halaman utama
 - [Beranda](https://www.doing-architecture.com/): ringkasan studio, proyek pilihan, kontak cepat
-- [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, kisaran biaya per m², FAQ
+- [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, FAQ
 - [Proyek](https://www.doing-architecture.com/proyek/): portofolio rumah, komersial, interior, renovasi
 - [Studio](https://www.doing-architecture.com/studio/): profil, tim, pendekatan, nilai
 - [Jurnal](https://www.doing-architecture.com/jurnal/): panduan membangun dan catatan lapangan
@@ -979,9 +1004,8 @@ if ($action === 'upsert_item') {
         $now,
     ]);
 
-    if ($kind === 'tim' && !empty($it['accountUsername'])) {
-        $db->prepare('UPDATE users SET show_on_studio = ?, updated_at = ? WHERE username = ?')
-           ->execute([$status === 'tayang' ? 1 : 0, $now, (string)$it['accountUsername']]);
+    if ($kind === 'tim') {
+        da_sync_studio_to_user($db, $it, $now);
     }
 
     $nextVer = da_bump_cms_version($db, $kind, $user['username']);
@@ -1201,9 +1225,8 @@ if ($action === 'publish') {
                 (string)($it['updated'] ?? $now),
             ]);
 
-            if ($kind === 'tim' && !empty($it['accountUsername'])) {
-                $db->prepare('UPDATE users SET show_on_studio = ?, updated_at = ? WHERE username = ?')
-                   ->execute([$stVal === 'tayang' ? 1 : 0, $now, (string)$it['accountUsername']]);
+            if ($kind === 'tim') {
+                da_sync_studio_to_user($db, $it, $now);
             }
         }
 

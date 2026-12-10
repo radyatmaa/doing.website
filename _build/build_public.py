@@ -281,6 +281,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <script src="{rel(depth, "assets/js/site-content.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/share.js")}?v={V}" defer></script>
+  <script src="{rel(depth, "assets/js/chat.js")}?v={V}" defer></script>
 {extra_scripts}</body>
 </html>
 '''
@@ -296,8 +297,8 @@ def brief_form(depth, lang, full=False):
     action = rel(depth, "form/brief.php")
     def sel(id_, name, label, opts):
         o = "\n".join(f'                <option>{x}</option>' for x in opts)
-        return f'''<div class="field"><label for="{id_}">{label}</label>
-              <select id="{id_}" name="{name}">
+        return f'''<div class="field"><label for="{id_}">{label} <span aria-hidden="true">*</span></label>
+              <select id="{id_}" name="{name}" required>
                 <option value="">{"Pilih…" if L else "Choose…"}</option>
 {o}
               </select></div>'''
@@ -310,9 +311,9 @@ def brief_form(depth, lang, full=False):
         mulai = (["Secepatnya", "1–3 bulan lagi", "3–6 bulan lagi", "Lebih dari 6 bulan", "Belum pasti"] if L
                  else ["As soon as possible", "In 1–3 months", "In 3–6 months", "More than 6 months", "Not sure yet"])
         extra = f'''
-            <div class="field"><label for="b-lokasi">{"Lokasi proyek" if L else "Project location"}</label><input id="b-lokasi" name="lokasi" maxlength="150" placeholder="{"Kota / kecamatan" if L else "City / district"}"></div>
+            <div class="field"><label for="b-lokasi">{"Lokasi proyek" if L else "Project location"} <span aria-hidden="true">*</span></label><input id="b-lokasi" name="lokasi" maxlength="150" placeholder="{"Kota / kecamatan" if L else "City / district"}" required></div>
             {sel("b-tipe", "tipe", "Tipe proyek" if L else "Project type", tipe)}
-            <div class="field"><label for="b-luas">{"Luas (m²)" if L else "Area (m²)"}</label><input id="b-luas" name="luas" type="number" min="0" max="100000" inputmode="numeric"></div>
+            <div class="field"><label for="b-luas">{"Luas (m²)" if L else "Area (m²)"} <span aria-hidden="true">*</span></label><input id="b-luas" name="luas" type="number" min="1" max="100000" inputmode="numeric" placeholder="{"Contoh: 180" if L else "e.g. 180"}" required></div>
             {sel("b-budget", "budget", "Kisaran budget" if L else "Budget range", budget)}
             {sel("b-mulai", "mulai", "Rencana mulai" if L else "Planned start", mulai)}'''
     return f'''<form class="form" action="{action}" method="post" data-brief
@@ -324,11 +325,12 @@ def brief_form(depth, lang, full=False):
             <input type="hidden" name="ts" value="">
             <input type="hidden" name="halaman" value="">
             <div class="hp" aria-hidden="true"><label for="{p}-website">Website</label><input id="{p}-website" name="website" tabindex="-1" autocomplete="off"></div>
-            <div class="field"><label for="{p}-nama">{"Nama" if L else "Name"}</label><input id="{p}-nama" name="nama" autocomplete="name" maxlength="100" required></div>
-            <div class="field"><label for="{p}-wa">{"Nomor WhatsApp" if L else "WhatsApp number"}</label><input id="{p}-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required></div>{extra}
-            <div class="field field--full"><label for="{p}-pesan">{("Pesan" if full else "Ceritakan proyek Anda") if L else ("Message" if full else "Tell us about your project")}</label><textarea id="{p}-pesan" name="pesan" maxlength="3000"></textarea></div>
+            <div class="field"><label for="{p}-nama">{"Nama" if L else "Name"} <span aria-hidden="true">*</span></label><input id="{p}-nama" name="nama" autocomplete="name" maxlength="100" required></div>
+            <div class="field"><label for="{p}-wa">{"Nomor WhatsApp" if L else "WhatsApp number"} <span aria-hidden="true">*</span></label><input id="{p}-wa" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="08xx / +628xx" required></div>
+            <div class="field"><label for="{p}-email">{"Email" if L else "Email"} <span aria-hidden="true">*</span></label><input id="{p}-email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" placeholder="nama@email.com" required></div>{extra}
+            <div class="field field--full"><label for="{p}-pesan">{("Pesan" if full else "Ceritakan proyek Anda") if L else ("Message" if full else "Tell us about your project")} <span aria-hidden="true">*</span></label><textarea id="{p}-pesan" name="pesan" maxlength="3000" required></textarea></div>
             <div class="field--full"><button class="btn btn--primary" type="submit">{("Kirim brief" if full else "Kirim") if L else ("Send brief" if full else "Send")}</button>
-              <p class="form-note">{"Data hanya dipakai untuk menghubungi Anda soal proyek ini." if L else "Your details are only used to contact you about this project."}</p></div>
+              <p class="form-note">{"Semua kolom bertanda (*) wajib diisi. Data hanya dipakai untuk menghubungi Anda soal proyek ini." if L else "All fields marked (*) are required. Your details are only used to contact you about this project."}</p></div>
             <p class="form-status" role="status" tabindex="-1" hidden></p>
           </form>'''
 
@@ -337,7 +339,7 @@ def org_ld(lang):
     L = lang == "id"
     return {
         "@context": "https://schema.org",
-        "@type": ["GeneralContractor", "ProfessionalService"],
+        "@type": ["ArchitectureFirm", "GeneralContractor", "HomeAndConstructionBusiness"],
         "@id": ORG_ID,
         "name": "do/ing architecture",
         "alternateName": NAMES[1:],
@@ -1268,6 +1270,7 @@ def _ssg_template(lang):
   <script src="{{{{BASE_PATH}}}}assets/js/site-content.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/site.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/share.js?v={V}" defer></script>
+  <script src="{{{{BASE_PATH}}}}assets/js/chat.js?v={V}" defer></script>
 </body>
 </html>
 '''

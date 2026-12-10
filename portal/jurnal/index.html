@@ -10,24 +10,25 @@
   <link rel="manifest" href="../manifest.webmanifest">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612101740">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612101740">
-  <link rel="stylesheet" href="../assets/css/nav.css?v=202612101740">
-  <link rel="stylesheet" href="../assets/css/security.css?v=202612101740">
-  <link rel="stylesheet" href="../assets/css/cropper.css?v=202612101740">
-  <link rel="stylesheet" href="../assets/css/d10.css?v=202612101740">
-  <script src="../assets/store.js?v=202612101740" defer></script>
-  <script src="../assets/ui.js?v=202612101740" defer></script>
-  <script src="../assets/cropper.js?v=202612101740" defer></script>
-  <script src="../assets/portal.js?v=202612101740" defer></script>
-  <script src="../assets/report.js?v=202612101740" defer></script>
-  <script src="../assets/forms.js?v=202612101740" defer></script>
-  <script src="../assets/topbar.js?v=202612101740" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612101836">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612101836">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612101836">
+  <link rel="stylesheet" href="../assets/css/security.css?v=202612101836">
+  <link rel="stylesheet" href="../assets/css/cropper.css?v=202612101836">
+  <link rel="stylesheet" href="../assets/css/d10.css?v=202612101836">
+  <script src="../assets/store.js?v=202612101836" defer></script>
+  <script src="../assets/ui.js?v=202612101836" defer></script>
+  <script src="../assets/cropper.js?v=202612101836" defer></script>
+  <script src="../assets/portal.js?v=202612101836" defer></script>
+  <script src="../assets/report.js?v=202612101836" defer></script>
+  <script src="../assets/forms.js?v=202612101836" defer></script>
+  <script src="../assets/topbar.js?v=202612101836" defer></script>
   <script src="../../assets/data/portfolio.js" defer></script>
   <script src="../../assets/data/jurnal.js" defer></script>
   <script src="../../assets/data/team.js" defer></script>
-  <script src="../assets/portofolio.js?v=202612101740" defer></script>
-  <script src="../assets/site-files.js?v=202612101740" defer></script>
+  <script src="../assets/portofolio.js?v=202612101836" defer></script>
+  <script src="../assets/site-files.js?v=202612101836" defer></script>
+  <script src="../assets/ai-admin.js?v=202612101836" defer></script>
 </head>
 <body data-deck="D10" data-base="../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -78,7 +79,7 @@
       <header>
         <p class="muted small">Perusahaan</p>
         <h1>Jurnal &amp; situs</h1>
-        <p>Ringkasan konten, CMS semua halaman publik, Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.</p>
+        <p>Ringkasan konten, AI Gemini, Nomor WA Pop-up, CMS halaman publik, Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.</p>
       </header>
       <nav class="subnav" aria-label="Sub-halaman Jurnal &amp; situs"><ul><li><a href="../jurnal/" aria-current="page">Ringkasan &amp; situs</a></li><li><a href="../jurnal/konten/">Konten Web (CMS)</a></li><li><a href="../jurnal/artikel/">Jurnal (artikel)</a></li><li><a href="../jurnal/portofolio/">Portofolio</a></li><li><a href="../jurnal/tim/">Tim Studio</a></li></ul></nav>
       <div id="pf-root" data-kind="site">
@@ -128,6 +129,84 @@
         </div>
         <p class="form-msg" id="st-msg" role="status" hidden></p>
         <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
+      </section>
+      <section class="panel" aria-labelledby="h-ai-cfg" id="ai-cfg-root">
+        <h2 id="h-ai-cfg">Pengaturan AI Gemini &amp; Chatbox Konsultan (CEO)</h2>
+        <div id="ai-cfg-denied" class="pf-denied" hidden><p>Hanya CEO yang dapat mengatur Gemini API Key dan mengaktifkan Chatbox AI di situs publik.</p></div>
+        <div id="ai-cfg-app" hidden>
+          <p class="pf-help">Hubungkan akun Google AI Studio (<strong>radya.adyatma@gmail.com</strong> → <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>) agar editor <strong>Portofolio</strong>, <strong>Jurnal</strong>, dan <strong>Tim Studio</strong> bisa menerjemahkan ID → EN, memperbaiki grammar, menyarankan kalimat, mengisi SEO otomatis, serta menyalakan <strong>Chatbox Konsultan AI</strong> di situs publik yang otomatis masuk ke <strong>CRM (D2)</strong>. API Key dienkripsi AES-256-GCM di SQLite server (aman saat deploy ulang).</p>
+          <p class="muted small" id="ai-cfg-status" role="status">Memuat status AI…</p>
+          <div class="form">
+            <div class="field field--full">
+              <label for="ai-api-key">Gemini API Key (Google AI Studio)</label>
+              <input id="ai-api-key" type="password" autocomplete="new-password" placeholder="AIzaSy… (kosongkan bila hanya mengubah model atau toggle chatbox)">
+              <span class="hint">Disimpan terenkripsi di server. Tidak pernah dikirim ke browser pengunjung.</span>
+            </div>
+            <div class="field">
+              <label for="ai-model">Model Gemini</label>
+              <select id="ai-model">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat &amp; hemat — disarankan)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Paling ringan)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Kualitas editorial tertinggi)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (Alternatif stabil)</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="label-like">Chatbox Konsultan AI di Situs Publik</span>
+              <label class="check" style="margin-top:8px"><input id="ai-chat-on" type="checkbox"> Aktifkan pop-up “Tanya AI” di situs publik (otomatis buat Lead ke CRM D2)</label>
+            </div>
+            <div class="field field--full">
+              <label for="ai-greet-id">Sapaan awal Chatbox (Indonesia)</label>
+              <textarea id="ai-greet-id" rows="2" maxlength="400"></textarea>
+            </div>
+            <div class="field field--full">
+              <label for="ai-greet-en">Initial greeting (English)</label>
+              <textarea id="ai-greet-en" rows="2" maxlength="400"></textarea>
+            </div>
+          </div>
+          <p class="form-msg" id="ai-cfg-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="ai-cfg-save" type="button">Simpan pengaturan AI</button>
+            <button class="btn" id="ai-cfg-test" type="button">Tes koneksi Gemini</button>
+            <button class="btn btn--danger" id="ai-cfg-clear" type="button" hidden>Hapus API Key</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="h-waf" id="wa-float-root">
+        <h2 id="h-waf">Nomor Chat WhatsApp Pop-up &amp; Situs Publik</h2>
+        <div id="wa-float-denied" class="pf-denied" hidden><p>Hanya Head dan CEO yang dapat mengubah nomor WhatsApp situs publik.</p></div>
+        <div id="wa-float-app" hidden>
+          <p class="pf-help">Ganti nomor tombol <strong>Chat WhatsApp pop-up melayang</strong> di pojok kanan bawah seluruh halaman situs publik (ID &amp; EN). Bila kolom nomor pop-up dikosongkan, tombol melayang memakai nomor WhatsApp utama. Pengaturan lengkap teks &amp; SEO Global juga tersedia di <a href="konten/">Konten Web (CMS)</a>.</p>
+          <div class="form">
+            <div class="field">
+              <label for="waf-main-num">Nomor WhatsApp Utama (format 628…)</label>
+              <input id="waf-main-num" type="tel" inputmode="numeric" maxlength="20" placeholder="6281234567890">
+              <span class="hint">Dipakai untuk tombol WhatsApp di halaman Kontak &amp; layanan.</span>
+            </div>
+            <div class="field">
+              <label for="waf-float-num">Nomor Khusus Pop-up WhatsApp Melayang (opsional)</label>
+              <input id="waf-float-num" type="tel" inputmode="numeric" maxlength="20" placeholder="Kosongkan agar sama dengan nomor utama">
+              <span class="hint">Jika berbeda (mis. nomor admin CS khusus chat pop-up).</span>
+            </div>
+            <div class="field field--full">
+              <label for="waf-display">Format tampilan nomor (opsional)</label>
+              <input id="waf-display" maxlength="32" placeholder="+62 812-3456-7890">
+            </div>
+            <div class="field">
+              <label for="waf-msg-id">Pesan default Pop-up WA (Indonesia)</label>
+              <input id="waf-msg-id" maxlength="200" placeholder="Halo do/ing architecture, saya ingin mendiskusikan proyek.">
+            </div>
+            <div class="field">
+              <label for="waf-msg-en">Default Pop-up WA message (English)</label>
+              <input id="waf-msg-en" maxlength="200" placeholder="Hello do/ing architecture, I would like to discuss a project.">
+            </div>
+          </div>
+          <p class="form-msg" id="waf-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="waf-save" type="button">Simpan &amp; terapkan ke seluruh situs</button>
+            <a class="btn" href="konten/">Buka SEO Global &amp; CMS Konten →</a>
+          </div>
+        </div>
       </section>
       <section class="panel" aria-labelledby="h-sync">
         <h2 id="h-sync">Sinkron ke situs publik</h2>

@@ -129,6 +129,7 @@ $data = [
     'sumber'       => brief_field('sumber', 40),
     'nama'         => brief_field('nama', 100),
     'whatsapp'     => brief_field('whatsapp', 30),
+    'email'        => brief_field('email', 160),
     'lokasi'       => brief_field('lokasi', 150),
     'tipe'         => brief_field('tipe', 60),
     'luas'         => brief_field('luas', 20),
@@ -149,8 +150,18 @@ if ($data['referrer'] === '' && !empty($_SERVER['HTTP_REFERER'])) {
 }
 
 $digits = preg_replace('/\D/', '', $data['whatsapp']) ?? '';
-if ($data['nama'] === '' || strlen($digits) < 8 || strlen($digits) > 16) {
-    brief_respond(false, $T['missing'], $lang, $wantsJson, 422);
+$emailValid = $data['email'] !== '' && filter_var($data['email'], FILTER_VALIDATE_EMAIL) !== false;
+$missingBasic = $data['nama'] === '' || strlen($digits) < 9 || strlen($digits) > 16 || !$emailValid || $data['pesan'] === '';
+$isFullBrief = $data['sumber'] === 'brief';
+$missingFull = $isFullBrief && (
+    $data['lokasi'] === '' || $data['tipe'] === '' || $data['luas'] === '' || !is_numeric($data['luas']) || (float)$data['luas'] <= 0
+    || $data['budget'] === '' || $data['mulai'] === ''
+);
+if ($missingBasic || $missingFull) {
+    $msgReq = $lang === 'en'
+        ? 'All fields are required (including a valid WhatsApp number and email address).'
+        : 'Seluruh kolom wajib diisi (termasuk nomor WhatsApp 9–16 digit dan alamat email yang valid).';
+    brief_respond(false, $msgReq, $lang, $wantsJson, 422);
 }
 
 /* --- Folder data terkunci --- */
@@ -199,6 +210,7 @@ try {
         ]);
         $catLines = array_filter([
             $data['pesan'],
+            $data['email'] !== '' ? 'Email: ' . $data['email'] : '',
             $data['budget'] !== '' ? 'Kisaran anggaran: ' . $data['budget'] : '',
             $data['mulai'] !== '' ? 'Rencana mulai: ' . $data['mulai'] : '',
             $data['utm_source'] !== '' ? 'UTM: ' . $data['utm_source'] . '/' . $data['utm_medium'] . '/' . $data['utm_campaign'] : '',
@@ -221,7 +233,8 @@ try {
             'updated'    => $nowIso,
             'data'       => [
                 'nama'         => $data['nama'],
-                'kontak'       => $data['whatsapp'],
+                'kontak'       => $data['whatsapp'] . ($data['email'] !== '' ? ' · ' . $data['email'] : ''),
+                'email'        => $data['email'],
                 'sumber'       => 'Situs web (form brief)',
                 'tahap'        => 'Prospek',
                 'kebutuhan'    => implode(' · ', $kebParts),
@@ -263,15 +276,16 @@ try {
 
         $db->prepare('
             INSERT INTO leads (
-                id, created_at, lang, nama, kontak, kota, layanan, luas, anggaran, jadwal,
+                id, created_at, lang, nama, kontak, email, kota, layanan, luas, anggaran, jadwal,
                 deskripsi, utm_source, utm_medium, utm_campaign, referrer, status, doc_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ')->execute([
             $leadId,
             $nowIso,
             $lang,
             $data['nama'],
             $data['whatsapp'],
+            $data['email'],
             $data['lokasi'],
             $data['tipe'],
             $data['luas'],

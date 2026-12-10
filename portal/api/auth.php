@@ -672,8 +672,8 @@ if ($action === 'create_user') {
     $st->execute([$username]);
     $createdRow = $st->fetch();
 
-    if ($approved === 1 && $active === 1 && $showOnStudio === 1) {
-        da_sync_user_to_studio($db, $createdRow, $me['username'], true);
+    if ($approved === 1 && $active === 1 && ($showOnStudio === 1 || $studioPhoto !== '')) {
+        da_sync_user_to_studio($db, $createdRow, $me['username'], $showOnStudio === 1);
     }
 
     if ($status === 'pending') {

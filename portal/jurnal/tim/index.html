@@ -10,21 +10,21 @@
   <link rel="manifest" href="../../manifest.webmanifest">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="../../assets/portal.css?v=202612101740">
-  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612101740">
-  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612101740">
-  <link rel="stylesheet" href="../../assets/css/security.css?v=202612101740">
-  <link rel="stylesheet" href="../../assets/css/cropper.css?v=202612101740">
-  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612101740">
-  <script src="../../assets/store.js?v=202612101740" defer></script>
-  <script src="../../assets/ui.js?v=202612101740" defer></script>
-  <script src="../../assets/cropper.js?v=202612101740" defer></script>
-  <script src="../../assets/portal.js?v=202612101740" defer></script>
-  <script src="../../assets/report.js?v=202612101740" defer></script>
-  <script src="../../assets/forms.js?v=202612101740" defer></script>
-  <script src="../../assets/topbar.js?v=202612101740" defer></script>
+  <link rel="stylesheet" href="../../assets/portal.css?v=202612101836">
+  <link rel="stylesheet" href="../../assets/css/topbar.css?v=202612101836">
+  <link rel="stylesheet" href="../../assets/css/nav.css?v=202612101836">
+  <link rel="stylesheet" href="../../assets/css/security.css?v=202612101836">
+  <link rel="stylesheet" href="../../assets/css/cropper.css?v=202612101836">
+  <link rel="stylesheet" href="../../assets/css/d10.css?v=202612101836">
+  <script src="../../assets/store.js?v=202612101836" defer></script>
+  <script src="../../assets/ui.js?v=202612101836" defer></script>
+  <script src="../../assets/cropper.js?v=202612101836" defer></script>
+  <script src="../../assets/portal.js?v=202612101836" defer></script>
+  <script src="../../assets/report.js?v=202612101836" defer></script>
+  <script src="../../assets/forms.js?v=202612101836" defer></script>
+  <script src="../../assets/topbar.js?v=202612101836" defer></script>
   <script src="../../../assets/data/team.js" defer></script>
-  <script src="../../assets/tim.js?v=202612101740" defer></script>
+  <script src="../../assets/tim.js?v=202612101836" defer></script>
 </head>
 <body data-deck="D10" data-base="../../" data-scope="perusahaan">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -91,7 +91,7 @@
               <h2 id="h-tm-acc">Akun karyawan (terhubung dari D11 Akses)</h2>
               <a class="btn btn--sm" href="../../akses/">Kelola akun di D11 →</a>
             </div>
-            <p class="pf-help">CEO dan Head dapat memilih akun karyawan mana yang ditampilkan di halaman publik <code>/studio/</code>. Klik <strong>Sunting profil</strong> untuk menambahkan foto 1:1 dan Quick Resume.</p>
+            <p class="pf-help">CEO dan Head dapat memilih akun karyawan mana yang ditampilkan di halaman publik <code>/studio/</code>. Foto profil 1:1 tersinkron otomatis dua arah antara <strong>D11 Daftar Pengguna</strong> dan <strong>Tim Studio</strong>.</p>
             <div class="table-wrap"><table class="table">
               <thead><tr><th scope="col">Karyawan</th><th scope="col">Peran portal</th><th scope="col">Tampil di /studio/</th><th scope="col">Aksi</th></tr></thead>
               <tbody id="tm-acc-rows"></tbody>
@@ -130,6 +130,14 @@
                 <button class="btn btn--sm btn--danger" id="tm-delete" type="button">Hapus</button>
               </div>
             </div>
+            <div class="pf-ai-bar" id="tm-ai-bar" role="toolbar" aria-label="Asisten AI Gemini">
+              <span class="pf-ai-bar__lbl">Asisten AI Gemini (Profil Tim)</span>
+              <div class="pf-ai-bar__btns">
+                <button class="btn btn--sm" id="tm-ai-tr" type="button">Terjemahkan Profil ID → EN</button>
+                <button class="btn btn--sm btn--primary" id="tm-ai-polish" type="button">Poles Bio, Grammar &amp; Terjemahkan EN</button>
+              </div>
+              <div class="pf-ai-out" id="tm-ai-out" hidden></div>
+            </div>
             <p class="form-msg" id="tm-msg" role="status" hidden></p>
             <div class="form">
               <div class="field field--full">
@@ -141,7 +149,7 @@
                       <button class="btn btn--sm" id="tm-photo-btn" type="button">Unggah / ganti foto</button>
                       <button class="btn btn--sm btn--danger" id="tm-photo-rm" type="button">Hapus foto</button>
                     </div>
-                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres (maks. 900 px WebP/JPEG).</p>
+                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres &amp; tersinkron dua arah dengan Daftar Pengguna (D11).</p>
                   </div>
                 </div>
               </div>
