@@ -2088,20 +2088,33 @@
         if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
           throw new Error("Pilih file gambar JPG, PNG, atau WebP.");
         }
-        var blob = file, fname = file.name || "foto-tim.webp";
+        var srcFile = file;
+        if (window.DACropper && DACropper.open) {
+          var cropped = await DACropper.open(file, {
+            title: "Potong Foto Profil (1:1)",
+            defaultRatio: "1:1",
+            defaultGrid: "thirds",
+            watermark: false
+          });
+          if (!cropped) return null;
+          srcFile = cropped.file || file;
+        }
+        var blob = srcFile, fname = srcFile.name || "foto-tim.webp";
         if (window.DAImage && DAImage.compress) {
-          var cmp = await DAImage.compress(file, { preset: "tim" });
+          var cmp = await DAImage.compress(srcFile, { preset: "tim" });
           if (cmp && cmp.blob) { blob = cmp.blob; fname = cmp.name || fname; }
         }
+        var tok = getCsrf();
         var fd = new FormData();
         fd.append("scope", "public");
         fd.append("kind", "tim");
         fd.append("preset", "tim");
-        fd.append("csrf", getCsrf());
+        fd.append("csrf", tok);
         fd.append("file", blob, fname);
         var res = await fetch(apiUrl("upload.php"), {
           method: "POST",
           credentials: "same-origin",
+          headers: { "X-CSRF-Token": tok },
           body: fd
         });
         var ct = res.headers.get("content-type") || "";
@@ -2145,9 +2158,12 @@
         var btnP = $("#u-photo-btn");
         if (btnP) { btnP.disabled = true; btnP.textContent = "Mengunggah…"; }
         try {
-          newPhoto = await uploadStudioPhoto(f);
-          paintPhoto();
-          if (window.DAUI) DAUI.toast("Foto 1:1 siap disimpan bersama akun.", "ok");
+          var uploadedUrl = await uploadStudioPhoto(f);
+          if (uploadedUrl) {
+            newPhoto = uploadedUrl;
+            paintPhoto();
+            if (window.DAUI) DAUI.toast("Foto 1:1 siap disimpan bersama akun.", "ok");
+          }
         } catch (err) {
           show(msg, (err && err.message) || "Gagal mengunggah foto 1:1.", false);
         } finally {
@@ -2387,17 +2403,29 @@
               var f = this.files && this.files[0];
               if (!f) return;
               pErr.hidden = true;
-              pBtn.disabled = true; pBtn.textContent = "Mengunggah…";
               try {
+                var srcF = f;
+                if (window.DACropper && DACropper.open) {
+                  var cr = await DACropper.open(f, {
+                    title: "Potong Foto Profil (1:1)",
+                    defaultRatio: "1:1",
+                    defaultGrid: "thirds",
+                    watermark: false
+                  });
+                  if (!cr) return;
+                  srcF = cr.file || f;
+                }
+                pBtn.disabled = true; pBtn.textContent = "Mengunggah…";
                 var fd = new FormData();
-                var blob = f, fn = f.name || "foto-tim.webp";
+                var blob = srcF, fn = srcF.name || "foto-tim.webp";
                 if (window.DAImage && DAImage.compress) {
-                  var cmp = await DAImage.compress(f, { preset: "tim" });
+                  var cmp = await DAImage.compress(srcF, { preset: "tim" });
                   if (cmp && cmp.blob) { blob = cmp.blob; fn = cmp.name || fn; }
                 }
+                var tok = getCsrf();
                 fd.append("scope", "public"); fd.append("kind", "tim"); fd.append("preset", "tim");
-                fd.append("csrf", getCsrf()); fd.append("file", blob, fn);
-                var up = await fetch(apiUrl("upload.php"), { method: "POST", credentials: "same-origin", body: fd });
+                fd.append("csrf", tok); fd.append("file", blob, fn);
+                var up = await fetch(apiUrl("upload.php"), { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": tok }, body: fd });
                 var ud = await up.json();
                 if (!up.ok || !ud || !ud.ok || !ud.url) throw new Error((ud && ud.message) || "Gagal mengunggah foto.");
                 modalPhoto = ud.url;

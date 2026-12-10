@@ -287,7 +287,25 @@
         done();
       }
     });
+    var shareBtn = h("button", "btn btn--secondary btn--sm da-td__share", LANG === "en" ? "Share" : "Bagikan");
+    shareBtn.type = "button";
+    shareBtn.addEventListener("click", function () {
+      var it = allItems[curIdx];
+      if (!it || !(window.DAShare && DAShare.open)) return;
+      var shareUrl = location.origin + location.pathname + location.search + "#tim=" + encodeURIComponent(it.id);
+      var metaParts = [it.edu, it.exp].filter(Boolean);
+      DAShare.open({
+        kind: "studio",
+        title: it.name || "do/ing architecture",
+        eyebrow: it.role || T.dossier,
+        subtitle: it.bio || it.resume || "",
+        meta: metaParts.join(" · ") || it.spec || "",
+        url: shareUrl,
+        image: it.src || ""
+      });
+    });
     actions.appendChild(waLink);
+    actions.appendChild(shareBtn);
     actions.appendChild(copyBtn);
     foot.appendChild(actions);
 

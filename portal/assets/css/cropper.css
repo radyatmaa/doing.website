@@ -1,0 +1,245 @@
+/* =========================================================
+   do/ing architecture — Editor Potong Foto (Cropper) + Grid + Watermark
+   Monochrome architectural drafting aesthetic, mobile-first touch targets.
+   ========================================================= */
+body.is-crop-open { overflow: hidden; }
+.da-crop {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.da-crop[hidden] { display: none !important; }
+.da-crop__back {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 12, 12, 0.84);
+  backdrop-filter: blur(4px);
+}
+.da-crop__dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 980px;
+  max-height: 94vh;
+  max-height: 94dvh;
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid #d4d4d4;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+}
+.da-crop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #e5e5e5;
+  background: #fafafa;
+}
+.da-crop__head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.da-crop__dims {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #555555;
+  background: #ffffff;
+  border: 1px solid #e0e0e0;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.da-crop__close {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid #d4d4d4;
+  background: #ffffff;
+  color: #111111;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.da-crop__close:hover,
+.da-crop__close:focus-visible {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+}
+
+.da-crop__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.da-crop__stage-wrap {
+  position: relative;
+  background: #121212;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  min-height: 320px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.da-crop__canvas-wrap {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+.da-crop__canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 64vh;
+  max-height: 64dvh;
+  width: auto;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.da-crop__sidebar {
+  border-left: 1px solid #e5e5e5;
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: #ffffff;
+}
+.da-crop__group-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #666666;
+}
+.da-crop__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.da-crop__pill {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #d4d4d4;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #111111;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.da-crop__pill:hover {
+  border-color: #111111;
+}
+.da-crop__pill.is-active {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+}
+
+.da-crop__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #111111;
+  cursor: pointer;
+}
+.da-crop__check input {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: #111111;
+  flex-shrink: 0;
+}
+.da-crop__hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #666666;
+}
+.da-crop__wm-opts {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.da-crop__wm-opts[hidden] { display: none !important; }
+
+.da-crop__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-top: 1px solid #e5e5e5;
+  background: #fafafa;
+}
+.da-crop__foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 820px) {
+  .da-crop { padding: 0; }
+  .da-crop__dialog {
+    max-width: 100%;
+    max-height: 100vh;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .da-crop__body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(220px, 48dvh) minmax(0, 1fr);
+  }
+  .da-crop__stage-wrap {
+    padding: 10px;
+    min-height: 220px;
+  }
+  .da-crop__canvas {
+    max-height: 44dvh;
+  }
+  .da-crop__sidebar {
+    border-left: 0;
+    border-top: 1px solid #e5e5e5;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+  .da-crop__foot {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .da-crop__foot-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

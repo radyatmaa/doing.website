@@ -287,6 +287,24 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
     $ctaBody = $L ? 'Ceritakan kebutuhan Anda, kami bantu mulai dari sketsa pertama.' : 'Tell us what you need and we will help from the very first sketch.';
     $ctaBtn = $L ? 'Diskusikan proyek' : 'Discuss your project';
 
+    $shareKind = $kind === 'portofolio' ? 'portfolio' : 'journal';
+    $shareLbl = $kind === 'portofolio'
+        ? ($L ? 'Bagikan proyek ini' : 'Share this project')
+        : ($L ? 'Bagikan artikel ini' : 'Share this article');
+    $shareBtnLbl = $L ? 'Bagikan / IG Story' : 'Share / IG Story';
+    $shareImg = trim((string)($item['cover'] ?? ''));
+    $shareRowHtml = "        <div class=\"story__share-row\">\n"
+                  . '          <p class="story__share-label">' . da_ssg_esc($shareLbl) . "</p>\n"
+                  . '          <button type="button" class="btn btn--secondary btn--sm" data-share-open="1"'
+                  . ' data-share-kind="' . da_ssg_esc($shareKind) . '"'
+                  . ' data-share-title="' . da_ssg_esc($titleText) . '"'
+                  . ' data-share-eyebrow="' . da_ssg_esc($eyebrow) . '"'
+                  . ' data-share-sub="' . da_ssg_esc($subText !== '' ? $subText : $descText) . '"'
+                  . ' data-share-meta="' . da_ssg_esc($metaLine) . '"'
+                  . ' data-share-image="' . da_ssg_esc($shareImg) . '">'
+                  . da_ssg_esc($shareBtnLbl) . "</button>\n"
+                  . "        </div>\n";
+
     $articleBody = "    <div class=\"container\">\n"
                  . '      <article class="story"' . ($fbId ? ' lang="id"' : '') . ">\n"
                  . '        <nav class="breadcrumb" aria-label="' . ($L ? 'Jejak navigasi' : 'Breadcrumb') . '"><ol>'
@@ -300,6 +318,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
                  . $coverHtml
                  . "        <div class=\"story__body\">\n" . $bodyBlocksHtml . "        </div>\n"
                  . $factsHtml
+                 . $shareRowHtml
                  . "        <aside class=\"story__cta\">\n"
                  . '          <h2>' . da_ssg_esc($ctaTitle) . "</h2>\n"
                  . '          <p>' . da_ssg_esc($ctaBody) . "</p>\n"
@@ -487,6 +506,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
          . '  <script src="' . da_ssg_esc($rel . 'assets/data/site-content.js') . "\" defer></script>\n"
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/site-content.js?v=' . $ver) . "\" defer></script>\n"
          . '  <script src="' . da_ssg_esc($rel . 'assets/js/site.js?v=' . $ver) . "\" defer></script>\n"
+         . '  <script src="' . da_ssg_esc($rel . 'assets/js/share.js?v=' . $ver) . "\" defer></script>\n"
          . "</body>\n</html>\n";
 }
 

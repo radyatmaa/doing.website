@@ -251,8 +251,14 @@
       '<div class="da-lb__box">' +
         '<button type="button" class="da-lb__close" data-lb-close aria-label="' + (LANG === "en" ? "Close" : "Tutup") + '">×</button>' +
         '<div class="da-lb__media">' +
+          '<div class="da-lb__tools" role="toolbar" aria-label="' + (LANG === "en" ? "Photo zoom & fullscreen" : "Perbesar & layar penuh") + '">' +
+            '<button type="button" class="da-lb__tool" data-lb-zout aria-label="' + (LANG === "en" ? "Zoom out" : "Perkecil") + '">−</button>' +
+            '<button type="button" class="da-lb__tool da-lb__tool--pct" data-lb-zreset aria-label="' + (LANG === "en" ? "Reset zoom" : "Reset ukuran") + '">100%</button>' +
+            '<button type="button" class="da-lb__tool" data-lb-zin aria-label="' + (LANG === "en" ? "Zoom in" : "Perbesar") + '">+</button>' +
+            '<button type="button" class="da-lb__tool da-lb__tool--fs" data-lb-fs aria-pressed="false" aria-label="' + (LANG === "en" ? "Toggle fullscreen" : "Layar penuh") + '">⤢</button>' +
+          '</div>' +
           '<button type="button" class="da-lb__nav da-lb__nav--prev" data-lb-prev aria-label="' + (LANG === "en" ? "Previous" : "Sebelumnya") + '" hidden>‹</button>' +
-          '<img class="da-lb__img" alt="">' +
+          '<div class="da-lb__stage"><img class="da-lb__img" alt=""></div>' +
           '<button type="button" class="da-lb__nav da-lb__nav--next" data-lb-next aria-label="' + (LANG === "en" ? "Next" : "Berikutnya") + '" hidden>›</button>' +
         '</div>' +
         '<aside class="da-lb__info">' +
@@ -261,18 +267,192 @@
           '<p class="da-lb__meta" hidden></p>' +
           '<dl class="da-lb__facts" hidden></dl>' +
           '<div class="da-lb__resume"></div>' +
-          '<p class="da-lb__link-wrap" hidden><a class="btn btn--primary btn--sm da-lb__link" href="#"></a></p>' +
+          '<div class="da-lb__actions">' +
+            '<a class="btn btn--primary btn--sm da-lb__link" href="#" hidden></a>' +
+            '<button type="button" class="btn btn--secondary btn--sm da-lb__share" data-lb-share>' + (LANG === "en" ? "Share" : "Bagikan") + '</button>' +
+          '</div>' +
         '</aside>' +
       '</div>';
     document.body.appendChild(wrap);
+
+    var media = wrap.querySelector(".da-lb__media");
+    var im = wrap.querySelector(".da-lb__img");
+    var pctBtn = wrap.querySelector("[data-lb-zreset]");
+    var fsBtn = wrap.querySelector("[data-lb-fs]");
+    var zoomState = { scale: 1, tx: 0, ty: 0, fs: false };
+
+    function clampPan() {
+      if (zoomState.scale <= 1) { zoomState.tx = 0; zoomState.ty = 0; return; }
+      var mw = media.clientWidth || 600, mh = media.clientHeight || 400;
+      var maxX = (mw * (zoomState.scale - 1)) * 0.55;
+      var maxY = (mh * (zoomState.scale - 1)) * 0.55;
+      zoomState.tx = Math.max(-maxX, Math.min(maxX, zoomState.tx));
+      zoomState.ty = Math.max(-maxY, Math.min(maxY, zoomState.ty));
+    }
+    function applyZoom() {
+      clampPan();
+      im.style.transform = "translate3d(" + zoomState.tx.toFixed(1) + "px," + zoomState.ty.toFixed(1) + "px,0) scale(" + zoomState.scale.toFixed(3) + ")";
+      media.classList.toggle("is-zoomed", zoomState.scale > 1.01);
+      if (pctBtn) pctBtn.textContent = Math.round(zoomState.scale * 100) + "%";
+    }
+    function setZoom(nextScale) {
+      zoomState.scale = Math.max(1, Math.min(4, nextScale));
+      if (zoomState.scale <= 1.01) { zoomState.scale = 1; zoomState.tx = 0; zoomState.ty = 0; }
+      applyZoom();
+    }
+    function setFs(on) {
+      zoomState.fs = !!on;
+      wrap.classList.toggle("is-fullscreen", zoomState.fs);
+      if (fsBtn) {
+        fsBtn.setAttribute("aria-pressed", zoomState.fs ? "true" : "false");
+        fsBtn.textContent = zoomState.fs ? "⤡" : "⤢";
+      }
+      if (zoomState.fs) {
+        if (wrap.requestFullscreen && !document.fullscreenElement) {
+          try { wrap.requestFullscreen().catch(function () {}); } catch (e) {}
+        }
+      } else if (document.fullscreenElement === wrap && document.exitFullscreen) {
+        try { document.exitFullscreen().catch(function () {}); } catch (e) {}
+      }
+      clampPan();
+      applyZoom();
+    }
+    document.addEventListener("fullscreenchange", function () {
+      if (!document.fullscreenElement && zoomState.fs) {
+        zoomState.fs = false;
+        wrap.classList.remove("is-fullscreen");
+        if (fsBtn) { fsBtn.setAttribute("aria-pressed", "false"); fsBtn.textContent = "⤢"; }
+        applyZoom();
+      }
+    });
+    wrap._lbResetZoom = function () { setZoom(1); };
+    wrap._lbExitFs = function () { if (zoomState.fs) setFs(false); };
+    wrap._lbIsFs = function () { return zoomState.fs; };
+
     wrap.addEventListener("click", function (e) {
       if (e.target.closest("[data-lb-close]")) { e.preventDefault(); e.stopPropagation(); lbClose(); }
       else if (e.target.closest("[data-lb-prev]")) { e.preventDefault(); e.stopPropagation(); lbStep(-1); }
       else if (e.target.closest("[data-lb-next]")) { e.preventDefault(); e.stopPropagation(); lbStep(1); }
+      else if (e.target.closest("[data-lb-zin]")) { e.preventDefault(); e.stopPropagation(); setZoom(zoomState.scale + 0.5); }
+      else if (e.target.closest("[data-lb-zout]")) { e.preventDefault(); e.stopPropagation(); setZoom(zoomState.scale - 0.5); }
+      else if (e.target.closest("[data-lb-zreset]")) { e.preventDefault(); e.stopPropagation(); setZoom(1); }
+      else if (e.target.closest("[data-lb-fs]")) { e.preventDefault(); e.stopPropagation(); setFs(!zoomState.fs); }
+      else if (e.target.closest("[data-lb-share]")) {
+        e.preventDefault(); e.stopPropagation();
+        var curIt = lbItems[lbIdx] || {};
+        if (window.DAShare && DAShare.open) {
+          DAShare.open({
+            kind: curIt.kind || "photo",
+            title: curIt.title || document.title,
+            eyebrow: curIt.eyebrow || "",
+            subtitle: curIt.resume || "",
+            meta: curIt.meta || "",
+            url: curIt.href || location.href,
+            image: curIt.src || ""
+          });
+        }
+      }
     });
+
+    // Double-click zoom on desktop
+    media.addEventListener("dblclick", function (e) {
+      if (e.target.closest("button")) return;
+      e.preventDefault();
+      setZoom(zoomState.scale > 1.05 ? 1 : 2.2);
+    });
+
+    // Mouse wheel zoom
+    media.addEventListener("wheel", function (e) {
+      if (!lbEl || lbEl.hidden) return;
+      e.preventDefault();
+      var delta = e.deltaY < 0 ? 0.28 : -0.28;
+      setZoom(zoomState.scale + delta);
+    }, { passive: false });
+
+    // Mouse drag to pan when zoomed
+    var mDrag = null;
+    media.addEventListener("mousedown", function (e) {
+      if (zoomState.scale <= 1.01 || e.target.closest("button") || e.button !== 0) return;
+      e.preventDefault();
+      mDrag = { sx: e.clientX, sy: e.clientY, tx: zoomState.tx, ty: zoomState.ty };
+      media.classList.add("is-panning");
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!mDrag) return;
+      zoomState.tx = mDrag.tx + (e.clientX - mDrag.sx);
+      zoomState.ty = mDrag.ty + (e.clientY - mDrag.sy);
+      applyZoom();
+    });
+    window.addEventListener("mouseup", function () {
+      if (!mDrag) return;
+      mDrag = null;
+      media.classList.remove("is-panning");
+    });
+
+    // Touch: pinch-to-zoom, 1-finger pan when zoomed, double-tap zoom, horizontal swipe nav when 1x
+    var tSwipe = null, tPan = null, tPinch = null, lastTap = 0;
+    media.addEventListener("touchstart", function (e) {
+      if (e.target.closest("button")) return;
+      if (e.touches.length === 2) {
+        tSwipe = null; tPan = null;
+        var dx = e.touches[0].clientX - e.touches[1].clientX;
+        var dy = e.touches[0].clientY - e.touches[1].clientY;
+        tPinch = { dist: Math.hypot(dx, dy) || 1, startScale: zoomState.scale };
+        return;
+      }
+      if (e.touches.length === 1) {
+        var now = Date.now();
+        if (now - lastTap < 300) {
+          lastTap = 0;
+          setZoom(zoomState.scale > 1.05 ? 1 : 2.2);
+          return;
+        }
+        lastTap = now;
+        if (zoomState.scale > 1.01) {
+          tPan = { sx: e.touches[0].clientX, sy: e.touches[0].clientY, tx: zoomState.tx, ty: zoomState.ty };
+          tSwipe = null;
+        } else {
+          tSwipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          tPan = null;
+        }
+      }
+    }, { passive: true });
+    media.addEventListener("touchmove", function (e) {
+      if (tPinch && e.touches.length === 2) {
+        e.preventDefault();
+        var dx = e.touches[0].clientX - e.touches[1].clientX;
+        var dy = e.touches[0].clientY - e.touches[1].clientY;
+        var dist = Math.hypot(dx, dy) || 1;
+        setZoom(tPinch.startScale * (dist / tPinch.dist));
+        return;
+      }
+      if (tPan && e.touches.length === 1 && zoomState.scale > 1.01) {
+        e.preventDefault();
+        zoomState.tx = tPan.tx + (e.touches[0].clientX - tPan.sx);
+        zoomState.ty = tPan.ty + (e.touches[0].clientY - tPan.sy);
+        applyZoom();
+      }
+    }, { passive: false });
+    media.addEventListener("touchend", function (e) {
+      if (tPinch && e.touches.length < 2) { tPinch = null; return; }
+      if (tPan) { tPan = null; return; }
+      if (!tSwipe || lbItems.length < 2 || zoomState.scale > 1.01) { tSwipe = null; return; }
+      var dx = e.changedTouches[0].clientX - tSwipe.x, dy = e.changedTouches[0].clientY - tSwipe.y;
+      tSwipe = null;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) lbStep(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
     document.addEventListener("keydown", function (e) {
       if (!lbEl || lbEl.hidden) return;
-      if (e.key === "Escape") { e.preventDefault(); lbClose(); }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (wrap._lbIsFs && wrap._lbIsFs()) { wrap._lbExitFs(); return; }
+        lbClose();
+      }
+      else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(zoomState.scale + 0.5); }
+      else if (e.key === "-") { e.preventDefault(); setZoom(zoomState.scale - 0.5); }
+      else if (e.key === "0") { e.preventDefault(); setZoom(1); }
+      else if (e.key === "f" || e.key === "F") { e.preventDefault(); setFs(!zoomState.fs); }
       else if (e.key === "ArrowLeft" && lbItems.length > 1) { e.preventDefault(); lbStep(-1); }
       else if (e.key === "ArrowRight" && lbItems.length > 1) { e.preventDefault(); lbStep(1); }
       else if (e.key === "Tab") {
@@ -290,18 +470,6 @@
         }
       }
     });
-    // geser horizontal di foto = sebelumnya / berikutnya (ambang 48 px, dominan horizontal)
-    var tx = null, ty = null, media = wrap.querySelector(".da-lb__media");
-    media.addEventListener("touchstart", function (e) {
-      if (e.touches.length !== 1) { tx = null; return; }
-      tx = e.touches[0].clientX; ty = e.touches[0].clientY;
-    }, { passive: true });
-    media.addEventListener("touchend", function (e) {
-      if (tx === null || lbItems.length < 2) { tx = null; return; }
-      var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-      tx = null;
-      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) lbStep(dx < 0 ? 1 : -1);
-    }, { passive: true });
     lbEl = wrap;
     return wrap;
   }
@@ -309,6 +477,7 @@
   function lbPaint() {
     var it = lbItems[lbIdx] || {};
     var box = lbCreate();
+    if (box._lbResetZoom) box._lbResetZoom();
     var im = box.querySelector(".da-lb__img");
     im.src = it.src || "";
     im.alt = it.alt || it.title || "";
@@ -343,10 +512,12 @@
       emp.textContent = it.alt || (LANG === "en" ? "No additional notes for this photo yet." : "Belum ada keterangan tambahan untuk foto ini.");
       rs.appendChild(emp);
     }
-    var lw = box.querySelector(".da-lb__link-wrap"), la = box.querySelector(".da-lb__link");
+    var la = box.querySelector(".da-lb__link");
     var safeHref = safeLink(it.href);
-    if (safeHref) { la.href = safeHref; la.textContent = it.hrefLabel || (LANG === "en" ? "View full page →" : "Lihat selengkapnya →"); lw.hidden = false; }
-    else { la.removeAttribute("href"); lw.hidden = true; }
+    if (safeHref) { la.href = safeHref; la.textContent = it.hrefLabel || (LANG === "en" ? "View full page →" : "Lihat selengkapnya →"); la.hidden = false; }
+    else { la.removeAttribute("href"); la.hidden = true; }
+    var shBtn = box.querySelector("[data-lb-share]");
+    if (shBtn) shBtn.hidden = !(window.DAShare && DAShare.open);
     var multi = lbItems.length > 1;
     box.querySelector("[data-lb-prev]").hidden = !multi;
     box.querySelector("[data-lb-next]").hidden = !multi;
@@ -371,6 +542,8 @@
   }
   function lbClose() {
     if (!lbEl) return;
+    if (lbEl._lbExitFs) lbEl._lbExitFs();
+    if (lbEl._lbResetZoom) lbEl._lbResetZoom();
     lbEl.hidden = true;
     lbEl.style.display = "none";
     document.body.classList.remove("is-lb-open");

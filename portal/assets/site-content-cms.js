@@ -751,46 +751,62 @@
       var file = fileInp.files && fileInp.files[0];
       fileInp.value = "";
       if (!file) return;
-      upBtn.disabled = true;
-      upBtn.textContent = "Mengunggah & mengompres…";
-      showMsg("", true);
-      var fd = new FormData();
-      fd.append("file", file);
-      fd.append("scope", "public");
-      fd.append("kind", "site");
-      fd.append("preset", "hero");
-      fd.append("csrf", csrf());
-      fetch(base() + "api/upload.php", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-CSRF-Token": csrf() },
-        body: fd
-      })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          if (!res || !res.ok || !res.url) {
-            throw new Error((res && res.message) || "Gagal mengunggah gambar.");
-          }
-          entry = {
-            url: res.url,
-            srcset: res.srcset || "",
-            altId: altId.value.trim(),
-            altEn: altEn.value.trim()
-          };
-          bucket[f.key] = entry;
-          refreshPrev();
-          rmBtn.hidden = false;
-          upBtn.textContent = "Ganti foto…";
-          markDirty();
-          showMsg("Foto berhasil diunggah & dikompres. Klik Simpan & Terbitkan agar tayang di situs.", true);
+      var defRatio = /hero/i.test(f.key || "") ? "16:9" : "3:2";
+      var cropP = (window.DACropper && DACropper.open)
+        ? DACropper.open(file, {
+            title: "Potong Foto Halaman Publik & Watermark",
+            defaultRatio: defRatio,
+            defaultGrid: "thirds",
+            watermark: true
+          })
+        : Promise.resolve({ file: file });
+      cropP.then(function (cropped) {
+        if (!cropped) return;
+        var srcFile = cropped.file || file;
+        upBtn.disabled = true;
+        upBtn.textContent = "Mengunggah & mengompres…";
+        showMsg("", true);
+        var tok = csrf();
+        var fd = new FormData();
+        fd.append("file", srcFile, srcFile.name || "foto.jpg");
+        fd.append("scope", "public");
+        fd.append("kind", "site");
+        fd.append("preset", "hero");
+        fd.append("csrf", tok);
+        return fetch(base() + "api/upload.php", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRF-Token": tok },
+          body: fd
         })
-        .catch(function (err) {
-          showMsg(err.message || "Gagal mengunggah foto.", false);
-          upBtn.textContent = entry && entry.url ? "Ganti foto…" : "Unggah foto…";
-        })
-        .finally(function () {
-          upBtn.disabled = false;
-        });
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res || !res.ok || !res.url) {
+              throw new Error((res && res.message) || "Gagal mengunggah gambar.");
+            }
+            entry = {
+              url: res.url,
+              srcset: res.srcset || "",
+              altId: altId.value.trim(),
+              altEn: altEn.value.trim()
+            };
+            bucket[f.key] = entry;
+            refreshPrev();
+            rmBtn.hidden = false;
+            upBtn.textContent = "Ganti foto…";
+            markDirty();
+            showMsg("Foto berhasil dipotong & diunggah. Klik Simpan & Terbitkan agar tayang di situs.", true);
+          })
+          .catch(function (err) {
+            showMsg(err.message || "Gagal mengunggah foto.", false);
+            upBtn.textContent = entry && entry.url ? "Ganti foto…" : "Unggah foto…";
+          })
+          .finally(function () {
+            upBtn.disabled = false;
+          });
+      }).catch(function (err) {
+        showMsg((err && err.message) || "Foto tidak bisa diproses.", false);
+      });
     });
 
     row.appendChild(upBtn);

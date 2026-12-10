@@ -153,6 +153,18 @@
     zb.setAttribute("data-lb-href", lbHref);
     zb.setAttribute("data-lb-href-label", LANG === "en" ? "Read article →" : "Baca artikel →");
     media.appendChild(zb);
+    var sh = h("button", "card__share", LANG === "en" ? "Share" : "Bagikan");
+    sh.type = "button";
+    sh.setAttribute("data-share-open", "1");
+    sh.setAttribute("data-share-kind", "journal");
+    sh.setAttribute("data-share-title", str(c.title));
+    sh.setAttribute("data-share-eyebrow", CATS[LANG][e.category] || T.journal);
+    sh.setAttribute("data-share-sub", str(c.summary).trim() || str(c.sub).trim());
+    sh.setAttribute("data-share-meta", [fmtDate(e.publishedAt || e.updated), CATS[LANG][e.category]].filter(Boolean).join(" · "));
+    sh.setAttribute("data-share-url", lbHref);
+    sh.setAttribute("data-share-image", im.src);
+    sh.setAttribute("aria-label", (LANG === "en" ? "Share " : "Bagikan ") + str(c.title));
+    media.appendChild(sh);
     a.appendChild(media);
     var meta = h("p", "card__meta"), when = e.publishedAt || e.updated, t = document.createElement("time");
     if (when) { t.setAttribute("datetime", String(when).slice(0, 10)); t.textContent = fmtDate(when); meta.appendChild(t); }
@@ -293,6 +305,20 @@
       fig.appendChild(im); art.appendChild(fig);
     }
     art.appendChild(bodyBox);
+    var shRow = h("div", "story__share-row");
+    shRow.appendChild(h("p", "story__share-label", LANG === "en" ? "Share this article" : "Bagikan artikel ini"));
+    var shBtn = h("button", "btn btn--secondary btn--sm", LANG === "en" ? "Share / IG Story" : "Bagikan / IG Story");
+    shBtn.type = "button";
+    shBtn.setAttribute("data-share-open", "1");
+    shBtn.setAttribute("data-share-kind", "journal");
+    shBtn.setAttribute("data-share-title", str(c.title));
+    shBtn.setAttribute("data-share-eyebrow", CATS[LANG][e.category] || T.journal);
+    shBtn.setAttribute("data-share-sub", str(c.sub).trim() || str(c.summary).trim());
+    shBtn.setAttribute("data-share-meta", [dateStr, CATS[LANG][e.category]].filter(Boolean).join(" · "));
+    shBtn.setAttribute("data-share-url", location.href);
+    shBtn.setAttribute("data-share-image", safeImg(e.cover) ? e.cover : "");
+    shRow.appendChild(shBtn);
+    art.appendChild(shRow);
     var cta = h("aside", "story__cta");
     cta.appendChild(h("h2", "", T.cta)); cta.appendChild(h("p", "", T.ctaText));
     var ca = h("a", "btn btn--primary", T.ctaBtn); ca.href = root + T.contact; cta.appendChild(ca);
