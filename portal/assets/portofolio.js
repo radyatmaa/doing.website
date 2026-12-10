@@ -319,8 +319,15 @@
     var pub = exportListOf(K);
     var homeCnt = K.name === "portofolio" ? pub.filter(function (e) { return e.featured; }).length : 0;
     var dragHint = canDrag ? " Seret & lepas kartu untuk mengubah urutan." : "";
+    var srvCnt = serverPubCount[K.name];
+    var srvHint = "";
+    if (srvCnt !== null) {
+      srvHint = srvCnt === pub.length
+        ? " · Server publik sinkron (" + srvCnt + " tayang)."
+        : " · PERHATIAN: Server publik baru memiliki " + srvCnt + " tayang (browser ini " + pub.length + " tayang) — klik \"Sinkron langsung ke situs\"!";
+    }
     $("#pf-exp-info").textContent = pub.length + " " + K.noun + " tayang" + (K.name === "portofolio" ? " (" + homeCnt + " tampil di Beranda)" : "") +
-      (pub.length ? " · ukuran ± " + Math.ceil(exportTextOf(K, pub).length / 1024) + " KB." : ".") + dragHint;
+      (pub.length ? " · ukuran ± " + Math.ceil(exportTextOf(K, pub).length / 1024) + " KB." : ".") + srvHint + dragHint;
   }
 
   /* ---------- pengaturan halaman Jurnal (disimpan lokal + ikut diekspor di jurnal.js) ---------- */
@@ -346,21 +353,28 @@
     audit("Ekspor " + kd.name, list.length + " tayang");
     return list.length;
   }
+  var serverPubCount = { portofolio: null, jurnal: null };
   function hydrateKind(kd) {
     if (!window.fetch || !kd) return Promise.resolve({ ok: false, offline: true });
-    return fetch(base() + "api/sync.php?kind=" + encodeURIComponent(kd.name), {
+    return fetch(base() + "api/sync.php?kind=" + encodeURIComponent(kd.name) + "&_=" + Date.now(), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { "Accept": "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
-      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      if (ct.indexOf("application/json") < 0) return { ok: false, offline: res.status === 0, message: "Server sync mengembalikan HTTP " + res.status };
       return res.json().then(function (d) {
         if (!d || !d.ok) return d || { ok: false };
         if (typeof d.version !== "undefined") remoteVersion[kd.name] = d.version;
-        if (Array.isArray(d.items) && (d.items.length > 0 || Number(d.version || 0) > 0)) {
-          serverHydrated[kd.name] = true;
-          save(kd.key, d.items);
+        if (Array.isArray(d.items)) {
+          serverPubCount[kd.name] = d.items.filter(function (x) { return x && x.status === "tayang"; }).length;
+          // Jangan timpa draf/portofolio lokal dengan daftar kosong dari server!
+          // Jika server punya item ATAU lokal memang kosong, baru sinkronkan ke lokal.
+          if (d.items.length > 0 || localListOf(kd).length === 0) {
+            serverHydrated[kd.name] = true;
+            save(kd.key, d.items);
+          }
         }
         if (kd.name === "jurnal" && d.settings && typeof d.settings === "object" && Object.keys(d.settings).length) {
           save(SETKEY, d.settings);
@@ -371,16 +385,17 @@
   }
   function hydrateTimSummary() {
     if (!window.fetch || !isHead()) return Promise.resolve({ ok: false, offline: true });
-    return fetch(base() + "api/sync.php?kind=tim", {
+    return fetch(base() + "api/sync.php?kind=tim&_=" + Date.now(), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { "Accept": "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
       if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
       return res.json().then(function (d) {
         if (!d || !d.ok) return d || { ok: false };
-        if (Array.isArray(d.items) && (d.items.length > 0 || Number(d.version || 0) > 0)) {
+        if (Array.isArray(d.items) && (d.items.length > 0 || localListOf({ key: "da_team" }).length === 0)) {
           timServerHydrated = true;
           save("da_team", d.items);
         }
@@ -388,36 +403,48 @@
       });
     }).catch(function () { return { ok: false, offline: true }; });
   }
-  function syncAction(kd, action, extra) {
+  function syncAction(kd, action, extra, _retried) {
     if (!kd) return Promise.resolve({ ok: false, offline: true });
     var needHead = action === "publish" || action === "save_settings" || !!kd.ownerOnly;
     var allowed = needHead ? isHead() : !!session().username;
     if (!window.fetch || !allowed) return Promise.resolve({ ok: false, offline: true });
+    var tok = csrfTok();
     var payload = Object.assign({
       action: action,
       kind: kd.name,
-      csrf: csrfTok()
+      csrf: tok
     }, extra || {});
     if (remoteVersion[kd.name] != null && typeof payload.version === "undefined") payload.version = remoteVersion[kd.name];
     return fetch(base() + "api/sync.php", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": tok },
       body: JSON.stringify(payload)
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
-      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      if (ct.indexOf("application/json") < 0) {
+        if (location.protocol === "file:") return { ok: false, offline: true };
+        return { ok: false, offline: false, message: "Server mengembalikan respons non-JSON (HTTP " + res.status + "). Coba muat ulang halaman lalu sinkron ulang." };
+      }
       return res.json().then(function (d) {
         if (res.status === 409) {
+          if (d && typeof d.version !== "undefined") remoteVersion[kd.name] = d.version;
+          if (!_retried) {
+            var nextExtra = Object.assign({}, extra || {});
+            delete nextExtra.version;
+            return syncAction(kd, action, nextExtra, true);
+          }
           hydrateKind(kd).then(function (hr) {
             if (hr && hr.ok && K && K.name === kd.name && !cur) renderList();
           });
           return { ok: false, conflict: true, message: (d && d.message) || "Versi server lebih baru, daftar dimuat ulang." };
         }
         if (d && typeof d.version !== "undefined") remoteVersion[kd.name] = d.version;
+        if (d && d.ok && typeof d.count === "number") serverPubCount[kd.name] = d.count;
         if (d && d.ok && Array.isArray(d.items)) {
           serverHydrated[kd.name] = true;
           save(kd.key, d.items);
+          serverPubCount[kd.name] = d.items.filter(function (x) { return x && x.status === "tayang"; }).length;
         }
         if (d && d.ok && action === "publish") {
           audit("Sinkron " + kd.name + " ke situs", exportListOf(kd).length + " tayang");
@@ -1134,7 +1161,8 @@
       var hit = allEntries().filter(function (e) { return e.id === m[1]; })[0];
       if (hit && canEditEntry(hit)) openEditor(hit);
     }
-    hydrateKind(K).then(function (r) {
+    var readyP = (window.DAStore && typeof DAStore.ready === "function") ? DAStore.ready().catch(function () {}) : Promise.resolve();
+    readyP.then(function () { return hydrateKind(K); }).then(function (r) {
       if (r && r.ok) {
         if (!cur) renderList();
         if (m && !cur) {

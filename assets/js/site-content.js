@@ -5,13 +5,16 @@
 (function () {
   "use strict";
 
-  var data = window.DA_SITE_CONTENT;
-  if (!data || typeof data !== "object") return;
-
+  var data = (window.DA_SITE_CONTENT && typeof window.DA_SITE_CONTENT === "object") ? window.DA_SITE_CONTENT : {};
   var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2).toLowerCase() === "en" ? "en" : "id";
-  var L = data[LANG] && typeof data[LANG] === "object" ? data[LANG] : {};
-  var G = data.global && typeof data.global === "object" ? data.global : {};
-  var IMGS = data.images && typeof data.images === "object" ? data.images : {};
+  var L = {}, G = {}, IMGS = {};
+  function setData(d) {
+    data = (d && typeof d === "object") ? d : {};
+    L = data[LANG] && typeof data[LANG] === "object" ? data[LANG] : {};
+    G = data.global && typeof data.global === "object" ? data.global : {};
+    IMGS = data.images && typeof data.images === "object" ? data.images : {};
+  }
+  setData(data);
 
   // Deteksi prefiks relatif situs (untuk halaman di /en/, /layanan/..., dll.)
   var SITE_ROOT = (function () {
@@ -303,9 +306,35 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyAll);
-  } else {
+  function refreshFromServer() {
+    if (location.protocol === "file:" || !window.fetch) return;
+    var apiUrl = SITE_ROOT + "portal/api/public-data.php?kind=site_content&_=" + Date.now();
+    fetch(apiUrl, { cache: "no-store", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.ok || !j.data || typeof j.data !== "object") return;
+        var prevSig = "", nextSig = "";
+        try {
+          prevSig = JSON.stringify(data || {});
+          nextSig = JSON.stringify(j.data || {});
+        } catch (e) {}
+        if (nextSig !== prevSig) {
+          window.DA_SITE_CONTENT = j.data;
+          setData(j.data);
+          applyAll();
+        }
+      })
+      .catch(function () {});
+  }
+
+  function boot() {
     applyAll();
+    refreshFromServer();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
 })();

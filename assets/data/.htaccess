@@ -1,4 +1,5 @@
 # Hanya izinkan berkas data .js publik; tolak ekstensi lain (.json, .php, dll.)
+# Nonaktifkan cache 7 hari pada application/javascript agar pembaruan dari portal langsung tampil di HP & desktop (Hostinger LiteSpeed & Apache).
 Options -Indexes
 <FilesMatch "^.*$">
   Require all denied
@@ -12,8 +13,14 @@ Options -Indexes
     Allow from all
   </IfModule>
 </FilesMatch>
+<IfModule mod_expires.c>
+  ExpiresActive Off
+</IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "\.js$">
-    Header set Cache-Control "no-cache, must-revalidate"
+    Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header always set Pragma "no-cache"
+    Header always set Expires "0"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>
