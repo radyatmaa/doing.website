@@ -441,5 +441,23 @@
       sec.hidden = false;
     });
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  function boot() {
+    init();
+    // Bila berkas statis assets/data/portfolio.js masih kosong (mis. tepat pasca-redeploy),
+    // ambil data tayang langsung dari server (sekaligus memicu pemulihan berkas statis).
+    if (location.protocol !== "file:" && (!Array.isArray(window.DA_PORTFOLIO) || !window.DA_PORTFOLIO.length) && window.fetch) {
+      fetch("/portal/api/public-data.php?kind=portofolio&_=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return;
+          window.DA_PORTFOLIO = j.items;
+          j.items.forEach(function (e) {
+            if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
+          });
+          init();
+        })
+        .catch(function () {});
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

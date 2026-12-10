@@ -1365,6 +1365,9 @@ function da_write_cms_js(PDO $db, string $kind, string $actor = 'sistem'): array
         @unlink($tmp);
         throw new RuntimeException('Gagal menulis ke ' . $targetRel);
     }
+    if (function_exists('da_mirror_public_file')) {
+        da_mirror_public_file($targetPath);
+    }
 
     return [
         'file'  => $targetRel,
