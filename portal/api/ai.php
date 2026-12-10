@@ -15,10 +15,19 @@ require_once __DIR__ . '/crypto.php';
 
 const DA_GEMINI_MODELS = [
     'gemini-2.5-flash',
+    'gemini-3.8-flash',
     'gemini-2.5-flash-lite',
     'gemini-2.5-pro',
-    'gemini-2.0-flash',
 ];
+
+function da_gemini_norm_model(string $m): string {
+    $m = trim($m);
+    $m = preg_replace('/^models\//i', '', $m) ?? $m;
+    if ($m === '' || !preg_match('/^[a-z0-9][a-z0-9._-]{2,64}$/i', $m)) {
+        return '';
+    }
+    return $m;
+}
 
 function da_gemini_api_key(PDO $db): string {
     $envKey = trim((string)(getenv('GEMINI_API_KEY') ?: ''));
@@ -34,8 +43,11 @@ function da_gemini_api_key(PDO $db): string {
 }
 
 function da_gemini_model(PDO $db): string {
-    $m = trim((string)(da_setting($db, 'gemini_model') ?? ''));
-    return in_array($m, DA_GEMINI_MODELS, true) ? $m : 'gemini-2.5-flash';
+    $m = da_gemini_norm_model((string)(da_setting($db, 'gemini_model') ?? ''));
+    if ($m === '' || strcasecmp($m, 'gemini-2.0-flash') === 0) {
+        return 'gemini-2.5-flash';
+    }
+    return $m;
 }
 
 function da_gemini_mask(string $key): string {
@@ -47,7 +59,190 @@ function da_gemini_mask(string $key): string {
 }
 
 /**
- * Panggil Google Gemini REST API (generateContent).
+ * Ambil daftar memori aktif untuk disisipkan ke system prompt Gemini.
+ * $target: 'chat' (all + chat) | 'editorial' (all + editorial)
+ */
+function da_ai_memories_prompt(PDO $db, string $target = 'chat', int $maxChars = 24000): string {
+    $scopes = $target === 'editorial' ? ['all', 'editorial'] : ['all', 'chat'];
+    try {
+        $st = $db->prepare('SELECT title, content FROM ai_memories WHERE active = 1 AND scope IN (?, ?) ORDER BY updated_at DESC');
+        $st->execute([$scopes[0], $scopes[1]]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        return '';
+    }
+    if (!$rows) {
+        return '';
+    }
+    $chunks = [];
+    $used = 0;
+    foreach ($rows as $r) {
+        $title = trim((string)($r['title'] ?? 'Aturan Studio'));
+        $body = trim((string)($r['content'] ?? ''));
+        if ($body === '') {
+            continue;
+        }
+        $block = "### {$title}\n{$body}";
+        $len = mb_strlen($block, 'UTF-8');
+        if ($used + $len > $maxChars) {
+            $rem = $maxChars - $used;
+            if ($rem > 200) {
+                $chunks[] = mb_substr($block, 0, $rem, 'UTF-8') . '…';
+            }
+            break;
+        }
+        $chunks[] = $block;
+        $used += $len;
+    }
+    if (!$chunks) {
+        return '';
+    }
+    return "\n\nMEMORI & ATURAN RESMI STUDIO (PRIORITAS TINGGI — WAJIB DIIKUTI):\n" . implode("\n\n", $chunks);
+}
+
+/**
+ * HTTP GET/POST ringan ke Google Gemini API.
+ */
+function da_gemini_http(string $url, ?string $postBody = null, int $timeout = 35): array {
+    $respRaw = '';
+    $httpCode = 0;
+    $errMsg = '';
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Accept: application/json'],
+        ];
+        if ($postBody !== null) {
+            $opts[CURLOPT_POST] = true;
+            $opts[CURLOPT_POSTFIELDS] = $postBody;
+        }
+        curl_setopt_array($ch, $opts);
+        $res = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errMsg = curl_error($ch);
+        curl_close($ch);
+        if (is_string($res)) {
+            $respRaw = $res;
+        }
+    } else {
+        $httpOpts = [
+            'method'        => $postBody !== null ? 'POST' : 'GET',
+            'header'        => "Content-Type: application/json\r\nAccept: application/json\r\n",
+            'timeout'       => $timeout,
+            'ignore_errors' => true,
+        ];
+        if ($postBody !== null) {
+            $httpOpts['content'] = $postBody;
+        }
+        $ctx = stream_context_create(['http' => $httpOpts]);
+        $res = @file_get_contents($url, false, $ctx);
+        if (is_string($res)) {
+            $respRaw = $res;
+        }
+        if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+            $httpCode = (int)$m[1];
+        }
+    }
+    return ['raw' => $respRaw, 'code' => $httpCode, 'err' => $errMsg];
+}
+
+/**
+ * Ambil daftar model Gemini aktif (yang mendukung generateContent) langsung dari Google.
+ */
+function da_gemini_list_models(string $apiKey): array {
+    if ($apiKey === '') {
+        return ['ok' => false, 'models' => [], 'error' => 'Gemini API Key belum diatur.'];
+    }
+    $url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=' . rawurlencode($apiKey);
+    $r = da_gemini_http($url, null, 20);
+    if ($r['raw'] === '') {
+        return ['ok' => false, 'models' => [], 'error' => 'Gagal menghubungi Google AI API' . ($r['err'] !== '' ? ': ' . $r['err'] : '.')];
+    }
+    $dec = json_decode($r['raw'], true);
+    if (!is_array($dec) || $r['code'] >= 400 || isset($dec['error'])) {
+        $msg = (string)($dec['error']['message'] ?? ('HTTP ' . $r['code']));
+        return ['ok' => false, 'models' => [], 'error' => 'Gemini API error: ' . $msg];
+    }
+    $out = [];
+    foreach (($dec['models'] ?? []) as $m) {
+        if (!is_array($m)) {
+            continue;
+        }
+        $methods = is_array($m['supportedGenerationMethods'] ?? null) ? $m['supportedGenerationMethods'] : [];
+        if (!in_array('generateContent', $methods, true)) {
+            continue;
+        }
+        $id = da_gemini_norm_model((string)($m['name'] ?? ''));
+        if ($id === '' || stripos($id, 'gemini') !== 0) {
+            continue;
+        }
+        if (preg_match('/(embedding|aqa|imagen|veo|tts|audio|robotics|computer-use|image-generation)/i', $id)) {
+            continue;
+        }
+        $out[] = [
+            'id'          => $id,
+            'displayName' => trim((string)($m['displayName'] ?? $id)),
+        ];
+    }
+    usort($out, function (array $a, array $b): int {
+        return strnatcasecmp($b['id'], $a['id']);
+    });
+    return ['ok' => true, 'models' => $out, 'error' => ''];
+}
+
+/**
+ * Ekstrak teks dari file PDF secara ringan (pdftotext jika ada, fallback parser PHP).
+ */
+function da_extract_pdf_text(string $bin): string {
+    $tmp = @tempnam(sys_get_temp_dir(), 'dapdf_');
+    if (is_string($tmp)) {
+        @file_put_contents($tmp, $bin);
+        if (function_exists('shell_exec')) {
+            $hasBin = trim((string)@shell_exec('command -v pdftotext 2>/dev/null'));
+            if ($hasBin !== '') {
+                $txt = (string)@shell_exec('pdftotext ' . escapeshellarg($tmp) . ' - 2>/dev/null');
+                @unlink($tmp);
+                $txt = trim(preg_replace('/[ \t]+/', ' ', $txt) ?? $txt);
+                if ($txt !== '') {
+                    return $txt;
+                }
+            }
+        }
+        @unlink($tmp);
+    }
+    // Pure-PHP fallback: decompress FlateDecode streams & extract PDF literal strings
+    $chunks = [];
+    if (preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $bin, $matches)) {
+        foreach ($matches[1] as $rawStream) {
+            $decoded = @gzuncompress($rawStream);
+            if ($decoded === false) {
+                $decoded = @gzinflate($rawStream);
+            }
+            $src = is_string($decoded) ? $decoded : $rawStream;
+            if (preg_match_all('/\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\)\s*(?:Tj|\'|")/s', $src, $t1)) {
+                foreach ($t1[1] as $s) {
+                    $chunks[] = stripcslashes($s);
+                }
+            }
+            if (preg_match_all('/\[(.*?)\]\s*TJ/s', $src, $t2)) {
+                foreach ($t2[1] as $arr) {
+                    if (preg_match_all('/\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\)/s', $arr, $t3)) {
+                        $chunks[] = implode('', array_map('stripcslashes', $t3[1]));
+                    }
+                }
+            }
+        }
+    }
+    $joined = trim(preg_replace('/\s+/', ' ', implode("\n", $chunks)) ?? '');
+    return preg_replace('/[^\P{C}\n\t]+/u', '', $joined) ?? '';
+}
+
+/**
+ * Panggil Google Gemini REST API (generateContent) dengan auto-fallback bila model sudah pensiun.
  * Mengembalikan ['ok' => bool, 'text' => string, 'json' => ?array, 'error' => string, 'model' => string].
  */
 function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $opts = []): array {
@@ -55,10 +250,11 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
     if ($apiKey === '') {
         return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gemini API Key belum diatur oleh CEO di Portal (D10 › Jurnal & Situs).', 'model' => ''];
     }
-    $model = trim((string)($opts['model'] ?? '')) ?: da_gemini_model($db);
+    $model = da_gemini_norm_model((string)($opts['model'] ?? '')) ?: da_gemini_model($db);
     $wantJson = !empty($opts['json']);
     $temp = isset($opts['temperature']) ? (float)$opts['temperature'] : ($wantJson ? 0.35 : 0.55);
     $maxTokens = isset($opts['maxOutputTokens']) ? (int)$opts['maxOutputTokens'] : 4096;
+    $allowFallback = !isset($opts['noFallback']) || !$opts['noFallback'];
 
     $payload = [
         'systemInstruction' => [
@@ -79,82 +275,80 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
         return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gagal menyusun payload Gemini.', 'model' => $model];
     }
 
-    $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($apiKey);
-    $respRaw = '';
-    $httpCode = 0;
-    $errMsg = '';
+    $tryModels = [$model];
+    $tried = [];
+    $lastError = 'Gagal menghubungi Gemini.';
 
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 35,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json', 'Accept: application/json'],
-        ]);
-        $res = curl_exec($ch);
-        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $errMsg = curl_error($ch);
-        curl_close($ch);
-        if (is_string($res)) {
-            $respRaw = $res;
+    while ($tryModels) {
+        $curModel = array_shift($tryModels);
+        if (isset($tried[$curModel])) {
+            continue;
         }
-    } else {
-        $ctx = stream_context_create([
-            'http' => [
-                'method'        => 'POST',
-                'header'        => "Content-Type: application/json\r\nAccept: application/json\r\n",
-                'content'       => $body,
-                'timeout'       => 35,
-                'ignore_errors' => true,
-            ],
-        ]);
-        $res = @file_get_contents($url, false, $ctx);
-        if (is_string($res)) {
-            $respRaw = $res;
-        }
-        if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
-            $httpCode = (int)$m[1];
-        }
-    }
+        $tried[$curModel] = true;
 
-    if ($respRaw === '') {
-        return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gagal terhubung ke server Gemini' . ($errMsg !== '' ? ': ' . $errMsg : '.'), 'model' => $model];
-    }
-    $dec = json_decode($respRaw, true);
-    if (!is_array($dec)) {
-        return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Respons Gemini tidak valid (HTTP ' . $httpCode . ').', 'model' => $model];
-    }
-    if ($httpCode >= 400 || isset($dec['error'])) {
-        $gMsg = (string)($dec['error']['message'] ?? ('HTTP ' . $httpCode));
-        return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gemini API error: ' . $gMsg, 'model' => $model];
-    }
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($curModel) . ':generateContent?key=' . rawurlencode($apiKey);
+        $http = da_gemini_http($url, $body, 35);
+        $respRaw = $http['raw'];
+        $httpCode = $http['code'];
+        $errMsg = $http['err'];
 
-    $parts = $dec['candidates'][0]['content']['parts'] ?? [];
-    $text = '';
-    if (is_array($parts)) {
-        foreach ($parts as $p) {
-            if (is_array($p) && isset($p['text']) && is_string($p['text'])) {
-                $text .= $p['text'];
+        if ($respRaw === '') {
+            $lastError = 'Gagal terhubung ke server Gemini' . ($errMsg !== '' ? ': ' . $errMsg : '.');
+            break;
+        }
+        $dec = json_decode($respRaw, true);
+        if (!is_array($dec)) {
+            $lastError = 'Respons Gemini tidak valid (HTTP ' . $httpCode . ').';
+            break;
+        }
+        if ($httpCode >= 400 || isset($dec['error'])) {
+            $gMsg = (string)($dec['error']['message'] ?? ('HTTP ' . $httpCode));
+            $lastError = 'Gemini API error: ' . $gMsg;
+            $isRetired = $httpCode === 404 || stripos($gMsg, 'no longer available') !== false || stripos($gMsg, 'not found') !== false || stripos($gMsg, 'deprecated') !== false;
+            if ($allowFallback && $isRetired) {
+                if (preg_match('/use\s+models\/([a-z0-9._-]+)/i', $gMsg, $sm)) {
+                    $suggested = da_gemini_norm_model($sm[1]);
+                    if ($suggested !== '' && !isset($tried[$suggested])) {
+                        array_unshift($tryModels, $suggested);
+                    }
+                }
+                foreach (['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'] as $fb) {
+                    if (!isset($tried[$fb])) {
+                        $tryModels[] = $fb;
+                    }
+                }
+                continue;
+            }
+            break;
+        }
+
+        $parts = $dec['candidates'][0]['content']['parts'] ?? [];
+        $text = '';
+        if (is_array($parts)) {
+            foreach ($parts as $p) {
+                if (is_array($p) && isset($p['text']) && is_string($p['text'])) {
+                    $text .= $p['text'];
+                }
             }
         }
-    }
-    $text = trim($text);
-    if ($text === '') {
-        return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gemini tidak mengembalikan teks jawaban.', 'model' => $model];
+        $text = trim($text);
+        if ($text === '') {
+            $lastError = 'Gemini tidak mengembalikan teks jawaban.';
+            break;
+        }
+
+        $parsed = null;
+        if ($wantJson) {
+            $clean = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $text) ?? $text;
+            $j = json_decode(trim($clean), true);
+            if (is_array($j)) {
+                $parsed = $j;
+            }
+        }
+        return ['ok' => true, 'text' => $text, 'json' => $parsed, 'error' => '', 'model' => $curModel];
     }
 
-    $parsed = null;
-    if ($wantJson) {
-        $clean = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $text) ?? $text;
-        $j = json_decode(trim($clean), true);
-        if (is_array($j)) {
-            $parsed = $j;
-        }
-    }
-    return ['ok' => true, 'text' => $text, 'json' => $parsed, 'error' => '', 'model' => $model];
+    return ['ok' => false, 'text' => '', 'json' => null, 'error' => $lastError, 'model' => $model];
 }
 
 if (defined('DA_AI_AS_LIB') && DA_AI_AS_LIB) {
@@ -176,6 +370,29 @@ $user = da_require_auth();
 $isCeo = da_tier_level((string)$user['tier']) >= 5;
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+function da_ai_memories_list(PDO $db): array {
+    try {
+        $rows = $db->query('SELECT id, title, scope, source_type, filename, content, active, updated_by, created_at, updated_at FROM ai_memories ORDER BY updated_at DESC')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        return [];
+    }
+    return array_map(function (array $r): array {
+        $content = (string)($r['content'] ?? '');
+        return [
+            'id'         => (string)$r['id'],
+            'title'      => (string)$r['title'],
+            'scope'      => (string)$r['scope'],
+            'sourceType' => (string)$r['source_type'],
+            'filename'   => (string)$r['filename'],
+            'content'    => $content,
+            'chars'      => mb_strlen($content, 'UTF-8'),
+            'active'     => (int)$r['active'] === 1,
+            'updatedBy'  => (string)$r['updated_by'],
+            'updatedAt'  => (string)$r['updated_at'],
+        ];
+    }, $rows);
+}
+
 if ($method === 'GET') {
     $key = da_gemini_api_key($db);
     $resp = [
@@ -191,6 +408,7 @@ if ($method === 'GET') {
         $resp['fromEnv'] = trim((string)(getenv('GEMINI_API_KEY') ?: '')) !== '';
         $resp['greetingId'] = (string)(da_setting($db, 'ai_chat_greeting_id') ?? 'Halo! Saya asisten konsultasi do/ing architecture. Ceritakan rencana bangun, renovasi, atau interior Anda — saya siap bantu dari estimasi alur hingga penjadwalan survei.');
         $resp['greetingEn'] = (string)(da_setting($db, 'ai_chat_greeting_en') ?? 'Hello! I am the consultation assistant for do/ing architecture. Tell us about your new build, renovation, or interior plans — I can guide you on scope, process, and brief submission.');
+        $resp['memories'] = da_ai_memories_list($db);
     }
     da_json($resp);
 }
@@ -199,9 +417,154 @@ if ($method !== 'POST') {
     da_json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
 }
 
+/* ---------------- Upload file memory (multipart/form-data) ---------------- */
+$ct = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+if (str_contains($ct, 'multipart/form-data')) {
+    da_verify_csrf(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null);
+    if (!$isCeo) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mengunggah file memori AI.'], 403);
+    }
+    $f = $_FILES['file'] ?? null;
+    if (!is_array($f) || (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        da_json(['ok' => false, 'message' => 'File tidak diterima atau gagal diunggah.'], 400);
+    }
+    $size = (int)($f['size'] ?? 0);
+    if ($size <= 0 || $size > 2 * 1024 * 1024) {
+        da_json(['ok' => false, 'message' => 'Ukuran file memori maksimal 2 MB.'], 400);
+    }
+    $origName = basename((string)($f['name'] ?? 'memory.txt'));
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    if (!in_array($ext, ['txt', 'md', 'csv', 'json', 'pdf'], true)) {
+        da_json(['ok' => false, 'message' => 'Format didukung: .txt, .md, .csv, .json, atau .pdf (teks).'], 400);
+    }
+    $bin = @file_get_contents((string)$f['tmp_name']);
+    if (!is_string($bin) || $bin === '') {
+        da_json(['ok' => false, 'message' => 'File kosong atau tidak dapat dibaca.'], 400);
+    }
+    if ($ext === 'pdf') {
+        $text = da_extract_pdf_text($bin);
+        if (mb_strlen($text, 'UTF-8') < 10) {
+            da_json(['ok' => false, 'message' => 'PDF tidak berisi teks yang dapat diekstrak (kemungkinan hasil scan gambar). Simpan sebagai .txt/.md atau tempel langsung di kolom teks.'], 422);
+        }
+    } else {
+        // Hapus BOM UTF-8 bila ada
+        $text = preg_replace('/^\xEF\xBB\xBF/', '', $bin) ?? $bin;
+        if (!mb_check_encoding($text, 'UTF-8')) {
+            $conv = @mb_convert_encoding($text, 'UTF-8', 'ISO-8859-1,Windows-1252');
+            if (is_string($conv)) {
+                $text = $conv;
+            }
+        }
+        $text = trim($text);
+    }
+    if ($text === '') {
+        da_json(['ok' => false, 'message' => 'Isi file kosong setelah dibaca.'], 422);
+    }
+    $text = mb_substr($text, 0, 40000, 'UTF-8');
+    $title = trim((string)($_POST['title'] ?? ''));
+    if ($title === '') {
+        $title = pathinfo($origName, PATHINFO_FILENAME) ?: 'Dokumen Memori';
+    }
+    $title = mb_substr($title, 0, 120, 'UTF-8');
+    $scope = strtolower(trim((string)($_POST['scope'] ?? 'all')));
+    if (!in_array($scope, ['all', 'chat', 'editorial'], true)) {
+        $scope = 'all';
+    }
+    $id = 'mem-' . gmdate('YmdHis') . '-' . bin2hex(random_bytes(3));
+    $now = da_now();
+    $db->prepare('
+        INSERT INTO ai_memories (id, title, scope, source_type, filename, content, active, updated_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+    ')->execute([$id, $title, $scope, 'file', mb_substr($origName, 0, 160, 'UTF-8'), $text, (string)$user['username'], $now, $now]);
+    da_audit($db, (string)$user['username'], 'Unggah memori AI', $title . ' (' . $origName . ')');
+    da_json([
+        'ok'       => true,
+        'id'       => $id,
+        'memories' => da_ai_memories_list($db),
+        'message'  => 'File memori “' . $title . '” (' . mb_strlen($text, 'UTF-8') . ' karakter) berhasil disimpan & aktif.',
+    ]);
+}
+
 $in = da_read_json();
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 $action = strtolower(trim((string)($in['action'] ?? '')));
+
+if ($action === 'list_models') {
+    if (!$isCeo) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat memuat daftar model Gemini.'], 403);
+    }
+    $k = trim((string)($in['apiKey'] ?? '')) ?: da_gemini_api_key($db);
+    $res = da_gemini_list_models($k);
+    if (!$res['ok']) {
+        da_json(['ok' => false, 'message' => $res['error']], 502);
+    }
+    da_json(['ok' => true, 'models' => $res['models'], 'message' => count($res['models']) . ' model Gemini aktif ditemukan.']);
+}
+
+if ($action === 'save_memory') {
+    if (!$isCeo) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat menyimpan memori AI.'], 403);
+    }
+    $id = trim((string)($in['id'] ?? ''));
+    $title = mb_substr(trim((string)($in['title'] ?? '')), 0, 120, 'UTF-8');
+    $content = mb_substr(trim((string)($in['content'] ?? '')), 0, 40000, 'UTF-8');
+    $scope = strtolower(trim((string)($in['scope'] ?? 'all')));
+    if (!in_array($scope, ['all', 'chat', 'editorial'], true)) {
+        $scope = 'all';
+    }
+    if ($title === '' || $content === '') {
+        da_json(['ok' => false, 'message' => 'Judul dan isi aturan/memori wajib diisi.'], 400);
+    }
+    $now = da_now();
+    if ($id !== '') {
+        $st = $db->prepare('UPDATE ai_memories SET title = ?, scope = ?, content = ?, updated_by = ?, updated_at = ? WHERE id = ?');
+        $st->execute([$title, $scope, $content, (string)$user['username'], $now, $id]);
+        if ($st->rowCount() === 0) {
+            $id = '';
+        }
+    }
+    if ($id === '') {
+        $id = 'mem-' . gmdate('YmdHis') . '-' . bin2hex(random_bytes(3));
+        $db->prepare('
+            INSERT INTO ai_memories (id, title, scope, source_type, filename, content, active, updated_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        ')->execute([$id, $title, $scope, 'text', '', $content, (string)$user['username'], $now, $now]);
+    }
+    da_audit($db, (string)$user['username'], 'Simpan memori AI', $title);
+    da_json([
+        'ok'       => true,
+        'id'       => $id,
+        'memories' => da_ai_memories_list($db),
+        'message'  => 'Memori AI “' . $title . '” tersimpan di server.',
+    ]);
+}
+
+if ($action === 'toggle_memory') {
+    if (!$isCeo) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mengubah status memori AI.'], 403);
+    }
+    $id = trim((string)($in['id'] ?? ''));
+    $active = !empty($in['active']) ? 1 : 0;
+    if ($id === '') {
+        da_json(['ok' => false, 'message' => 'ID memori tidak valid.'], 400);
+    }
+    $db->prepare('UPDATE ai_memories SET active = ?, updated_by = ?, updated_at = ? WHERE id = ?')
+       ->execute([$active, (string)$user['username'], da_now(), $id]);
+    da_json(['ok' => true, 'memories' => da_ai_memories_list($db), 'message' => $active ? 'Memori diaktifkan.' : 'Memori dinonaktifkan.']);
+}
+
+if ($action === 'delete_memory') {
+    if (!$isCeo) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat menghapus memori AI.'], 403);
+    }
+    $id = trim((string)($in['id'] ?? ''));
+    if ($id === '') {
+        da_json(['ok' => false, 'message' => 'ID memori tidak valid.'], 400);
+    }
+    $db->prepare('DELETE FROM ai_memories WHERE id = ?')->execute([$id]);
+    da_audit($db, (string)$user['username'], 'Hapus memori AI', $id);
+    da_json(['ok' => true, 'memories' => da_ai_memories_list($db), 'message' => 'Memori AI dihapus.']);
+}
 
 if ($action === 'save_config') {
     if (!$isCeo) {
@@ -219,8 +582,8 @@ if ($action === 'save_config') {
         da_setting_set($db, 'gemini_api_key_enc', $enc, (string)$user['username']);
     }
     if (isset($in['model'])) {
-        $m = trim((string)$in['model']);
-        if (in_array($m, DA_GEMINI_MODELS, true)) {
+        $m = da_gemini_norm_model((string)$in['model']);
+        if ($m !== '') {
             da_setting_set($db, 'gemini_model', $m, (string)$user['username']);
         }
     }
@@ -250,7 +613,7 @@ if ($action === 'test_key') {
         da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat menguji koneksi Gemini.'], 403);
     }
     $testKey = trim((string)($in['apiKey'] ?? '')) ?: da_gemini_api_key($db);
-    $testModel = trim((string)($in['model'] ?? '')) ?: da_gemini_model($db);
+    $testModel = da_gemini_norm_model((string)($in['model'] ?? '')) ?: da_gemini_model($db);
     $t0 = microtime(true);
     $res = da_gemini_call(
         $db,
@@ -262,12 +625,15 @@ if ($action === 'test_key') {
     if (!$res['ok']) {
         da_json(['ok' => false, 'message' => $res['error']], 502);
     }
-    da_json(['ok' => true, 'model' => $res['model'], 'ms' => $ms, 'reply' => $res['text'], 'message' => 'Koneksi Gemini berhasil (' . $res['model'] . ', ' . $ms . ' ms).']);
+    $note = ($res['model'] !== $testModel) ? ' (otomatis beralih ke ' . $res['model'] . ')' : '';
+    da_json(['ok' => true, 'model' => $res['model'], 'ms' => $ms, 'reply' => $res['text'], 'message' => 'Koneksi Gemini berhasil (' . $res['model'] . ', ' . $ms . ' ms)' . $note . '.']);
 }
 
 if (!da_rate_limit($db, 'ai_editorial:' . (string)$user['username'], 60, 3600)) {
     da_json(['ok' => false, 'message' => 'Batas pemakaian AI editorial (60/jam) tercapai. Coba lagi sebentar.'], 429);
 }
+
+$editorialMem = da_ai_memories_prompt($db, 'editorial');
 
 /* ---------------- Editorial AI: Portofolio & Jurnal ---------------- */
 if ($action === 'portfolio_ai') {
@@ -306,7 +672,7 @@ if ($action === 'portfolio_ai') {
         da_json(['ok' => false, 'message' => 'Jenis tugas AI tidak dikenal.'], 400);
     }
 
-    $res = da_gemini_call($db, $sys, [['role' => 'user', 'parts' => [['text' => (string)$inputJson]]]], ['json' => true, 'maxOutputTokens' => 4096]);
+    $res = da_gemini_call($db, $sys . $editorialMem, [['role' => 'user', 'parts' => [['text' => (string)$inputJson]]]], ['json' => true, 'maxOutputTokens' => 4096]);
     if (!$res['ok']) {
         da_json(['ok' => false, 'message' => $res['error']], 502);
     }
@@ -335,7 +701,7 @@ if ($action === 'team_ai') {
         da_json(['ok' => false, 'message' => 'Tugas AI Tim tidak dikenal.'], 400);
     }
 
-    $res = da_gemini_call($db, $sys, [['role' => 'user', 'parts' => [['text' => (string)$inputJson]]]], ['json' => true, 'maxOutputTokens' => 2048]);
+    $res = da_gemini_call($db, $sys . $editorialMem, [['role' => 'user', 'parts' => [['text' => (string)$inputJson]]]], ['json' => true, 'maxOutputTokens' => 2048]);
     if (!$res['ok']) {
         da_json(['ok' => false, 'message' => $res['error']], 502);
     }

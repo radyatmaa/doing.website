@@ -32,6 +32,8 @@
 
     var keyIn = $("ai-api-key");
     var modelSel = $("ai-model");
+    var modelCustom = $("ai-model-custom");
+    var refreshModelsBtn = $("ai-models-refresh");
     var chatChk = $("ai-chat-on");
     var gId = $("ai-greet-id");
     var gEn = $("ai-greet-en");
@@ -40,6 +42,145 @@
     var saveBtn = $("ai-cfg-save");
     var testBtn = $("ai-cfg-test");
     var clearBtn = $("ai-cfg-clear");
+
+    var memTitle = $("ai-mem-title");
+    var memScope = $("ai-mem-scope");
+    var memContent = $("ai-mem-content");
+    var memMsg = $("ai-mem-msg");
+    var memSaveBtn = $("ai-mem-save");
+    var memCancelBtn = $("ai-mem-cancel");
+    var memUpBtn = $("ai-mem-upload-btn");
+    var memFile = $("ai-mem-file");
+    var memSummary = $("ai-mem-summary");
+    var memListEl = $("ai-mem-list");
+    var editingMemId = "";
+
+    var SCOPE_LABELS = { all: "Semua (Chatbox + Editorial)", chat: "Chatbox Publik", editorial: "Editorial" };
+
+    function pickedModel() {
+      var c = modelCustom ? modelCustom.value.trim().replace(/^models\//i, "") : "";
+      if (c) return c;
+      return modelSel ? modelSel.value : "gemini-2.5-flash";
+    }
+
+    function ensureModelOption(id, label) {
+      if (!modelSel || !id) return;
+      var exists = false;
+      for (var i = 0; i < modelSel.options.length; i++) {
+        if (modelSel.options[i].value === id) { exists = true; break; }
+      }
+      if (!exists) {
+        var opt = document.createElement("option");
+        opt.value = id;
+        opt.textContent = label || id;
+        modelSel.appendChild(opt);
+      }
+    }
+
+    function resetMemForm() {
+      editingMemId = "";
+      if (memTitle) memTitle.value = "";
+      if (memScope) memScope.value = "all";
+      if (memContent) memContent.value = "";
+      if (memSaveBtn) memSaveBtn.textContent = "Simpan aturan teks";
+      if (memCancelBtn) memCancelBtn.hidden = true;
+    }
+
+    function renderMemories(list) {
+      if (!memListEl) return;
+      memListEl.textContent = "";
+      var items = Array.isArray(list) ? list : [];
+      var activeCount = items.filter(function (x) { return x && x.active; }).length;
+      var activeChars = items.reduce(function (s, x) { return s + (x && x.active ? (x.chars || 0) : 0); }, 0);
+      if (memSummary) {
+        memSummary.textContent = items.length
+          ? activeCount + " dari " + items.length + " memori aktif (" + activeChars.toLocaleString("id-ID") + " karakter · batas otomatis 24.000 karakter per permintaan)."
+          : "Belum ada memori khusus. Unggah file atau tulis aturan di atas agar AI mengikuti SOP studio Anda.";
+      }
+      items.forEach(function (m) {
+        var card = document.createElement("article");
+        card.className = "ai-mem-item" + (m.active ? "" : " is-off");
+        var head = document.createElement("div");
+        head.className = "ai-mem-head";
+        var left = document.createElement("div");
+        var h4 = document.createElement("strong");
+        h4.textContent = m.title || "(Tanpa judul)";
+        left.appendChild(h4);
+        var meta = document.createElement("div");
+        meta.className = "pf-card__tags";
+        meta.style.marginTop = "4px";
+        var bSt = document.createElement("span");
+        bSt.className = "badge badge--" + (m.active ? "ok" : "neutral");
+        bSt.textContent = m.active ? "Aktif" : "Nonaktif";
+        var bSc = document.createElement("span");
+        bSc.className = "badge badge--info";
+        bSc.textContent = SCOPE_LABELS[m.scope] || m.scope;
+        var bSrc = document.createElement("span");
+        bSrc.className = "badge badge--neutral";
+        bSrc.textContent = (m.sourceType === "file" && m.filename ? "File: " + m.filename : "Teks") + " · " + (m.chars || 0).toLocaleString("id-ID") + " kar";
+        meta.appendChild(bSt); meta.appendChild(bSc); meta.appendChild(bSrc);
+        left.appendChild(meta);
+        head.appendChild(left);
+
+        var acts = document.createElement("div");
+        acts.className = "btn-row";
+        var bTog = document.createElement("button");
+        bTog.type = "button";
+        bTog.className = "btn btn--sm";
+        bTog.textContent = m.active ? "Nonaktifkan" : "Aktifkan";
+        bTog.addEventListener("click", function () {
+          bTog.disabled = true;
+          postAi({ action: "toggle_memory", id: m.id, active: !m.active }).then(function (d) {
+            if (d && d.ok) {
+              renderMemories(d.memories);
+              show(memMsg, d.message || "Status memori diperbarui.", true);
+            } else {
+              show(memMsg, (d && d.message) || "Gagal mengubah status.", false);
+            }
+          }).finally(function () { bTog.disabled = false; });
+        });
+        var bEd = document.createElement("button");
+        bEd.type = "button";
+        bEd.className = "btn btn--sm";
+        bEd.textContent = "Sunting";
+        bEd.addEventListener("click", function () {
+          editingMemId = m.id;
+          if (memTitle) memTitle.value = m.title || "";
+          if (memScope) memScope.value = m.scope || "all";
+          if (memContent) memContent.value = m.content || "";
+          if (memSaveBtn) memSaveBtn.textContent = "Perbarui memori";
+          if (memCancelBtn) memCancelBtn.hidden = false;
+          if (memTitle) memTitle.focus();
+        });
+        var bDel = document.createElement("button");
+        bDel.type = "button";
+        bDel.className = "btn btn--sm btn--danger";
+        bDel.textContent = "Hapus";
+        bDel.addEventListener("click", function () {
+          if (!window.confirm("Hapus memori “" + (m.title || "") + "”?")) return;
+          bDel.disabled = true;
+          postAi({ action: "delete_memory", id: m.id }).then(function (d) {
+            if (d && d.ok) {
+              if (editingMemId === m.id) resetMemForm();
+              renderMemories(d.memories);
+              show(memMsg, d.message || "Memori dihapus.", true);
+            } else {
+              show(memMsg, (d && d.message) || "Gagal menghapus.", false);
+            }
+          }).finally(function () { bDel.disabled = false; });
+        });
+        acts.appendChild(bTog); acts.appendChild(bEd); acts.appendChild(bDel);
+        head.appendChild(acts);
+        card.appendChild(head);
+
+        var prev = document.createElement("p");
+        prev.className = "ai-mem-preview";
+        var raw = String(m.content || "");
+        prev.textContent = raw.length > 260 ? raw.slice(0, 260) + "…" : raw;
+        card.appendChild(prev);
+        memListEl.appendChild(card);
+      });
+    }
 
     function loadCfg() {
       fetch(base() + "api/ai.php?_=" + Date.now(), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
@@ -51,11 +192,15 @@
               ? "Status: Aktif · Key tersimpan terenkripsi (" + (d.maskedKey || "terpasang") + ")" + (d.fromEnv ? " · dari ENV" : "") + " · Model: " + (d.model || "gemini-2.5-flash")
               : "Status: Belum diatur. Masukkan Gemini API Key dari Google AI Studio (aistudio.google.com/apikey).";
           }
-          if (modelSel && d.model) modelSel.value = d.model;
+          if (modelSel && d.model) {
+            ensureModelOption(d.model, d.model);
+            modelSel.value = d.model;
+          }
           if (chatChk) chatChk.checked = !!d.chatEnabled;
           if (gId && d.greetingId) gId.value = d.greetingId;
           if (gEn && d.greetingEn) gEn.value = d.greetingEn;
           if (clearBtn) clearBtn.hidden = !d.configured || !!d.fromEnv;
+          renderMemories(d.memories || []);
         })
         .catch(function () {
           if (statusEl) statusEl.textContent = "Server PHP AI belum tersedia di pratinjau lokal.";
@@ -74,20 +219,52 @@
       });
     }
 
+    if (refreshModelsBtn) {
+      refreshModelsBtn.addEventListener("click", function () {
+        refreshModelsBtn.disabled = true;
+        show(msgEl, "Memuat daftar model Gemini aktif dari Google…", true);
+        postAi({ action: "list_models", apiKey: keyIn ? keyIn.value.trim() : "" }).then(function (d) {
+          if (d && d.ok && Array.isArray(d.models) && d.models.length) {
+            var prev = pickedModel();
+            if (modelSel) {
+              modelSel.textContent = "";
+              d.models.forEach(function (m) {
+                var opt = document.createElement("option");
+                opt.value = m.id;
+                opt.textContent = m.id + (m.displayName && m.displayName !== m.id ? " — " + m.displayName : "");
+                modelSel.appendChild(opt);
+              });
+              ensureModelOption(prev, prev);
+              modelSel.value = prev;
+            }
+            show(msgEl, d.message || (d.models.length + " model aktif dimuat."), true);
+          } else {
+            show(msgEl, (d && d.message) || "Gagal memuat daftar model dari Google.", false);
+          }
+        }).catch(function () {
+          show(msgEl, "Gagal terhubung ke server.", false);
+        }).finally(function () {
+          refreshModelsBtn.disabled = false;
+        });
+      });
+    }
+
     if (saveBtn) {
       saveBtn.addEventListener("click", function () {
         saveBtn.disabled = true;
         show(msgEl, "Menyimpan pengaturan AI…", true);
+        var mVal = pickedModel();
         postAi({
           action: "save_config",
           apiKey: keyIn ? keyIn.value.trim() : "",
-          model: modelSel ? modelSel.value : "gemini-2.5-flash",
+          model: mVal,
           chatEnabled: chatChk ? !!chatChk.checked : false,
           greetingId: gId ? gId.value.trim() : "",
           greetingEn: gEn ? gEn.value.trim() : ""
         }).then(function (d) {
           if (d && d.ok) {
             if (keyIn) keyIn.value = "";
+            if (modelCustom) modelCustom.value = "";
             show(msgEl, d.message || "Tersimpan.", true);
             if (window.DAUI) DAUI.toast("Pengaturan AI Gemini tersimpan.", "ok");
             loadCfg();
@@ -109,9 +286,13 @@
         postAi({
           action: "test_key",
           apiKey: keyIn ? keyIn.value.trim() : "",
-          model: modelSel ? modelSel.value : "gemini-2.5-flash"
+          model: pickedModel()
         }).then(function (d) {
           if (d && d.ok) {
+            if (d.model && modelSel) {
+              ensureModelOption(d.model, d.model);
+              modelSel.value = d.model;
+            }
             show(msgEl, (d.message || "Berhasil.") + (d.reply ? " — \"" + d.reply + "\"" : ""), true);
           } else {
             show(msgEl, (d && d.message) || "Tes koneksi gagal.", false);
@@ -138,6 +319,87 @@
         }).finally(function () {
           clearBtn.disabled = false;
         });
+      });
+    }
+
+    if (memSaveBtn) {
+      memSaveBtn.addEventListener("click", function () {
+        var t = memTitle ? memTitle.value.trim() : "";
+        var c = memContent ? memContent.value.trim() : "";
+        var sc = memScope ? memScope.value : "all";
+        if (!t || !c) {
+          show(memMsg, "Isi judul dan konten aturan/memori terlebih dahulu.", false);
+          return;
+        }
+        memSaveBtn.disabled = true;
+        show(memMsg, "Menyimpan memori AI…", true);
+        postAi({ action: "save_memory", id: editingMemId, title: t, scope: sc, content: c }).then(function (d) {
+          if (d && d.ok) {
+            resetMemForm();
+            renderMemories(d.memories);
+            show(memMsg, d.message || "Memori tersimpan.", true);
+            if (window.DAUI) DAUI.toast("Memori AI tersimpan.", "ok");
+          } else {
+            show(memMsg, (d && d.message) || "Gagal menyimpan memori.", false);
+          }
+        }).catch(function () {
+          show(memMsg, "Gagal terhubung ke server.", false);
+        }).finally(function () {
+          memSaveBtn.disabled = false;
+        });
+      });
+    }
+
+    if (memCancelBtn) {
+      memCancelBtn.addEventListener("click", function () {
+        resetMemForm();
+        show(memMsg, "", true);
+      });
+    }
+
+    if (memUpBtn && memFile) {
+      memUpBtn.addEventListener("click", function () {
+        memFile.value = "";
+        memFile.click();
+      });
+      memFile.addEventListener("change", function () {
+        var f = memFile.files && memFile.files[0];
+        if (!f) return;
+        if (f.size > 2 * 1024 * 1024) {
+          show(memMsg, "Ukuran file maksimal 2 MB.", false);
+          return;
+        }
+        memUpBtn.disabled = true;
+        show(memMsg, "Mengunggah & mengekstrak memori dari " + f.name + "…", true);
+        var tok = csrf();
+        var fd = new FormData();
+        fd.append("csrf", tok);
+        fd.append("title", memTitle ? memTitle.value.trim() : "");
+        fd.append("scope", memScope ? memScope.value : "all");
+        fd.append("file", f, f.name);
+        fetch(base() + "api/ai.php", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json", "X-CSRF-Token": tok },
+          body: fd
+        })
+          .then(function (r) { return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid (HTTP " + r.status + ")." }; }); })
+          .then(function (d) {
+            if (d && d.ok) {
+              if (memTitle) memTitle.value = "";
+              renderMemories(d.memories);
+              show(memMsg, d.message || "File memori tersimpan.", true);
+              if (window.DAUI) DAUI.toast("File memori AI berhasil diunggah.", "ok");
+            } else {
+              show(memMsg, (d && d.message) || "Gagal mengunggah file memori.", false);
+            }
+          })
+          .catch(function () {
+            show(memMsg, "Gagal terhubung ke server.", false);
+          })
+          .finally(function () {
+            memUpBtn.disabled = false;
+          });
       });
     }
 
