@@ -521,17 +521,60 @@
     }
   }
 
+  function resolveUserPhoto(s) {
+    if (s && typeof s.studioPhoto === "string" && s.studioPhoto.trim()) return s.studioPhoto.trim();
+    if (s && s.username) {
+      try {
+        var users = (window.DAPortal && DAPortal.users) ? DAPortal.users() : JSON.parse(localStorage.getItem("da_users") || "[]");
+        if (Array.isArray(users)) {
+          var un = String(s.username).toLowerCase();
+          for (var i = 0; i < users.length; i++) {
+            var u = users[i];
+            if (u && String(u.username || "").toLowerCase() === un && u.studioPhoto) {
+              return String(u.studioPhoto).trim();
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    return "";
+  }
+
+  function paintAvatar(el, photo, name, username) {
+    if (!el) return;
+    var ini = initialsOf(name, username);
+    if (photo && (/^https?:\/\//i.test(photo) || /^\/(?!\/)/.test(photo) || /^data:image\//i.test(photo))) {
+      var curImg = el.querySelector("img.ui-acct__img");
+      if (curImg && curImg.getAttribute("data-src") === photo) return;
+      el.textContent = "";
+      var im = document.createElement("img");
+      im.className = "ui-acct__img";
+      im.src = photo;
+      im.setAttribute("data-src", photo);
+      im.alt = "";
+      im.addEventListener("error", function () {
+        el.textContent = ini;
+      });
+      el.appendChild(im);
+    } else {
+      el.textContent = ini;
+    }
+  }
+
   function updateAcctDisplay() {
     var s = S() && S().session ? S().session() : {};
     var acct = $("#ui-acct");
     if (!acct) return;
     var ava = acct.querySelector(".ui-acct__ava");
+    var headAva = acct.querySelector(".ui-acct__head-ava");
     var nm = acct.querySelector("[data-user-name]");
     var rl = acct.querySelector("[data-role-label]");
     var full = acct.querySelector("[data-acct-fullname]");
     var role = acct.querySelector("[data-acct-role]");
     var roleStr = s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—";
-    if (ava) ava.textContent = initialsOf(s.name, s.username);
+    var photo = resolveUserPhoto(s);
+    paintAvatar(ava, photo, s.name, s.username);
+    paintAvatar(headAva, photo, s.name, s.username);
     if (nm) nm.textContent = s.name || s.username || "—";
     if (rl) rl.textContent = roleStr;
     if (full) full.textContent = s.name || s.username || "—";
@@ -562,7 +605,7 @@
       '<span class="ui-bellwrap"><button type="button" class="ui-tbtn ui-bell" id="ui-bell" aria-haspopup="true" aria-expanded="false" aria-controls="ui-notif" aria-label="Notifikasi" title="Notifikasi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="ui-bell__n" hidden>0</span></button>' +
       '<div class="ui-notif" id="ui-notif" hidden></div></span>';
 
-    // Menu Avatar Akun persisten (desktop + mobile) dengan ikon datar seragam
+    // Menu Avatar Akun persisten (desktop + mobile) dengan foto profil 1:1 terhubung ke akun
     var acct = document.createElement("div");
     acct.className = "ui-acct";
     acct.id = "ui-acct";
@@ -575,7 +618,7 @@
       '<svg class="ui-acct__chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>' +
       "</button>" +
       '<div class="ui-acct__menu" id="ui-acct-menu" role="menu" hidden>' +
-      '<div class="ui-acct__head"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div>" +
+      '<div class="ui-acct__head"><div class="ui-acct__head-row"><span class="ui-acct__ava ui-acct__head-ava" aria-hidden="true">' + esc(initialsOf(s.name, s.username)) + '</span><div class="ui-acct__head-txt"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div></div></div>" +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Profil &amp; Tanda Tangan</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Password</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="security"><span class="ui-acct__lbl">' + ico('<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>') + 'Keamanan Akun (2FA)</span></button>' +
@@ -977,11 +1020,84 @@
       if (fresh.length) toast(fresh.length === 1 ? fresh[0].text : fresh.length + " notifikasi baru", "info", { href: fresh.length === 1 && fresh[0].href ? safeHref(fresh[0].href) : null, ms: 6000 });
       sessionStorage.setItem(seenKey, new Date().toISOString());
     } catch (e) {}
-    window.addEventListener("storage", function (e) { if (e.key === "da_notif") renderBell(); });
+    window.addEventListener("storage", function (e) {
+      if (e.key === "da_notif") renderBell();
+      if (e.key === "da_session" || e.key === "da_users") updateAcctDisplay();
+    });
     if (S().on) {
       S().on("notif", renderBell);
       S().on("sync", renderSyncPill);
+      S().on("session", updateAcctDisplay);
+      S().on("users", updateAcctDisplay);
     }
+  }
+
+  /* Tab bagian (mengelompokkan panel panjang di D11 Akses & D10 Jurnal/Situs agar tidak perlu scroll panjang) */
+  function initSectionTabs() {
+    var navs = document.querySelectorAll("[data-sec-tabs]");
+    if (!navs.length) return;
+    navs.forEach(function (nav) {
+      var scope = nav.parentElement || document;
+      var btns = Array.prototype.slice.call(nav.querySelectorAll("[data-sec-tab]"));
+      var panels = Array.prototype.slice.call(scope.querySelectorAll("[data-sec-panel]"));
+      if (!btns.length || !panels.length) return;
+
+      var isVisibleBtn = function (b) { return b && !b.hidden && b.style.display !== "none"; };
+      var activate = function (tabId, updateHash) {
+        var targetBtn = btns.filter(function (b) { return b.getAttribute("data-sec-tab") === tabId && isVisibleBtn(b); })[0];
+        if (!targetBtn) {
+          targetBtn = btns.filter(isVisibleBtn)[0] || btns[0];
+          tabId = targetBtn ? targetBtn.getAttribute("data-sec-tab") : "";
+        }
+        btns.forEach(function (b) {
+          var on = b.getAttribute("data-sec-tab") === tabId;
+          b.setAttribute("aria-selected", on ? "true" : "false");
+          b.classList.toggle("is-active", on);
+        });
+        panels.forEach(function (p) {
+          var tags = String(p.getAttribute("data-sec-panel") || "").split(/\s+/);
+          var on = tags.indexOf(tabId) >= 0;
+          p.classList.toggle("is-tab-hidden", !on);
+        });
+        if (updateHash && tabId) {
+          try { history.replaceState(null, "", "#tab-" + encodeURIComponent(tabId)); } catch (e) {}
+        }
+      };
+
+      var pickFromHash = function () {
+        var h = (location.hash || "").replace(/^#/, "");
+        if (!h) return "";
+        if (h.indexOf("tab-") === 0) return decodeURIComponent(h.slice(4));
+        // Deep-link ID (mis. #persetujuan, #keamanan, #identitas, #data-browser) → cari panel yang memuat ID tersebut
+        var targetEl = document.getElementById(h);
+        if (targetEl) {
+          var holder = targetEl.hasAttribute("data-sec-panel") ? targetEl : (targetEl.closest ? targetEl.closest("[data-sec-panel]") : null);
+          if (holder) {
+            var firstTag = String(holder.getAttribute("data-sec-panel") || "").trim().split(/\s+/)[0];
+            if (firstTag) {
+              setTimeout(function () { try { targetEl.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }, 60);
+              return firstTag;
+            }
+          }
+        }
+        return "";
+      };
+
+      if (!nav._daSecBound) {
+        nav._daSecBound = true;
+        btns.forEach(function (b) {
+          b.addEventListener("click", function () {
+            activate(b.getAttribute("data-sec-tab"), true);
+          });
+        });
+        window.addEventListener("hashchange", function () {
+          var t = pickFromHash();
+          if (t) activate(t, false);
+        });
+      }
+      var initTab = pickFromHash() || nav.getAttribute("data-sec-default") || (btns[0] && btns[0].getAttribute("data-sec-tab")) || "";
+      activate(initTab, false);
+    });
   }
 
   window.addEventListener("da:session-ready", function () {
@@ -989,7 +1105,9 @@
     DASign.seed();
     mountBar();
     updateAcctDisplay();
+    initSectionTabs();
   });
+  ready(initSectionTabs);
 
   ready(function () {
     // Auto-scroll item aktif di sidenav dan subnav agar terlihat pada rute dalam

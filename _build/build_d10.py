@@ -157,7 +157,13 @@ def sfield(key, label, tag, maxlen, rows=""):
     return field(f"s-{key}", label, inner, full=(tag == "textarea"), hint=f'<span data-sc="{key}">0 / {maxlen}</span>')
 
 site_body = f'''      <div id="pf-root" data-kind="site">
-      <section class="panel" aria-labelledby="h-st">
+      <nav class="sec-tabs" role="tablist" aria-label="Menu Jurnal &amp; Situs" data-sec-tabs data-sec-default="ringkasan">
+        <button type="button" class="sec-tab is-active" role="tab" aria-selected="true" data-sec-tab="ringkasan">Ringkasan &amp; Sinkron</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="ai" data-ceo-only>AI Gemini &amp; Memori</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="wa">WhatsApp &amp; Jurnal</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="pdf">Company Profile (PDF)</button>
+      </nav>
+      <section class="panel" data-sec-panel="ringkasan" aria-labelledby="h-st">
         <h2 id="h-st">Ringkasan konten situs</h2>
         <div class="stats" id="st-stats"></div>
         <div class="btn-row">
@@ -172,7 +178,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         </div>
         <p class="pf-store" id="pf-store" role="status"></p>
       </section>
-      <section class="panel" aria-labelledby="h-sf" id="sf-root">
+      <section class="panel" data-sec-panel="pdf" aria-labelledby="h-sf" id="sf-root">
         <h2 id="h-sf">Company profile (PDF)</h2>
         <div id="sf-denied" class="pf-denied" hidden><p>Hanya CEO dan Head yang bisa mengelola company profile.</p></div>
         <div id="sf-app" hidden>
@@ -189,11 +195,11 @@ site_body = f'''      <div id="pf-root" data-kind="site">
           <input id="sf-file" type="file" accept="application/pdf,.pdf" hidden>
         </div>
       </section>
-      <section class="panel" aria-labelledby="h-rv">
+      <section class="panel" data-sec-panel="ringkasan" aria-labelledby="h-rv">
         <h2 id="h-rv">Artikel menunggu terbit</h2>
         <ul class="st-review" id="st-review"></ul>
       </section>
-      <section class="panel" aria-labelledby="h-set">
+      <section class="panel" data-sec-panel="wa" aria-labelledby="h-set">
         <h2 id="h-set">Judul &amp; pengantar halaman Jurnal</h2>
         <p class="pf-help">Mengganti judul besar dan kalimat pengantar di halaman /jurnal/ dan /en/journal/. Kosongkan untuk memakai teks bawaan. Hanya Head dan CEO yang bisa mengubah.</p>
         <p class="pf-help" id="st-note" hidden>Anda hanya bisa melihat pengaturan ini.</p>
@@ -204,7 +210,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <p class="form-msg" id="st-msg" role="status" hidden></p>
         <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
       </section>
-      <section class="panel" aria-labelledby="h-ai-cfg" id="ai-cfg-root">
+      <section class="panel" data-sec-panel="ai" aria-labelledby="h-ai-cfg" id="ai-cfg-root">
         <h2 id="h-ai-cfg">Pengaturan AI Gemini &amp; Chatbox Konsultan (CEO)</h2>
         <div id="ai-cfg-denied" class="pf-denied" hidden><p>Hanya CEO yang dapat mengatur Gemini API Key dan mengaktifkan Chatbox AI di situs publik.</p></div>
         <div id="ai-cfg-app" hidden>
@@ -287,7 +293,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
           <div class="ai-mem-list" id="ai-mem-list"></div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="h-waf" id="wa-float-root">
+      <section class="panel" data-sec-panel="wa" aria-labelledby="h-waf" id="wa-float-root">
         <h2 id="h-waf">Nomor Chat WhatsApp Pop-up &amp; Situs Publik</h2>
         <div id="wa-float-denied" class="pf-denied" hidden><p>Hanya Head dan CEO yang dapat mengubah nomor WhatsApp situs publik.</p></div>
         <div id="wa-float-app" hidden>
@@ -323,7 +329,7 @@ site_body = f'''      <div id="pf-root" data-kind="site">
           </div>
         </div>
       </section>
-      <section class="panel" aria-labelledby="h-sync">
+      <section class="panel" data-sec-panel="ringkasan" aria-labelledby="h-sync">
         <h2 id="h-sync">Sinkron ke situs publik</h2>
         <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), klik tombol sinkron untuk langsung memperbarui situs publik. Anda juga bisa mengunduh berkas data sebagai cadangan.</p>
         <p class="muted small" id="st-exp-info"></p>

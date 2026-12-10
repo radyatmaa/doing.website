@@ -19,6 +19,25 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 /** Data akun untuk klien: profil publik + keadaan terbatas (wajib ganti sandi / pasang 2FA). */
 function da_me_payload(PDO $db, array $row): array {
     $pub = da_user_public($row);
+    if (($pub['studioPhoto'] ?? '') === '') {
+        $unLow = strtolower((string)($row['username'] ?? ''));
+        $specialId = $unLow === 'bonaventura' ? 'tim-1' : ($unLow === 'radyaadyatma' ? 'tim-2' : '');
+        try {
+            foreach ($db->query("SELECT id, data_json FROM cms_items WHERE kind = 'tim'")->fetchAll() as $tr) {
+                $td = json_decode((string)$tr['data_json'], true);
+                if (!is_array($td) || empty($td['photo']) || !is_string($td['photo'])) {
+                    continue;
+                }
+                $acc = strtolower(trim((string)($td['accountUsername'] ?? '')));
+                $tid = strtolower((string)$tr['id']);
+                if ($acc === $unLow || ($specialId !== '' && $tid === $specialId) || $tid === 'emp-' . $unLow || $tid === 'tim-acc-' . $unLow) {
+                    $pub['studioPhoto'] = $td['photo'];
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+        }
+    }
     $r = da_restriction($db, $row);
     $pub['mustChangePass'] = $r['mustChangePass'];
     $pub['need2faSetup'] = $r['need2faSetup'];

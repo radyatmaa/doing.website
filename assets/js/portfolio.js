@@ -29,12 +29,21 @@
   var T = TXT[LANG];
 
   /* ---------- data ---------- */
+  var PUB_CACHE = "da_pub_pf_cache";
   var SEEDED_STATIC = {};
   (Array.isArray(window.DA_PORTFOLIO) ? window.DA_PORTFOLIO : []).forEach(function (e) {
     if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) {
       SEEDED_STATIC[e.id] = e.slug;
     }
   });
+  function readPubCache() {
+    try { var a = JSON.parse(window.localStorage.getItem(PUB_CACHE) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function writePubCache(items) {
+    try { window.localStorage.setItem(PUB_CACHE, JSON.stringify(Array.isArray(items) ? items : [])); }
+    catch (e) {}
+  }
   function readLocal() {
     try { var a = JSON.parse(window.localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
     catch (e) { return []; }
@@ -43,7 +52,8 @@
   function orderNum(e) { var n = parseInt(e.order, 10); return isNaN(n) || n <= 0 ? 9999 : n; }
   function entries(includeDrafts) {
     var map = {}, order = [];
-    (Array.isArray(window.DA_PORTFOLIO) ? window.DA_PORTFOLIO : []).concat(readLocal()).forEach(function (e) {
+    var base = (Array.isArray(window.DA_PORTFOLIO) && window.DA_PORTFOLIO.length) ? window.DA_PORTFOLIO : readPubCache();
+    base.concat(readLocal()).forEach(function (e) {
       if (!valid(e)) return;
       if (!(e.id in map)) order.push(e.id);
       map[e.id] = e;                       // yang belakangan (localStorage) menang
@@ -484,22 +494,39 @@
   }
   function boot() {
     init();
-    // Selalu cek data tayang terbaru dari server (no-store) agar HP/pengunjung tidak terjebak cache portfolio.js lama/kosong
+    // Selalu cek data tayang terbaru dari server (no-store) dengan retry otomatis agar Hero tidak pernah kembali ke default kosong saat refresh
     if (location.protocol !== "file:" && window.fetch) {
       var curSig = pfSig(window.DA_PORTFOLIO);
-      fetch("/portal/api/public-data.php?kind=portofolio&_=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) {
-          if (!j || !j.ok || !Array.isArray(j.items)) return;
-          if (pfSig(j.items) === curSig) return;
-          window.DA_PORTFOLIO = j.items;
-          SEEDED_STATIC = {};
-          j.items.forEach(function (e) {
-            if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
+      var delays = [0, 500, 1500];
+      var attempt = function (idx) {
+        fetch("/portal/api/public-data.php?kind=portofolio&_=" + Date.now(), { cache: "no-store" })
+          .then(function (r) {
+            if (!r.ok) throw new Error("http " + r.status);
+            return r.json();
+          })
+          .then(function (j) {
+            if (!j || !j.ok || !Array.isArray(j.items)) throw new Error("bad payload");
+            if (j.items.length > 0) writePubCache(j.items);
+            var homeEmpty = false;
+            document.querySelectorAll("[data-pf-home], [data-pf-grid]").forEach(function (box) {
+              if (!box.querySelector(".card")) homeEmpty = true;
+            });
+            if (pfSig(j.items) === curSig && !homeEmpty) return;
+            curSig = pfSig(j.items);
+            window.DA_PORTFOLIO = j.items;
+            SEEDED_STATIC = {};
+            j.items.forEach(function (e) {
+              if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
+            });
+            init();
+          })
+          .catch(function () {
+            if (idx + 1 < delays.length) {
+              setTimeout(function () { attempt(idx + 1); }, delays[idx + 1]);
+            }
           });
-          init();
-        })
-        .catch(function () {});
+      };
+      attempt(0);
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

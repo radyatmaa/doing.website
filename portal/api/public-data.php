@@ -22,9 +22,17 @@ if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'site_content', 'site_files
     da_json(['ok' => false, 'message' => 'Jenis data publik tidak dikenal.'], 400);
 }
 
-$db = da_db();
-if (!da_rate_limit($db, 'public_data:' . da_client_ip(), 120, 60)) {
-    da_json(['ok' => false, 'message' => 'Terlalu banyak permintaan.'], 429);
+$db = null;
+for ($try = 0; $try < 2; $try++) {
+    try {
+        $db = da_db();
+        break;
+    } catch (Throwable $e) {
+        if ($try === 1) {
+            da_json(['ok' => false, 'message' => 'Server data sementara sibuk.'], 503);
+        }
+        usleep(120000);
+    }
 }
 
 if ($kind === 'site_files') {
