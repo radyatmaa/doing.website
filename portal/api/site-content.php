@@ -221,6 +221,42 @@ if ($action === 'reset') {
     da_json(['ok' => true, 'data' => [], 'version' => $nextVer, 'updatedAt' => $now, 'synced' => $res]);
 }
 
+if ($action === 'patch_global') {
+    $patch = is_array($in['global'] ?? null) ? $in['global'] : [];
+    $stOld = $db->prepare("SELECT data_json, version FROM cms_settings WHERE kind = 'site_content'");
+    $stOld->execute();
+    $oldRow = $stOld->fetch();
+    $curData = is_array($oldRow) ? (json_decode((string)($oldRow['data_json'] ?? '{}'), true) ?: []) : [];
+    if (!isset($curData['global']) || !is_array($curData['global'])) {
+        $curData['global'] = [];
+    }
+    foreach ($patch as $pk => $pv) {
+        if (is_string($pk) && is_scalar($pv)) {
+            $curData['global'][$pk] = (string)$pv;
+        }
+    }
+    $clean = da_sanitize_site_content($curData);
+    $now = gmdate('c');
+    $nextVer = (int)(is_array($oldRow) ? ($oldRow['version'] ?? 0) : 0) + 1;
+    $jsonStr = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $db->prepare("REPLACE INTO cms_settings (kind, data_json, version, updated_by, updated_at) VALUES ('site_content', ?, ?, ?, ?)")
+       ->execute([$jsonStr, $nextVer, (string)$user['username'], $now]);
+    $res = da_write_site_content_js($db, (string)$user['username']);
+    try {
+        if (!defined('DA_SYNC_AS_LIB')) {
+            define('DA_SYNC_AS_LIB', true);
+        }
+        require_once __DIR__ . '/sync.php';
+        if (function_exists('da_ssg_rebuild')) {
+            da_ssg_rebuild($db);
+        }
+    } catch (Throwable $e) {
+        error_log('site-content patch_global ssg: ' . $e->getMessage());
+    }
+    da_audit($db, (string)$user['username'], 'Perbarui pengaturan global situs (WhatsApp/SEO)', 'site_content', ['version' => $nextVer]);
+    da_json(['ok' => true, 'data' => $clean, 'version' => $nextVer, 'updatedAt' => $now, 'synced' => $res]);
+}
+
 if ($action !== 'save') {
     da_json(['ok' => false, 'message' => 'Aksi tidak dikenal.'], 400);
 }
@@ -241,6 +277,18 @@ $db->prepare("REPLACE INTO cms_settings (kind, data_json, version, updated_by, u
    ->execute([$jsonStr, $nextVer, (string)$user['username'], $now]);
 
 $res = da_write_site_content_js($db, (string)$user['username']);
+// Perbarui llms.txt & halaman statis agar AI & Search Engine langsung membaca SEO & kontak terbaru
+try {
+    if (!defined('DA_SYNC_AS_LIB')) {
+        define('DA_SYNC_AS_LIB', true);
+    }
+    require_once __DIR__ . '/sync.php';
+    if (function_exists('da_ssg_rebuild')) {
+        da_ssg_rebuild($db);
+    }
+} catch (Throwable $e) {
+    error_log('site-content save ssg: ' . $e->getMessage());
+}
 $pageHint = trim((string)($in['page'] ?? ''));
 da_audit($db, (string)$user['username'], 'Perbarui konten web publik' . ($pageHint !== '' ? ' (' . $pageHint . ')' : ''), 'site_content', ['version' => $nextVer]);
 

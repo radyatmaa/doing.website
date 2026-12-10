@@ -1031,6 +1031,11 @@ function da_ensure_schema(PDO $db): void {
             $db->exec("ALTER TABLE users ADD COLUMN {$col} {$def}");
         }
     }
+    // Kolom email wajib pada leads (migrasi aditif tanpa menghapus data lama)
+    $leadCols = array_column($db->query('PRAGMA table_info(leads)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('email', $leadCols, true)) {
+        $db->exec("ALTER TABLE leads ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+    }
     $db->exec("
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
@@ -1266,7 +1271,41 @@ function da_all_users(PDO $db, array $actor): array {
     } else {
         $rows = $db->query('SELECT * FROM users WHERE approved = 1 AND active = 1 ORDER BY created_at ASC, username ASC')->fetchAll();
     }
-    return array_map('da_user_public', $rows);
+    $teamPhotoMap = [];
+    try {
+        foreach ($db->query("SELECT id, data_json FROM cms_items WHERE kind = 'tim'")->fetchAll() as $tr) {
+            $d = json_decode((string)$tr['data_json'], true);
+            if (!is_array($d)) {
+                continue;
+            }
+            $ph = trim((string)($d['photo'] ?? ''));
+            if ($ph === '') {
+                continue;
+            }
+            $acc = strtolower(trim((string)($d['accountUsername'] ?? '')));
+            $tid = strtolower((string)$tr['id']);
+            if ($acc !== '') {
+                $teamPhotoMap[$acc] = $ph;
+            }
+            if ($tid === 'tim-1') {
+                $teamPhotoMap['bonaventura'] = $teamPhotoMap['bonaventura'] ?? $ph;
+            } elseif ($tid === 'tim-2') {
+                $teamPhotoMap['radyaadyatma'] = $teamPhotoMap['radyaadyatma'] ?? $ph;
+            } elseif (str_starts_with($tid, 'emp-')) {
+                $k = substr($tid, 4);
+                $teamPhotoMap[$k] = $teamPhotoMap[$k] ?? $ph;
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    return array_map(static function (array $r) use ($teamPhotoMap): array {
+        $pub = da_user_public($r);
+        $unLow = strtolower((string)($r['username'] ?? ''));
+        if ($pub['studioPhoto'] === '' && isset($teamPhotoMap[$unLow])) {
+            $pub['studioPhoto'] = $teamPhotoMap[$unLow];
+        }
+        return $pub;
+    }, $rows);
 }
 
 function da_cms_order_num(array $it): int {
@@ -1428,7 +1467,7 @@ function da_sync_user_to_studio(PDO $db, array $userRow, string $actor, ?bool $f
     $defaultRole = (string)$userRow['tier'] . ((string)$userRow['division'] !== '' ? ' · ' . (string)$userRow['division'] : '');
 
     if ($item === null) {
-        if (!$show) {
+        if (!$show && $studioPhoto === '') {
             return;
         }
         $matchId = $unLower === 'bonaventura' ? 'tim-1' : ($unLower === 'radyaadyatma' ? 'tim-2' : 'emp-' . $unLower);
@@ -1437,7 +1476,7 @@ function da_sync_user_to_studio(PDO $db, array $userRow, string $actor, ?bool $f
             'id'              => $matchId,
             'accountUsername' => $username,
             'order'           => $order,
-            'status'          => 'tayang',
+            'status'          => $show ? 'tayang' : 'draf',
             'name'            => (string)$userRow['name'] ?: $username,
             'role'            => $studioRole !== '' ? $studioRole : $defaultRole,
             'roleEn'          => $studioRole !== '' ? $studioRole : $defaultRole,
@@ -1470,7 +1509,8 @@ function da_sync_user_to_studio(PDO $db, array $userRow, string $actor, ?bool $f
                 $item['bioEn'] = $studioBio;
             }
         }
-        if ($studioPhoto !== '' && da_safe_img_url($studioPhoto)) {
+        // Sinkron dua arah: jika studio_photo diisi atau dikosongkan dari Daftar Pengguna, perbarui foto di Tim Studio
+        if ($studioPhoto === '' || da_safe_img_url($studioPhoto)) {
             $item['photo'] = $studioPhoto;
         }
         $item['updated'] = $now;
@@ -1492,6 +1532,46 @@ function da_sync_user_to_studio(PDO $db, array $userRow, string $actor, ?bool $f
 
     da_bump_cms_version($db, 'tim', $actor);
     da_write_cms_js($db, 'tim', $actor);
+}
+
+/** Sinkron balik dari Tim Studio (D10) ke tabel users (D11 Daftar Pengguna): foto, jabatan, bio, & status tayang. */
+function da_sync_studio_to_user(PDO $db, array $item, string $now): void {
+    $acc = trim((string)($item['accountUsername'] ?? ''));
+    $tid = strtolower(trim((string)($item['id'] ?? '')));
+    if ($acc === '') {
+        if ($tid === 'tim-1') {
+            $acc = 'Bonaventura';
+        } elseif ($tid === 'tim-2') {
+            $acc = 'RadyaAdyatma';
+        } elseif (str_starts_with($tid, 'emp-')) {
+            $acc = substr($tid, 4);
+        }
+    }
+    if ($acc === '') {
+        return;
+    }
+    $st = $db->prepare('SELECT username, studio_role, studio_bio, studio_photo FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1');
+    $st->execute([$acc]);
+    $u = $st->fetch();
+    if (!$u) {
+        return;
+    }
+    $show = ((string)($item['status'] ?? '') === 'tayang') ? 1 : 0;
+    $photo = trim((string)($item['photo'] ?? ''));
+    if ($photo !== '' && !da_safe_img_url($photo)) {
+        $photo = (string)($u['studio_photo'] ?? '');
+    }
+    $role = trim((string)($item['role'] ?? ''));
+    $bio = trim((string)($item['bio'] ?? ''));
+    $db->prepare('UPDATE users SET show_on_studio = ?, studio_photo = ?, studio_role = ?, studio_bio = ?, updated_at = ? WHERE username = ?')
+       ->execute([
+           $show,
+           $photo,
+           $role !== '' ? $role : (string)($u['studio_role'] ?? ''),
+           $bio !== '' ? $bio : (string)($u['studio_bio'] ?? ''),
+           $now,
+           (string)$u['username'],
+       ]);
 }
 
 function da_remove_user_from_studio(PDO $db, string $username, string $actor): void {

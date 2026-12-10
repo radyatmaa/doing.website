@@ -908,7 +908,12 @@
       if (f.type === "checkbox") f.checked = !!cur[k];
       else f.value = k === "summary" ? (T().summary || "") : (cur[k] == null ? "" : cur[k]);
     });
-    $("#pf-sum-lang").textContent = lang.toUpperCase();
+    $all("[data-seo]").forEach(function (f) {
+      var k = f.getAttribute("data-seo");
+      f.value = T()[k] || "";
+    });
+    var sl = $("#pf-sum-lang"); if (sl) sl.textContent = lang.toUpperCase();
+    $all("[data-seo-lang]").forEach(function (s) { s.textContent = lang.toUpperCase(); });
     counts();
   }
   function counts() {
@@ -931,10 +936,17 @@
     fromSeed = !!entry._seed;
     cur = clone(entry); delete cur._seed;
     if (!cur.t) cur.t = {};
-    ["id", "en"].forEach(function (l) { cur.t[l] = cur.t[l] || { title: "", sub: "", summary: "", blocks: [] }; cur.t[l].blocks = cur.t[l].blocks || []; });
+    ["id", "en"].forEach(function (l) {
+      cur.t[l] = cur.t[l] || { title: "", sub: "", summary: "", blocks: [] };
+      cur.t[l].blocks = cur.t[l].blocks || [];
+      if (cur.t[l].seoTitle == null) cur.t[l].seoTitle = "";
+      if (cur.t[l].seoDesc == null) cur.t[l].seoDesc = "";
+      if (cur.t[l].seoKeywords == null) cur.t[l].seoKeywords = "";
+    });
     if (cur.coverInfo == null) cur.coverInfo = "";
     lang = "id"; dirty = false; lastFocus = null;
     $("#pf-list-view").hidden = true; $("#pf-editor-view").hidden = false;
+    var aiOut = $("#pf-ai-out"); if (aiOut) { aiOut.hidden = true; aiOut.textContent = ""; }
     hideMsg(); setSaved(fromSeed ? "Dari berkas situs; ubah lalu simpan/terbitkan untuk memperbarui situs." : "", false);
     renderCover(); renderLang(); updateBar();
     window.scrollTo(0, 0);
@@ -1128,6 +1140,155 @@
         changed();
       });
       if (k === "slug") f.addEventListener("change", function () { cur.slug = slugify(f.value); f.value = cur.slug; updateBar(); changed(); });
+    });
+
+    $all("[data-seo]").forEach(function (f) {
+      var k = f.getAttribute("data-seo");
+      f.addEventListener("input", function () {
+        if (!cur) return;
+        T()[k] = f.value;
+        changed();
+      });
+    });
+
+    function mergeAiBlocks(srcBlocks, aiBlocks) {
+      if (!Array.isArray(aiBlocks) || !aiBlocks.length) return srcBlocks || [];
+      return aiBlocks.map(function (b, idx) {
+        if (!b || typeof b !== "object") return null;
+        var orig = (srcBlocks && srcBlocks[idx]) || null;
+        if (b.k === "p") {
+          var runs = Array.isArray(b.runs) ? b.runs : (typeof b.text === "string" ? [{ x: b.text }] : []);
+          return { k: "p", runs: runs.filter(function (r) { return r && typeof r.x === "string"; }) };
+        }
+        if (b.k === "h" || b.k === "q") return { k: b.k, text: String(b.text || "") };
+        if (b.k === "ul") return { k: "ul", items: Array.isArray(b.items) ? b.items.map(String) : [] };
+        if (b.k === "img") {
+          return Object.assign({}, orig && orig.k === "img" ? orig : {}, {
+            k: "img",
+            src: (orig && orig.k === "img" && orig.src) ? orig.src : String(b.src || ""),
+            cap: String(b.cap || (orig && orig.cap) || ""),
+            alt: String(b.alt || (orig && orig.alt) || ""),
+            resume: String(b.resume || (orig && orig.resume) || "")
+          });
+        }
+        return orig;
+      }).filter(Boolean);
+    }
+
+    function runPortfolioAi(task) {
+      if (!cur) return;
+      var srcLang = task === "translate_en" ? "id" : lang;
+      var src = cur.t[srcLang] || cur.t.id;
+      if (!src || (!String(src.title || "").trim() && !hasBody(src))) {
+        showMsg("Isi judul atau paragraf terlebih dahulu sebelum memakai Asisten AI.", false);
+        return;
+      }
+      var btns = $all("#pf-ai-bar [data-ai-task]");
+      var outBox = $("#pf-ai-out");
+      btns.forEach(function (b) { b.disabled = true; });
+      if (outBox) { outBox.hidden = false; outBox.textContent = "Memproses dengan Gemini AI…"; }
+      var tok = csrfTok();
+      var meta = K.name === "jurnal"
+        ? { category: cur.category || "" }
+        : { location: cur.location || "", year: cur.year || "", type: cur.type || "", scope: cur.scope || "", area: cur.area || "" };
+      fetch(base() + "api/ai.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": tok },
+        body: JSON.stringify({
+          action: "portfolio_ai",
+          csrf: tok,
+          task: task,
+          kind: K.name,
+          lang: srcLang,
+          meta: meta,
+          content: {
+            title: src.title || "",
+            sub: src.sub || "",
+            summary: src.summary || "",
+            coverResume: cur.coverResume || "",
+            blocks: src.blocks || []
+          }
+        })
+      }).then(function (r) {
+        return r.json().catch(function () { return { ok: false, message: "Server AI tidak tersedia (HTTP " + r.status + ")." }; });
+      }).then(function (d) {
+        if (!d || !d.ok || !d.result) {
+          showMsg((d && d.message) || "Gagal memproses AI Gemini.", false);
+          if (outBox) { outBox.hidden = true; outBox.textContent = ""; }
+          return;
+        }
+        var r = d.result;
+        if (task === "translate_en") {
+          cur.t.en.title = String(r.title || cur.t.en.title || "");
+          cur.t.en.sub = String(r.sub || cur.t.en.sub || "");
+          cur.t.en.summary = String(r.summary || cur.t.en.summary || "");
+          cur.t.en.blocks = mergeAiBlocks(cur.t.id.blocks, r.blocks);
+          lang = "en";
+          renderLang();
+          changed();
+          showMsg("Terjemahan Indonesia → English selesai (" + (d.model || "Gemini") + "). Periksa hasilnya lalu Simpan/Terbitkan.", true);
+          if (outBox) { outBox.hidden = false; outBox.textContent = "Tab otomatis dipindah ke English agar Anda dapat meninjau terjemahan."; }
+        } else if (task === "seo") {
+          if (r.seoTitleId) cur.t.id.seoTitle = String(r.seoTitleId);
+          if (r.seoDescId) cur.t.id.seoDesc = String(r.seoDescId);
+          if (r.seoKeywordsId) cur.t.id.seoKeywords = String(r.seoKeywordsId);
+          if (r.summaryId && !String(cur.t.id.summary || "").trim()) cur.t.id.summary = String(r.summaryId);
+          else if (r.summaryId) cur.t.id.summary = String(r.summaryId);
+          if (r.seoTitleEn) cur.t.en.seoTitle = String(r.seoTitleEn);
+          if (r.seoDescEn) cur.t.en.seoDesc = String(r.seoDescEn);
+          if (r.seoKeywordsEn) cur.t.en.seoKeywords = String(r.seoKeywordsEn);
+          if (r.summaryEn) cur.t.en.summary = String(r.summaryEn);
+          fillMeta();
+          changed();
+          showMsg("SEO Meta Title, Meta Description, Ringkasan, dan Keywords (ID + EN) berhasil dibuat otomatis oleh AI.", true);
+          if (outBox) {
+            outBox.hidden = false;
+            outBox.textContent = "SEO terisi untuk ID & EN — Meta Title (" + lang.toUpperCase() + "): " + (T().seoTitle || "—") + " · Keywords: " + (T().seoKeywords || "—");
+          }
+        } else {
+          var target = T();
+          if (r.title) target.title = String(r.title);
+          if (typeof r.sub === "string") target.sub = r.sub;
+          if (typeof r.summary === "string") target.summary = r.summary;
+          if (typeof r.coverResume === "string" && r.coverResume.trim()) { cur.coverResume = r.coverResume; renderCover(); }
+          if (Array.isArray(r.blocks)) target.blocks = mergeAiBlocks(target.blocks, r.blocks);
+          renderLang();
+          changed();
+          showMsg((task === "grammar" ? "Grammar & ejaan diperbaiki" : "Kalimat dipoles oleh AI") + " (" + (d.model || "Gemini") + ").", true);
+          if (outBox) {
+            outBox.hidden = false;
+            outBox.textContent = "";
+            if (r.notes) outBox.appendChild(el("p", "", "Catatan AI: " + r.notes));
+            if (Array.isArray(r.altTitles) && r.altTitles.length) {
+              outBox.appendChild(el("p", "muted small", "Alternatif judul (klik untuk pakai):"));
+              var chips = el("div", "pf-ai-chips");
+              r.altTitles.forEach(function (at) {
+                var cb = el("button", "pf-ai-chip", String(at));
+                cb.type = "button";
+                cb.addEventListener("click", function () {
+                  T().title = String(at);
+                  renderLang();
+                  changed();
+                  if (window.DAUI) DAUI.toast("Judul diperbarui.", "ok");
+                });
+                chips.appendChild(cb);
+              });
+              outBox.appendChild(chips);
+            }
+            if (!outBox.firstChild) outBox.textContent = "Teks berhasil diperbarui.";
+          }
+        }
+      }).catch(function () {
+        showMsg("Tidak dapat menghubungi endpoint AI di server.", false);
+        if (outBox) { outBox.hidden = true; outBox.textContent = ""; }
+      }).finally(function () {
+        btns.forEach(function (b) { b.disabled = false; });
+      });
+    }
+
+    $all("#pf-ai-bar [data-ai-task]").forEach(function (b) {
+      b.addEventListener("click", function () { runPortfolioAi(b.getAttribute("data-ai-task")); });
     });
 
     var plus = $("#pf-plus"), menu = $("#pf-menu");

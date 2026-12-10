@@ -190,6 +190,56 @@
     }
     form.addEventListener("submit", function (e) {
       seedBriefMeta(form);
+      // Validasi ketat: seluruh kolom yang tampil wajib diisi + format WhatsApp & Email valid
+      var fields = Array.prototype.slice.call(form.querySelectorAll("input, select, textarea")).filter(function (el) {
+        if (el.type === "hidden" || el.disabled) return false;
+        if (el.closest(".hp")) return false;
+        return true;
+      });
+      var firstInvalid = null, errMsg = "";
+      for (var fi = 0; fi < fields.length; fi++) {
+        var f = fields[fi];
+        var val = String(f.value || "").trim();
+        if (!val) {
+          firstInvalid = f;
+          errMsg = LANG === "en"
+            ? "Please fill in all required fields before sending your brief."
+            : "Mohon lengkapi seluruh kolom wajib sebelum mengirim brief.";
+          break;
+        }
+        if (f.name === "whatsapp") {
+          var digits = val.replace(/\D/g, "");
+          if (digits.length < 9 || digits.length > 16) {
+            firstInvalid = f;
+            errMsg = LANG === "en"
+              ? "Please enter a valid WhatsApp number (9–16 digits)."
+              : "Mohon isi nomor WhatsApp yang valid (9–16 digit angka).";
+            break;
+          }
+        }
+        if (f.name === "email") {
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+            firstInvalid = f;
+            errMsg = LANG === "en"
+              ? "Please enter a valid email address."
+              : "Mohon isi alamat email yang valid (contoh: nama@email.com).";
+            break;
+          }
+        }
+        if (f.name === "luas" && !(Number(val) > 0)) {
+          firstInvalid = f;
+          errMsg = LANG === "en"
+            ? "Please enter an estimated area greater than 0 m²."
+            : "Mohon isi perkiraan luas lebih dari 0 m².";
+          break;
+        }
+      }
+      if (firstInvalid) {
+        e.preventDefault();
+        say(errMsg, true);
+        if (firstInvalid.focus) try { firstInvalid.focus(); } catch (err) {}
+        return;
+      }
       if (!window.fetch || !window.FormData) return;   // browser lama: kirim biasa
       e.preventDefault();
       var origLabel = btn ? (btn.dataset.origLabel || btn.textContent) : "";

@@ -360,9 +360,15 @@
     wrap.appendChild(art);
 
     // judul dokumen, meta, canonical, pengalih bahasa membawa ?id=
-    document.title = str(c.title) + T.title;
-    var desc = str(c.summary).trim() || str(c.sub).trim();
+    document.title = str(c.seoTitle).trim() || (str(c.title) + T.title);
+    var desc = str(c.seoDesc).trim() || str(c.summary).trim() || str(c.sub).trim();
     if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
+    var kw = str(c.seoKeywords).trim();
+    if (kw) {
+      var km = document.querySelector('meta[name="keywords"]');
+      if (!km) { km = document.createElement("meta"); km.name = "keywords"; document.head.appendChild(km); }
+      km.setAttribute("content", kw);
+    }
     setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
     var canon = document.querySelector('link[rel="canonical"]');
     if (canon && !preview) {

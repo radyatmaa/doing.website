@@ -22,8 +22,16 @@ def field(fid, label, inner, full=False, hint=""):
     h = f'<span class="hint">{hint}</span>' if hint else ""
     return f'<div class="field{" field--full" if full else ""}"><label for="{fid}">{label}</label>{inner}{h}</div>'
 
-SUMMARY = field("pf-f-summary", 'Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)', '<textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea>', full=True,
-                hint='Dipakai sebagai meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span>')
+SUMMARY = (
+    field("pf-f-summary", 'Ringkasan untuk SEO (<span id="pf-sum-lang">ID</span>)', '<textarea id="pf-f-summary" data-f="summary" rows="3" maxlength="300"></textarea>', full=True,
+          hint='Dipakai sebagai ringkasan kartu &amp; cadangan meta description. Ideal 120–155 karakter: <span class="pf-count" id="pf-sumcount">0 / 155</span>')
+    + field("pf-seo-title", 'SEO Meta Title (<span data-seo-lang>ID</span>)', '<input id="pf-seo-title" data-seo="seoTitle" maxlength="75" placeholder="Otomatis dari judul atau klik Buat SEO Otomatis (AI)">',
+            hint='Ideal ≤ 60 karakter untuk Google &amp; mesin pencari AI.')
+    + field("pf-seo-kw", 'SEO Kata Kunci / Keywords (<span data-seo-lang>ID</span>)', '<input id="pf-seo-kw" data-seo="seoKeywords" maxlength="240" placeholder="Mis. arsitek jakarta, design and build, rumah tropis minimalis">',
+            hint='Pisahkan dengan koma (6–10 kata kunci relevan).')
+    + field("pf-seo-desc", 'SEO Meta Description (<span data-seo-lang>ID</span>)', '<textarea id="pf-seo-desc" data-seo="seoDesc" rows="2" maxlength="180" placeholder="Deskripsi khusus hasil pencarian Google, Bing, ChatGPT, Perplexity, dan Gemini"></textarea>', full=True,
+            hint='Kosongkan untuk otomatis memakai Ringkasan di atas. Ideal 120–155 karakter.')
+)
 
 def slug_field(path):
     return field("pf-f-slug", "Slug (alamat)", '<input id="pf-f-slug" data-f="slug" maxlength="60" placeholder="huruf-kecil-dan-minus" autocomplete="off">',
@@ -93,6 +101,16 @@ def editor_body(kind):
             <button type="button" data-lang="id" aria-pressed="true">Bahasa Indonesia</button>
             <button type="button" data-lang="en" aria-pressed="false">English (opsional)</button>
             <button class="btn btn--sm" id="pf-copy" type="button" hidden>Salin isi dari Indonesia</button>
+          </div>
+          <div class="pf-ai-bar" id="pf-ai-bar" role="toolbar" aria-label="Asisten AI Gemini">
+            <span class="pf-ai-bar__lbl">Asisten AI Gemini</span>
+            <div class="pf-ai-bar__btns">
+              <button class="btn btn--sm" id="pf-ai-tr" type="button" data-ai-task="translate_en">Terjemahkan ID → EN</button>
+              <button class="btn btn--sm" id="pf-ai-gram" type="button" data-ai-task="grammar">Perbaiki Grammar</button>
+              <button class="btn btn--sm" id="pf-ai-sug" type="button" data-ai-task="suggest">Saran Kalimat</button>
+              <button class="btn btn--sm btn--primary" id="pf-ai-seo" type="button" data-ai-task="seo">Buat SEO Otomatis</button>
+            </div>
+            <div class="pf-ai-out" id="pf-ai-out" hidden></div>
           </div>
           <div class="pf-sheet">
             <div class="pf-canvas">
@@ -186,6 +204,84 @@ site_body = f'''      <div id="pf-root" data-kind="site">
         <p class="form-msg" id="st-msg" role="status" hidden></p>
         <div class="btn-row"><button class="btn btn--primary" id="st-save" type="button">Simpan pengaturan</button><button class="btn" id="st-reset" type="button">Kembalikan ke bawaan</button></div>
       </section>
+      <section class="panel" aria-labelledby="h-ai-cfg" id="ai-cfg-root">
+        <h2 id="h-ai-cfg">Pengaturan AI Gemini &amp; Chatbox Konsultan (CEO)</h2>
+        <div id="ai-cfg-denied" class="pf-denied" hidden><p>Hanya CEO yang dapat mengatur Gemini API Key dan mengaktifkan Chatbox AI di situs publik.</p></div>
+        <div id="ai-cfg-app" hidden>
+          <p class="pf-help">Hubungkan akun Google AI Studio (<strong>radya.adyatma@gmail.com</strong> → <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>) agar editor <strong>Portofolio</strong>, <strong>Jurnal</strong>, dan <strong>Tim Studio</strong> bisa menerjemahkan ID → EN, memperbaiki grammar, menyarankan kalimat, mengisi SEO otomatis, serta menyalakan <strong>Chatbox Konsultan AI</strong> di situs publik yang otomatis masuk ke <strong>CRM (D2)</strong>. API Key dienkripsi AES-256-GCM di SQLite server (aman saat deploy ulang).</p>
+          <p class="muted small" id="ai-cfg-status" role="status">Memuat status AI…</p>
+          <div class="form">
+            <div class="field field--full">
+              <label for="ai-api-key">Gemini API Key (Google AI Studio)</label>
+              <input id="ai-api-key" type="password" autocomplete="new-password" placeholder="AIzaSy… (kosongkan bila hanya mengubah model atau toggle chatbox)">
+              <span class="hint">Disimpan terenkripsi di server. Tidak pernah dikirim ke browser pengunjung.</span>
+            </div>
+            <div class="field">
+              <label for="ai-model">Model Gemini</label>
+              <select id="ai-model">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat &amp; hemat — disarankan)</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Paling ringan)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Kualitas editorial tertinggi)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (Alternatif stabil)</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="label-like">Chatbox Konsultan AI di Situs Publik</span>
+              <label class="check" style="margin-top:8px"><input id="ai-chat-on" type="checkbox"> Aktifkan pop-up “Tanya AI” di situs publik (otomatis buat Lead ke CRM D2)</label>
+            </div>
+            <div class="field field--full">
+              <label for="ai-greet-id">Sapaan awal Chatbox (Indonesia)</label>
+              <textarea id="ai-greet-id" rows="2" maxlength="400"></textarea>
+            </div>
+            <div class="field field--full">
+              <label for="ai-greet-en">Initial greeting (English)</label>
+              <textarea id="ai-greet-en" rows="2" maxlength="400"></textarea>
+            </div>
+          </div>
+          <p class="form-msg" id="ai-cfg-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="ai-cfg-save" type="button">Simpan pengaturan AI</button>
+            <button class="btn" id="ai-cfg-test" type="button">Tes koneksi Gemini</button>
+            <button class="btn btn--danger" id="ai-cfg-clear" type="button" hidden>Hapus API Key</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="h-waf" id="wa-float-root">
+        <h2 id="h-waf">Nomor Chat WhatsApp Pop-up &amp; Situs Publik</h2>
+        <div id="wa-float-denied" class="pf-denied" hidden><p>Hanya Head dan CEO yang dapat mengubah nomor WhatsApp situs publik.</p></div>
+        <div id="wa-float-app" hidden>
+          <p class="pf-help">Ganti nomor tombol <strong>Chat WhatsApp pop-up melayang</strong> di pojok kanan bawah seluruh halaman situs publik (ID &amp; EN). Bila kolom nomor pop-up dikosongkan, tombol melayang memakai nomor WhatsApp utama. Pengaturan lengkap teks &amp; SEO Global juga tersedia di <a href="konten/">Konten Web (CMS)</a>.</p>
+          <div class="form">
+            <div class="field">
+              <label for="waf-main-num">Nomor WhatsApp Utama (format 628…)</label>
+              <input id="waf-main-num" type="tel" inputmode="numeric" maxlength="20" placeholder="6281234567890">
+              <span class="hint">Dipakai untuk tombol WhatsApp di halaman Kontak &amp; layanan.</span>
+            </div>
+            <div class="field">
+              <label for="waf-float-num">Nomor Khusus Pop-up WhatsApp Melayang (opsional)</label>
+              <input id="waf-float-num" type="tel" inputmode="numeric" maxlength="20" placeholder="Kosongkan agar sama dengan nomor utama">
+              <span class="hint">Jika berbeda (mis. nomor admin CS khusus chat pop-up).</span>
+            </div>
+            <div class="field field--full">
+              <label for="waf-display">Format tampilan nomor (opsional)</label>
+              <input id="waf-display" maxlength="32" placeholder="+62 812-3456-7890">
+            </div>
+            <div class="field">
+              <label for="waf-msg-id">Pesan default Pop-up WA (Indonesia)</label>
+              <input id="waf-msg-id" maxlength="200" placeholder="Halo do/ing architecture, saya ingin mendiskusikan proyek.">
+            </div>
+            <div class="field">
+              <label for="waf-msg-en">Default Pop-up WA message (English)</label>
+              <input id="waf-msg-en" maxlength="200" placeholder="Hello do/ing architecture, I would like to discuss a project.">
+            </div>
+          </div>
+          <p class="form-msg" id="waf-msg" role="status" hidden></p>
+          <div class="btn-row">
+            <button class="btn btn--primary" id="waf-save" type="button">Simpan &amp; terapkan ke seluruh situs</button>
+            <a class="btn" href="konten/">Buka SEO Global &amp; CMS Konten →</a>
+          </div>
+        </div>
+      </section>
       <section class="panel" aria-labelledby="h-sync">
         <h2 id="h-sync">Sinkron ke situs publik</h2>
         <p class="pf-help">Di hosting (<strong>www.doing-architecture.com</strong>), klik tombol sinkron untuk langsung memperbarui situs publik. Anda juga bisa mengunduh berkas data sebagai cadangan.</p>
@@ -213,7 +309,7 @@ tim_body = '''      <div id="tm-root">
               <h2 id="h-tm-acc">Akun karyawan (terhubung dari D11 Akses)</h2>
               <a class="btn btn--sm" href="../../akses/">Kelola akun di D11 →</a>
             </div>
-            <p class="pf-help">CEO dan Head dapat memilih akun karyawan mana yang ditampilkan di halaman publik <code>/studio/</code>. Klik <strong>Sunting profil</strong> untuk menambahkan foto 1:1 dan Quick Resume.</p>
+            <p class="pf-help">CEO dan Head dapat memilih akun karyawan mana yang ditampilkan di halaman publik <code>/studio/</code>. Foto profil 1:1 tersinkron otomatis dua arah antara <strong>D11 Daftar Pengguna</strong> dan <strong>Tim Studio</strong>.</p>
             <div class="table-wrap"><table class="table">
               <thead><tr><th scope="col">Karyawan</th><th scope="col">Peran portal</th><th scope="col">Tampil di /studio/</th><th scope="col">Aksi</th></tr></thead>
               <tbody id="tm-acc-rows"></tbody>
@@ -252,6 +348,14 @@ tim_body = '''      <div id="tm-root">
                 <button class="btn btn--sm btn--danger" id="tm-delete" type="button">Hapus</button>
               </div>
             </div>
+            <div class="pf-ai-bar" id="tm-ai-bar" role="toolbar" aria-label="Asisten AI Gemini">
+              <span class="pf-ai-bar__lbl">Asisten AI Gemini (Profil Tim)</span>
+              <div class="pf-ai-bar__btns">
+                <button class="btn btn--sm" id="tm-ai-tr" type="button">Terjemahkan Profil ID → EN</button>
+                <button class="btn btn--sm btn--primary" id="tm-ai-polish" type="button">Poles Bio, Grammar &amp; Terjemahkan EN</button>
+              </div>
+              <div class="pf-ai-out" id="tm-ai-out" hidden></div>
+            </div>
             <p class="form-msg" id="tm-msg" role="status" hidden></p>
             <div class="form">
               <div class="field field--full">
@@ -263,7 +367,7 @@ tim_body = '''      <div id="tm-root">
                       <button class="btn btn--sm" id="tm-photo-btn" type="button">Unggah / ganti foto</button>
                       <button class="btn btn--sm btn--danger" id="tm-photo-rm" type="button">Hapus foto</button>
                     </div>
-                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres (maks. 900 px WebP/JPEG).</p>
+                    <p class="hint" id="tm-photo-info" style="margin-top:6px">Rasio 1:1 · otomatis dikompres &amp; tersinkron dua arah dengan Daftar Pengguna (D11).</p>
                   </div>
                 </div>
               </div>
@@ -340,8 +444,8 @@ konten_body = '''      <div id="sc-root">
       </div>
       </div>'''
 
-bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, CMS semua halaman publik, Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
-         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js", "assets/site-files.js"], styles=CSS, subnav=SUB)
+bp.shell("D10", "jurnal", "Jurnal &amp; situs", "Ringkasan konten, AI Gemini, Nomor WA Pop-up, CMS halaman publik, Jurnal, Portofolio, Tim Studio, dan sinkron ke hosting.", site_body,
+         scripts=["../assets/data/portfolio.js", "../assets/data/jurnal.js", "../assets/data/team.js", "assets/portofolio.js", "assets/site-files.js", "assets/ai-admin.js"], styles=CSS, subnav=SUB)
 bp.shell("D10", "jurnal/konten", "Jurnal &amp; situs", "Kelola teks, foto, FAQ, dan info kontak untuk seluruh halaman situs publik (ID &amp; EN).", konten_body,
          scripts=["../assets/data/site-content.js", "assets/site-content-cms.js"], styles=CSS + ["assets/css/site-content-cms.css"], subnav=SUB, doc_title="Konten Web (CMS)")
 bp.shell("D10", "jurnal/artikel", "Jurnal &amp; situs", "Tulis dan terbitkan artikel jurnal untuk situs publik.", editor_body("jurnal"),
@@ -480,6 +584,7 @@ def public_page(lang):
   <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/share.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/chat.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/portfolio.js" defer></script>
   <script src="{up}assets/js/portfolio.js?v={bp.V}" defer></script>
 </body>
@@ -590,6 +695,7 @@ def jurnal_read(lang):
   <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/share.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/chat.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/jurnal.js" defer></script>
   <script src="{up}assets/js/jurnal-dinamis.js?v={bp.V}" defer></script>
 </body>

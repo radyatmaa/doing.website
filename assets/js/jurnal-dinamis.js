@@ -328,9 +328,15 @@
     var bk = h("a", "link-arrow", T.back); bk.href = listHref; art.appendChild(h("p", "story__back")).appendChild(bk);
     wrap.appendChild(art);
 
-    document.title = str(c.title) + T.title;
-    var desc = str(c.summary).trim() || str(c.sub).trim();
+    document.title = str(c.seoTitle).trim() || (str(c.title) + T.title);
+    var desc = str(c.seoDesc).trim() || str(c.summary).trim() || str(c.sub).trim();
     if (desc) { setMeta('meta[name="description"]', "content", desc); setMeta('meta[property="og:description"]', "content", desc); setMeta('meta[name="twitter:description"]', "content", desc); }
+    var kw = str(c.seoKeywords).trim();
+    if (kw) {
+      var km = document.querySelector('meta[name="keywords"]');
+      if (!km) { km = document.createElement("meta"); km.name = "keywords"; document.head.appendChild(km); }
+      km.setAttribute("content", kw);
+    }
     setMeta('meta[property="og:title"]', "content", document.title); setMeta('meta[name="twitter:title"]', "content", document.title);
     var canon = document.querySelector('link[rel="canonical"]');
     if (canon && !preview) {
@@ -345,9 +351,11 @@
     var prevLd = document.head.querySelector('script[data-jd-ld="1"]');
     if (prevLd) prevLd.remove();
     var ld = document.createElement("script"); ld.type = "application/ld+json"; ld.setAttribute("data-jd-ld", "1");
-    ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,
+    var ldObj = { "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,
       datePublished: String(e.publishedAt || e.updated || "").slice(0, 10), inLanguage: LANG,
-      author: { "@type": "Organization", name: "do/ing architecture" }, publisher: { "@type": "Organization", name: "do/ing architecture" } });
+      author: { "@type": "Organization", name: "do/ing architecture" }, publisher: { "@type": "Organization", name: "do/ing architecture" } };
+    if (kw) ldObj.keywords = kw;
+    ld.textContent = JSON.stringify(ldObj);
     document.head.appendChild(ld);
     document.querySelectorAll(".lang-switch a").forEach(function (a) { a.href = a.getAttribute("href").split("?")[0] + location.search; });
   }
