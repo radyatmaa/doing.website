@@ -27,8 +27,10 @@ function da_api_headers(string $contentType = 'application/json; charset=utf-8')
         return;
     }
     header('Content-Type: ' . $contentType);
-    header('Cache-Control: no-store, no-cache, must-revalidate');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
+    header('Expires: 0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('X-Robots-Tag: noindex, nofollow, noarchive');

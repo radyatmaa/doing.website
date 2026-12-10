@@ -1288,6 +1288,9 @@
   }
 
   document.addEventListener("da:ready", boot);
-  if (window.DAStore && DAStore.ready && DAStore.ready()) boot();
-  else setTimeout(function () { if (!booted && window.DAStore) boot(); }, 600);
+  if (window.DAStore && typeof DAStore.ready === "function") {
+    DAStore.ready().then(boot, boot);
+  } else {
+    setTimeout(function () { if (!booted) boot(); }, 600);
+  }
 })();

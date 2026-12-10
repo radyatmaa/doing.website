@@ -18,13 +18,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 }
 
 $kind = strtolower(trim((string)($_GET['kind'] ?? 'portofolio')));
-if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'site_content'], true)) {
+if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'site_content', 'site_files'], true)) {
     da_json(['ok' => false, 'message' => 'Jenis data publik tidak dikenal.'], 400);
 }
 
 $db = da_db();
 if (!da_rate_limit($db, 'public_data:' . da_client_ip(), 120, 60)) {
     da_json(['ok' => false, 'message' => 'Terlalu banyak permintaan.'], 429);
+}
+
+if ($kind === 'site_files') {
+    $root = da_site_root();
+    $manifestPath = $root . '/assets/data/site-files.json';
+    $pdfPath = $root . '/assets/files/company-profile.pdf';
+    $cp = null;
+    if (is_file($manifestPath) && is_file($pdfPath)) {
+        $raw = @file_get_contents($manifestPath);
+        $j = is_string($raw) ? json_decode($raw, true) : null;
+        if (is_array($j) && is_array($j['companyProfile'] ?? null)) {
+            $c = $j['companyProfile'];
+            $cp = [
+                'url'     => (string)($c['url'] ?? 'assets/files/company-profile.pdf'),
+                'name'    => (string)($c['name'] ?? 'company-profile.pdf'),
+                'size'    => (int)($c['size'] ?? @filesize($pdfPath)),
+                'updated' => (string)($c['updated'] ?? ''),
+                'pages'   => is_array($c['pages'] ?? null) ? $c['pages'] : null,
+            ];
+        }
+    }
+    da_json(['ok' => true, 'kind' => 'site_files', 'companyProfile' => $cp]);
 }
 
 if ($kind === 'site_content') {
@@ -79,4 +101,12 @@ if ($kind === 'portofolio') {
     });
 }
 
-da_json(['ok' => true, 'kind' => $kind, 'count' => count($items), 'items' => array_values($items)]);
+$resp = ['ok' => true, 'kind' => $kind, 'count' => count($items), 'items' => array_values($items)];
+if ($kind === 'jurnal') {
+    $stSet = $db->prepare("SELECT data_json FROM cms_settings WHERE kind = 'jurnal' LIMIT 1");
+    $stSet->execute();
+    $rawSet = $stSet->fetchColumn();
+    $set = is_string($rawSet) ? json_decode($rawSet, true) : [];
+    $resp['settings'] = (is_array($set) && count($set) > 0) ? $set : (object)[];
+}
+da_json($resp);

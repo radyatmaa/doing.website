@@ -137,7 +137,7 @@
     app.appendChild(el("p", { class: "muted small klien-foot", text: "Halaman ini baca-saja dan khusus untuk Anda — mohon tidak dibagikan. Pertanyaan? Hubungi " + ((s.contact || {}).pm || "tim proyek kami") + " melalui WhatsApp." }));
   }
 
-  fetch(API + "?action=view&t=" + encodeURIComponent(token), { credentials: "omit", cache: "no-store" })
+  fetch(API + "?action=view&t=" + encodeURIComponent(token) + "&_=" + Date.now(), { credentials: "omit", cache: "no-store" })
     .then(function (r) { return r.json().catch(function () { return { ok: false, message: "Server tidak merespons dengan benar." }; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.message || "Tautan tidak dapat dibuka."); return j; }); })
     .then(render)
     .catch(function (e) { fail(e.message); });

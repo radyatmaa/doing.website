@@ -254,16 +254,20 @@
   var fallback = htmlPages();
   if (!window.fetch) { start(fallback); return; }
   var timer = setTimeout(function () { start(fallback); }, 4000);
-  function getJson(u) {
-    return fetch(base + u, { credentials: "same-origin", cache: "no-cache" })
+  function getJson(u, noStore) {
+    return fetch(base + u, { credentials: "same-origin", cache: noStore ? "no-store" : "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
   function pagesOf(j) { return validPages(j && j.companyProfile && j.companyProfile.pages); }
-  getJson("assets/data/site-files.json")
+  var manifestP = location.protocol === "file:"
+    ? getJson("assets/data/site-files.json", true)
+    : getJson("portal/api/public-data.php?kind=site_files&_=" + Date.now(), true)
+        .then(function (j) { return (j && j.ok) ? j : getJson("assets/data/site-files.json", true); });
+  manifestP
     .then(function (j) {
       // PDF dari portal tanpa gambar halaman (belum dibuat) → jangan pakai bawaan yang isinya bisa berbeda.
       if (j && j.companyProfile) return pagesOf(j);
-      return getJson("assets/company-profile/profile.json").then(pagesOf);
+      return getJson("assets/company-profile/profile.json", false).then(pagesOf);
     })
     .then(function (p) {
       clearTimeout(timer);

@@ -450,8 +450,8 @@
     if (force) { KREG.asked = ""; KREG.done = ""; KREG_P = null; }
     if (KREG.asked === code) return KREG_P || Promise.resolve();
     KREG.asked = code;
-    var cr = { credentials: "same-origin" };
-    var pr = fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), cr).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var cr = { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
+    var pr = fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code) + "&_=" + Date.now()), cr).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (KREG.asked !== code) return;   // sudah dibatalkan (proyek berganti / tautan berubah)
       if (!j || !j.ok) { KREG.items = []; KREG.phone = ""; KREG.code = ""; KREG.done = code; P.render(); return; }
       var hit = (j.items || []).filter(function (x) { return x.hp; })[0];
@@ -466,8 +466,10 @@
   WA.clientLink = function () { var l = (LINKS.list || []).filter(function (x) { return !x.revoked && x.url; })[0]; return l ? l.url : ""; };
   function api(action, body) {
     var csrf = ""; try { csrf = sessionStorage.getItem("da_csrf") || ""; } catch (e) {}
-    var opt = body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, csrf: csrf }, body)) } : { credentials: "same-origin" };
-    return fetch(S.apiUrl("client.php" + (body ? "" : "?action=" + action + "&project=" + encodeURIComponent(S.current()))), opt).then(function (r) {
+    var opt = body
+      ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(Object.assign({ action: action, csrf: csrf }, body)) }
+      : { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
+    return fetch(S.apiUrl("client.php" + (body ? "" : "?action=" + action + "&project=" + encodeURIComponent(S.current()) + "&_=" + Date.now())), opt).then(function (r) {
       return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid (" + r.status + ")" }; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.message || "Gagal (" + r.status + ")"); return j; });
     });
   }

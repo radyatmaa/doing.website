@@ -51,9 +51,15 @@
     rm.hidden = !isHead(); pick.textContent = "Ganti PDF…";
   }
   function call(fd) {
-    fd.append("csrf", csrf());
-    return fetch(base() + "api/site-files.php", { method: "POST", credentials: "same-origin", body: fd })
-      .then(function (r) { return r.json().catch(function () { throw new Error("Server tidak menjawab (PHP belum aktif?)."); }); })
+    var tok = csrf();
+    fd.append("csrf", tok);
+    return fetch(base() + "api/site-files.php", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": tok, "Accept": "application/json" },
+      body: fd
+    })
+      .then(function (r) { return r.json().catch(function () { throw new Error("Server tidak menjawab (HTTP " + r.status + ")."); }); })
       .then(function (d) { if (!d || !d.ok) throw new Error((d && d.message) || "Gagal."); return d; });
   }
   /* ---- PDF → gambar halaman (JPEG) untuk flipbook publik ---- */
@@ -134,42 +140,54 @@
   }
 
   function load() {
-    fetch(base() + "api/site-files.php", { credentials: "same-origin", cache: "no-store" })
+    fetch(base() + "api/site-files.php?_=" + Date.now(), { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
       .then(function (r) { return r.json(); })
       .then(function (d) { if (d && d.ok) render(d.companyProfile); else $("sf-current").textContent = (d && d.message) || "Tidak dapat memuat."; })
       .catch(function () { $("sf-current").textContent = "Server tidak tersedia. Unggah hanya bisa dilakukan di hosting dengan PHP."; });
   }
-  var head = isHead();
-  $("sf-denied").hidden = head; $("sf-app").hidden = !head;
-  if (!head) return;
-  var input = $("sf-file");
-  $("sf-pick").addEventListener("click", function () { input.value = ""; input.click(); });
-  input.addEventListener("change", function () {
-    var f = input.files && input.files[0];
-    if (!f) return;
-    if (!/\.pdf$/i.test(f.name)) { msg("Hanya berkas PDF.", false); return; }
-    if (f.size > MAX) { msg("Ukuran berkas " + size(f.size) + " melebihi 20 MB.", false); return; }
-    msg("Mengunggah…", true);
-    var fd = new FormData(); fd.append("action", "upload"); fd.append("file", f);
-    call(fd).then(function (d) {
-      render(d.companyProfile);
-      msg("PDF tersimpan. Tombol unduh di situs sudah memakai PDF ini.", true);
-      return pagesFromFile(f).catch(function (e) {
-        msg("PDF tersimpan, tetapi halaman flipbook gagal dibuat: " + e.message + " Coba \u201cBuat ulang halaman flipbook\u201d.", false);
-      });
-    }).catch(function (e) { msg(e.message, false); });
-  });
-  var rbtn = $("sf-rebuild");
-  if (rbtn) rbtn.addEventListener("click", pagesFromServer);
-  $("sf-del").addEventListener("click", function () {
-    var go = function () {
-      var fd = new FormData(); fd.append("action", "delete");
-      call(fd).then(function () { render(null); msg("Company profile dihapus.", true); }).catch(function (e) { msg(e.message, false); });
-    };
-    if (window.DAUI && DAUI.confirm) {
-      var p = DAUI.confirm("PDF unggahan dihapus. Situs kembali memakai company profile bawaan.", { title: "Hapus company profile?", okLabel: "Hapus", danger: true });
-      if (p && p.then) p.then(function (ok) { if (ok) go(); }); else if (p) go();
-    } else if (window.confirm("Hapus company profile PDF dari situs?")) go();
-  });
-  load();
+
+  var inited = false;
+  function boot() {
+    if (inited) return;
+    inited = true;
+    var head = isHead();
+    $("sf-denied").hidden = head; $("sf-app").hidden = !head;
+    if (!head) return;
+    var input = $("sf-file");
+    $("sf-pick").addEventListener("click", function () { input.value = ""; input.click(); });
+    input.addEventListener("change", function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      if (!/\.pdf$/i.test(f.name)) { msg("Hanya berkas PDF.", false); return; }
+      if (f.size > MAX) { msg("Ukuran berkas " + size(f.size) + " melebihi 20 MB.", false); return; }
+      msg("Mengunggah…", true);
+      var fd = new FormData(); fd.append("action", "upload"); fd.append("file", f);
+      call(fd).then(function (d) {
+        render(d.companyProfile);
+        msg("PDF tersimpan. Tombol unduh di situs sudah memakai PDF ini.", true);
+        return pagesFromFile(f).catch(function (e) {
+          msg("PDF tersimpan, tetapi halaman flipbook gagal dibuat: " + e.message + " Coba \u201cBuat ulang halaman flipbook\u201d.", false);
+        });
+      }).catch(function (e) { msg(e.message, false); });
+    });
+    var rbtn = $("sf-rebuild");
+    if (rbtn) rbtn.addEventListener("click", pagesFromServer);
+    $("sf-del").addEventListener("click", function () {
+      var go = function () {
+        var fd = new FormData(); fd.append("action", "delete");
+        call(fd).then(function () { render(null); msg("Company profile dihapus.", true); }).catch(function (e) { msg(e.message, false); });
+      };
+      if (window.DAUI && DAUI.confirm) {
+        var p = DAUI.confirm("PDF unggahan dihapus. Situs kembali memakai company profile bawaan.", { title: "Hapus company profile?", okLabel: "Hapus", danger: true });
+        if (p && p.then) p.then(function (ok) { if (ok) go(); }); else if (p) go();
+      } else if (window.confirm("Hapus company profile PDF dari situs?")) go();
+    });
+    load();
+  }
+
+  if (window.DAStore && typeof DAStore.ready === "function") {
+    DAStore.ready().then(boot, boot);
+  } else {
+    boot();
+  }
 })();

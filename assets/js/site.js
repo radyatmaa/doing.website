@@ -94,12 +94,16 @@
   if (dl.length && window.fetch) {
     var cssLink = document.querySelector('link[rel="stylesheet"][href*="assets/css/site.css"]');
     var rootPath = cssLink ? cssLink.getAttribute("href").split("assets/css/")[0] : "/";
-    var getJson = function (u) {
-      return fetch(rootPath + u, { credentials: "same-origin", cache: "no-cache" })
+    var getJson = function (u, noStore) {
+      return fetch(rootPath + u, { credentials: "same-origin", cache: noStore ? "no-store" : "no-cache" })
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     };
-    getJson("assets/data/site-files.json")
-      .then(function (j) { return (j && j.companyProfile) ? j : getJson("assets/company-profile/profile.json"); })
+    var sfP = location.protocol === "file:"
+      ? getJson("assets/data/site-files.json", true)
+      : getJson("portal/api/public-data.php?kind=site_files&_=" + Date.now(), true)
+          .then(function (j) { return (j && j.ok) ? j : getJson("assets/data/site-files.json", true); });
+    sfP
+      .then(function (j) { return (j && j.companyProfile) ? j : getJson("assets/company-profile/profile.json", false); })
       .then(function (j) {
         var f = j && j.companyProfile;
         var url = f && typeof f.url === "string" && /^assets\/(files|company-profile)\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";

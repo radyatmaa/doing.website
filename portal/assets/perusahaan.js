@@ -134,7 +134,7 @@
   /* ---------- muat ---------- */
   function load() {
     host.innerHTML = '<section class="panel"><p class="muted">Memuat ringkasan…</p></section>';
-    return fetch(S.apiUrl("summary.php?action=" + encodeURIComponent(kind)), { credentials: "same-origin", headers: { Accept: "application/json" } })
+    return fetch(S.apiUrl("summary.php?action=" + encodeURIComponent(kind) + "&_=" + Date.now()), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { return { status: res.status, body: j }; }); })
       .then(function (o) {
         if (!o.body || !o.body.ok) {

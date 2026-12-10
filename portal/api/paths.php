@@ -302,6 +302,14 @@ function da_public_data_needs_rebuild(PDO $db): bool {
             return true;
         }
     }
+    $mirror = da_public_mirror_dir();
+    if ($mirror !== null) {
+        foreach (['assets/data/site-files.json', 'assets/files/company-profile.pdf'] as $relFile) {
+            if (is_file($mirror . '/' . $relFile) && !is_file($root . '/' . $relFile)) {
+                return true;
+            }
+        }
+    }
     return false;
 }
 

@@ -123,7 +123,7 @@
                   else if (hpDigits.indexOf("8") === 0) hpDigits = "62" + hpDigits;
                   var hp = /^\d{8,15}$/.test(hpDigits) ? hpDigits : "";
                   var cr = await fetch(S.apiUrl("clients.php"), {
-                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                     body: JSON.stringify({
                       action: "save", csrf: csrf,
                       client: { jenis: "Orang pribadi", nama: D.nama, hp: hp, email: em, alamat: D.lokasi || "", alamatProyek: D.lokasi || "", projects: [p.code], leadId: d.id }
@@ -133,7 +133,7 @@
                   if (cj && cj.ok && cj.item && cj.item.id) D.clientId = cj.item.id;
                 } else {
                   await fetch(S.apiUrl("clients.php"), {
-                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
                     body: JSON.stringify({ action: "link", csrf: csrf, clientId: D.clientId, project: p.code, linked: true })
                   });
                 }
@@ -341,7 +341,7 @@
   }
   function loadCompany() {
     $("#dash-portfolio").innerHTML = '<p class="muted">Memuat ringkasan proyek…</p>';
-    fetch(S.apiUrl("summary.php?action=company"), { credentials: "same-origin" }).then(function (r) {
+    fetch(S.apiUrl("summary.php?action=company&_=" + Date.now()), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (j) {
@@ -470,7 +470,8 @@
         if (!webBox) return;
         renderWebLeads("Memuat lead website…");
         try {
-          var res = await fetch(leadsUrl(), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } });
+          var lUrl = leadsUrl();
+          var res = await fetch(lUrl + (lUrl.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now(), { method: "GET", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
           var ct = res.headers.get("content-type") || "";
           if (ct.indexOf("application/json") < 0) { renderWebLeads("Endpoint lead website (api/leads.php) belum aktif pada pratinjau ini."); return; }
           var data = await res.json();
@@ -483,11 +484,12 @@
       }
       async function markWebLeadStatus(id, status) {
         try {
+          var tok = csrfToken();
           var res = await fetch(leadsUrl(), {
             method: "POST",
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ action: "mark_status", id: id, status: status, csrf: csrfToken() })
+            headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": tok },
+            body: JSON.stringify({ action: "mark_status", id: id, status: status, csrf: tok })
           });
           var data = await res.json();
           if (!res.ok || (data && data.ok === false)) throw new Error((data && data.message) || ("HTTP " + res.status));

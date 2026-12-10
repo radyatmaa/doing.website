@@ -196,10 +196,13 @@
   /* ---------- 5. Komunikasi Server Auth (api/auth.php) ---------- */
   function callServerAuth(payload) {
     if (!window.fetch) return Promise.resolve({ serverAvailable: false, status: 0, data: null });
+    var hdrs = { "Content-Type": "application/json", "Accept": "application/json" };
+    if (payload && payload.csrf) hdrs["X-CSRF-Token"] = payload.csrf;
     return fetch(apiUrl("auth.php"), {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      cache: "no-store",
+      headers: hdrs,
       body: JSON.stringify(payload)
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
@@ -211,9 +214,10 @@
   function verifyServerSession() {
     if (window.DAStore && DAStore.checkAuth) return DAStore.checkAuth();
     if (!window.fetch) return Promise.resolve({ serverAvailable: false, status: 0, data: null });
-    return fetch(apiUrl("auth.php"), {
+    return fetch(apiUrl("auth.php?_=" + Date.now()), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { Accept: "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";

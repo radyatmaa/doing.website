@@ -766,7 +766,7 @@
   function loadTaxReg() {
     var code = S.current();
     if (!S.atLeast("Team Leader") || TAXREG.asked === code) return; TAXREG.asked = code;
-    fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code)), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch(S.apiUrl("clients.php?action=by_project&project=" + encodeURIComponent(code) + "&_=" + Date.now()), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       var c = j && j.ok && (j.items || [])[0];
       if (c) { TAXREG.code = code; TAXREG.jenis = c.jenis || ""; TAXREG.nama = c.nama || ""; renderPanels(); }
     }).catch(function () {});
