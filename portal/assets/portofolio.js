@@ -471,53 +471,71 @@
   function readImage(file, preset, cb, previewHooks) {
     if (!/^image\//.test(file.type)) { showMsg("Berkas bukan gambar.", false); return; }
     if (!window.DAImage) { showMsg("Pengompres gambar (store.js) tidak termuat; muat ulang halaman.", false); return; }
-    showMsg("Mengompres & mengunggah gambar…", true);
-    var previewUrl = "";
-    function clearPreview() {
-      if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = ""; }
-    }
-    window.DAImage.compress(file, { preset: preset }).then(function (r) {
-      if (previewHooks && previewHooks.onPreview && window.URL && URL.createObjectURL) {
-        previewUrl = URL.createObjectURL(r.blob || file);
-        previewHooks.onPreview(previewUrl);
+    var defRatio = (preset === "cover" || preset === "portofolio") ? "3:2" : (preset === "hero" ? "16:9" : "free");
+    var cropP = (window.DACropper && DACropper.open)
+      ? DACropper.open(file, {
+          title: preset === "cover" || preset === "portofolio" ? "Potong Foto Sampul & Watermark" : "Potong Foto & Watermark",
+          defaultRatio: defRatio,
+          defaultGrid: "thirds",
+          watermark: true
+        })
+      : Promise.resolve({ file: file });
+    cropP.then(function (cropped) {
+      if (!cropped) return; // dibatalkan pengguna
+      var srcFile = cropped.file || file;
+      showMsg("Mengompres & mengunggah gambar…", true);
+      var previewUrl = "";
+      function clearPreview() {
+        if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = ""; }
       }
-      var uploadKind = K && K.name === "portofolio" ? "portfolio" : (K ? K.name : "portfolio");
-      var fd = new FormData();
-      fd.append("scope", "public");
-      fd.append("kind", uploadKind);
-      fd.append("preset", preset || "portofolio");
-      fd.append("csrf", csrfTok());
-      fd.append("file", r.blob, r.name || "gambar.webp");
-      return fetch(base() + "api/upload.php", {
-        method: "POST",
-        credentials: "same-origin",
-        body: fd
-      }).then(function (res) {
-        var ct = res.headers.get("content-type") || "";
-        if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia (hanya file biner yang didukung, tidak menyimpan base64).");
-        return res.json().then(function (d) {
-          if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah gambar ke server.");
-          clearPreview();
-          var w = d.width || r.width || "";
-          var h = d.height || r.height || "";
-          var info = "asli " + sizeText(d.origSize || r.origSize || file.size) + " → " +
-            sizeText(d.size || r.size || (r.blob && r.blob.size) || file.size) +
-            (w && h ? " (" + w + "×" + h + " px)" : "");
-          showMsg("Gambar diunggah: " + info + ".", true);
-          cb({
-            url: d.url,
-            srcset: d.srcset || "",
-            ogImage: d.ogImage || d.url,
-            width: w,
-            height: h,
-            info: info
-          }, info);
+      return window.DAImage.compress(srcFile, { preset: preset }).then(function (r) {
+        if (previewHooks && previewHooks.onPreview && window.URL && URL.createObjectURL) {
+          previewUrl = URL.createObjectURL(r.blob || srcFile);
+          previewHooks.onPreview(previewUrl);
+        }
+        var uploadKind = K && K.name === "portofolio" ? "portfolio" : (K ? K.name : "portfolio");
+        var tok = csrfTok();
+        var fd = new FormData();
+        fd.append("scope", "public");
+        fd.append("kind", uploadKind);
+        fd.append("preset", preset || "portofolio");
+        fd.append("csrf", tok);
+        fd.append("file", r.blob, r.name || "gambar.webp");
+        return fetch(base() + "api/upload.php", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRF-Token": tok },
+          body: fd
+        }).then(function (res) {
+          var ct = res.headers.get("content-type") || "";
+          if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia (hanya file biner yang didukung, tidak menyimpan base64).");
+          return res.json().then(function (d) {
+            if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah gambar ke server.");
+            clearPreview();
+            var w = d.width || r.width || "";
+            var h = d.height || r.height || "";
+            var info = "asli " + sizeText(d.origSize || r.origSize || file.size) + " → " +
+              sizeText(d.size || r.size || (r.blob && r.blob.size) || srcFile.size) +
+              (w && h ? " (" + w + "×" + h + " px)" : "") +
+              (cropped.watermarked ? " · watermark" : "");
+            showMsg("Gambar diunggah: " + info + ".", true);
+            cb({
+              url: d.url,
+              srcset: d.srcset || "",
+              ogImage: d.ogImage || d.url,
+              width: w,
+              height: h,
+              info: info
+            }, info);
+          });
         });
+      }).catch(function (err) {
+        clearPreview();
+        if (previewHooks && previewHooks.onRevert) previewHooks.onRevert();
+        showMsg((err && err.message) || "Gambar tidak bisa diunggah. Gunakan JPG, PNG, atau WebP.", false);
       });
     }).catch(function (err) {
-      clearPreview();
-      if (previewHooks && previewHooks.onRevert) previewHooks.onRevert();
-      showMsg((err && err.message) || "Gambar tidak bisa diunggah. Gunakan JPG, PNG, atau WebP.", false);
+      showMsg((err && err.message) || "Gambar tidak bisa diproses.", false);
     });
   }
   async function askUrl(cb) {

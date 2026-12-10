@@ -479,6 +479,7 @@ def public_page(lang):
   {ftr}  <script src="{up}assets/data/site-content.js" defer></script>
   <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/share.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/portfolio.js" defer></script>
   <script src="{up}assets/js/portfolio.js?v={bp.V}" defer></script>
 </body>
@@ -588,6 +589,7 @@ def jurnal_read(lang):
   {ftr}  <script src="{up}assets/data/site-content.js" defer></script>
   <script src="{up}assets/js/site-content.js?v={bp.V}" defer></script>
   <script src="{up}assets/js/site.js?v={bp.V}" defer></script>
+  <script src="{up}assets/js/share.js?v={bp.V}" defer></script>
   <script src="{up}assets/data/jurnal.js" defer></script>
   <script src="{up}assets/js/jurnal-dinamis.js?v={bp.V}" defer></script>
 </body>

@@ -157,7 +157,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
             return f'<li><a href="{P}{t[1]}/"{dk}{AC if t[1] == folder else ""}>{t[0]}</a></li>'
         items = "".join(_sub(t) for t in subnav)
         sub = f'      <nav class="subnav" aria-label="Sub-halaman {title}"><ul>{items}</ul></nav>\n'
-    core = ["assets/store.js", "assets/ui.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
+    core = ["assets/store.js", "assets/ui.js", "assets/cropper.js", "assets/portal.js", "assets/report.js", "assets/forms.js", "assets/topbar.js"]
     extra_lines = []
     for x in scripts:
         if x in core:
@@ -186,8 +186,10 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <link rel="stylesheet" href="{P}assets/css/topbar.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/nav.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/security.css?v={V}">
+  <link rel="stylesheet" href="{P}assets/css/cropper.css?v={V}">
 {css}  <script src="{P}assets/store.js?v={V}" defer></script>
   <script src="{P}assets/ui.js?v={V}" defer></script>
+  <script src="{P}assets/cropper.js?v={V}" defer></script>
   <script src="{P}assets/portal.js?v={V}" defer></script>
   <script src="{P}assets/report.js?v={V}" defer></script>
   <script src="{P}assets/forms.js?v={V}" defer></script>

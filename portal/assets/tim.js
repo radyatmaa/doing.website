@@ -154,46 +154,60 @@
       var f = picker.files && picker.files[0];
       if (!f || !window.DAImage || !cur) return;
       var targetCur = cur;
-      showMsg("Mengompres & mengunggah foto 1:1…", true);
-      DAImage.compress(f, { maxSide: 900, quality: 0.82, target: 240 * 1024 }).then(function (r) {
-        var box = $("#tm-photo-prev");
-        if (box && window.URL && URL.createObjectURL) {
-          revokePreview();
-          previewObjUrl = URL.createObjectURL(r.blob || f);
-          box.textContent = "";
-          var im = document.createElement("img");
-          im.src = previewObjUrl;
-          im.alt = cleanEsc(targetCur.name || "Pratinjau foto");
-          im.style.cssText = "width:140px;height:140px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block;opacity:.8";
-          box.appendChild(im);
-        }
-        var fd = new FormData();
-        fd.append("scope", "public");
-        fd.append("kind", "tim");
-        fd.append("preset", "tim");
-        fd.append("csrf", csrfTok());
-        fd.append("file", r.blob, r.name || "tim.webp");
-        return fetch(base() + "api/upload.php", {
-          method: "POST",
-          credentials: "same-origin",
-          body: fd
-        }).then(function (res) {
-          var ct = res.headers.get("content-type") || "";
-          if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia (pratinjau lokal tidak menyimpan biner).");
-          return res.json().then(function (d) {
-            if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah foto ke server.");
+      var cropP = (window.DACropper && DACropper.open)
+        ? DACropper.open(f, {
+            title: "Potong Foto Tim Studio (1:1) & Watermark",
+            defaultRatio: "1:1",
+            defaultGrid: "thirds",
+            watermark: true
+          })
+        : Promise.resolve({ file: f });
+      cropP.then(function (cropped) {
+        if (!cropped) return;
+        var srcFile = cropped.file || f;
+        showMsg("Mengompres & mengunggah foto 1:1…", true);
+        return DAImage.compress(srcFile, { maxSide: 900, quality: 0.82, target: 240 * 1024 }).then(function (r) {
+          var box = $("#tm-photo-prev");
+          if (box && window.URL && URL.createObjectURL) {
             revokePreview();
-            targetCur.photo = d.url;
-            targetCur.photoSrcset = d.srcset || "";
-            targetCur.ogImage = d.ogImage || d.url;
-            targetCur.photoWidth = d.width || r.width || "";
-            targetCur.photoHeight = d.height || r.height || "";
-            targetCur.photoInfo = "asli " + sizeText(d.origSize || f.size) + " → " + sizeText(d.size || r.size || (r.blob && r.blob.size) || f.size) +
-              " (" + targetCur.photoWidth + "×" + targetCur.photoHeight + " px)";
-            if (cur === targetCur) {
-              renderPhoto();
-              showMsg("Foto diunggah: " + targetCur.photoInfo, true);
-            }
+            previewObjUrl = URL.createObjectURL(r.blob || srcFile);
+            box.textContent = "";
+            var im = document.createElement("img");
+            im.src = previewObjUrl;
+            im.alt = cleanEsc(targetCur.name || "Pratinjau foto");
+            im.style.cssText = "width:140px;height:140px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block;opacity:.8";
+            box.appendChild(im);
+          }
+          var tok = csrfTok();
+          var fd = new FormData();
+          fd.append("scope", "public");
+          fd.append("kind", "tim");
+          fd.append("preset", "tim");
+          fd.append("csrf", tok);
+          fd.append("file", r.blob, r.name || "tim.webp");
+          return fetch(base() + "api/upload.php", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRF-Token": tok },
+            body: fd
+          }).then(function (res) {
+            var ct = res.headers.get("content-type") || "";
+            if (ct.indexOf("application/json") < 0) throw new Error("Server upload tidak tersedia (pratinjau lokal tidak menyimpan biner).");
+            return res.json().then(function (d) {
+              if (!res.ok || !d || !d.ok || !d.url) throw new Error((d && d.message) || "Gagal mengunggah foto ke server.");
+              revokePreview();
+              targetCur.photo = d.url;
+              targetCur.photoSrcset = d.srcset || "";
+              targetCur.ogImage = d.ogImage || d.url;
+              targetCur.photoWidth = d.width || r.width || "";
+              targetCur.photoHeight = d.height || r.height || "";
+              targetCur.photoInfo = "asli " + sizeText(d.origSize || f.size) + " → " + sizeText(d.size || r.size || (r.blob && r.blob.size) || srcFile.size) +
+                " (" + targetCur.photoWidth + "×" + targetCur.photoHeight + " px)" + (cropped.watermarked ? " · watermark" : "");
+              if (cur === targetCur) {
+                renderPhoto();
+                showMsg("Foto diunggah: " + targetCur.photoInfo, true);
+              }
+            });
           });
         });
       }).catch(function (err) {

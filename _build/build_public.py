@@ -280,6 +280,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <script src="{rel(depth, "assets/data/site-content.js")}" defer></script>
   <script src="{rel(depth, "assets/js/site-content.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
+  <script src="{rel(depth, "assets/js/share.js")}?v={V}" defer></script>
 {extra_scripts}</body>
 </html>
 '''
@@ -1266,6 +1267,7 @@ def _ssg_template(lang):
   <script src="{{{{BASE_PATH}}}}assets/data/site-content.js" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/site-content.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/site.js?v={V}" defer></script>
+  <script src="{{{{BASE_PATH}}}}assets/js/share.js?v={V}" defer></script>
 </body>
 </html>
 '''
