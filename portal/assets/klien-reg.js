@@ -7,8 +7,10 @@
 
   function api(action, body) {
     var csrf = ""; try { csrf = sessionStorage.getItem("da_csrf") || ""; } catch (e) {}
-    var url = S.apiUrl("clients.php" + (body ? "" : "?" + action));
-    var opt = body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action: action, csrf: csrf }, body)) } : { credentials: "same-origin" };
+    var url = S.apiUrl("clients.php" + (body ? "" : "?" + action + "&_=" + Date.now()));
+    var opt = body
+      ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(Object.assign({ action: action, csrf: csrf }, body)) }
+      : { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
     return fetch(url, opt).then(function (r) {
       return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid (" + r.status + ")." }; }).then(function (j) {
         if (!r.ok || j.ok === false) throw new Error(j.message || "Gagal (" + r.status + ").");

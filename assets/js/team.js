@@ -575,6 +575,29 @@
     }
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  function teamSig(arr) {
+    if (!Array.isArray(arr)) return "";
+    return arr.map(function (e) {
+      return e && e.id ? (e.id + ":" + (e.updated || "") + ":" + (e.order || "") + ":" + (e.status || "") + ":" + (e.photo || "")) : "";
+    }).join("|");
+  }
+  function boot() {
+    init();
+    if (location.protocol !== "file:" && window.fetch) {
+      var prevSig = teamSig(window.DA_TEAM);
+      fetch("/portal/api/public-data.php?kind=tim&_=" + Date.now(), { cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.ok || !Array.isArray(j.items)) return;
+          if (teamSig(j.items) !== prevSig) {
+            window.DA_TEAM = j.items;
+            init();
+          }
+        })
+        .catch(function () {});
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();

@@ -16,10 +16,12 @@
     try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; }
   }
   function call(ep, body) {
+    var tok = csrf();
     var opt = body
-      ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ csrf: csrf() }, body)) }
-      : { credentials: "same-origin" };
-    return fetch(apiUrl(ep), opt).then(function (r) {
+      ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": tok }, body: JSON.stringify(Object.assign({ csrf: tok }, body)) }
+      : { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
+    var target = body ? ep : (ep + (ep.indexOf("?") >= 0 ? "&" : "?") + "_=" + Date.now());
+    return fetch(apiUrl(target), opt).then(function (r) {
       return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid (" + r.status + ")." }; }).then(function (j) { j._status = r.status; return j; });
     });
   }

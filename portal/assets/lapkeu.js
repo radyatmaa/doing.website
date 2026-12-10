@@ -765,7 +765,7 @@
     function fetchProjects(to) {
       if (srv.to && srv.to >= to && (srv.data || srv.err)) return Promise.resolve();
       srv.loading = true; render();
-      return fetch(S.apiUrl("summary.php?action=lapkeu&to=" + encodeURIComponent(to)), { credentials: "same-origin", headers: { Accept: "application/json" } })
+      return fetch(S.apiUrl("summary.php?action=lapkeu&to=" + encodeURIComponent(to) + "&_=" + Date.now()), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
         .then(function (o) {
           srv.loading = false; srv.to = to;

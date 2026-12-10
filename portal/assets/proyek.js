@@ -13,8 +13,9 @@
   }
   function csrf() { try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; } }
   function klLink(clientId, code, linked) {
-    return fetch(S.apiUrl("clients.php"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "link", csrf: csrf(), clientId: clientId, project: code, linked: !!linked }) })
+    var tok = csrf();
+    return fetch(S.apiUrl("clients.php"), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-Token": tok },
+      body: JSON.stringify({ action: "link", csrf: tok, clientId: clientId, project: code, linked: !!linked }) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, message: "Respons server tidak valid." }; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.message || "Gagal menautkan klien."); return j; }); });
   }
   function fillKreg() {
@@ -29,7 +30,7 @@
   }
   function loadKl() {
     if (KL.asked || !S.atLeast("Team Leader")) return; KL.asked = true;
-    fetch(S.apiUrl("clients.php?action=list"), { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch(S.apiUrl("clients.php?action=list&_=" + Date.now()), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.ok) return;
       KL.items = j.items || [];
       KL.items.forEach(function (c) { (c.projects || []).forEach(function (code) { (KL.byProj[code] = KL.byProj[code] || []).push({ id: c.id, nama: c.nama }); }); });

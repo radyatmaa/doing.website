@@ -314,7 +314,9 @@
       setMeta('meta[property="og:url"]', "content", cu);
     }
     if (preview) setMeta('meta[name="robots"]', "content", "noindex, nofollow");
-    var ld = document.createElement("script"); ld.type = "application/ld+json";
+    var prevLd = document.head.querySelector('script[data-jd-ld="1"]');
+    if (prevLd) prevLd.remove();
+    var ld = document.createElement("script"); ld.type = "application/ld+json"; ld.setAttribute("data-jd-ld", "1");
     ld.textContent = JSON.stringify({ "@context": "https://schema.org", "@type": "Article", headline: str(c.title), description: desc,
       datePublished: String(e.publishedAt || e.updated || "").slice(0, 10), inLanguage: LANG,
       author: { "@type": "Organization", name: "do/ing architecture" }, publisher: { "@type": "Organization", name: "do/ing architecture" } });
@@ -333,5 +335,35 @@
     applySettings();
     document.querySelectorAll("[data-jd-latest]").forEach(initLatest);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  function jrSig(arr, st) {
+    var a = Array.isArray(arr) ? arr.map(function (e) {
+      return e && e.id ? (e.id + ":" + (e.updated || "") + ":" + (e.status || "") + ":" + (e.slug || "")) : "";
+    }).join("|") : "";
+    var s = "";
+    try { s = JSON.stringify(st || {}); } catch (e) {}
+    return a + "##" + s;
+  }
+  function boot() {
+    init();
+    if (location.protocol !== "file:" && window.fetch) {
+      var prevSig = jrSig(window.DA_JURNAL, window.DA_JURNAL_SETTINGS);
+      fetch("/portal/api/public-data.php?kind=jurnal&_=" + Date.now(), { cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j || !j.ok || !Array.isArray(j.items)) return;
+          var nextSet = (j.settings && typeof j.settings === "object") ? j.settings : (window.DA_JURNAL_SETTINGS || {});
+          if (jrSig(j.items, nextSet) !== prevSig) {
+            window.DA_JURNAL = j.items;
+            window.DA_JURNAL_SETTINGS = nextSet;
+            SEEDED_STATIC = {};
+            j.items.forEach(function (e) {
+              if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
+            });
+            init();
+          }
+        })
+        .catch(function () {});
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

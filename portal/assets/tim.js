@@ -63,51 +63,68 @@
     return "/* do/ing architecture — data tim studio, diekspor dari portal " + new Date().toISOString().slice(0, 10) +
       ".\n   Unggah ke assets/data/team.js di hosting (Hostinger). */\nwindow.DA_TEAM = " + JSON.stringify(list, null, 1) + ";\n";
   }
+  var serverPubCount = null;
   function hydrateFromServer() {
     if (!window.fetch || !isHead()) return Promise.resolve({ ok: false, offline: true });
-    return fetch(base() + "api/sync.php?kind=tim", {
+    return fetch(base() + "api/sync.php?kind=tim&_=" + Date.now(), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { "Accept": "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
-      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      if (ct.indexOf("application/json") < 0) return { ok: false, offline: res.status === 0, message: "Server sync mengembalikan HTTP " + res.status };
       return res.json().then(function (d) {
         if (!d || !d.ok) return d || { ok: false };
         if (typeof d.version !== "undefined") remoteVersion = d.version;
-        if (Array.isArray(d.items) && (d.items.length > 0 || Number(d.version || 0) > 0)) {
-          serverHydrated = true;
-          save(KEY, d.items);
+        if (Array.isArray(d.items)) {
+          serverPubCount = d.items.filter(function (x) { return x && x.status === "tayang"; }).length;
+          if (d.items.length > 0 || localList().length === 0) {
+            serverHydrated = true;
+            save(KEY, d.items);
+          }
         }
         return d;
       });
     }).catch(function () { return { ok: false, offline: true }; });
   }
-  function syncAction(action, extra) {
+  function syncAction(action, extra, _retried) {
     if (!window.fetch || !isHead()) return Promise.resolve({ ok: false, offline: true });
+    var tok = csrfTok();
     var payload = Object.assign({
       action: action,
       kind: "tim",
-      csrf: csrfTok()
+      csrf: tok
     }, extra || {});
     if (remoteVersion != null && typeof payload.version === "undefined") payload.version = remoteVersion;
     return fetch(base() + "api/sync.php", {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": tok },
       body: JSON.stringify(payload)
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
-      if (ct.indexOf("application/json") < 0) return { ok: false, offline: true };
+      if (ct.indexOf("application/json") < 0) {
+        if (location.protocol === "file:") return { ok: false, offline: true };
+        return { ok: false, offline: false, message: "Server mengembalikan respons non-JSON (HTTP " + res.status + "). Muat ulang halaman lalu sinkron ulang." };
+      }
       return res.json().then(function (d) {
         if (res.status === 409) {
+          if (d && typeof d.version !== "undefined") remoteVersion = d.version;
+          if (!_retried) {
+            var nextExtra = Object.assign({}, extra || {});
+            delete nextExtra.version;
+            return syncAction(action, nextExtra, true);
+          }
           hydrateFromServer().then(function (hr) { if (hr && hr.ok) renderList(); });
           return { ok: false, conflict: true, message: (d && d.message) || "Versi server lebih baru, daftar dimuat ulang." };
         }
         if (d && typeof d.version !== "undefined") remoteVersion = d.version;
+        if (d && d.ok && typeof d.count === "number") serverPubCount = d.count;
         if (d && d.ok && Array.isArray(d.items)) {
           serverHydrated = true;
           save(KEY, d.items);
+          serverPubCount = d.items.filter(function (x) { return x && x.status === "tayang"; }).length;
         }
         if (d && d.ok && action === "publish") {
           audit("Sinkron Tim Studio ke situs", exportList().length + " tayang");
@@ -388,7 +405,13 @@
     var list = allEntries();
     var pubCnt = list.filter(function (x) { return x.status === "tayang"; }).length;
     var draftCnt = list.length - pubCnt;
-    $("#tm-info").textContent = pubCnt + " profil tayang di /studio/ · " + draftCnt + " slot draf siap diisi (total " + list.length + " slot).";
+    var srvHint = "";
+    if (serverPubCount !== null) {
+      srvHint = serverPubCount === pubCnt
+        ? " · Server publik sinkron (" + serverPubCount + " tayang)."
+        : " · PERHATIAN: Server publik baru memiliki " + serverPubCount + " tayang (browser ini " + pubCnt + " tayang) — klik \"Sinkron langsung ke situs\"!";
+    }
+    $("#tm-info").textContent = pubCnt + " profil tayang di /studio/ · " + draftCnt + " slot draf siap diisi (total " + list.length + " slot)." + srvHint;
 
     list.forEach(function (m) {
       var c = el("article", "pf-card");
@@ -418,6 +441,7 @@
   function init() {
     var root = $("#tm-root"); if (!root) return;
     if (!isHead()) { $("#tm-denied").hidden = false; return; }
+    $("#tm-denied").hidden = true;
     $("#tm-app").hidden = false;
 
     $("#tm-new").addEventListener("click", function () {
@@ -457,7 +481,11 @@
       var b = $("#tm-sync"); b.disabled = true; b.textContent = "Menyinkronkan…";
       syncToServer().then(function (r) {
         b.disabled = false; b.textContent = "Sinkron langsung ke situs";
-        if (r && r.ok) { $("#tm-sync-info").textContent = r.message || "Tersinkron ke /studio/."; if (window.DAUI) DAUI.toast($("#tm-sync-info").textContent, "ok"); }
+        if (r && r.ok) {
+          renderList();
+          $("#tm-sync-info").textContent = r.message || "Tersinkron ke /studio/.";
+          if (window.DAUI) DAUI.toast($("#tm-sync-info").textContent, "ok");
+        }
         else if (r && !r.offline) { $("#tm-sync-info").textContent = "Gagal sinkron: " + (r.message || "periksa sesi masuk."); if (window.DAUI) DAUI.toast($("#tm-sync-info").textContent, "bad"); }
         else { $("#tm-sync-info").textContent = "Pratinjau lokal (tanpa PHP): perubahan sudah tampil di /studio/ browser ini. Gunakan Unduh team.js atau terbitkan di www.doing-architecture.com."; }
       });
@@ -474,5 +502,10 @@
       }
     });
   }
-  document.addEventListener("DOMContentLoaded", init);
+  function start() {
+    var readyP = (window.DAStore && typeof DAStore.ready === "function") ? DAStore.ready().catch(function () {}) : Promise.resolve();
+    readyP.then(init);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();

@@ -218,13 +218,15 @@
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       return Promise.reject(Object.assign(new Error("Offline"), { network: true }));
     }
-    var payload = Object.assign({}, body, { csrf: getCsrf() });
+    var tok = getCsrf();
+    var payload = Object.assign({}, body, { csrf: tok });
     var raw = JSON.stringify(payload);
     return fetch(apiUrl("data.php"), {
       method: "POST",
       credentials: "same-origin",
+      cache: "no-store",
       keepalive: !!opts.keepalive && raw.length < 60000,
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": tok },
       body: raw
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
@@ -611,9 +613,10 @@
       authPromise = Promise.resolve({ serverAvailable: false, status: 0, data: null });
       return authPromise;
     }
-    authPromise = fetch(apiUrl("auth.php"), {
+    authPromise = fetch(apiUrl("auth.php?_=" + Date.now()), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { Accept: "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
@@ -738,9 +741,10 @@
   function fetchBootstrap(code) {
     if (!window.fetch || !session().username) return Promise.resolve(null);
     var c = code || currentCode() || (companyMode() ? CO_MODE : "_none");
-    return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(c || "")), {
+    return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(c || "") + "&_=" + Date.now()), {
       method: "GET",
       credentials: "same-origin",
+      cache: "no-store",
       headers: { Accept: "application/json" }
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
@@ -967,7 +971,7 @@
     if (!isLazy(name) || memLib[name] !== undefined) return Promise.resolve({ ok: true, data: lib(name) });
     if (libLoading[name]) return libLoading[name];
     if (!window.fetch || !session().username) return Promise.resolve({ ok: false, error: "Belum masuk." });
-    libLoading[name] = fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent(name)), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } })
+    libLoading[name] = fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent(name) + "&_=" + Date.now()), { method: "GET", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(function (res) { return res.json(); })
       .then(function (j) {
         delete libLoading[name];
@@ -1098,7 +1102,7 @@
     var cached = masterHarga(kode);
     function fail(msg) { return cached ? { ok: true, data: cached, cached: true } : { ok: false, error: msg || "Data kota belum termuat." }; }
     if (!window.fetch || !session().username) return Promise.resolve(fail());
-    return fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent("harga:" + kode)), { method: "GET", credentials: "same-origin", headers: { Accept: "application/json" } })
+    return fetch(apiUrl("data.php?action=lib&key=" + encodeURIComponent("harga:" + kode) + "&_=" + Date.now()), { method: "GET", credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(function (res) { return res.json(); })
       .then(function (j) {
         if (!j || !j.ok) return fail(j && j.message);
