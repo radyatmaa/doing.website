@@ -13,7 +13,7 @@
   X-Robots-Tag: noindex, nofollow
   Cache-Control: public, max-age=604800
 /assets/data/*
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
 /_templates/*
   X-Robots-Tag: noindex, nofollow
 /*.md

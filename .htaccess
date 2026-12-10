@@ -39,9 +39,12 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
     Header set Cache-Control "no-cache"
   </FilesMatch>
 
-  # Data dinamis (assets/data/*.js) selalu dicek ulang, tanpa memengaruhi assets/js/*.js
+  # Data dinamis (assets/data/*.js) tidak boleh di-cache browser maupun LiteSpeed Hostinger
   <If "%{REQUEST_URI} =~ m#^/assets/data/.*\.js$#">
-    Header set Cache-Control "no-cache, must-revalidate"
+    Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header always set Pragma "no-cache"
+    Header always set Expires "0"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
   </If>
 </IfModule>
 

@@ -181,7 +181,15 @@ function da_migrate_legacy_data(): void {
 /* ---------------- Cermin berkas publik (tahan deploy ulang) ---------------- */
 
 /** Folder publik yang dicerminkan: path relatif dari akar situs. */
-const DA_PUBLIC_MIRROR = ['assets/uploads', 'assets/files', 'assets/data/site-files.json', 'assets/data/site-content.js'];
+const DA_PUBLIC_MIRROR = [
+    'assets/uploads',
+    'assets/files',
+    'assets/data/site-files.json',
+    'assets/data/site-content.js',
+    'assets/data/portfolio.js',
+    'assets/data/jurnal.js',
+    'assets/data/team.js',
+];
 
 function da_public_mirror_dir(): ?string {
     return da_data_persistent() ? da_data_dir() . '/public' : null;
@@ -266,14 +274,46 @@ function da_mirror_public_all(): void {
     }
 }
 
+/** Cek apakah berkas assets/data/*.js di public_html tertimpa versi kosong repo saat redeploy. */
+function da_public_data_needs_rebuild(PDO $db): bool {
+    $root = da_site_root();
+    $checks = [
+        'portofolio' => 'assets/data/portfolio.js',
+        'jurnal'     => 'assets/data/jurnal.js',
+        'tim'        => 'assets/data/team.js',
+    ];
+    foreach ($checks as $kind => $rel) {
+        $abs = $root . '/' . $rel;
+        $isStub = !is_file($abs) || (int)@filesize($abs) < 260;
+        if (!$isStub) {
+            continue;
+        }
+        $st = $db->prepare("SELECT COUNT(*) FROM cms_items WHERE kind = ? AND status = 'tayang'");
+        $st->execute([$kind]);
+        if ((int)$st->fetchColumn() > 0) {
+            return true;
+        }
+    }
+    $scAbs = $root . '/assets/data/site-content.js';
+    if (!is_file($scAbs) || (int)@filesize($scAbs) < 260) {
+        $stSc = $db->query("SELECT data_json FROM cms_settings WHERE kind = 'site_content' LIMIT 1");
+        $rawSc = $stSc ? (string)$stSc->fetchColumn() : '';
+        if ($rawSc !== '' && $rawSc !== '{}' && $rawSc !== '[]') {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Pulihkan berkas publik dari cermin ke public_html (berkas yang hilang saja),
  * dan bangun ulang assets/data/*.js dari basis data. Dipanggil sekali setiap kali
- * terdeteksi deploy baru (tanda: waktu ubah berkas kode berbeda dari yang tercatat).
+ * terdeteksi deploy baru atau berkas assets/data/*.js tertimpa kosong.
  */
 function da_after_deploy(PDO $db): void {
     $sig = (string)@filemtime(__FILE__) . ':' . (string)@filemtime(da_site_root() . '/index.html') . ':' . (string)@filemtime(__DIR__ . '/db.php');
-    if (da_setting($db, 'deploy_sig') === $sig) {
+    $needsData = da_public_data_needs_rebuild($db);
+    if (!$needsData && da_setting($db, 'deploy_sig') === $sig) {
         return;
     }
     $lockPath = da_data_dir() . '/deploy.lock';
@@ -282,7 +322,7 @@ function da_after_deploy(PDO $db): void {
         return;
     }
     try {
-        if (da_setting($db, 'deploy_sig') === $sig) {
+        if (!da_public_data_needs_rebuild($db) && da_setting($db, 'deploy_sig') === $sig) {
             return;
         }
         $mirror = da_public_mirror_dir();
