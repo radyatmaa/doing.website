@@ -292,10 +292,11 @@
     shareBtn.addEventListener("click", function () {
       var it = allItems[curIdx];
       if (!it || !(window.DAShare && DAShare.open)) return;
-      var shareUrl = location.origin + location.pathname + location.search + "#tim=" + encodeURIComponent(it.id);
+      var shareUrl = location.origin + location.pathname + "?tim=" + encodeURIComponent(it.id) + "#tim=" + encodeURIComponent(it.id);
       var metaParts = [it.edu, it.exp].filter(Boolean);
       DAShare.open({
         kind: "studio",
+        id: it.id,
         title: it.name || "do/ing architecture",
         eyebrow: it.role || T.dossier,
         subtitle: it.bio || it.resume || "",
@@ -583,10 +584,12 @@
       });
     }
 
-    // Deep-link: /studio/#tim=<id>
+    // Deep-link: /studio/?tim=<id> atau /studio/#tim=<id>
+    var qTim = "";
+    try { qTim = new URLSearchParams(location.search || "").get("tim") || ""; } catch (e) {}
     var hm = String(location.hash || "").match(/^#tim=([^&]+)/);
-    if (hm && allItems.length) {
-      var target = decodeURIComponent(hm[1]);
+    var target = qTim || (hm ? decodeURIComponent(hm[1]) : "");
+    if (target && allItems.length) {
       for (var i = 0; i < allItems.length; i++) {
         if (allItems[i].id === target) { openModal(i); break; }
       }

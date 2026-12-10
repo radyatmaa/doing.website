@@ -297,6 +297,7 @@ function da_ssg_build_page(string $kind, array $item, string $lang, string $site
                   . '          <p class="story__share-label">' . da_ssg_esc($shareLbl) . "</p>\n"
                   . '          <button type="button" class="btn btn--secondary btn--sm" data-share-open="1"'
                   . ' data-share-kind="' . da_ssg_esc($shareKind) . '"'
+                  . ' data-share-id="' . da_ssg_esc((string)($item['slug'] ?? $item['id'] ?? '')) . '"'
                   . ' data-share-title="' . da_ssg_esc($titleText) . '"'
                   . ' data-share-eyebrow="' . da_ssg_esc($eyebrow) . '"'
                   . ' data-share-sub="' . da_ssg_esc($subText !== '' ? $subText : $descText) . '"'

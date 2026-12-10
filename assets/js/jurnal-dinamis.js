@@ -157,6 +157,7 @@
     sh.type = "button";
     sh.setAttribute("data-share-open", "1");
     sh.setAttribute("data-share-kind", "journal");
+    sh.setAttribute("data-share-id", str(e.slug || e.id));
     sh.setAttribute("data-share-title", str(c.title));
     sh.setAttribute("data-share-eyebrow", CATS[LANG][e.category] || T.journal);
     sh.setAttribute("data-share-sub", str(c.summary).trim() || str(c.sub).trim());
@@ -311,6 +312,7 @@
     shBtn.type = "button";
     shBtn.setAttribute("data-share-open", "1");
     shBtn.setAttribute("data-share-kind", "journal");
+    shBtn.setAttribute("data-share-id", str(e.slug || e.id));
     shBtn.setAttribute("data-share-title", str(c.title));
     shBtn.setAttribute("data-share-eyebrow", CATS[LANG][e.category] || T.journal);
     shBtn.setAttribute("data-share-sub", str(c.sub).trim() || str(c.summary).trim());

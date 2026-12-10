@@ -183,6 +183,7 @@
     sh.type = "button";
     sh.setAttribute("data-share-open", "1");
     sh.setAttribute("data-share-kind", "portfolio");
+    sh.setAttribute("data-share-id", str(e.slug || e.id));
     sh.setAttribute("data-share-title", str(v.c.title));
     sh.setAttribute("data-share-eyebrow", SCOPES[LANG][e.scope] || (LANG === "en" ? "Portfolio" : "Portofolio"));
     sh.setAttribute("data-share-sub", str(v.c.sub).trim() || str(v.c.summary).trim());
@@ -342,6 +343,7 @@
     shBtn.type = "button";
     shBtn.setAttribute("data-share-open", "1");
     shBtn.setAttribute("data-share-kind", "portfolio");
+    shBtn.setAttribute("data-share-id", str(e.slug || e.id));
     shBtn.setAttribute("data-share-title", str(c.title));
     shBtn.setAttribute("data-share-eyebrow", SCOPES[LANG][e.scope] || (LANG === "en" ? "Portfolio" : "Portofolio"));
     shBtn.setAttribute("data-share-sub", str(c.sub).trim() || str(c.summary).trim());
