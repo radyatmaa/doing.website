@@ -1,8 +1,10 @@
 /* =========================================================
    do/ing architecture — Social Share Suite & Minimalist Instagram Story Generator
-   - Mendukung: LinkedIn, Instagram (+ Instagram Stories 9:16 1080×1920), Facebook, Threads, X, Salin Tautan.
-   - Kartu Instagram Story bergaya minimalis monokrom selaras desain web do/ing architecture (Mode Terang & Gelap).
-   - Tanpa pustaka luar, strict CSP, bekerja untuk Portofolio, Jurnal, Tim Studio, dan Lightbox.
+   - Tautan singkat dengan Open Graph dinamis (/s/p/<slug>, /s/j/<slug>, /s/t/<id>) agar
+     LinkedIn, Facebook, Threads, X, WhatsApp, dan IG Story Link Sticker menampilkan preview foto
+     asli dan langsung mengarah ke halaman proyek / artikel / profil tim terkait.
+   - Kartu Instagram Story 9:16 (1080×1920 px) minimalis monokrom + kode QR lokal (assets/js/qr.js)
+     + salin tautan otomatis untuk ditempel ke Stiker Tautan (Link Sticker) Instagram Stories.
    ========================================================= */
 (function () {
   "use strict";
@@ -13,36 +15,48 @@
         heading: "Share",
         storyTitle: "Instagram Story (9:16)",
         storySub: "Minimal architectural card · 1080 × 1920 px",
-        themeLight: "Light sheet",
-        themeDark: "Dark sheet",
+        themeLight: "Light",
+        themeDark: "Dark",
+        qrToggle: "QR Code",
         shareStory: "Share to IG Story",
         dlStory: "Download PNG",
-        platforms: "Share via",
+        copyIgLink: "Copy link for IG Sticker",
+        igTip: "Direct project link is copied automatically — in Instagram Story tap Sticker → Link → Paste so viewers can click straight to this page (or scan the QR code).",
+        igTipReady: "Project link copied! In Instagram Story tap Sticker → Link → Paste to make it clickable.",
+        platforms: "Share directly (clickable link)",
         copyLink: "Copy link",
         copied: "Link copied",
-        igCopied: "Story PNG saved & caption copied — ready to post on Instagram.",
-        storyShared: "Shared via device sheet.",
-        storySaved: "Story PNG downloaded (1080 × 1920 px).",
+        igCopied: "Story PNG saved & clickable link copied! In IG Story tap Sticker → Link → Paste.",
+        storyShared: "Link copied & share sheet opened. In IG Story tap Sticker → Link → Paste.",
+        storySaved: "Story PNG downloaded (1080 × 1920 px) & link copied.",
         igFeed: "Instagram",
+        waLabel: "WhatsApp",
         close: "Close",
+        scanHint: "SCAN / TAP LINK",
         kinds: { portfolio: "PORTFOLIO", journal: "JOURNAL", studio: "STUDIO TEAM", photo: "ARCHIVE" }
       }
     : {
         heading: "Bagikan",
         storyTitle: "Instagram Story (9:16)",
         storySub: "Kartu minimalis arsitektural · 1080 × 1920 px",
-        themeLight: "Lembar Terang",
-        themeDark: "Lembar Gelap",
+        themeLight: "Terang",
+        themeDark: "Gelap",
+        qrToggle: "Kode QR",
         shareStory: "Bagikan ke IG Story",
         dlStory: "Unduh PNG",
-        platforms: "Bagikan ke platform",
+        copyIgLink: "Salin Link Stiker IG",
+        igTip: "Link proyek otomatis tersalin — di editor IG Story ketuk Stiker → Tautan (Link) → Tempel agar langsung bisa diklik (penonton juga bisa pindai kode QR di kartu).",
+        igTipReady: "Link halaman sudah tersalin! Di IG Story ketuk Stiker → Tautan (Link) → Tempel agar bisa diklik.",
+        platforms: "Bagikan langsung (tautan bisa diklik)",
         copyLink: "Salin tautan",
         copied: "Tautan disalin",
-        igCopied: "PNG Story diunduh & teks disalin — siap unggah ke Instagram.",
-        storyShared: "Berhasil membuka menu berbagi perangkat.",
-        storySaved: "Kartu Story diunduh (1080 × 1920 px).",
+        igCopied: "PNG Story diunduh & tautan tersalin! Di IG Story ketuk Stiker → Tautan → Tempel.",
+        storyShared: "Link tersalin & menu berbagi dibuka. Di IG Story ketuk Stiker → Tautan → Tempel.",
+        storySaved: "Kartu Story diunduh (1080 × 1920 px) & tautan disalin.",
         igFeed: "Instagram",
+        waLabel: "WhatsApp",
         close: "Tutup",
+        scanHint: "PINDAI / BUKA LINK",
         kinds: { portfolio: "PORTOFOLIO", journal: "JURNAL", studio: "TIM STUDIO", photo: "ARSIP FOTO" }
       };
 
@@ -110,6 +124,11 @@
         { d: "M10.7 12.35L4 20" }
       ]);
     },
+    whatsapp: function () {
+      return svgIcon([
+        { d: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" }
+      ]);
+    },
     copy: function () {
       return svgIcon([
         { t: "rect", x: "9", y: "9", width: "13", height: "13", rx: "2", ry: "2" },
@@ -128,16 +147,75 @@
         { t: "polyline", points: "7 10 12 15 17 10" },
         { t: "line", x1: "12", y1: "15", x2: "12", y2: "3" }
       ]);
+    },
+    link: function () {
+      return svgIcon([
+        { d: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" },
+        { d: "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" }
+      ]);
     }
   };
 
+  var SITE_ROOT = (function () {
+    var sc = document.querySelector('script[src*="assets/js/share.js"]');
+    if (sc) {
+      var s = sc.getAttribute("src") || "";
+      var idx = s.indexOf("assets/js/share.js");
+      if (idx >= 0) return s.slice(0, idx);
+    }
+    return "/";
+  })();
+
+  var qrLoadP = null;
+  function ensureQR() {
+    if (window.DAQR && typeof DAQR.matrix === "function") return Promise.resolve(window.DAQR);
+    if (qrLoadP) return qrLoadP;
+    qrLoadP = new Promise(function (resolve) {
+      var s = document.createElement("script");
+      s.src = SITE_ROOT + "assets/js/qr.js";
+      s.async = true;
+      s.onload = function () { resolve(window.DAQR || null); };
+      s.onerror = function () { resolve(null); };
+      document.head.appendChild(s);
+    });
+    return qrLoadP;
+  }
+
   function absUrl(u) {
     if (!u) return location.href;
+    try { return new URL(u, location.href).href; } catch (e) { return location.href; }
+  }
+
+  function inferShareId(kind, rawUrl) {
     try {
-      return new URL(u, location.href).href;
-    } catch (e) {
-      return location.href;
+      var u = new URL(rawUrl, location.href);
+      if (kind === "studio") {
+        var qTim = u.searchParams.get("tim");
+        if (qTim) return qTim;
+        var hm = String(u.hash || "").match(/^#tim=([^&]+)/);
+        if (hm) return decodeURIComponent(hm[1]);
+        return "";
+      }
+      var qId = u.searchParams.get("id");
+      if (qId) return qId;
+      var pm = u.pathname.match(/\/(?:proyek|en\/projects|jurnal|en\/journal)\/([^/]+)\/?$/i);
+      if (pm && !/^(kabar|stories|baca|read)$/i.test(pm[1])) return decodeURIComponent(pm[1]);
+    } catch (e) {}
+    return "";
+  }
+
+  /** Bangun URL berbagi singkat ber-Open Graph dinamis (/s/p/<slug>, /s/j/<slug>, /s/t/<id>). */
+  function buildShareUrl(item) {
+    var rawAbs = absUrl(item.url);
+    if (location.protocol === "file:") return rawAbs;
+    var kind = item.kind || "portfolio";
+    var shortCode = kind === "journal" ? "j" : kind === "studio" ? "t" : kind === "portfolio" ? "p" : "";
+    var sid = String(item.id || "").trim() || inferShareId(kind, rawAbs);
+    if (shortCode && sid && /^[A-Za-z0-9._-]{1,120}$/.test(sid)) {
+      var origin = location.origin;
+      return origin + "/s/" + shortCode + "/" + encodeURIComponent(sid) + (LANG === "en" ? "?lang=en" : "");
     }
+    return rawAbs;
   }
 
   function slugName(s) {
@@ -212,8 +290,44 @@
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
   }
 
-  /** Render kartu Instagram Story 1080×1920 bergaya minimalis arsitektural selaras situs web. */
-  function renderStoryCanvas(canvas, item, img, theme) {
+  function drawQrOnCanvas(ctx, url, x, y, boxSize, darkTheme) {
+    if (!(window.DAQR && typeof DAQR.matrix === "function") || !url) return false;
+    try {
+      var m = DAQR.matrix(url);
+      var n = m.length;
+      if (!n) return false;
+      var quiet = 2;
+      var total = n + quiet * 2;
+      var cell = boxSize / total;
+      // Selalu pakai kotak putih kontras tinggi agar mudah dipindai kamera HP
+      ctx.save();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, boxSize, boxSize);
+      ctx.strokeStyle = darkTheme ? "rgba(255,255,255,0.28)" : "rgba(17,17,17,0.2)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x, y, boxSize, boxSize);
+      ctx.fillStyle = "#111111";
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (m[r][c]) {
+            ctx.fillRect(
+              x + (c + quiet) * cell,
+              y + (r + quiet) * cell,
+              Math.ceil(cell),
+              Math.ceil(cell)
+            );
+          }
+        }
+      }
+      ctx.restore();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Render kartu Instagram Story 1080×1920 bergaya minimalis arsitektural + QR Code opsional. */
+  function renderStoryCanvas(canvas, item, img, theme, showQr) {
     var W = 1080, H = 1920;
     canvas.width = W;
     canvas.height = H;
@@ -228,11 +342,9 @@
     var sans = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
     var mono = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
-    // Canvas background
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Outer architectural sheet frame (minimalist hairline)
     var M = 56;
     ctx.strokeStyle = rule;
     ctx.lineWidth = 2;
@@ -241,7 +353,7 @@
     var pad = M + 44;
     var innerW = W - pad * 2;
 
-    // Top sheet header bar (drafting titleblock)
+    // Top drafting bar
     var topY = M + 58;
     ctx.fillStyle = ink;
     ctx.font = "700 22px " + mono;
@@ -256,7 +368,6 @@
     ctx.textAlign = "right";
     ctx.fillText(kindLabel + " · JAKARTA", W - pad, topY);
 
-    // Top hairline divider
     var topRuleY = topY + 38;
     ctx.strokeStyle = rule;
     ctx.lineWidth = 1.5;
@@ -265,11 +376,11 @@
     ctx.lineTo(W - M, topRuleY);
     ctx.stroke();
 
-    // Photo frame
+    // Photo frame (proporsi lapang dengan ruang bawah lega untuk Stiker Link IG Story)
     var isStudio = kindKey === "studio";
-    var imgY = topRuleY + 52;
+    var imgY = topRuleY + 46;
     var imgW = innerW;
-    var imgH = isStudio ? innerW : 940;
+    var imgH = isStudio ? 860 : 880;
 
     ctx.fillStyle = frameBg;
     ctx.fillRect(pad, imgY, imgW, imgH);
@@ -282,7 +393,6 @@
       drawCoverImage(ctx, img, pad, imgY, imgW, imgH);
       ctx.restore();
     } else {
-      // Minimal architectural placeholder crosshairs when no photo
       ctx.strokeStyle = rule;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -296,68 +406,55 @@
       ctx.fillText("do/ing architecture", pad + imgW / 2, imgY + imgH / 2);
     }
 
-    // Crisp hairline border around photo
     ctx.strokeStyle = rule;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(pad, imgY, imgW, imgH);
 
     // Editorial typography section
-    var textY = imgY + imgH + 62;
+    var textY = imgY + imgH + 54;
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
 
-    // Eyebrow
     var eyebrow = (item.eyebrow || kindLabel).toUpperCase();
     ctx.fillStyle = muted;
     ctx.font = "600 22px " + mono;
     ctx.fillText(eyebrow.slice(0, 48), pad, textY);
-    textY += 42;
+    textY += 40;
 
-    // Main title (bold Swiss display)
     ctx.fillStyle = ink;
-    ctx.font = "700 62px " + sans;
-    var titleLines = wrapLines(ctx, item.title || "do/ing architecture", innerW, 3);
+    ctx.font = "700 60px " + sans;
+    var titleLines = wrapLines(ctx, item.title || "do/ing architecture", innerW, 2);
     titleLines.forEach(function (line) {
       ctx.fillText(line, pad, textY);
-      textY += 74;
+      textY += 72;
     });
 
-    // Optional subtitle / summary
     var sub = (item.subtitle || item.description || "").trim();
-    if (sub && textY < H - 350) {
-      textY += 14;
+    if (sub && textY < H - 430) {
+      textY += 10;
       ctx.fillStyle = muted;
-      ctx.font = "400 29px " + sans;
+      ctx.font = "400 28px " + sans;
       var subLines = wrapLines(ctx, sub, innerW, 2);
       subLines.forEach(function (line) {
         ctx.fillText(line, pad, textY);
-        textY += 42;
+        textY += 40;
       });
     }
 
-    // Meta ledger strip right above bottom colophon
-    var footerRuleY = H - M - 136;
-    if (item.meta) {
-      var metaY = footerRuleY - 62;
-      ctx.strokeStyle = rule;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(pad, metaY - 22);
-      ctx.lineTo(W - pad, metaY - 22);
-      ctx.stroke();
-
+    if (item.meta && textY < H - 360) {
+      textY += 18;
       ctx.fillStyle = ink;
-      ctx.font = "500 24px " + mono;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
+      ctx.font = "500 23px " + mono;
       var metaStr = String(item.meta).trim();
       while (metaStr.length > 6 && ctx.measureText(metaStr).width > innerW) {
         metaStr = metaStr.slice(0, -2) + "…";
       }
-      ctx.fillText(metaStr, pad, metaY + 12);
+      ctx.fillText(metaStr, pad, textY);
     }
 
-    // Bottom colophon bar
+    // Bottom colophon bar (dengan QR Code scannable opsional + ruang aman untuk Stiker Link IG)
+    var footerH = showQr ? 210 : 144;
+    var footerRuleY = H - M - footerH;
     ctx.strokeStyle = rule;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -365,21 +462,36 @@
     ctx.lineTo(W - M, footerRuleY);
     ctx.stroke();
 
-    var footMidY = footerRuleY + 68;
-    ctx.fillStyle = ink;
-    ctx.font = "700 34px " + sans;
+    var footMidY = footerRuleY + footerH / 2;
+    var qrDrawn = false;
+    if (showQr) {
+      var qrSize = 148;
+      var qrX = W - pad - qrSize;
+      var qrY = footerRuleY + Math.round((footerH - qrSize) / 2);
+      qrDrawn = drawQrOnCanvas(ctx, item.shareUrl || item.url, qrX, qrY, qrSize, dark);
+    }
+
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("do/ing architecture", pad, footMidY - 12);
+    ctx.fillStyle = ink;
+    ctx.font = "700 34px " + sans;
+    ctx.fillText("do/ing architecture", pad, footMidY - 26);
 
     ctx.fillStyle = muted;
     ctx.font = "500 18px " + mono;
-    ctx.fillText("6°14′S 106°48′E · DESIGN & BUILD", pad, footMidY + 24);
+    ctx.fillText("6°14′S 106°48′E · DESIGN & BUILD", pad, footMidY + 8);
 
     ctx.fillStyle = ink;
-    ctx.font = "600 22px " + mono;
-    ctx.textAlign = "right";
-    ctx.fillText("doing-architecture.com", W - pad, footMidY);
+    ctx.font = "600 20px " + mono;
+    var cleanDisplayUrl = String(item.shareUrl || item.url || "doing-architecture.com")
+      .replace(/^https?:\/\/(www\.)?/i, "")
+      .slice(0, qrDrawn ? 34 : 46);
+    if (qrDrawn) {
+      ctx.fillText(cleanDisplayUrl, pad, footMidY + 42);
+    } else {
+      ctx.textAlign = "right";
+      ctx.fillText(cleanDisplayUrl, W - pad, footMidY);
+    }
   }
 
   function copyText(str) {
@@ -438,6 +550,7 @@
   function openShare(rawItem) {
     var item = Object.assign({
       kind: "portfolio",
+      id: "",
       title: document.title.replace(/\s+[—–-]\s+do\/ing architecture.*$/i, "").trim() || "do/ing architecture",
       eyebrow: "",
       subtitle: "",
@@ -447,11 +560,13 @@
       image: ""
     }, rawItem || {});
     item.url = absUrl(item.url);
+    item.shareUrl = buildShareUrl(item);
 
     prevFocus = document.activeElement;
     if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
 
     var theme = "light";
+    var showQr = true;
     var loadedImg = null;
     var storyCanvas = document.createElement("canvas");
     storyCanvas.className = "da-sh__canvas";
@@ -483,12 +598,14 @@
 
     var grid = h("div", "da-sh__grid");
 
-    // Left: Minimalist Instagram Story Generator
+    // Left: Minimalist Instagram Story Generator + QR + Clickable Link Sticker workflow
     var storyCol = h("div", "da-sh__story");
     var storyTop = h("div", "da-sh__story-top");
     var stTitles = h("div");
     stTitles.appendChild(h("h3", "da-sh__subhead", T.storyTitle));
     stTitles.appendChild(h("p", "da-sh__hint", T.storySub));
+
+    var ctrlRow = h("div", "da-sh__story-ctrls");
     var themeRow = h("div", "da-sh__themes");
     var btnLight = h("button", "da-sh__theme is-active", T.themeLight);
     btnLight.type = "button";
@@ -496,8 +613,15 @@
     btnDark.type = "button";
     themeRow.appendChild(btnLight);
     themeRow.appendChild(btnDark);
+
+    var btnQr = h("button", "da-sh__qr-btn is-active", T.qrToggle);
+    btnQr.type = "button";
+    btnQr.setAttribute("aria-pressed", "true");
+    ctrlRow.appendChild(themeRow);
+    ctrlRow.appendChild(btnQr);
+
     storyTop.appendChild(stTitles);
-    storyTop.appendChild(themeRow);
+    storyTop.appendChild(ctrlRow);
     storyCol.appendChild(storyTop);
 
     var previewFrame = h("div", "da-sh__preview");
@@ -515,15 +639,25 @@
     btnDl.appendChild(ICONS.download());
     btnDl.appendChild(h("span", "", T.dlStory));
 
+    var btnIgLink = h("button", "btn btn--secondary btn--sm da-sh__btn-ico");
+    btnIgLink.type = "button";
+    btnIgLink.appendChild(ICONS.link());
+    btnIgLink.appendChild(h("span", "", T.copyIgLink));
+
     storyBtns.appendChild(btnIgStory);
     storyBtns.appendChild(btnDl);
+    storyBtns.appendChild(btnIgLink);
     storyCol.appendChild(storyBtns);
+
+    var igTip = h("p", "da-sh__ig-tip", T.igTip);
+    storyCol.appendChild(igTip);
     grid.appendChild(storyCol);
 
-    // Right: Social platforms & copy link
+    // Right: Direct Clickable Social Media Platforms
     var platCol = h("div", "da-sh__plats");
     platCol.appendChild(h("h3", "da-sh__subhead", T.platforms));
 
+    var shareUrl = item.shareUrl;
     var shareText = item.title + (item.meta ? " — " + item.meta : "") + " | do/ing architecture";
     var statusEl = h("p", "da-sh__status");
     statusEl.setAttribute("role", "status");
@@ -545,7 +679,7 @@
       return a;
     }
 
-    // 1. Instagram (Feed / Story action)
+    // 1. Instagram (Story PNG + auto-copy clickable link)
     var igBtn = h("button", "da-sh__plat");
     igBtn.type = "button";
     igBtn.appendChild(ICONS.instagram());
@@ -553,32 +687,36 @@
     igBtn.addEventListener("click", function () { triggerStoryShare(true); });
     platGrid.appendChild(igBtn);
 
-    // 2. LinkedIn
+    // 2. LinkedIn (rich OG card -> direct page)
     platGrid.appendChild(makePlatLink("linkedin", "LinkedIn",
-      "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(item.url)));
+      "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(shareUrl)));
 
-    // 3. Facebook
+    // 3. Facebook (rich OG card -> direct page)
     platGrid.appendChild(makePlatLink("facebook", "Facebook",
-      "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(item.url)));
+      "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareUrl) + "&quote=" + encodeURIComponent(shareText)));
 
-    // 4. Threads
+    // 4. Threads (clickable URL card -> direct page)
     platGrid.appendChild(makePlatLink("threads", "Threads",
-      "https://www.threads.net/intent/post?text=" + encodeURIComponent(shareText + "\n" + item.url)));
+      "https://www.threads.net/intent/post?text=" + encodeURIComponent(shareText + "\n\n" + shareUrl)));
 
-    // 5. X (Twitter)
+    // 5. X (summary_large_image clickable card -> direct page)
     platGrid.appendChild(makePlatLink("x", "X",
-      "https://x.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(item.url)));
+      "https://x.com/intent/tweet?text=" + encodeURIComponent(shareText) + "&url=" + encodeURIComponent(shareUrl)));
 
-    // 6. Copy Link
-    var copyBtn = h("button", "da-sh__plat");
+    // 6. WhatsApp (clickable preview -> direct page)
+    platGrid.appendChild(makePlatLink("whatsapp", T.waLabel,
+      "https://wa.me/?text=" + encodeURIComponent(shareText + "\n" + shareUrl)));
+
+    // 7. Copy Direct Link
+    var copyBtn = h("button", "da-sh__plat da-sh__plat--full");
     copyBtn.type = "button";
     copyBtn.appendChild(ICONS.copy());
     var copyLbl = h("span", "", T.copyLink);
     copyBtn.appendChild(copyLbl);
     copyBtn.addEventListener("click", function () {
-      copyText(item.url).then(function () {
+      copyText(shareUrl).then(function () {
         copyLbl.textContent = T.copied;
-        flash(T.copied + ": " + item.url);
+        flash(T.copied + ": " + shareUrl);
         setTimeout(function () { copyLbl.textContent = T.copyLink; }, 2200);
       });
     });
@@ -586,9 +724,8 @@
 
     platCol.appendChild(platGrid);
 
-    // URL display pill
     var urlBox = h("div", "da-sh__url-box");
-    urlBox.textContent = item.url;
+    urlBox.textContent = shareUrl;
     platCol.appendChild(urlBox);
     platCol.appendChild(statusEl);
     grid.appendChild(platCol);
@@ -600,7 +737,7 @@
     modalEl = wrap;
 
     function repaint() {
-      renderStoryCanvas(storyCanvas, item, loadedImg, theme);
+      renderStoryCanvas(storyCanvas, item, loadedImg, theme, showQr);
     }
 
     btnLight.addEventListener("click", function () {
@@ -615,12 +752,24 @@
       btnLight.classList.remove("is-active");
       repaint();
     });
+    btnQr.addEventListener("click", function () {
+      showQr = !showQr;
+      btnQr.classList.toggle("is-active", showQr);
+      btnQr.setAttribute("aria-pressed", showQr ? "true" : "false");
+      repaint();
+    });
+    btnIgLink.addEventListener("click", function () {
+      copyText(shareUrl).then(function () {
+        flash(T.igTipReady);
+      });
+    });
 
     function triggerStoryShare(preferNative) {
       var fname = "doing-story-" + slugName(item.title) + ".png";
+      // Selalu salin URL proyek dulu agar di editor IG Story tinggal ketuk Stiker -> Link -> Tempel
+      copyText(shareUrl);
       canvasToBlob(storyCanvas).then(function (blob) {
         if (!blob) {
-          // Bila gambar lintas-origin menyebabkan canvas tainted, render ulang tanpa gambar eksternal
           loadedImg = null;
           repaint();
           return canvasToBlob(storyCanvas);
@@ -635,19 +784,17 @@
             return navigator.share({
               files: [file],
               title: item.title + " — do/ing architecture",
-              text: shareText + "\n" + item.url
+              text: shareText + "\n" + shareUrl
             }).then(function () {
               flash(T.storyShared);
             }).catch(function (err) {
               if (err && err.name === "AbortError") return;
               downloadBlob(blob, fname);
-              copyText(shareText + "\n" + item.url);
               flash(T.igCopied);
             });
           }
         }
         downloadBlob(blob, fname);
-        copyText(shareText + "\n" + item.url);
         flash(preferNative ? T.igCopied : T.storySaved);
       });
     }
@@ -656,8 +803,8 @@
     btnDl.addEventListener("click", function () { triggerStoryShare(false); });
 
     repaint();
-    loadImgForCanvas(item.image).then(function (im) {
-      loadedImg = im;
+    Promise.all([loadImgForCanvas(item.image), ensureQR()]).then(function (res) {
+      loadedImg = res[0];
       repaint();
     });
 
@@ -671,7 +818,6 @@
     }
   });
 
-  // Delegasi klik untuk tombol [data-share-open] (termasuk halaman SSG statis)
   document.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-share-open]");
     if (!btn) return;
@@ -679,6 +825,7 @@
     e.stopPropagation();
     openShare({
       kind: btn.getAttribute("data-share-kind") || "portfolio",
+      id: btn.getAttribute("data-share-id") || "",
       title: btn.getAttribute("data-share-title") || "",
       eyebrow: btn.getAttribute("data-share-eyebrow") || "",
       subtitle: btn.getAttribute("data-share-sub") || "",

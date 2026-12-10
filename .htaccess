@@ -25,6 +25,9 @@ RewriteCond %{HTTP_HOST} !^www\. [NC]
 RewriteCond %{HTTP_HOST} ^(?:www\.)?(doing-architecture\.com)$ [NC]
 RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
 
+# Tautan singkat berbagi media sosial dengan Open Graph dinamis (/s/p/<slug>, /s/j/<slug>, /s/t/<id>)
+RewriteRule ^s/(p|j|t|portfolio|journal|studio)/([A-Za-z0-9._-]+)/?$ share.php?k=$1&id=$2 [L,QSA,NC]
+
 # Header keamanan HTTP
 <IfModule mod_headers.c>
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS

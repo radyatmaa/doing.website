@@ -1427,12 +1427,18 @@ body.is-share-open { overflow: hidden; }
 .da-sh__story-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .da-sh__subhead { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #111111; }
 .da-sh__hint { margin: 3px 0 0; font-size: 12px; color: var(--ink-muted); }
+.da-sh__story-ctrls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .da-sh__themes { display: inline-flex; border: 1px solid #111111; }
 .da-sh__theme {
   padding: 5px 10px; border: 0; background: #ffffff; color: #111111;
   font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
 }
 .da-sh__theme.is-active { background: #111111; color: #ffffff; }
+.da-sh__qr-btn {
+  padding: 5px 10px; border: 1px solid #111111; background: #ffffff; color: #111111;
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+}
+.da-sh__qr-btn.is-active { background: #111111; color: #ffffff; }
 .da-sh__preview {
   display: flex; justify-content: center; align-items: center;
   padding: 8px; background: #e9e9e9; border: 1px solid var(--line);
@@ -1442,7 +1448,11 @@ body.is-share-open { overflow: hidden; }
   aspect-ratio: 9 / 16; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
 }
 .da-sh__story-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.da-sh__btn-ico { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 140px; justify-content: center; }
+.da-sh__btn-ico { display: inline-flex; align-items: center; gap: 7px; flex: 1 1 130px; justify-content: center; }
+.da-sh__ig-tip {
+  margin: 0; padding: 9px 11px; font-size: 12px; line-height: 1.45;
+  color: #222222; background: #ffffff; border-left: 2px solid #111111;
+}
 
 .da-sh__plats { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
 .da-sh__plat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -1453,6 +1463,7 @@ body.is-share-open { overflow: hidden; }
   font: inherit; font-size: 13px; font-weight: 600; text-decoration: none;
   cursor: pointer; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+.da-sh__plat--full { grid-column: 1 / -1; justify-content: center; }
 .da-sh__plat:hover, .da-sh__plat:focus-visible { background: #111111; color: #ffffff; border-color: #111111; }
 .da-sh__url-box {
   padding: 9px 11px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
