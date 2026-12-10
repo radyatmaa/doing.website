@@ -75,7 +75,15 @@ def d11():
     ])
     projects = '<p class="muted small">Belum ada proyek.</p>'
     body = f'''      <div id="akses-app" class="core">
-      <section class="panel" id="user-form-panel" aria-labelledby="h-new">
+      <nav class="sec-tabs" role="tablist" aria-label="Menu Akses &amp; Akun" data-sec-tabs data-sec-default="pengguna">
+        <button type="button" class="sec-tab is-active" role="tab" aria-selected="true" data-sec-tab="pengguna">Daftar Pengguna &amp; Persetujuan</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="tambah">+ Tambah Akun</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="keamanan">Keamanan &amp; Cadangan</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="identitas">Identitas &amp; Logo</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="audit" data-ceo-only>Matriks &amp; Log Audit</button>
+      </nav>
+
+      <section class="panel" id="user-form-panel" data-sec-panel="tambah" aria-labelledby="h-new">
         <h2 id="h-new">Tambah akun baru</h2>
         <p class="muted" id="creator-rule">—</p>
         <form id="user-form" class="form" novalidate>
@@ -91,20 +99,20 @@ def d11():
         </form>
       </section>
 
-      <section class="panel" id="persetujuan" aria-labelledby="h-pending">
+      <section class="panel" id="persetujuan" data-sec-panel="pengguna" aria-labelledby="h-pending">
         <div class="panel__head"><h2 id="h-pending">Pengajuan akun menunggu persetujuan CEO</h2><span class="muted" id="pending-count"></span></div>
         <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
           <tbody id="pending-rows"></tbody></table></div>
       </section>
 
-      <section class="panel" aria-labelledby="h-users">
+      <section class="panel" data-sec-panel="pengguna" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
         <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">2FA</th><th scope="col">Tanda tangan</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
         <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash Argon2id di server. Gunakan menu Akun di bilah atas atau tombol Tanda tangan di daftar pengguna untuk mengelola tanda tangan digital.</p>
       </section>
 
-      <section class="panel" id="keamanan" data-ceo-only aria-labelledby="h-2fa">
+      <section class="panel" id="keamanan" data-sec-panel="keamanan" data-ceo-only aria-labelledby="h-2fa">
         <h2 id="h-2fa">Verifikasi dua langkah (2FA)</h2>
         <p class="muted small">Akun yang wajib tetapi belum memasang 2FA harus memasangnya saat masuk berikutnya, sebelum bisa memakai portal.</p>
         <fieldset class="sec-policy" id="twofa-policy">
@@ -117,11 +125,11 @@ def d11():
         <p class="form-msg" id="twofa-policy-msg" role="status" hidden></p>
       </section>
 
-      <section data-sec-backup></section>
+      <section data-sec-backup data-sec-panel="keamanan"></section>
 
-      <section class="panel" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2>{kasta}</section>
+      <section class="panel" data-sec-panel="tambah" aria-labelledby="h-kasta"><h2 id="h-kasta">Aturan kasta penambahan akun</h2>{kasta}</section>
 
-      <section class="panel" id="identitas" aria-labelledby="h-brand">
+      <section class="panel" id="identitas" data-sec-panel="identitas" aria-labelledby="h-brand">
         <h2 id="h-brand">Identitas &amp; logo</h2>
         <p class="muted small">Logo dan nama brand dipakai di kop dan kaki semua laporan/PDF portal. Hanya CEO dan Head yang dapat mengubahnya.</p>
         <div id="brand-denied" class="muted" hidden>Peran Anda tidak dapat mengubah identitas. Pratinjau kop di bawah memperlihatkan tampilan saat ini.</div>
@@ -147,7 +155,7 @@ def d11():
         <p class="muted small" style="margin-top:12px"><strong>Catatan:</strong> pengaturan di atas hanya mengubah laporan/PDF di portal ini (tersimpan di browser). Logo situs publik tidak ikut berubah: ganti berkas <code>assets/img/logo.svg</code> (atau teks logo di header setiap halaman situs) saat mengunggah situs.</p>
       </section>
 
-      <section class="panel" id="data-browser" aria-labelledby="h-store">
+      <section class="panel" id="data-browser" data-sec-panel="keamanan" aria-labelledby="h-store">
         <h2 id="h-store">Data di browser ini</h2>
         <p class="muted small">Semua isian portal tersimpan di browser ini saja. Buat cadangan sebelum membersihkan data browser atau berpindah perangkat.</p>
         <div class="grid grid-3" id="store-kpi"></div>
@@ -162,10 +170,10 @@ def d11():
         <p class="muted small">Cadangan JSON berisi data kerja proyek (daftar proyek, dokumen, isian proyek, dan pengaturan logo) serta mengecualikan sesi masuk, <strong>akun pengguna, hash kata sandi, dan log audit</strong> (yang tetap tersimpan di server). <strong>Foto dan file unggahan (IndexedDB) tidak ikut</strong> dalam ekspor JSON dan harus dicadangkan terpisah. Pulihkan menimpa data kerja saat ini; Kosongkan menghapus dokumen, data isian proyek, dan penanda contoh (akun dan daftar proyek tetap).</p>
       </section>
 
-      <section class="panel" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2>
+      <section class="panel" data-sec-panel="audit" data-ceo-only aria-labelledby="h-matrix"><h2 id="h-matrix">Matriks peran (tingkat × divisi × deck)</h2>
         <div id="role-matrix"></div>
         <h3 style="margin-top:16px">Akses proyek</h3><div id="proj-matrix"></div></section>
-      <section class="panel" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
+      <section class="panel" data-sec-panel="audit" data-ceo-only aria-labelledby="h-audit"><h2 id="h-audit">Log audit</h2>
         <div class="table-wrap"><table class="table"><caption>Aktivitas di browser ini</caption><thead><tr><th scope="col">Waktu</th><th scope="col">Pengguna</th><th scope="col">Aksi</th><th scope="col">Detail</th></tr></thead><tbody id="audit-live"></tbody></table></div>
       </section>
       </div>'''

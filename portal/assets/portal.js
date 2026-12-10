@@ -85,6 +85,16 @@
   function setUsers(users) {
     var clean = (Array.isArray(users) ? users : []).map(sanitizeUser).filter(Boolean);
     save(K.users, clean);
+    var curSess = getSession();
+    if (curSess && curSess.username) {
+      var me = clean.filter(function (u) { return sameUser(u.username, curSess.username); })[0];
+      if (me && (me.studioPhoto !== curSess.studioPhoto || me.name !== curSess.name)) {
+        curSess.studioPhoto = me.studioPhoto || "";
+        curSess.name = me.name || curSess.name;
+        save(K.session, curSess);
+        if (window.DAStore && DAStore.emit) DAStore.emit("session", curSess);
+      }
+    }
     if (window.DAStore && DAStore.emit) DAStore.emit("users", clean);
   }
 
@@ -127,6 +137,7 @@
     save(K.session, rec);
     var tok = csrfToken || user.csrf;
     if (tok) setCsrf(tok);
+    if (window.DAStore && DAStore.emit) DAStore.emit("session", rec);
     return rec;
   }
   function clearSession() {

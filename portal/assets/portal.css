@@ -610,7 +610,8 @@ body.ui-modal-open { overflow: hidden; }
 .ui-acct { position: relative; flex: 0 0 auto; }
 .ui-acct__btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 8px 3px 4px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: #fff; cursor: pointer; font: inherit; transition: background .15s; }
 .ui-acct__btn:hover, .ui-acct__btn[aria-expanded="true"] { background: rgba(255,255,255,.16); }
-.ui-acct__ava { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #111; font-size: 11px; font-weight: 700; letter-spacing: .03em; display: grid; place-items: center; flex: 0 0 auto; }
+.ui-acct__ava { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #111; font-size: 11px; font-weight: 700; letter-spacing: .03em; display: grid; place-items: center; flex: 0 0 auto; overflow: hidden; }
+.ui-acct__img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .ui-acct__meta { display: grid; text-align: left; line-height: 1.15; max-width: 136px; }
 .ui-acct__name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-acct__tier { font-size: 10px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -618,7 +619,10 @@ body.ui-modal-open { overflow: hidden; }
 .ui-acct__menu { position: absolute; right: 0; top: calc(100% + 8px); width: min(260px, calc(100vw - 24px)); background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.22); z-index: 65; padding: 6px; display: grid; gap: 2px; }
 .ui-acct__menu[hidden] { display: none; }
 .ui-acct__head { padding: 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; display: grid; gap: 2px; }
-.ui-acct__head strong { font-size: 13px; color: var(--ink); }
+.ui-acct__head-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ui-acct__head-ava { width: 38px; height: 38px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+.ui-acct__head-txt { display: grid; gap: 2px; min-width: 0; }
+.ui-acct__head strong { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-acct__head span { font-size: 12px; color: var(--ink-muted); }
 .ui-acct__badge { display: inline-block; width: fit-content; margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 11px; font-weight: 600; color: var(--ink); }
 .ui-acct__item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border: 0; background: none; border-radius: 6px; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
@@ -1342,6 +1346,58 @@ html, body { overflow-x: clip; max-width: 100%; }
 }
 
 @media print {
-  .ui-pop-scrim, .ui-acct__close { display: none !important; }
+  .ui-pop-scrim, .ui-acct__close, .sec-tabs { display: none !important; }
 }
+
+/* Navigasi tab bagian (D11 Akses & Akun, D10 Jurnal & Situs) agar tidak perlu scroll panjang */
+.sec-tabs {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 25;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: var(--s3);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+.sec-tab {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 14px;
+  min-height: 36px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.sec-tab:hover { border-color: var(--ink); }
+.sec-tab.is-active,
+.sec-tab[aria-selected="true"] {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+.sec-tab[hidden] { display: none; }
+.is-tab-hidden { display: none !important; }
+@media (max-width: 700px) {
+  .sec-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 8px;
+    gap: 6px;
+  }
+  .sec-tabs::-webkit-scrollbar { display: none; }
+  .sec-tab { flex: none; min-height: 40px; padding: 7px 13px; font-size: 13px; }
+}
+
 
