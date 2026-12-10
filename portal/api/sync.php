@@ -825,7 +825,19 @@ if (defined('DA_SYNC_AS_LIB')) {
     return;
 }
 
+set_exception_handler(function (Throwable $e): void {
+    error_log('sync.php: ' . $e->getMessage());
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode(['ok' => false, 'message' => 'Kesalahan server CMS: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+});
+
 da_api_headers('application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
+header('X-LiteSpeed-Cache-Control: no-cache');
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -957,7 +969,12 @@ if ($action === 'upsert_item') {
     if ($status === 'tayang' || $oldStatus === 'tayang') {
         $resJs = da_write_cms_js($db, $kind, $user['username']);
         if ($kind !== 'tim') {
-            $ssg = da_ssg_rebuild($db);
+            try {
+                $ssg = da_ssg_rebuild($db);
+            } catch (Throwable $e) {
+                error_log('sync.php ssg upsert: ' . $e->getMessage());
+                $ssg = ['error' => $e->getMessage()];
+            }
         }
     }
 
@@ -1003,7 +1020,12 @@ if ($action === 'delete_item') {
     if ($row['status'] === 'tayang') {
         $resJs = da_write_cms_js($db, $kind, $user['username']);
         if ($kind !== 'tim') {
-            $ssg = da_ssg_rebuild($db);
+            try {
+                $ssg = da_ssg_rebuild($db);
+            } catch (Throwable $e) {
+                error_log('sync.php ssg delete: ' . $e->getMessage());
+                $ssg = ['error' => $e->getMessage()];
+            }
         }
     }
 
@@ -1195,7 +1217,15 @@ if ($action === 'publish') {
     }
 
     $resJs = da_write_cms_js($db, $kind, $user['username']);
-    $ssg = ($kind !== 'tim') ? da_ssg_rebuild($db) : null;
+    $ssg = null;
+    if ($kind !== 'tim') {
+        try {
+            $ssg = da_ssg_rebuild($db);
+        } catch (Throwable $e) {
+            error_log('sync.php ssg publish: ' . $e->getMessage());
+            $ssg = ['error' => $e->getMessage()];
+        }
+    }
 
     da_audit($db, $user['username'], 'Sinkron ' . $kind . ' ke situs', $resJs['file'], ['count' => $resJs['count']]);
 

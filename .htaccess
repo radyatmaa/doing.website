@@ -34,9 +34,10 @@ RewriteRule ^ https://www.%1%{REQUEST_URI} [L,R=301]
   Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(self)"
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 
-  # Halaman HTML selalu dicek ulang agar pembaruan versi (?v=) langsung terbaca
+  # Halaman HTML selalu dicek ulang agar pembaruan versi (?v=) langsung terbaca di desktop & HP
   <FilesMatch "\.html$">
-    Header set Cache-Control "no-cache"
+    Header always set Cache-Control "no-cache, must-revalidate"
+    Header always set X-LiteSpeed-Cache-Control "no-cache"
   </FilesMatch>
 
   # Data dinamis (assets/data/*.js) tidak boleh di-cache browser maupun LiteSpeed Hostinger

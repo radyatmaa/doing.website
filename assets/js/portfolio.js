@@ -441,16 +441,25 @@
       sec.hidden = false;
     });
   }
+  function pfSig(arr) {
+    if (!Array.isArray(arr)) return "";
+    return arr.map(function (e) {
+      if (!e || typeof e !== "object") return "";
+      return [e.id || "", e.status || "", e.slug || "", e.order || "", e.featured ? 1 : 0, e.updated || e.publishedAt || ""].join(":");
+    }).join("|");
+  }
   function boot() {
     init();
-    // Bila berkas statis assets/data/portfolio.js masih kosong (mis. tepat pasca-redeploy),
-    // ambil data tayang langsung dari server (sekaligus memicu pemulihan berkas statis).
-    if (location.protocol !== "file:" && (!Array.isArray(window.DA_PORTFOLIO) || !window.DA_PORTFOLIO.length) && window.fetch) {
+    // Selalu cek data tayang terbaru dari server (no-store) agar HP/pengunjung tidak terjebak cache portfolio.js lama/kosong
+    if (location.protocol !== "file:" && window.fetch) {
+      var curSig = pfSig(window.DA_PORTFOLIO);
       fetch("/portal/api/public-data.php?kind=portofolio&_=" + Date.now(), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
-          if (!j || !j.ok || !Array.isArray(j.items) || !j.items.length) return;
+          if (!j || !j.ok || !Array.isArray(j.items)) return;
+          if (pfSig(j.items) === curSig) return;
           window.DA_PORTFOLIO = j.items;
+          SEEDED_STATIC = {};
           j.items.forEach(function (e) {
             if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
           });
