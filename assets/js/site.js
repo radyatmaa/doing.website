@@ -856,6 +856,9 @@
       var saved = JSON.parse(raw);
       sessionStorage.removeItem(SKEY);
       if (!saved || (Date.now() - (saved.ts || 0)) > 15000) return;
+      if ("scrollRestoration" in history) {
+        try { history.scrollRestoration = "manual"; } catch (e) {}
+      }
       var restore = function () {
         var maxH = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         var target = (typeof saved.y === "number" && saved.y <= maxH + 40)
@@ -868,6 +871,8 @@
       };
       requestAnimationFrame(restore);
       setTimeout(restore, 180);
+      setTimeout(restore, 480);
+      document.addEventListener("da:portfolio-rendered", restore, { once: true });
       window.addEventListener("load", function () { setTimeout(restore, 60); }, { once: true });
     } catch (e) {}
   })();

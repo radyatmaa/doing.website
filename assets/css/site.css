@@ -1754,10 +1754,13 @@ body.is-share-open { overflow: hidden; }
 }
 
 /* Anti-flash tampilan default (picture frame 16:9 / 4:3 placeholder & "Proyek segera hadir") saat reload */
-[data-cms-img] {
+[data-cms-img],
+.hero__media,
+.card__media {
   background: #f2f2f0;
 }
 [data-cms-img] img[src*="/placeholder/"],
+.hero__media img[src*="/placeholder/"],
 [data-pf-index-img][src*="/placeholder/"] {
   opacity: 0;
   visibility: hidden;
