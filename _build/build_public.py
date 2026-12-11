@@ -60,6 +60,7 @@ PAIRS = {
  "process": ("proses/", "en/process/"), "studio": ("studio/", "en/studio/"), "journal": ("jurnal/", "en/journal/"),
  "contact": ("kontak/", "en/contact/"), "thanks": ("terima-kasih/", "en/thank-you/"),
  "profile": ("profil-perusahaan/", "en/company-profile/"),
+ "terms": ("ketentuan/", "en/terms/"),
 }
 
 PROJECTS = []   # V1.0: tanpa proyek contoh; proyek datang dari portal D10 (assets/data/portfolio.js)
@@ -197,6 +198,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <link rel="icon" href="{rel(depth, "favicon.svg")}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{rel(depth, "assets/img/apple-touch-icon.png")}">
   <link rel="manifest" href="{rel(depth, "site.webmanifest")}">
+  <link rel="alternate" type="text/markdown" href="{SITE}/llms.txt" title="do/ing architecture Markdown index">
   <meta name="theme-color" content="#ffffff">
   <meta name="format-detection" content="telephone=no">
   <link rel="stylesheet" href="{rel(depth, "assets/css/site.css")}?v={V}">
@@ -271,7 +273,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> do/ing architecture. <span data-cms-global="rights">{t["rights"]}</span></p>
-        <p><a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">Company profile</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
+        <p><a href="{rel(depth, "studio/" if lang == "id" else "en/studio/")}">{"Tentang" if lang == "id" else "About"}</a> · <a href="{rel(depth, "kontak/" if lang == "id" else "en/contact/")}">{"Kontak" if lang == "id" else "Contact"}</a> · <a href="{rel(depth, "ketentuan/" if lang == "id" else "en/terms/")}">{"Syarat &amp; Ketentuan" if lang == "id" else "Terms &amp; Privacy"}</a> · <a href="{rel(depth, "profil-perusahaan/" if lang == "id" else "en/company-profile/")}">Company profile</a> · <a href="{rel(depth, "portal/")}">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -282,6 +284,7 @@ def page(lang, path, title, desc, body, current=None, alt_path=None, og_type="we
   <script src="{rel(depth, "assets/js/site.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/share.js")}?v={V}" defer></script>
   <script src="{rel(depth, "assets/js/chat.js")}?v={V}" defer></script>
+  <script src="{rel(depth, "assets/js/webmcp.js")}?v={V}" defer></script>
 {extra_scripts}</body>
 </html>
 '''
@@ -317,6 +320,8 @@ def brief_form(depth, lang, full=False):
             {sel("b-budget", "budget", "Kisaran budget" if L else "Budget range", budget)}
             {sel("b-mulai", "mulai", "Rencana mulai" if L else "Planned start", mulai)}'''
     return f'''<form class="form" action="{action}" method="post" data-brief
+            toolname="submit_project_brief"
+            tooldescription="{"Kirim brief proyek arsitektur, renovasi, interior, atau Design &amp; Build ke do/ing architecture." if L else "Submit an architecture, renovation, interior, or Design &amp; Build project brief to do/ing architecture."}"
             data-ok="{"Terima kasih. Brief Anda sudah kami terima." if L else "Thank you. We have received your brief."}"
             data-fail="{"Maaf, brief gagal terkirim. Silakan hubungi kami lewat WhatsApp." if L else "Sorry, your brief could not be sent. Please contact us on WhatsApp."}"
             data-local="{"Pratinjau lokal: pengiriman form hanya berfungsi setelah diunggah ke Hostinger (PHP)." if L else "Local preview: the form only sends once uploaded to Hostinger (PHP)."}">
@@ -339,15 +344,27 @@ def org_ld(lang):
     L = lang == "id"
     return {
         "@context": "https://schema.org",
-        "@type": ["ArchitectureFirm", "GeneralContractor", "HomeAndConstructionBusiness"],
+        "@type": ["Organization", "LocalBusiness", "ArchitectureFirm", "GeneralContractor", "HomeAndConstructionBusiness"],
         "@id": ORG_ID,
         "name": "do/ing architecture",
+        "legalName": "do/ing architecture",
         "alternateName": NAMES[1:],
         "slogan": "Desain dan bangun, satu tim." if L else "Design and build, one team.",
         "description": ("Studio Design & Build di Jakarta: desain arsitektur, desain interior, RAB, perizinan PBG, konstruksi, dan renovasi rumah dalam satu tim."
                         if L else "Design & Build studio in Jakarta: architecture, interior design, cost planning, building permits, construction and house renovation by one team."),
-        "url": SITE + "/", "logo": SITE + "/favicon.svg", "image": SITE + "/assets/img/og-default.png",
+        "url": SITE + "/",
+        "logo": {"@type": "ImageObject", "url": SITE + "/favicon.svg"},
+        "image": SITE + "/assets/img/og-default.png",
         "email": EMAIL, "telephone": PHONE,
+        "contactPoint": [{
+            "@type": "ContactPoint",
+            "contactType": "customer service",
+            "email": EMAIL,
+            "telephone": PHONE,
+            "areaServed": "ID",
+            "availableLanguage": ["id", "en"],
+            "url": SITE + ("/kontak/" if L else "/en/contact/"),
+        }],
         "address": {"@type": "PostalAddress", "streetAddress": "Jl. Lorem Ipsum No. 00", "addressLocality": "Jakarta Selatan",
                     "addressRegion": "DKI Jakarta", "postalCode": "12000", "addressCountry": "ID"},
         "geo": {"@type": "GeoCoordinates", "latitude": -6.2440, "longitude": 106.8000},
@@ -358,7 +375,11 @@ def org_ld(lang):
         "knowsAbout": ["Design & Build", "Arsitektur", "Desain rumah", "Kontraktor rumah", "Renovasi rumah", "Desain interior", "RAB", "PBG", "Konstruksi"],
         "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Layanan" if L else "Services",
                             "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": plain(s["name"][0 if L else 1]), "url": SITE + "/" + svc_path(lang, s)}} for s in SERVICES]},
-        "sameAs": [],
+        "sameAs": [
+            "https://www.instagram.com/doing.architecture/",
+            "https://www.linkedin.com/company/doing-architecture/",
+            "https://github.com/radyatmaa/doing.website",
+        ],
     }
 
 def website_ld():
@@ -1260,7 +1281,7 @@ def _ssg_template(lang):
       </div>
       <div class="footer-bottom">
         <p>© <span class="js-year">2026</span> do/ing architecture. <span data-cms-global="rights">{t["rights"]}</span></p>
-        <p><a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}">Company profile</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
+        <p><a href="{{{{BASE_PATH}}}}{"studio/" if L else "en/studio/"}">{"Tentang" if L else "About"}</a> · <a href="{{{{BASE_PATH}}}}{"kontak/" if L else "en/contact/"}">{"Kontak" if L else "Contact"}</a> · <a href="{{{{BASE_PATH}}}}{"ketentuan/" if L else "en/terms/"}">{"Syarat &amp; Ketentuan" if L else "Terms &amp; Privacy"}</a> · <a href="{{{{BASE_PATH}}}}{"profil-perusahaan/" if L else "en/company-profile/"}">Company profile</a> · <a href="{{{{BASE_PATH}}}}portal/">{t["login"]}</a></p>
       </div>
     </div>
   </footer>
@@ -1271,6 +1292,7 @@ def _ssg_template(lang):
   <script src="{{{{BASE_PATH}}}}assets/js/site.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/share.js?v={V}" defer></script>
   <script src="{{{{BASE_PATH}}}}assets/js/chat.js?v={V}" defer></script>
+  <script src="{{{{BASE_PATH}}}}assets/js/webmcp.js?v={V}" defer></script>
 </body>
 </html>
 '''
@@ -1660,8 +1682,8 @@ def seo_files(base_entries=None):
     bots = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "Applebot-Extended", "Google-Extended", "GPTBot", "OAI-SearchBot",
             "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "CCBot"]
     robots = "# do/ing architecture — robots.txt\n# Situs publik terbuka untuk mesin pencari dan asisten AI. Portal internal & form tertutup.\n\n"
-    robots += "User-agent: *\n" + block + "\n"
-    robots += "# Mesin pencari & AI yang diizinkan secara eksplisit\n" + "".join(f"User-agent: {b}\n" for b in bots) + block + "\n"
+    robots += "User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\n" + block + "\n"
+    robots += "# Mesin pencari & AI yang diizinkan secara eksplisit\n" + "".join(f"User-agent: {b}\n" for b in bots) + "Content-Signal: search=yes, ai-input=yes, ai-train=no\n" + block + "\n"
     robots += f"Sitemap: {SITE}/sitemap.xml\n"
     with open(os.path.join(OUT, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(robots)
@@ -1699,22 +1721,25 @@ Fakta singkat:
 - [Beranda]({SITE}/): ringkasan studio, proyek pilihan, kontak cepat
 - [Proses Design & Build]({SITE}/proses/): tahapan, termin pembayaran, FAQ
 - [Proyek]({SITE}/proyek/): portofolio rumah, komersial, interior, renovasi
-- [Studio]({SITE}/studio/): profil, tim, pendekatan, nilai
+- [Studio / Tentang]({SITE}/studio/): profil, tim, pendekatan, nilai
 - [Profil perusahaan]({SITE}/profil-perusahaan/): ringkasan studio, layanan, dan cara kerja
 - [Jurnal]({SITE}/jurnal/): panduan membangun dan catatan lapangan
 - [Kontak]({SITE}/kontak/): WhatsApp, email, alamat, form brief proyek
+- [Syarat & Ketentuan + Privasi]({SITE}/ketentuan/): ketentuan layanan dan kebijakan privasi data proyek
 
 {proj_sec}{art_sec}
 ## English
 - [Home]({SITE}/en/)
 - [Process]({SITE}/en/process/)
 - [Projects]({SITE}/en/projects/)
-- [Studio]({SITE}/en/studio/)
+- [About / Studio]({SITE}/en/studio/)
 - [Contact]({SITE}/en/contact/)
+- [Terms & Privacy]({SITE}/en/terms/)
 {en_svc}
 
 ## Optional
 - [Profil lengkap untuk AI]({SITE}/llms-full.txt)
+- [MCP Server Card]({SITE}/.well-known/mcp/server-card.json)
 """
     with open(os.path.join(OUT, "llms.txt"), "w") as f:
         f.write(llms)
@@ -1908,6 +1933,62 @@ def sweep_stale_cms_pages():
             if head.startswith("<!-- da-ssg-managed -->") or name in legacy[root]:
                 shutil.rmtree(full)
 
+def terms_page(lang):
+    L = lang == "id"
+    path = PAIRS["terms"][0 if L else 1]
+    alt = PAIRS["terms"][1 if L else 0]
+    d = 1 if L else 2
+    bc_label = "Syarat &amp; Ketentuan" if L else "Terms &amp; Privacy"
+    bc = [(T[lang]["home_label"], T[lang]["home"]), (bc_label, path)]
+    bc_nav = f'        <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="{rel(d, T[lang]["home"])}">{T[lang]["home_label"]}</a></li><li aria-current="page">{bc_label}</li></ol></nav>'
+    if L:
+        body = f"""    <article class="section">
+      <div class="container">
+{bc_nav}
+        <p class="eyebrow">Legal &amp; Privasi</p>
+        <h1>Syarat &amp; Ketentuan dan Kebijakan Privasi</h1>
+        <p class="lead">Ketentuan penggunaan situs publik do/ing architecture serta bagaimana kami melindungi data proyek dan informasi kontak yang Anda kirimkan.</p>
+        <div class="prose">
+          <h2>1. Identitas Studio</h2>
+          <p>Situs ini dikelola oleh <strong>do/ing architecture</strong>, studio arsitektur dan kontraktor Design &amp; Build yang berlokasi di Jakarta Selatan, DKI Jakarta, Indonesia. Untuk pertanyaan resmi silakan hubungi <a href="mailto:{EMAIL}">{EMAIL}</a> atau melalui halaman <a href="{rel(d, "kontak/")}">Kontak</a>.</p>
+          <h2>2. Penggunaan Informasi Situs</h2>
+          <p>Seluruh teks, gambar arsitektur, foto progres lapangan, dan dokumen profil perusahaan di situs ini bersifat informatif dan dilindungi hak cipta. Estimasi biaya, jadwal, maupun ruang lingkup pekerjaan yang mengikat hanya berlaku setelah disepakati dalam kontrak kerja tertulis bersama tim do/ing architecture.</p>
+          <h2>3. Privasi &amp; Data Brief Proyek</h2>
+          <p>Ketika Anda mengirim formulir brief proyek atau berkonsultasi melalui fitur <em>Tanya Kami</em>, kami mengumpulkan nama, nomor WhatsApp, alamat email, serta informasi kebutuhan proyek Anda. Data tersebut digunakan semata-mata untuk menanggapi konsultasi, menyusun estimasi/penawaran, dan komunikasi proyek — tidak dijual atau dibagikan kepada pihak ketiga untuk keperluan pemasaran.</p>
+          <h2>4. Permintaan Penghapusan Data</h2>
+          <p>Anda dapat meminta pembaruan atau penghapusan data kontak dan brief proyek Anda kapan saja dengan mengirim email ke <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
+          <h2>5. Hukum yang Berlaku</h2>
+          <p>Ketentuan ini tunduk pada hukum yang berlaku di Republik Indonesia. Pembaruan ketentuan akan diumumkan langsung pada halaman ini.</p>
+        </div>
+      </div>
+    </article>"""
+        title = "Syarat &amp; Ketentuan dan Kebijakan Privasi — do/ing architecture"
+        desc = "Syarat ketentuan penggunaan situs dan kebijakan privasi data proyek do/ing architecture Jakarta."
+    else:
+        body = f"""    <article class="section">
+      <div class="container">
+{bc_nav}
+        <p class="eyebrow">Legal &amp; Privacy</p>
+        <h1>Terms of Service &amp; Privacy Policy</h1>
+        <p class="lead">Terms governing the use of the do/ing architecture public website and how we safeguard project briefs and contact details you share with us.</p>
+        <div class="prose">
+          <h2>1. Studio Identity</h2>
+          <p>This website is operated by <strong>do/ing architecture</strong>, a Design &amp; Build architecture and construction studio based in South Jakarta, Indonesia. For official inquiries, please email <a href="mailto:{EMAIL}">{EMAIL}</a> or visit our <a href="{rel(d, "en/contact/")}">Contact page</a>.</p>
+          <h2>2. Website Information &amp; Intellectual Property</h2>
+          <p>All architectural photography, drawings, articles, and company profile documents published on this site are provided for informational purposes and remain the intellectual property of do/ing architecture. Binding project scope, pricing, and schedules take effect only upon execution of a written contract.</p>
+          <h2>3. Privacy &amp; Project Brief Data</h2>
+          <p>When you submit a project brief or chat via <em>Ask Us</em>, we collect your name, WhatsApp number, email address, and project details solely to respond to your inquiry, prepare proposals, and coordinate consultations. We never sell your personal information to third parties.</p>
+          <h2>4. Data Access &amp; Deletion</h2>
+          <p>You may request correction or deletion of your inquiry data at any time by contacting <a href="mailto:{EMAIL}">{EMAIL}</a>.</p>
+          <h2>5. Governing Law</h2>
+          <p>These terms are governed by the laws of the Republic of Indonesia. Any updates will be published on this page.</p>
+        </div>
+      </div>
+    </article>"""
+        title = "Terms of Service &amp; Privacy Policy — do/ing architecture"
+        desc = "Terms of service and privacy policy for do/ing architecture Design &amp; Build studio in Jakarta."
+    write(path, page(lang, path, title, desc, body, alt_path=alt, ld=(breadcrumb_ld(bc), org_ld(lang))))
+
 # ------------------------------------------------------------------ jalankan
 if __name__ == "__main__":
     placeholders()
@@ -1918,7 +1999,7 @@ if __name__ == "__main__":
             service_page(lang, s)
         process(lang); studio(lang); journal(lang)
         contact(lang); thanks(lang)
-        company_profile(lang)
+        company_profile(lang); terms_page(lang)
     client_page()
     notfound()
     tpls, base_entries = export_templates()

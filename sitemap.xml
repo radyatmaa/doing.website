@@ -129,6 +129,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/profil-perusahaan/"/>
   </url>
   <url>
+    <loc>https://www.doing-architecture.com/ketentuan/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/ketentuan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/terms/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/ketentuan/"/>
+  </url>
+  <url>
+    <loc>https://www.doing-architecture.com/en/terms/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="https://www.doing-architecture.com/ketentuan/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.doing-architecture.com/en/terms/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.doing-architecture.com/ketentuan/"/>
+  </url>
+  <url>
     <loc>https://www.doing-architecture.com/layanan/jasa-design-and-build/</loc>
     <lastmod>2026-12-11</lastmod>
     <priority>0.9</priority>

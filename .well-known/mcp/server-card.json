@@ -1,0 +1,73 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schemas/server-card/sep-1649.json",
+  "name": "doing-architecture",
+  "title": "do/ing architecture",
+  "version": "1.0.0",
+  "description": "Public MCP server for do/ing architecture — Design & Build architecture and construction studio in South Jakarta, Indonesia. Browse services, live portfolio projects, studio info, and submit project briefs.",
+  "protocolVersion": "2025-03-26",
+  "endpoint": "https://www.doing-architecture.com/mcp.php",
+  "serverInfo": {
+    "name": "doing-architecture",
+    "title": "do/ing architecture",
+    "version": "1.0.0"
+  },
+  "transport": {
+    "type": "streamable-http",
+    "url": "https://www.doing-architecture.com/mcp.php"
+  },
+  "authentication": {
+    "type": "none",
+    "required": false
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "list_services",
+      "description": "List architecture, Design & Build, construction, renovation, and interior services offered by do/ing architecture in Greater Jakarta (Jabodetabek)."
+    },
+    {
+      "name": "list_projects",
+      "description": "List published portfolio projects with optional scope (db, desain, build) or type (rumah, komersial, interior, renovasi) filters."
+    },
+    {
+      "name": "get_studio_info",
+      "description": "Get verified business identity, studio location, working hours, service area, contact details, and legal/about links for do/ing architecture."
+    },
+    {
+      "name": "submit_project_brief",
+      "description": "Submit a prospective client project brief (name, WhatsApp, email, and project details) to do/ing architecture."
+    }
+  ],
+  "resources": [
+    {
+      "uri": "https://www.doing-architecture.com/llms.txt",
+      "name": "llms.txt",
+      "description": "Concise Markdown index of do/ing architecture for AI agents",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "https://www.doing-architecture.com/llms-full.txt",
+      "name": "llms-full.txt",
+      "description": "Comprehensive Markdown profile, services, process, and FAQs for do/ing architecture",
+      "mimeType": "text/markdown"
+    }
+  ],
+  "links": {
+    "homepage": "https://www.doing-architecture.com/",
+    "about": "https://www.doing-architecture.com/studio/",
+    "contact": "https://www.doing-architecture.com/kontak/",
+    "terms": "https://www.doing-architecture.com/ketentuan/",
+    "llms": "https://www.doing-architecture.com/llms.txt"
+  }
+}
