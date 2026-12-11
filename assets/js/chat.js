@@ -203,6 +203,39 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !panel.hidden) toggle(false);
     });
+
+    document.addEventListener("da:lang-changed", function (ev) {
+      var nl = ev && ev.detail && ev.detail.lang === "en" ? "en" : "id";
+      LANG = nl;
+      T = nl === "en"
+        ? {
+            fab: "Ask Us", title: "Ask Us — do/ing", sub: "Architecture & Design-Build",
+            placeholder: "Ask about design, build, renovation, or process…", send: "Send", close: "Close",
+            chips: ["New house Design & Build", "Renovation / add a floor", "Interior design & build"],
+            briefBadge: "Project Brief Sent to Studio", thinking: "Thinking…"
+          }
+        : {
+            fab: "Tanya Kami", title: "Tanya Kami — do/ing", sub: "Arsitektur & Design-Build",
+            placeholder: "Tanya soal bangun rumah, renovasi, interior, atau proses…", send: "Kirim", close: "Tutup",
+            chips: ["Bangun rumah baru", "Renovasi / tambah lantai", "Desain & build interior"],
+            briefBadge: "Rangkuman Brief Terkirim ke Tim", thinking: "Mengetik…"
+          };
+      var fabTxt = fab.querySelector("span:last-child");
+      if (fabTxt) fabTxt.textContent = T.fab;
+      fab.setAttribute("aria-label", T.title);
+      panel.setAttribute("aria-label", T.title);
+      var subEl = panel.querySelector(".da-chat__eyebrow");
+      var ttlEl = panel.querySelector(".da-chat__title");
+      if (subEl) subEl.textContent = T.sub;
+      if (ttlEl) ttlEl.textContent = T.title;
+      closeBtn.setAttribute("aria-label", T.close);
+      input.placeholder = T.placeholder;
+      sendBtn.textContent = T.send;
+      var chipBtns = chipsRow.querySelectorAll(".da-chat__chip");
+      T.chips.forEach(function (lbl, idx) {
+        if (chipBtns[idx]) chipBtns[idx].textContent = lbl;
+      });
+    });
   }
 
   function boot() {

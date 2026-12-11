@@ -619,6 +619,30 @@
     }
   }
 
+  window.DATeam = {
+    setLang: function (nextLang) {
+      LANG = String(nextLang || "id").slice(0, 2).toLowerCase() === "en" ? "en" : "id";
+      T = LANG === "en"
+        ? {
+            more: "Open dossier →", edu: "Education", exp: "Experience", spec: "Specialties",
+            ph: "Team member portrait", dossier: "STUDIO DOSSIER", close: "Close",
+            prev: "Previous", next: "Next", tabOverview: "Overview", tabSpecs: "Credentials & focus",
+            colorOn: "Original color", colorOff: "Monochrome", copy: "Copy profile link",
+            copied: "Link copied", discuss: "Discuss a project", emptyResume: "Profile summary will be updated shortly.",
+            waPrefix: "Hello do/ing architecture, I'd like to discuss a project with "
+          }
+        : {
+            more: "Buka profil →", edu: "Pendidikan", exp: "Pengalaman", spec: "Keahlian",
+            ph: "Potret anggota tim", dossier: "PROFIL TIM STUDIO", close: "Tutup",
+            prev: "Sebelumnya", next: "Berikutnya", tabOverview: "Ringkasan", tabSpecs: "Latar & keahlian",
+            colorOn: "Warna asli", colorOff: "Monokrom", copy: "Salin tautan",
+            copied: "Tautan disalin", discuss: "Diskusikan proyek", emptyResume: "Ringkasan profil akan segera diperbarui.",
+            waPrefix: "Halo do/ing architecture, saya ingin berdiskusi tentang proyek bersama "
+          };
+      init();
+    }
+  };
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

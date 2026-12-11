@@ -1148,8 +1148,8 @@ def _ssg_template(lang):
         f'        <li><a href="{{{{BASE_PATH}}}}{href}">{label}</a></li>'
         for label, href in t["nav"])
     lang_links = (
-        f'<a href="{{{{BASE_PATH}}}}" hreflang="id" lang="id"{AC_TRUE if L else ""}>ID</a>'
-        f'<a href="{{{{BASE_PATH}}}}en/" hreflang="en" lang="en"{AC_TRUE if not L else ""}>EN</a>')
+        f'<a href="{{{{LANG_ID_URL}}}}" hreflang="id" lang="id"{AC_TRUE if L else ""}>ID</a>'
+        f'<a href="{{{{LANG_EN_URL}}}}" hreflang="en" lang="en"{AC_TRUE if not L else ""}>EN</a>')
     footer_nav = "\n".join(f'            <li><a href="{{{{BASE_PATH}}}}{href}">{label}</a></li>' for label, href in t["nav"])
     footer_svc = "\n".join(f'            <li><a href="{{{{BASE_PATH}}}}{svc_path(lang, s)}">{s["name"][i]}</a></li>' for s in SERVICES)
     return f'''<!DOCTYPE html>

@@ -1778,6 +1778,11 @@ html.pf-ready [data-pf-none] {
   opacity: 1;
   transition: opacity 0.2s ease;
 }
+html.is-lang-morphing main,
+html.is-lang-morphing header {
+  font-variant-numeric: tabular-nums;
+}
+
 
 
 
