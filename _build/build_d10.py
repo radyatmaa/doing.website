@@ -241,8 +241,8 @@ site_body = f'''      <div id="pf-root" data-kind="site">
               <span class="hint">Isi jika ingin memakai model baru dari Google AI Studio sebelum masuk daftar.</span>
             </div>
             <div class="field field--full">
-              <span class="label-like">Chatbox Konsultan AI di Situs Publik</span>
-              <label class="check" style="margin-top:8px"><input id="ai-chat-on" type="checkbox"> Aktifkan pop-up “Tanya AI” di situs publik (otomatis buat Lead ke CRM D2)</label>
+              <span class="label-like">Pop-up Chat “Tanya Kami” di Situs Publik</span>
+              <label class="check" style="margin-top:8px"><input id="ai-chat-on" type="checkbox"> Aktifkan pop-up “Tanya Kami” di situs publik (AI otomatis merangkum &amp; kirim Lead ke CRM D2)</label>
             </div>
             <div class="field field--full">
               <label for="ai-greet-id">Sapaan awal Chatbox (Indonesia)</label>

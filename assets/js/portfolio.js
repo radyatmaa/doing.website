@@ -492,6 +492,9 @@
       return [e.id || "", e.status || "", e.slug || "", e.order || "", e.featured ? 1 : 0, e.updated || e.publishedAt || ""].join(":");
     }).join("|");
   }
+  function markPfReady() {
+    document.documentElement.classList.add("pf-ready");
+  }
   function boot() {
     init();
     // Selalu cek data tayang terbaru dari server (no-store) dengan retry otomatis agar Hero tidak pernah kembali ke default kosong saat refresh
@@ -511,7 +514,7 @@
             document.querySelectorAll("[data-pf-home], [data-pf-grid]").forEach(function (box) {
               if (!box.querySelector(".card")) homeEmpty = true;
             });
-            if (pfSig(j.items) === curSig && !homeEmpty) return;
+            if (pfSig(j.items) === curSig && !homeEmpty) { markPfReady(); return; }
             curSig = pfSig(j.items);
             window.DA_PORTFOLIO = j.items;
             SEEDED_STATIC = {};
@@ -519,14 +522,19 @@
               if (e && e.id && e.status === "tayang" && typeof e.slug === "string" && e.slug) SEEDED_STATIC[e.id] = e.slug;
             });
             init();
+            markPfReady();
           })
           .catch(function () {
             if (idx + 1 < delays.length) {
               setTimeout(function () { attempt(idx + 1); }, delays[idx + 1]);
+            } else {
+              markPfReady();
             }
           });
       };
       attempt(0);
+    } else {
+      markPfReady();
     }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

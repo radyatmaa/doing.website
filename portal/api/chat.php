@@ -55,35 +55,31 @@ $in = da_read_json(524288);
 $action = strtolower(trim((string)($in['action'] ?? 'message')));
 $lang = strtolower(trim((string)($in['lang'] ?? 'id'))) === 'en' ? 'en' : 'id';
 
-/* ---------------- 1. Kirim Brief Chat → Lead CRM (D2) + Notifikasi ---------------- */
-if ($action === 'submit_lead') {
-    if (!da_rate_limit($db, 'ai_chat_lead:' . da_client_ip(), 5, 3600)) {
-        da_json(['ok' => false, 'message' => $lang === 'en' ? 'Too many submissions. Please contact us via WhatsApp.' : 'Terlalu banyak kiriman dari jaringan ini. Silakan hubungi kami lewat WhatsApp.'], 429);
-    }
+function da_chat_push_lead(PDO $db, array $data, string $lang, string $page): array {
     $clean = static function (string $v, int $max = 200): string {
         $v = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v) ?? '';
         return mb_substr(trim(strip_tags($v)), 0, $max, 'UTF-8');
     };
-    $nama   = $clean((string)($in['nama'] ?? ''), 100);
-    $wa     = $clean((string)($in['whatsapp'] ?? ''), 30);
-    $email  = $clean((string)($in['email'] ?? ''), 160);
-    $lokasi = $clean((string)($in['lokasi'] ?? ''), 150);
-    $tipe   = $clean((string)($in['tipe'] ?? ''), 60);
-    $luas   = $clean((string)($in['luas'] ?? ''), 20);
-    $budget = $clean((string)($in['budget'] ?? ''), 60);
-    $mulai  = $clean((string)($in['mulai'] ?? ''), 60);
-    $pesan  = $clean((string)($in['pesan'] ?? ''), 3000);
-    $page   = $clean((string)($in['halaman'] ?? ''), 200);
+    $cleanMultiline = static function (string $v, int $max = 3500): string {
+        $v = str_replace(["\r\n", "\r"], "\n", $v);
+        $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', $v) ?? '';
+        return mb_substr(trim(strip_tags($v)), 0, $max, 'UTF-8');
+    };
+    $nama   = $clean((string)($data['nama'] ?? ''), 100);
+    $wa     = $clean((string)($data['whatsapp'] ?? ''), 30);
+    $email  = $clean((string)($data['email'] ?? ''), 160);
+    $lokasi = $clean((string)($data['lokasi'] ?? ''), 150);
+    $tipe   = $clean((string)($data['tipe'] ?? ''), 80);
+    $luas   = $clean((string)($data['luas'] ?? ''), 30);
+    $budget = $clean((string)($data['budget'] ?? ''), 80);
+    $mulai  = $clean((string)($data['mulai'] ?? ''), 80);
+    $pesan  = $cleanMultiline((string)($data['briefSummary'] ?? $data['pesan'] ?? ''), 3500);
+    $page   = $clean($page, 200);
 
     $digits = preg_replace('/\D/', '', $wa) ?? '';
     $emailOk = $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
     if ($nama === '' || strlen($digits) < 9 || strlen($digits) > 16 || !$emailOk || $pesan === '') {
-        da_json([
-            'ok'      => false,
-            'message' => $lang === 'en'
-                ? 'Please fill in your name, valid WhatsApp number, valid email, and project summary.'
-                : 'Mohon lengkapi nama, nomor WhatsApp (9–16 digit), email yang valid, dan ringkasan proyek.',
-        ], 422);
+        return ['ok' => false, 'reason' => 'incomplete'];
     }
 
     $nowIso = da_now();
@@ -109,7 +105,7 @@ if ($action === 'submit_lead') {
             'Email: ' . $email,
             $budget !== '' ? 'Kisaran anggaran: ' . $budget : '',
             $mulai !== '' ? 'Rencana mulai: ' . $mulai : '',
-            'Sumber: AI Chatbox Konsultan Situs Web',
+            'Sumber: Tanya Kami (AI Situs Web — Auto Brief)',
         ]));
 
         $docObj = [
@@ -122,14 +118,14 @@ if ($action === 'submit_lead') {
             'title'      => '',
             'status'     => 'aktif',
             'author'     => 'ai-chatbox',
-            'authorName' => 'AI Chatbox Situs Web',
+            'authorName' => 'Tanya Kami (AI Situs Web)',
             'created'    => $nowIso,
             'updated'    => $nowIso,
             'data'       => [
                 'nama'      => $nama,
                 'kontak'    => $wa . ' · ' . $email,
                 'email'     => $email,
-                'sumber'    => 'AI Chatbox Situs Web',
+                'sumber'    => 'Tanya Kami (AI Situs Web)',
                 'tahap'     => 'Prospek',
                 'kebutuhan' => $keb,
                 'lokasi'    => $lokasi,
@@ -141,7 +137,7 @@ if ($action === 'submit_lead') {
                 'lang'      => $lang,
             ],
             'history'    => [
-                ['t' => $nowIso, 'by' => 'ai-chatbox', 'action' => 'Dibuat dari AI Chatbox situs', 'note' => $page],
+                ['t' => $nowIso, 'by' => 'ai-chatbox', 'action' => 'Brief dirangkum & dikirim otomatis oleh AI', 'note' => $page],
             ],
             'links'      => [],
         ];
@@ -158,40 +154,58 @@ if ($action === 'submit_lead') {
 
         $stUsers = $db->query("SELECT username FROM users WHERE approved = 1 AND active = 1 AND (LOWER(tier) IN ('ceo', 'head') OR LOWER(division) = 'administrasi')");
         $insNotif = $db->prepare('INSERT INTO notifications (id, target_user, title, body, link, read_by_json, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-        $notifTitle = 'Lead baru dari AI Chat: ' . $nama . ($lokasi !== '' ? ' (' . $lokasi . ')' : '');
-        $notifMeta = json_encode(['from' => 'ai-chatbox', 'fromName' => 'AI Chatbox', 'type' => 'lead', 'docId' => $docId, 'docType' => 'LEAD', 'project' => '_global'], JSON_UNESCAPED_UNICODE);
+        $notifTitle = 'Lead baru dari Tanya Kami: ' . $nama . ($lokasi !== '' ? ' (' . $lokasi . ')' : '');
+        $notifMeta = json_encode(['from' => 'ai-chatbox', 'fromName' => 'Tanya Kami (AI)', 'type' => 'lead', 'docId' => $docId, 'docType' => 'LEAD', 'project' => '_global'], JSON_UNESCAPED_UNICODE);
         foreach ($stUsers->fetchAll() as $uRow) {
             $insNotif->execute(['n-' . bin2hex(random_bytes(8)), (string)$uRow['username'], $notifTitle, $tipe ?: 'Konsultasi AI', 'crm/#LEAD:' . $docId, '[]', $notifMeta ?: '{}', $nowIso]);
         }
 
         $db->exec('COMMIT');
-        da_audit($db, 'ai-chatbox', 'Lead baru dari AI Chatbox', $docNo, ['leadId' => $leadId, 'nama' => $nama]);
+        da_audit($db, 'ai-chatbox', 'Lead otomatis dari Tanya Kami AI', $docNo, ['leadId' => $leadId, 'nama' => $nama]);
+        return ['ok' => true, 'leadNo' => $docNo, 'summary' => $pesan];
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
             $db->exec('ROLLBACK');
         }
         throw $e;
     }
+}
 
+/* ---------------- 1. Kirim Brief Chat → Lead CRM (kompatibilitas) ---------------- */
+if ($action === 'submit_lead') {
+    if (!da_rate_limit($db, 'ai_chat_lead:' . da_client_ip(), 8, 3600)) {
+        da_json(['ok' => false, 'message' => $lang === 'en' ? 'Too many submissions. Please contact us via WhatsApp.' : 'Terlalu banyak kiriman dari jaringan ini. Silakan hubungi kami lewat WhatsApp.'], 429);
+    }
+    $resLead = da_chat_push_lead($db, $in, $lang, trim((string)($in['halaman'] ?? '')));
+    if (empty($resLead['ok'])) {
+        da_json([
+            'ok'      => false,
+            'message' => $lang === 'en'
+                ? 'Please fill in your name, valid WhatsApp number, valid email, and project summary.'
+                : 'Mohon lengkapi nama, nomor WhatsApp (9–16 digit), email yang valid, dan ringkasan proyek.',
+        ], 422);
+    }
     da_json([
         'ok'      => true,
-        'leadNo'  => $docNo,
+        'leadNo'  => $resLead['leadNo'],
         'message' => $lang === 'en'
-            ? 'Thank you! Your brief (' . $docNo . ') has been sent to our studio CRM. Our team will reach out via WhatsApp shortly.'
-            : 'Terima kasih! Brief Anda (' . $docNo . ') sudah masuk ke tim do/ing architecture. Tim kami akan segera menghubungi Anda via WhatsApp.',
+            ? 'Thank you! Your brief (' . $resLead['leadNo'] . ') has been sent to our studio CRM. Our team will reach out via WhatsApp shortly.'
+            : 'Terima kasih! Brief Anda (' . $resLead['leadNo'] . ') sudah masuk ke tim do/ing architecture. Tim kami akan segera menghubungi Anda via WhatsApp.',
     ]);
 }
 
-/* ---------------- 2. Pesan Percakapan AI ---------------- */
+/* ---------------- 2. Pesan Percakapan AI + Auto-Push Brief ke CRM ---------------- */
 if (!$enabled) {
-    da_json(['ok' => false, 'message' => $lang === 'en' ? 'AI assistant is currently paused.' : 'Asisten AI sedang nonaktif. Silakan gunakan tombol WhatsApp atau form brief.'], 503);
+    da_json(['ok' => false, 'message' => $lang === 'en' ? 'Assistant is currently paused.' : 'Layanan chat sedang nonaktif. Silakan gunakan tombol WhatsApp atau form brief.'], 503);
 }
 if (!da_rate_limit($db, 'ai_chat_msg:' . da_client_ip(), 25, 3600)) {
     da_json(['ok' => false, 'message' => $lang === 'en' ? 'Message limit reached. Please continue via WhatsApp or our brief form.' : 'Batas percakapan per jam tercapai. Silakan lanjutkan lewat WhatsApp atau form brief.'], 429);
 }
 
-$history = is_array($in['history'] ?? null) ? array_slice($in['history'], -10) : [];
+$history = is_array($in['history'] ?? null) ? array_slice($in['history'], -14) : [];
 $msg = trim((string)($in['message'] ?? ''));
+$alreadySubmitted = !empty($in['leadAlreadySubmitted']);
+$page = trim((string)($in['halaman'] ?? ''));
 if ($msg === '' || mb_strlen($msg, 'UTF-8') > 1200) {
     da_json(['ok' => false, 'message' => $lang === 'en' ? 'Please enter a short message (max 1200 chars).' : 'Tuliskan pertanyaan singkat Anda (maks. 1200 karakter).'], 400);
 }
@@ -231,10 +245,12 @@ $sysPrompt = "Anda adalah konsultan arsitektur & konstruksi senior untuk studio 
     . "ATURAN KETAT:\n"
     . "1. Jawab HANYA seputar arsitektur, desain interior, konstruksi, renovasi, RAB/jadwal, dan layanan do/ing architecture. Jika pengguna bertanya topik di luar itu (coding, politik, PR sekolah, dll.), tolak sopan dan arahkan kembali ke konsultasi proyek.\n"
     . "2. Jangan menjanjikan harga fix per m²; jelaskan bahwa do/ing architecture menyusun RAB terbuka per item setelah memahami kebutuhan & survei lokasi.\n"
-    . "3. Jawab ringkas, tenang, elegan, dan hangat (maksimal 3-4 kalimat) sesuai bahasa pengguna (Indonesia atau Inggris).\n"
-    . "4. Secara natural gali data brief proyek: tipe proyek, lokasi, perkiraan luas m², kisaran budget, rencana mulai, serta ajak pengguna mengisi Nama, WhatsApp, dan Email agar brief diteruskan ke tim.\n"
-    . "5. WAJIB balas HANYA dalam JSON valid berformat: "
-    . '{"reply": string, "extracted": {"nama": string, "whatsapp": string, "email": string, "lokasi": string, "tipe": string, "luas": string, "budget": string, "mulai": string, "pesan": string}, "readyForBrief": boolean}'
+    . "3. Jawab ringkas, tenang, elegan, dan hangat (maksimal 3-4 kalimat per balasan) sesuai bahasa pengguna (Indonesia atau Inggris).\n"
+    . "4. Secara natural gali kebutuhan proyek (tipe/lingkup, lokasi, perkiraan luas m², kisaran anggaran, rencana mulai, dan kebutuhan ruang/gaya) serta minta Nama lengkap, nomor WhatsApp, dan alamat Email agar Anda bisa langsung merangkum dan meneruskan brief ke tim studio.\n"
+    . "5. PENTING (AUTO-PUSH BRIEF): Begitu percakapan sudah memiliki cukup gambaran kebutuhan proyek + Nama + nomor WhatsApp (9–16 digit) + Email yang valid, set \"readyForBrief\": true, susun \"briefSummary\" berupa rangkuman & interpretasi arsitektural yang rapi, terstruktur, dan mudah dibaca tim studio (mencakup tipe proyek, lokasi, perkiraan luas, anggaran, jadwal mulai, serta interpretasi kebutuhan ruang/desain klien), dan sampaikan pada \"reply\" bahwa Anda telah merangkum dan meneruskan brief tersebut langsung ke tim do/ing architecture.\n"
+    . ($alreadySubmitted ? "6. Brief untuk percakapan ini SUDAH terkirim ke tim; set \"readyForBrief\": false dan lanjutkan menjawab pertanyaan tambahan dengan ramah.\n" : "")
+    . "WAJIB balas HANYA dalam JSON valid berformat: "
+    . '{"reply": string, "extracted": {"nama": string, "whatsapp": string, "email": string, "lokasi": string, "tipe": string, "luas": string, "budget": string, "mulai": string, "pesan": string}, "briefSummary": string, "readyForBrief": boolean}'
     . da_ai_memories_prompt($db, 'chat');
 
 $contents = [];
@@ -250,28 +266,47 @@ foreach ($history as $turn) {
 }
 $contents[] = ['role' => 'user', 'parts' => [['text' => $msg]]];
 
-$res = da_gemini_call($db, $sysPrompt, $contents, ['json' => true, 'temperature' => 0.45, 'maxOutputTokens' => 700]);
+$res = da_gemini_call($db, $sysPrompt, $contents, ['json' => true, 'temperature' => 0.45, 'maxOutputTokens' => 900]);
 if (!$res['ok']) {
-    da_json(['ok' => false, 'message' => $lang === 'en' ? 'Unable to reach AI assistant right now. Please try WhatsApp.' : 'Asisten AI sedang tidak terjangkau. Silakan hubungi via WhatsApp.'], 502);
+    da_json(['ok' => false, 'message' => $lang === 'en' ? 'Unable to reach our assistant right now. Please try WhatsApp.' : 'Layanan chat sedang tidak terjangkau. Silakan hubungi via WhatsApp.'], 502);
 }
 
-$j = is_array($res['json']) ? $res['json'] : ['reply' => $res['text'], 'extracted' => [], 'readyForBrief' => false];
+$j = is_array($res['json']) ? $res['json'] : ['reply' => $res['text'], 'extracted' => [], 'briefSummary' => '', 'readyForBrief' => false];
 $reply = trim((string)($j['reply'] ?? $res['text']));
 $ext = is_array($j['extracted'] ?? null) ? $j['extracted'] : [];
+$briefSummary = trim((string)($j['briefSummary'] ?? ($ext['pesan'] ?? '')));
+
+$extractedClean = [
+    'nama'         => trim((string)($ext['nama'] ?? '')),
+    'whatsapp'     => trim((string)($ext['whatsapp'] ?? '')),
+    'email'        => trim((string)($ext['email'] ?? '')),
+    'lokasi'       => trim((string)($ext['lokasi'] ?? '')),
+    'tipe'         => trim((string)($ext['tipe'] ?? '')),
+    'luas'         => trim((string)($ext['luas'] ?? '')),
+    'budget'       => trim((string)($ext['budget'] ?? '')),
+    'mulai'        => trim((string)($ext['mulai'] ?? '')),
+    'pesan'        => trim((string)($ext['pesan'] ?? '')),
+    'briefSummary' => $briefSummary,
+];
+
+$leadSubmitted = false;
+$leadNo = '';
+if (!$alreadySubmitted && !empty($j['readyForBrief'])) {
+    if (da_rate_limit($db, 'ai_chat_lead:' . da_client_ip(), 8, 3600)) {
+        $pushed = da_chat_push_lead($db, $extractedClean, $lang, $page);
+        if (!empty($pushed['ok'])) {
+            $leadSubmitted = true;
+            $leadNo = (string)$pushed['leadNo'];
+            $briefSummary = (string)$pushed['summary'];
+        }
+    }
+}
 
 da_json([
     'ok'            => true,
     'reply'         => $reply,
-    'extracted'     => [
-        'nama'     => trim((string)($ext['nama'] ?? '')),
-        'whatsapp' => trim((string)($ext['whatsapp'] ?? '')),
-        'email'    => trim((string)($ext['email'] ?? '')),
-        'lokasi'   => trim((string)($ext['lokasi'] ?? '')),
-        'tipe'     => trim((string)($ext['tipe'] ?? '')),
-        'luas'     => trim((string)($ext['luas'] ?? '')),
-        'budget'   => trim((string)($ext['budget'] ?? '')),
-        'mulai'    => trim((string)($ext['mulai'] ?? '')),
-        'pesan'    => trim((string)($ext['pesan'] ?? '')),
-    ],
-    'readyForBrief' => !empty($j['readyForBrief']),
+    'extracted'     => $extractedClean,
+    'briefSummary'  => $briefSummary,
+    'leadSubmitted' => $leadSubmitted,
+    'leadNo'        => $leadNo,
 ]);
