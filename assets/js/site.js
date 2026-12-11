@@ -833,23 +833,312 @@
     });
   })();
 
-  /* 9. Pertahankan halaman & titik scroll saat berpindah bahasa ID <-> EN */
+  /* 9. Transisi Character Morph saat pindah bahasa ID <-> EN (tetap di halaman & titik scroll yang sama, termasuk Portofolio & Jurnal) */
   (function () {
     var SKEY = "da_lang_scroll";
-    document.querySelectorAll(".lang-switch a").forEach(function (a) {
-      a.addEventListener("click", function () {
-        if (a.getAttribute("aria-current") === "true") return;
+    var GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/·—";
+    var morphBusy = false;
+
+    function resolveTargetUrl(anchor, nextLang) {
+      var curPath = location.pathname || "/";
+      var curSearch = location.search || "";
+      var curHash = location.hash || "";
+
+      // 1. Dynamic reader: /proyek/kabar/?id=... <-> /en/projects/stories/?id=...
+      if (/^\/proyek\/kabar\/?$/i.test(curPath) && nextLang === "en") return "/en/projects/stories/" + curSearch + curHash;
+      if (/^\/en\/projects\/stories\/?$/i.test(curPath) && nextLang === "id") return "/proyek/kabar/" + curSearch + curHash;
+      if (/^\/jurnal\/baca\/?$/i.test(curPath) && nextLang === "en") return "/en/journal/read/" + curSearch + curHash;
+      if (/^\/en\/journal\/read\/?$/i.test(curPath) && nextLang === "id") return "/jurnal/baca/" + curSearch + curHash;
+
+      // 2. SSG static portfolio/journal pages: /proyek/<slug>/ <-> /en/projects/<slug>/ & /jurnal/<slug>/ <-> /en/journal/<slug>/
+      var mPfId = curPath.match(/^\/proyek\/([^/]+)\/?$/i);
+      if (mPfId && mPfId[1].toLowerCase() !== "kabar" && nextLang === "en") {
+        return "/en/projects/" + mPfId[1] + "/" + curSearch + curHash;
+      }
+      var mPfEn = curPath.match(/^\/en\/projects\/([^/]+)\/?$/i);
+      if (mPfEn && mPfEn[1].toLowerCase() !== "stories" && nextLang === "id") {
+        return "/proyek/" + mPfEn[1] + "/" + curSearch + curHash;
+      }
+      var mJrId = curPath.match(/^\/jurnal\/([^/]+)\/?$/i);
+      if (mJrId && mJrId[1].toLowerCase() !== "baca" && nextLang === "en") {
+        return "/en/journal/" + mJrId[1] + "/" + curSearch + curHash;
+      }
+      var mJrEn = curPath.match(/^\/en\/journal\/([^/]+)\/?$/i);
+      if (mJrEn && mJrEn[1].toLowerCase() !== "read" && nextLang === "id") {
+        return "/jurnal/" + mJrEn[1] + "/" + curSearch + curHash;
+      }
+
+      // 3. Cek <link rel="alternate" hreflang="..."> bila halaman SSG lama punya href salah ke Hero
+      var alt = document.head.querySelector('link[rel="alternate"][hreflang="' + nextLang + '"]');
+      if (alt && alt.href) {
+        try {
+          var au = new URL(alt.href, location.href);
+          if (au.origin === location.origin) {
+            var aHref = anchor ? new URL(anchor.getAttribute("href") || "", location.href) : null;
+            var isAnchorHome = aHref && (aHref.pathname === "/" || aHref.pathname === "/en/" || aHref.pathname === "/en");
+            var isCurHome = curPath === "/" || curPath === "/en/" || curPath === "/en" || curPath === "/index.html" || curPath === "/en/index.html";
+            if (!isCurHome && isAnchorHome && au.pathname !== "/" && au.pathname !== "/en/") {
+              return au.pathname + curSearch + curHash;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (anchor) {
+        try {
+          var u = new URL(anchor.getAttribute("href") || "", location.href);
+          return u.pathname + (u.search || curSearch) + (u.hash || curHash);
+        } catch (e) {}
+      }
+      return nextLang === "en" ? "/en/" : "/";
+    }
+
+    function collectVisibleTextNodes(root) {
+      var list = [];
+      if (!root) return list;
+      var vh = window.innerHeight || 800;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var node;
+      while ((node = walker.nextNode())) {
+        var val = node.nodeValue || "";
+        if (!val.trim()) continue;
+        var p = node.parentElement;
+        if (!p || p.closest("script, style, svg, noscript, .da-chat, .da-lb, .da-td, .da-sh")) continue;
+        var rect = p.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+        if (rect.bottom < -120 || rect.top > vh + 180) continue;
+        list.push({ node: node, target: val });
+      }
+      return list;
+    }
+
+    function runCharMorph(targets, done) {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce || !targets.length) {
+        if (done) done();
+        return;
+      }
+      var dur = 440;
+      var t0 = performance.now();
+      document.documentElement.classList.add("is-lang-morphing");
+
+      function frame(now) {
+        var p = Math.min(1, (now - t0) / dur);
+        // easeOutCubic
+        var ease = 1 - Math.pow(1 - p, 3);
+        for (var i = 0; i < targets.length; i++) {
+          var item = targets[i];
+          var txt = item.target;
+          var len = txt.length;
+          if (p >= 1) {
+            item.node.nodeValue = txt;
+            continue;
+          }
+          var reveal = Math.floor(ease * len);
+          var out = txt.slice(0, reveal);
+          var tailEnd = Math.min(len, reveal + 10);
+          for (var j = reveal; j < tailEnd; j++) {
+            var ch = txt.charAt(j);
+            if (/\s/.test(ch)) {
+              out += ch;
+            } else {
+              var idx = (j * 7 + Math.floor(now / 28) + i * 3) % GLYPHS.length;
+              out += GLYPHS.charAt(idx);
+            }
+          }
+          if (tailEnd < len) {
+            out += txt.slice(tailEnd).replace(/\S/g, "·");
+          }
+          item.node.nodeValue = out;
+        }
+        if (p < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          document.documentElement.classList.remove("is-lang-morphing");
+          if (done) done();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function swapHeadMeta(nextDoc, nextLang) {
+      document.documentElement.setAttribute("lang", nextLang);
+      if (nextDoc.title) document.title = nextDoc.title;
+      var desc = nextDoc.head.querySelector('meta[name="description"]');
+      var curDesc = document.head.querySelector('meta[name="description"]');
+      if (desc && curDesc) curDesc.setAttribute("content", desc.getAttribute("content") || "");
+      var canon = nextDoc.head.querySelector('link[rel="canonical"]');
+      var curCanon = document.head.querySelector('link[rel="canonical"]');
+      if (canon && curCanon) curCanon.setAttribute("href", canon.getAttribute("href") || "");
+      ["id", "en", "x-default"].forEach(function (hl) {
+        var na = nextDoc.head.querySelector('link[rel="alternate"][hreflang="' + hl + '"]');
+        var ca = document.head.querySelector('link[rel="alternate"][hreflang="' + hl + '"]');
+        if (na && ca) ca.setAttribute("href", na.getAttribute("href") || "");
+      });
+    }
+
+    function morphTo(targetUrl, nextLang, pushHist) {
+      if (morphBusy) return;
+      if (location.protocol === "file:" || !window.fetch || !window.DOMParser) {
         try {
           var maxH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
           sessionStorage.setItem(SKEY, JSON.stringify({
-            y: Math.round(window.scrollY || window.pageYOffset || 0),
+            y: Math.round(window.scrollY || 0),
             ratio: Math.min(1, Math.max(0, (window.scrollY || 0) / maxH)),
             ts: Date.now()
           }));
         } catch (e) {}
+        location.href = targetUrl;
+        return;
+      }
+
+      morphBusy = true;
+      var savedY = window.scrollY || window.pageYOffset || 0;
+      var isDynamicReader = /^\/(proyek\/kabar|en\/projects\/stories|jurnal\/baca|en\/journal\/read)\/?$/i.test(location.pathname);
+
+      // Snapshot gambar CMS yang sudah termuat agar tidak berkedip saat swap
+      var loadedCmsImgs = {};
+      document.querySelectorAll("[data-cms-img]").forEach(function (w) {
+        var k = w.getAttribute("data-cms-img");
+        var im = w.tagName === "IMG" ? w : w.querySelector("img");
+        if (k && im && im.classList.contains("cms-photo") && im.getAttribute("src")) {
+          loadedCmsImgs[k] = { src: im.getAttribute("src"), srcset: im.getAttribute("srcset") || "" };
+        }
       });
+
+      fetch(targetUrl, { credentials: "same-origin" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("http " + r.status);
+          return r.text();
+        })
+        .then(function (html) {
+          var nextDoc = new DOMParser().parseFromString(html, "text/html");
+          var nextMain = nextDoc.querySelector("main");
+          var curMain = document.querySelector("main");
+          if (!nextMain || !curMain) throw new Error("no main");
+
+          // Update URL & head metadata
+          if (pushHist) {
+            try { history.pushState({ lang: nextLang, url: targetUrl }, "", targetUrl); } catch (e) {}
+          }
+          swapHeadMeta(nextDoc, nextLang);
+
+          // Update header nav & lang-switch
+          var nextNav = nextDoc.querySelector("#site-nav ul");
+          var curNav = document.querySelector("#site-nav ul");
+          if (nextNav && curNav) curNav.innerHTML = nextNav.innerHTML;
+
+          var nextSw = nextDoc.querySelector(".lang-switch");
+          var curSw = document.querySelector(".lang-switch");
+          if (nextSw && curSw) {
+            curSw.innerHTML = nextSw.innerHTML;
+            curSw.setAttribute("aria-label", nextSw.getAttribute("aria-label") || "");
+          }
+          // Pastikan aria-current dan href pada .lang-switch sinkron dengan bahasa baru
+          document.querySelectorAll(".lang-switch a").forEach(function (a) {
+            var al = (a.getAttribute("lang") || a.getAttribute("hreflang") || "").slice(0, 2).toLowerCase();
+            if (al === nextLang) a.setAttribute("aria-current", "true");
+            else a.removeAttribute("aria-current");
+            if (isDynamicReader) {
+              a.setAttribute("href", a.getAttribute("href").split("?")[0] + location.search);
+            }
+          });
+
+          // Update footer & WA float
+          var nextFoot = nextDoc.querySelector("footer.site-footer");
+          var curFoot = document.querySelector("footer.site-footer");
+          if (nextFoot && curFoot) curFoot.innerHTML = nextFoot.innerHTML;
+
+          var nextWa = nextDoc.querySelector("a.wa-float");
+          var curWa = document.querySelector("a.wa-float");
+          if (nextWa && curWa) {
+            curWa.setAttribute("href", nextWa.getAttribute("href") || curWa.getAttribute("href"));
+            curWa.setAttribute("aria-label", nextWa.getAttribute("aria-label") || "WhatsApp");
+          }
+
+          // Update <main>
+          if (!isDynamicReader) {
+            curMain.innerHTML = nextMain.innerHTML;
+            // Pertahankan foto CMS yang sudah tampil agar 0 kedip
+            curMain.querySelectorAll("[data-cms-img]").forEach(function (w) {
+              var k = w.getAttribute("data-cms-img");
+              var prev = k && loadedCmsImgs[k];
+              if (!prev) return;
+              var im = w.tagName === "IMG" ? w : w.querySelector("img");
+              if (im) {
+                im.setAttribute("src", prev.src);
+                if (prev.srcset) im.setAttribute("srcset", prev.srcset);
+                im.classList.add("cms-photo");
+                w.classList.add("has-cms-photo");
+              }
+            });
+          }
+
+          // Re-apply semua modul dinamis dengan bahasa baru
+          if (window.DASiteContent && window.DASiteContent.setLang) window.DASiteContent.setLang(nextLang);
+          if (window.DAPortfolio && window.DAPortfolio.setLang) window.DAPortfolio.setLang(nextLang);
+          if (window.DAJurnal && window.DAJurnal.setLang) window.DAJurnal.setLang(nextLang);
+          if (window.DATeam && window.DATeam.setLang) window.DATeam.setLang(nextLang);
+
+          // Pastikan elemen animasi reveal langsung terlihat (tidak terkunci opacity:0)
+          curMain.querySelectorAll("[data-reveal], .reveal-line, [data-draw-line]").forEach(function (el) {
+            el.classList.add("is-in");
+          });
+
+          // Kunci posisi scroll di titik yang sama persis
+          try { window.scrollTo({ top: savedY, behavior: "instant" }); }
+          catch (e) { window.scrollTo(0, savedY); }
+
+          // Informasikan komponen lain (seperti pop-up Tanya Kami)
+          try { document.dispatchEvent(new CustomEvent("da:lang-changed", { detail: { lang: nextLang } })); } catch (e) {}
+
+          // Jalankan Character Morph pada semua teks terlihat di viewport
+          var targets = []
+            .concat(collectVisibleTextNodes(document.querySelector("header.site-header")))
+            .concat(collectVisibleTextNodes(curMain))
+            .concat(collectVisibleTextNodes(curFoot));
+
+          runCharMorph(targets, function () {
+            morphBusy = false;
+            try { window.scrollTo({ top: savedY, behavior: "instant" }); }
+            catch (e) { window.scrollTo(0, savedY); }
+          });
+        })
+        .catch(function () {
+          morphBusy = false;
+          try {
+            var maxH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            sessionStorage.setItem(SKEY, JSON.stringify({
+              y: Math.round(savedY),
+              ratio: Math.min(1, Math.max(0, savedY / maxH)),
+              ts: Date.now()
+            }));
+          } catch (e) {}
+          location.href = targetUrl;
+        });
+    }
+
+    // Delegasi klik pada .lang-switch a agar tetap bekerja setelah swap DOM
+    document.addEventListener("click", function (e) {
+      var a = e.target && e.target.closest ? e.target.closest(".lang-switch a") : null;
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (a.getAttribute("aria-current") === "true") {
+        e.preventDefault();
+        return;
+      }
+      var nextLang = (a.getAttribute("lang") || a.getAttribute("hreflang") || "").slice(0, 2).toLowerCase();
+      if (nextLang !== "id" && nextLang !== "en") return;
+      e.preventDefault();
+      var targetUrl = resolveTargetUrl(a, nextLang);
+      morphTo(targetUrl, nextLang, true);
     });
 
+    window.addEventListener("popstate", function () {
+      var l = /^\/en(\/|$)/i.test(location.pathname) ? "en" : "id";
+      morphTo(location.pathname + location.search + location.hash, l, false);
+    });
+
+    // Fallback pemulihan scroll bila terjadi navigasi penuh (mis. file:// atau offline)
     try {
       var raw = sessionStorage.getItem(SKEY);
       if (!raw) return;

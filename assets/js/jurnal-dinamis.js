@@ -401,5 +401,12 @@
         .catch(function () {});
     }
   }
+  window.DAJurnal = {
+    setLang: function (nextLang) {
+      LANG = String(nextLang || "id").slice(0, 2).toLowerCase() === "en" ? "en" : "id";
+      T = TXT[LANG];
+      init();
+    }
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

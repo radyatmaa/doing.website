@@ -418,6 +418,14 @@
     refreshFromServer();
   }
 
+  window.DASiteContent = {
+    setLang: function (nextLang) {
+      LANG = String(nextLang || "id").slice(0, 2).toLowerCase() === "en" ? "en" : "id";
+      setData(data);
+      applyAll();
+    }
+  };
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
   } else {
