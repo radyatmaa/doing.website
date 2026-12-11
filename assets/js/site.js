@@ -832,4 +832,43 @@
       activate(0);
     });
   })();
+
+  /* 9. Pertahankan halaman & titik scroll saat berpindah bahasa ID <-> EN */
+  (function () {
+    var SKEY = "da_lang_scroll";
+    document.querySelectorAll(".lang-switch a").forEach(function (a) {
+      a.addEventListener("click", function () {
+        if (a.getAttribute("aria-current") === "true") return;
+        try {
+          var maxH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+          sessionStorage.setItem(SKEY, JSON.stringify({
+            y: Math.round(window.scrollY || window.pageYOffset || 0),
+            ratio: Math.min(1, Math.max(0, (window.scrollY || 0) / maxH)),
+            ts: Date.now()
+          }));
+        } catch (e) {}
+      });
+    });
+
+    try {
+      var raw = sessionStorage.getItem(SKEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      sessionStorage.removeItem(SKEY);
+      if (!saved || (Date.now() - (saved.ts || 0)) > 15000) return;
+      var restore = function () {
+        var maxH = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        var target = (typeof saved.y === "number" && saved.y <= maxH + 40)
+          ? Math.min(maxH, saved.y)
+          : Math.round((saved.ratio || 0) * maxH);
+        if (target > 0) {
+          try { window.scrollTo({ top: target, behavior: "instant" }); }
+          catch (e) { window.scrollTo(0, target); }
+        }
+      };
+      requestAnimationFrame(restore);
+      setTimeout(restore, 180);
+      window.addEventListener("load", function () { setTimeout(restore, 60); }, { once: true });
+    } catch (e) {}
+  })();
 })();

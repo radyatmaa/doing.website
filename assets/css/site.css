@@ -1725,4 +1725,56 @@ body.is-share-open { overflow: hidden; }
   .da-chat-fab, .da-chat { display: none !important; }
 }
 
+/* Rangkuman Brief otomatis dari AI di dalam alur chat Tanya Kami */
+.da-chat__brief-card {
+  align-self: stretch;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1.5px solid #111111;
+  border-left: 4px solid #111111;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.da-chat__brief-eyebrow {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #111111;
+}
+.da-chat__brief-body {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #222222;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Anti-flash tampilan default (picture frame 16:9 / 4:3 placeholder & "Proyek segera hadir") saat reload */
+[data-cms-img] {
+  background: #f2f2f0;
+}
+[data-cms-img] img[src*="/placeholder/"],
+[data-pf-index-img][src*="/placeholder/"] {
+  opacity: 0;
+  visibility: hidden;
+}
+[data-cms-img] img.cms-photo {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.22s ease;
+}
+html:not(.pf-ready) [data-pf-none] {
+  opacity: 0;
+  pointer-events: none;
+}
+html.pf-ready [data-pf-none] {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+
 

@@ -5,7 +5,19 @@
 (function () {
   "use strict";
 
-  var data = (window.DA_SITE_CONTENT && typeof window.DA_SITE_CONTENT === "object") ? window.DA_SITE_CONTENT : {};
+  var SC_CACHE = "da_pub_sc_cache";
+  function readScCache() {
+    try { var c = JSON.parse(window.localStorage.getItem(SC_CACHE) || "null"); return (c && typeof c === "object") ? c : null; }
+    catch (e) { return null; }
+  }
+  function writeScCache(d) {
+    try { if (d && typeof d === "object") window.localStorage.setItem(SC_CACHE, JSON.stringify(d)); }
+    catch (e) {}
+  }
+  var initialData = (window.DA_SITE_CONTENT && typeof window.DA_SITE_CONTENT === "object" && Object.keys(window.DA_SITE_CONTENT).length)
+    ? window.DA_SITE_CONTENT
+    : (readScCache() || {});
+  var data = initialData;
   var LANG = (document.documentElement.getAttribute("lang") || "id").slice(0, 2).toLowerCase() === "en" ? "en" : "id";
   var L = {}, G = {}, IMGS = {};
   function setData(d) {
@@ -361,25 +373,44 @@
     });
   }
 
+  function markReady() {
+    document.documentElement.classList.add("cms-ready");
+  }
+
   function refreshFromServer() {
-    if (location.protocol === "file:" || !window.fetch) return;
-    var apiUrl = SITE_ROOT + "portal/api/public-data.php?kind=site_content&_=" + Date.now();
-    fetch(apiUrl, { cache: "no-store", headers: { "Accept": "application/json" } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j || !j.ok || !j.data || typeof j.data !== "object") return;
-        var prevSig = "", nextSig = "";
-        try {
-          prevSig = JSON.stringify(data || {});
-          nextSig = JSON.stringify(j.data || {});
-        } catch (e) {}
-        if (nextSig !== prevSig) {
-          window.DA_SITE_CONTENT = j.data;
-          setData(j.data);
-          applyAll();
-        }
-      })
-      .catch(function () {});
+    if (location.protocol === "file:" || !window.fetch) { markReady(); return; }
+    var delays = [0, 500, 1500];
+    var attempt = function (idx) {
+      var apiUrl = SITE_ROOT + "portal/api/public-data.php?kind=site_content&_=" + Date.now();
+      fetch(apiUrl, { cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (r) {
+          if (!r.ok) throw new Error("http " + r.status);
+          return r.json();
+        })
+        .then(function (j) {
+          if (!j || !j.ok || !j.data || typeof j.data !== "object") throw new Error("bad");
+          writeScCache(j.data);
+          var prevSig = "", nextSig = "";
+          try {
+            prevSig = JSON.stringify(data || {});
+            nextSig = JSON.stringify(j.data || {});
+          } catch (e) {}
+          if (nextSig !== prevSig) {
+            window.DA_SITE_CONTENT = j.data;
+            setData(j.data);
+            applyAll();
+          }
+          markReady();
+        })
+        .catch(function () {
+          if (idx + 1 < delays.length) {
+            setTimeout(function () { attempt(idx + 1); }, delays[idx + 1]);
+          } else {
+            markReady();
+          }
+        });
+    };
+    attempt(0);
   }
 
   function boot() {

@@ -1400,4 +1400,144 @@ html, body { overflow-x: clip; max-width: 100%; }
   .sec-tab { flex: none; min-height: 40px; padding: 7px 13px; font-size: 13px; }
 }
 
+/* [SPACING-POLISH] Ritme tipografi, jarak antar teks & bentuk (shape) di D11 Akses Akun & D10 Jurnal Situs */
+#akses-app .panel,
+#pf-root .panel,
+#tm-root .panel {
+  padding: 24px 26px;
+  border-radius: 10px;
+}
+#akses-app .panel + .panel,
+#pf-root .panel + .panel,
+#tm-root .panel + .panel {
+  margin-top: 20px;
+}
+#akses-app .panel > h2,
+#pf-root .panel > h2,
+#tm-root .panel > h2 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+#akses-app .panel > h3,
+#pf-root .panel > h3 {
+  margin: 20px 0 8px;
+  font-size: 15.5px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+#akses-app .panel__head,
+#pf-root .panel__head,
+#tm-root .panel__head {
+  gap: 12px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+#akses-app .panel__head h2,
+#pf-root .panel__head h2,
+#tm-root .panel__head h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.015em;
+}
+#akses-app .muted,
+#pf-root .pf-help,
+#tm-root .pf-help {
+  line-height: 1.6;
+  margin: 0 0 14px;
+}
+#akses-app .form,
+#pf-root .form,
+#tm-root .form {
+  gap: 16px 20px;
+  margin-top: 14px;
+}
+#akses-app .field,
+#pf-root .field,
+#tm-root .field {
+  gap: 6px;
+}
+#akses-app .field label,
+#akses-app .field .label-like,
+#pf-root .field label,
+#pf-root .field .label-like,
+#tm-root .field label,
+#tm-root .field .label-like {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+#akses-app .field .hint,
+#pf-root .field .hint,
+#tm-root .field .hint {
+  font-size: 12px;
+  line-height: 1.48;
+  margin-top: 2px;
+}
+#akses-app .btn-row,
+#pf-root .btn-row,
+#tm-root .btn-row {
+  gap: 10px;
+  margin-top: 16px;
+}
+#akses-app .table th,
+#akses-app .table td {
+  padding: 11px 12px;
+  vertical-align: middle;
+}
+#akses-app .sec-policy {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+#akses-app .sec-opt {
+  padding: 12px 14px;
+  border-radius: 8px;
+  gap: 12px;
+  line-height: 1.45;
+}
+#pf-root .stats {
+  gap: 14px;
+  margin: 14px 0 18px;
+}
+#pf-root .stats .stat {
+  padding: 16px 18px;
+  border-radius: 8px;
+  gap: 6px;
+}
+#pf-root .ai-mem-sep {
+  margin: 26px 0 20px;
+}
+#pf-root .ai-mem-list {
+  gap: 12px;
+  margin-top: 14px;
+}
+#pf-root .ai-mem-item {
+  padding: 14px 16px;
+  border-radius: 8px;
+  gap: 10px;
+}
+#pf-root .ai-mem-preview {
+  padding: 10px 12px;
+  border-radius: 6px;
+  line-height: 1.55;
+}
+@media (max-width: 700px) {
+  #akses-app .panel,
+  #pf-root .panel,
+  #tm-root .panel {
+    padding: 18px 16px;
+    border-radius: 8px;
+  }
+  #akses-app .form,
+  #pf-root .form,
+  #tm-root .form {
+    gap: 14px;
+  }
+}
+
+
 
