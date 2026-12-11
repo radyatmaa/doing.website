@@ -1080,9 +1080,43 @@
           if (window.DAJurnal && window.DAJurnal.setLang) window.DAJurnal.setLang(nextLang);
           if (window.DATeam && window.DATeam.setLang) window.DATeam.setLang(nextLang);
 
-          // Pastikan elemen animasi reveal langsung terlihat (tidak terkunci opacity:0)
+          // Pastikan semua elemen reveal langsung terlihat (site.css memakai .is-visible)
           curMain.querySelectorAll("[data-reveal], .reveal-line, [data-draw-line]").forEach(function (el) {
-            el.classList.add("is-in");
+            el.classList.add("is-visible");
+          });
+          curMain.querySelectorAll("[data-ticker]").forEach(function (el) {
+            var tv = parseInt(el.getAttribute("data-ticker"), 10);
+            var sf = el.getAttribute("data-suffix") || "";
+            if (!isNaN(tv)) el.textContent = tv + sf;
+          });
+          curMain.querySelectorAll("[data-arch-steps]").forEach(function (wrap) {
+            var items = Array.prototype.slice.call(wrap.querySelectorAll("[data-step-item]"));
+            var fill = wrap.querySelector("[data-step-fill]");
+            var dNo = wrap.querySelector("[data-step-dno]");
+            var dOut = wrap.querySelector("[data-step-dout]");
+            var dDur = wrap.querySelector("[data-step-ddur]");
+            if (!items.length) return;
+            var activate = function (idx) {
+              items.forEach(function (li, i) {
+                var on = i === idx;
+                li.classList.toggle("is-active", on);
+                li.classList.toggle("is-passed", i <= idx);
+                var btn = li.querySelector(".arch-step__btn");
+                if (btn) btn.setAttribute("aria-pressed", on ? "true" : "false");
+              });
+              var cur = items[idx];
+              if (fill) fill.style.transform = "scaleX(" + ((idx + 1) / items.length).toFixed(4) + ")";
+              if (dNo) dNo.textContent = (cur.getAttribute("data-step-no") || "") + " · " + (cur.getAttribute("data-step-title") || "");
+              if (dOut) dOut.textContent = cur.getAttribute("data-step-out") || "";
+              if (dDur) dDur.textContent = cur.getAttribute("data-step-dur") || "";
+            };
+            items.forEach(function (li, idx) {
+              var btn = li.querySelector(".arch-step__btn");
+              if (!btn) return;
+              btn.addEventListener("click", function () { activate(idx); });
+              btn.addEventListener("mouseenter", function () { if (window.matchMedia("(hover: hover)").matches) activate(idx); });
+            });
+            activate(0);
           });
 
           // Kunci posisi scroll di titik yang sama persis
