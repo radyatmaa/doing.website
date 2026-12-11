@@ -858,6 +858,20 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                 throw new RuntimeException('Anda tidak berwenang menghapus dokumen ini.', 403);
             }
             $db->prepare('DELETE FROM docs WHERE id = ?')->execute([$id]);
+            if ((string)$row['doc_type'] === 'LEAD') {
+                $nowDel = da_now();
+                $leadRef = trim((string)($doc['data']['leadId'] ?? ''));
+                if ($leadRef === '' && !empty($doc['data']['catatan']) && preg_match('/Ref\.\s*Lead\s*Website\s*#([A-Za-z0-9_-]+)/i', (string)$doc['data']['catatan'], $mRef)) {
+                    $leadRef = trim($mRef[1]);
+                }
+                if ($leadRef !== '') {
+                    $db->prepare("UPDATE leads SET deleted_at = ?, status = 'Dihapus' WHERE (doc_id = ? OR id = ?) AND deleted_at = ''")
+                       ->execute([$nowDel, $id, $leadRef]);
+                } else {
+                    $db->prepare("UPDATE leads SET deleted_at = ?, status = 'Dihapus' WHERE doc_id = ? AND deleted_at = ''")
+                       ->execute([$nowDel, $id]);
+                }
+            }
             da_audit($db, $user['username'], 'Hapus ' . $row['doc_type'], (string)$row['code']);
             return ['ok' => true, 'id' => $id];
         }

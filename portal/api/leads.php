@@ -20,6 +20,42 @@ if (!($userLv >= 5 || ($userLv === 4 && $hasDiv)) && !($userLv >= 2 && $isAdminD
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+const DA_LEAD_RETENTION_DAYS = 7;
+
+/**
+ * Hapus permanen lead yang telah ditandai dihapus lebih dari 7 hari lalu.
+ */
+function da_leads_purge_expired(PDO $db): int {
+    $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - DA_LEAD_RETENTION_DAYS * 86400);
+    $st = $db->prepare("DELETE FROM leads WHERE deleted_at != '' AND deleted_at <= ?");
+    $st->execute([$cutoff]);
+    return $st->rowCount();
+}
+
+/**
+ * Tambahkan metadata sisa hari retensi (daysLeft: 1..7) untuk lead yang berstatus dihapus.
+ */
+function da_lead_enrich(array $row): array {
+    $delAt = trim((string)($row['deleted_at'] ?? ''));
+    if ($delAt !== '') {
+        $ts = strtotime($delAt);
+        if ($ts !== false) {
+            $remSec = ($ts + DA_LEAD_RETENTION_DAYS * 86400) - time();
+            $row['daysLeft'] = max(1, (int)ceil($remSec / 86400));
+            $row['expiresAt'] = gmdate('Y-m-d\TH:i:s\Z', $ts + DA_LEAD_RETENTION_DAYS * 86400);
+        } else {
+            $row['daysLeft'] = DA_LEAD_RETENTION_DAYS;
+            $row['expiresAt'] = '';
+        }
+    } else {
+        $row['daysLeft'] = null;
+        $row['expiresAt'] = '';
+    }
+    return $row;
+}
+
+da_leads_purge_expired($db);
+
 if ($method === 'GET') {
     $status = trim((string)($_GET['status'] ?? ''));
     if ($status !== '') {
@@ -28,10 +64,11 @@ if ($method === 'GET') {
     } else {
         $st = $db->query('SELECT * FROM leads ORDER BY created_at DESC');
     }
-    $leads = $st->fetchAll();
+    $leads = array_map('da_lead_enrich', $st->fetchAll());
     da_json([
-        'ok'    => true,
-        'leads' => $leads,
+        'ok'            => true,
+        'leads'         => $leads,
+        'retentionDays' => DA_LEAD_RETENTION_DAYS,
     ]);
 }
 
@@ -42,13 +79,12 @@ if ($method !== 'POST') {
 $in = da_read_json();
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 
+$action = strtolower(trim((string)($in['action'] ?? 'mark_status')));
 $id = trim((string)($in['id'] ?? ''));
 $docIdInput = trim((string)($in['doc_id'] ?? $in['docId'] ?? ''));
-$status = trim((string)($in['status'] ?? ''));
-$allowedStatuses = ['Baru', 'Prospek', 'Dihubungi', 'Survei', 'Penawaran', 'Negosiasi', 'Menang', 'Kalah', 'Arsip'];
 
-if (($id === '' && $docIdInput === '') || !in_array($status, $allowedStatuses, true)) {
-    da_json(['ok' => false, 'message' => 'ID lead atau status baru tidak valid.'], 400);
+if ($id === '' && $docIdInput === '') {
+    da_json(['ok' => false, 'message' => 'ID lead wajib diisi.'], 400);
 }
 
 if ($id !== '') {
@@ -64,9 +100,74 @@ if (!$lead) {
 }
 
 $now = da_now();
+
+/* --- Aksi: Hapus lead (soft-delete 7 hari di Lead Website Masuk + hapus dari CRM docs) --- */
+if ($action === 'delete') {
+    $db->beginTransaction();
+    try {
+        $db->prepare("UPDATE leads SET deleted_at = ?, status = 'Dihapus' WHERE id = ?")
+           ->execute([$now, $lead['id']]);
+        $docId = trim((string)($lead['doc_id'] ?? ''));
+        if ($docId !== '') {
+            $db->prepare("DELETE FROM docs WHERE id = ? AND doc_type = 'LEAD'")->execute([$docId]);
+        }
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        da_json(['ok' => false, 'message' => 'Gagal menghapus lead.'], 500);
+    }
+    $stReload = $db->prepare('SELECT * FROM leads WHERE id = ? LIMIT 1');
+    $stReload->execute([$lead['id']]);
+    $updatedLead = da_lead_enrich($stReload->fetch() ?: $lead);
+    da_audit($db, $user['username'], 'Hapus lead (retensi 7 hari)', (string)$lead['id']);
+    da_json([
+        'ok'      => true,
+        'lead'    => $updatedLead,
+        'message' => 'Lead dihapus dari CRM dan tetap tercatat di Lead Website Masuk selama 7 hari.',
+    ]);
+}
+
+/* --- Aksi: Pulihkan lead yang sedang dalam masa retensi 7 hari --- */
+if ($action === 'restore') {
+    $db->prepare("UPDATE leads SET deleted_at = '', status = 'Baru' WHERE id = ?")
+       ->execute([$lead['id']]);
+    $stReload = $db->prepare('SELECT * FROM leads WHERE id = ? LIMIT 1');
+    $stReload->execute([$lead['id']]);
+    $updatedLead = da_lead_enrich($stReload->fetch() ?: $lead);
+    da_audit($db, $user['username'], 'Pulihkan lead', (string)$lead['id']);
+    da_json([
+        'ok'      => true,
+        'lead'    => $updatedLead,
+        'message' => 'Lead dipulihkan ke status Baru.',
+    ]);
+}
+
+/* --- Aksi default: Perbarui status lead --- */
+$rawStatus = trim((string)($in['status'] ?? ''));
+$statusNormMap = [
+    'baru'           => 'Baru',
+    'prospek'        => 'Prospek',
+    'masuk_pipeline' => 'Prospek',
+    'dihubungi'      => 'Dihubungi',
+    'survei'         => 'Survei',
+    'penawaran'      => 'Penawaran',
+    'negosiasi'      => 'Negosiasi',
+    'menang'         => 'Menang',
+    'kalah'          => 'Kalah',
+    'ditolak'        => 'Kalah',
+    'arsip'          => 'Arsip',
+];
+$status = $statusNormMap[strtolower($rawStatus)] ?? '';
+
+if ($status === '') {
+    da_json(['ok' => false, 'message' => 'Status baru tidak valid.'], 400);
+}
+
 $db->beginTransaction();
 try {
-    $db->prepare('UPDATE leads SET status = ? WHERE id = ?')->execute([$status, $lead['id']]);
+    $db->prepare("UPDATE leads SET status = ?, deleted_at = '' WHERE id = ?")->execute([$status, $lead['id']]);
 
     $docId = (string)($lead['doc_id'] ?? '');
     if ($docId !== '') {
@@ -117,8 +218,9 @@ try {
     da_json(['ok' => false, 'message' => 'Gagal memperbarui status lead.'], 500);
 }
 
-$st->execute([$lead['id']]);
-$updatedLead = $st->fetch();
+$stReload = $db->prepare('SELECT * FROM leads WHERE id = ? LIMIT 1');
+$stReload->execute([$lead['id']]);
+$updatedLead = da_lead_enrich($stReload->fetch() ?: $lead);
 da_audit($db, $user['username'], 'Ubah status lead', (string)$lead['id'], ['status' => $status]);
 
 da_json([

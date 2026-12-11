@@ -412,11 +412,18 @@
     info.innerHTML = crmFilter ? 'Daftar disaring: <strong>' + esc(crmFilter) + '</strong> <button type="button" class="btn btn--sm" id="crm-clear">Tampilkan semua</button>' : leads.length + " lead";
     applyCrmFilter();
   }
-  var WEB_LEAD_STATUS = ["baru", "dihubungi", "masuk_pipeline", "ditolak"];
-  function webLeadBadge(st) {
-    var s = String(st || "baru").toLowerCase();
-    var tone = s === "masuk_pipeline" || s === "selesai" ? "ok" : s === "dihubungi" ? "info" : s === "ditolak" || s === "spam" ? "bad" : "warn";
-    return badge(tone, st || "baru");
+  var WEB_LEAD_STATUS = ["Baru", "Prospek", "Dihubungi", "Survei", "Penawaran", "Negosiasi", "Menang", "Kalah", "Arsip"];
+  function webLeadBadge(st, daysLeft) {
+    var s = String(st || "Baru").toLowerCase();
+    if (s === "dihapus") {
+      var dl = Number(daysLeft) || 7;
+      return badge("bad", "Dihapus · hilang dlm " + dl + " hr");
+    }
+    var tone = s === "menang" || s === "masuk_pipeline" || s === "selesai" ? "ok"
+      : s === "prospek" || s === "dihubungi" || s === "survei" || s === "penawaran" || s === "negosiasi" ? "info"
+      : s === "kalah" || s === "ditolak" || s === "arsip" || s === "spam" ? "bad"
+      : "warn";
+    return badge(tone, st || "Baru");
   }
   function initCrm() {
     S.ready().then(function () {
@@ -442,26 +449,44 @@
       function leadsUrl() { return S.apiUrl ? S.apiUrl("leads.php") : (S.base() + "api/leads.php"); }
       function renderWebLeads(stateMsg) {
         if (!webBox) return;
-        var baru = webLeads.filter(function (x) { return !x.status || String(x.status).toLowerCase() === "baru"; }).length;
-        var h = '<div class="panel__head"><h2 id="h-webleads">Lead Website Masuk ' + badge(baru ? "warn" : "neutral", webLeads.length ? (baru + " baru / " + webLeads.length) : "0") + '</h2>' +
+        var isDel = function (x) { return !!(x.deleted_at || String(x.status || "").toLowerCase() === "dihapus"); };
+        var activeCount = webLeads.filter(function (x) { return !isDel(x); }).length;
+        var delCount = webLeads.length - activeCount;
+        var baru = webLeads.filter(function (x) { return !isDel(x) && (!x.status || String(x.status).toLowerCase() === "baru"); }).length;
+        var h = '<div class="panel__head"><h2 id="h-webleads">Lead Website Masuk ' +
+          badge(baru ? "warn" : "neutral", activeCount ? (baru + " baru / " + activeCount) : "0") +
+          (delCount ? " " + badge("bad", delCount + " dihapus (retensi 7 hr)") : "") + '</h2>' +
           '<button type="button" class="btn btn--sm" data-wl-act="refresh">Muat ulang</button></div>';
+        if (delCount && !stateMsg) {
+          h += '<p class="muted small">Lead yang dihapus dari CRM tetap tercatat di daftar ini selama 7 hari sebelum terhapus permanen secara otomatis.</p>';
+        }
         if (stateMsg) h += '<p class="muted small">' + esc(stateMsg) + "</p>";
         else if (!webLeads.length) h += '<p class="muted small">Belum ada kiriman formulir brief dari situs publik.</p>';
         else {
           h += '<div class="table-wrap"><table class="table"><thead><tr><th>Tanggal</th><th>Calon klien</th><th>Kontak</th><th>Lingkup / lokasi</th><th>Pesan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>' +
             webLeads.map(function (it) {
-              var st = String(it.status || "baru");
+              var deleted = isDel(it);
+              var st = deleted ? "Dihapus" : String(it.status || "Baru");
               var opts = WEB_LEAD_STATUS.indexOf(st) >= 0 ? WEB_LEAD_STATUS : [st].concat(WEB_LEAD_STATUS);
-              return '<tr data-wl-id="' + esc(it.id) + '">' +
+              var kontakStr = [it.email, it.kontak || it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" · ");
+              var lingkupStr = [it.kebutuhan || it.layanan || it.service, it.kota || it.lokasi || it.location, it.anggaran ? (isNaN(+it.anggaran) ? it.anggaran : rp(it.anggaran)) : ""].filter(Boolean).join(" · ");
+              var pesanStr = String(it.deskripsi || it.pesan || it.message || it.catatan || "—");
+              var sumberStr = it.sumber || it.source || it.utm_source || "";
+              var aksiHtml = deleted
+                ? '<button type="button" class="btn btn--sm" data-wl-act="restore" data-id="' + esc(it.id) + '">Pulihkan</button>'
+                : '<select class="btn btn--sm" data-wl-status="' + esc(it.id) + '" aria-label="Status lead website ' + esc(it.nama || it.name || "") + '">' +
+                    opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === st ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") +
+                  '</select> ' +
+                  '<button type="button" class="btn btn--sm" data-wl-act="tolead" data-id="' + esc(it.id) + '">Salin ke LEAD</button> ' +
+                  '<button type="button" class="btn btn--sm" data-wl-act="delete" data-id="' + esc(it.id) + '">Hapus</button>';
+              return '<tr data-wl-id="' + esc(it.id) + '"' + (deleted ? ' style="opacity:.68"' : "") + ">" +
                 "<td>" + esc(F.dateShort(String(it.created_at || it.createdAt || it.date || "").slice(0, 10)) || "—") + "</td>" +
-                "<td><strong>" + esc(it.nama || it.name || "—") + "</strong>" + (it.sumber || it.source ? '<br><span class="muted small">' + esc(it.sumber || it.source) + "</span>" : "") + "</td>" +
-                "<td>" + esc([it.email, it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" · ") || "—") + "</td>" +
-                "<td>" + esc([it.kebutuhan || it.layanan || it.service, it.lokasi || it.location, it.anggaran ? rp(it.anggaran) : ""].filter(Boolean).join(" · ") || "—") + "</td>" +
-                '<td class="small">' + esc((it.pesan || it.message || it.catatan || "—").slice(0, 140)) + "</td>" +
-                "<td>" + webLeadBadge(st) + "</td>" +
-                '<td class="nowrap"><select class="btn btn--sm" data-wl-status="' + esc(it.id) + '" aria-label="Status lead website ' + esc(it.nama || it.name || "") + '">' +
-                opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === st ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select> " +
-                '<button type="button" class="btn btn--sm" data-wl-act="tolead" data-id="' + esc(it.id) + '">Salin ke LEAD</button></td></tr>';
+                "<td><strong>" + esc(it.nama || it.name || "—") + "</strong>" + (sumberStr ? '<br><span class="muted small">' + esc(sumberStr) + "</span>" : "") + "</td>" +
+                "<td>" + esc(kontakStr || "—") + "</td>" +
+                "<td>" + esc(lingkupStr || "—") + "</td>" +
+                '<td class="small">' + esc(pesanStr.slice(0, 140)) + "</td>" +
+                "<td>" + webLeadBadge(st, it.daysLeft) + "</td>" +
+                '<td class="nowrap">' + aksiHtml + "</td></tr>";
             }).join("") + "</tbody></table></div>";
         }
         webBox.innerHTML = h;
@@ -482,48 +507,74 @@
           renderWebLeads("Endpoint lead website tidak terjangkau (" + esc(err && err.message ? err.message : "offline") + ").");
         }
       }
-      async function markWebLeadStatus(id, status) {
+      async function postWebLeadAction(payload, okMsg) {
         try {
           var tok = csrfToken();
+          payload.csrf = tok;
           var res = await fetch(leadsUrl(), {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": tok },
-            body: JSON.stringify({ action: "mark_status", id: id, status: status, csrf: tok })
+            body: JSON.stringify(payload)
           });
           var data = await res.json();
           if (!res.ok || (data && data.ok === false)) throw new Error((data && data.message) || ("HTTP " + res.status));
-          var hit = webLeads.filter(function (x) { return String(x.id) === String(id); })[0];
-          if (hit) hit.status = status;
+          if (data && data.lead) {
+            for (var i = 0; i < webLeads.length; i++) {
+              if (String(webLeads[i].id) === String(data.lead.id)) { webLeads[i] = data.lead; break; }
+            }
+          }
           renderWebLeads("");
-          if (window.DAUI && DAUI.toast) DAUI.toast("Status lead website diperbarui: " + status, "ok");
+          if (payload.action === "delete" && S.sync) {
+            try { await S.sync(); } catch (e) {}
+          }
+          if (window.DAUI && DAUI.toast) DAUI.toast((data && data.message) || okMsg, "ok");
         } catch (err) {
-          sayInfo("Gagal memperbarui status lead: " + (err && err.message ? err.message : "kesalahan server"));
+          sayInfo("Gagal memperbarui lead: " + (err && err.message ? err.message : "kesalahan server"));
           renderWebLeads("");
         }
       }
+      function markWebLeadStatus(id, status) {
+        return postWebLeadAction({ action: "mark_status", id: id, status: status }, "Status lead website diperbarui: " + status);
+      }
       if (webBox) {
         loadWebLeads();
-        webBox.addEventListener("click", function (e) {
+        var wlSyncTimer = null;
+        S.on("docs", function () {
+          clearTimeout(wlSyncTimer);
+          wlSyncTimer = setTimeout(loadWebLeads, 250);
+        });
+        webBox.addEventListener("click", async function (e) {
           var b = e.target.closest("[data-wl-act]"); if (!b) return;
           var act = b.getAttribute("data-wl-act");
           if (act === "refresh") { loadWebLeads(); return; }
+          var id = b.getAttribute("data-id");
+          if (act === "delete") {
+            var okDel = await askConf("Hapus lead ini dari CRM? Lead akan tetap tampil di Lead Website Masuk selama 7 hari sebelum terhapus permanen.", { title: "Hapus Lead (Retensi 7 Hari)", okLabel: "Hapus", danger: true });
+            if (!okDel) return;
+            await postWebLeadAction({ action: "delete", id: id }, "Lead dihapus (retensi 7 hari).");
+            return;
+          }
+          if (act === "restore") {
+            await postWebLeadAction({ action: "restore", id: id }, "Lead dipulihkan.");
+            return;
+          }
           if (act === "tolead") {
-            var id = b.getAttribute("data-id");
             var it = webLeads.filter(function (x) { return String(x.id) === String(id); })[0];
             if (!it || !DF) return;
-            var kontak = [it.email, it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" / ");
+            var kontak = [it.email, it.kontak || it.telepon || it.phone || it.whatsapp].filter(Boolean).join(" / ");
             var href = DF.createFrom("LEAD", { data: {
+              leadId: it.id || "",
               nama: it.nama || it.name || "",
               kontak: kontak,
               sumber: SUMBER[0],
               tahap: "Prospek",
               kebutuhan: it.kebutuhan || it.layanan || it.service || "",
-              lokasi: it.lokasi || it.location || "",
+              lokasi: it.kota || it.lokasi || it.location || "",
               anggaran: +it.anggaran || "",
-              catatan: [it.pesan || it.message || it.catatan || "", it.id ? "Ref. Lead Website #" + it.id : ""].filter(Boolean).join("\n")
+              catatan: [it.deskripsi || it.pesan || it.message || it.catatan || "", it.id ? "Ref. Lead Website #" + it.id : ""].filter(Boolean).join("\n")
             } }, "Dari Lead Website");
-            markWebLeadStatus(id, "masuk_pipeline");
+            markWebLeadStatus(id, "Prospek");
             if (href) location.href = href;
           }
         });

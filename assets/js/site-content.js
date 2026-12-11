@@ -43,7 +43,9 @@
     if (!u || typeof u !== "string") return "";
     u = u.trim();
     if (/^https?:\/\//i.test(u) || u.indexOf("data:image/") === 0) return u;
-    if (u.charAt(0) === "/") return SITE_ROOT + u.slice(1);
+    if (u.charAt(0) === "/") {
+      return location.protocol === "file:" ? (SITE_ROOT + u.slice(1)) : u;
+    }
     return u;
   }
 

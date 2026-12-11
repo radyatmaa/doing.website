@@ -1044,10 +1044,13 @@ function da_ensure_schema(PDO $db): void {
             $db->exec("ALTER TABLE users ADD COLUMN {$col} {$def}");
         }
     }
-    // Kolom email wajib pada leads (migrasi aditif tanpa menghapus data lama)
+    // Kolom email wajib & retensi hapus 7 hari pada leads (migrasi aditif tanpa menghapus data lama)
     $leadCols = array_column($db->query('PRAGMA table_info(leads)')->fetchAll(PDO::FETCH_ASSOC), 'name');
     if (!in_array('email', $leadCols, true)) {
         $db->exec("ALTER TABLE leads ADD COLUMN email TEXT NOT NULL DEFAULT ''");
+    }
+    if (!in_array('deleted_at', $leadCols, true)) {
+        $db->exec("ALTER TABLE leads ADD COLUMN deleted_at TEXT NOT NULL DEFAULT ''");
     }
     $db->exec("
         CREATE TABLE IF NOT EXISTS settings (
