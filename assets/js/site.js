@@ -918,7 +918,7 @@
         if (done) done();
         return;
       }
-      var dur = 440;
+      var dur = 660;
       var t0 = performance.now();
       document.documentElement.classList.add("is-lang-morphing");
 
@@ -942,7 +942,7 @@
             if (/\s/.test(ch)) {
               out += ch;
             } else {
-              var idx = (j * 7 + Math.floor(now / 28) + i * 3) % GLYPHS.length;
+              var idx = (j * 7 + Math.floor(now / 42) + i * 3) % GLYPHS.length;
               out += GLYPHS.charAt(idx);
             }
           }
@@ -977,6 +977,14 @@
       });
     }
 
+    function absUrl(raw, baseHref) {
+      if (!raw || /^(https?:|data:|blob:|\/)/i.test(raw)) return raw;
+      try {
+        var u = new URL(raw, baseHref);
+        return u.origin === location.origin ? (u.pathname + u.search + u.hash) : u.href;
+      } catch (e) { return raw; }
+    }
+
     function morphTo(targetUrl, nextLang, pushHist) {
       if (morphBusy) return;
       if (location.protocol === "file:" || !window.fetch || !window.DOMParser) {
@@ -996,15 +1004,23 @@
       var savedY = window.scrollY || window.pageYOffset || 0;
       var isDynamicReader = /^\/(proyek\/kabar|en\/projects\/stories|jurnal\/baca|en\/journal\/read)\/?$/i.test(location.pathname);
 
-      // Snapshot gambar CMS yang sudah termuat agar tidak berkedip saat swap
+      // Snapshot gambar CMS yang sudah termuat dengan path absolut agar tidak pernah 404 saat depth URL berubah (/ <-> /en/)
       var loadedCmsImgs = {};
       document.querySelectorAll("[data-cms-img]").forEach(function (w) {
         var k = w.getAttribute("data-cms-img");
         var im = w.tagName === "IMG" ? w : w.querySelector("img");
-        if (k && im && im.classList.contains("cms-photo") && im.getAttribute("src")) {
-          loadedCmsImgs[k] = { src: im.getAttribute("src"), srcset: im.getAttribute("srcset") || "" };
+        if (k && im && im.classList.contains("cms-photo") && im.src) {
+          var resolvedSrc = absUrl(im.getAttribute("src") || im.src, location.href);
+          var rawSs = im.getAttribute("srcset") || "";
+          var resolvedSs = rawSs ? rawSs.split(",").map(function (part) {
+            var t = part.trim().split(/\s+/);
+            return t[0] ? (absUrl(t[0], location.href) + (t[1] ? " " + t[1] : "")) : "";
+          }).filter(Boolean).join(", ") : "";
+          loadedCmsImgs[k] = { src: resolvedSrc, srcset: resolvedSs };
         }
       });
+
+      var absTargetHref = new URL(targetUrl, location.href).href;
 
       fetch(targetUrl, { credentials: "same-origin" })
         .then(function (r) {
@@ -1023,7 +1039,12 @@
           }
           swapHeadMeta(nextDoc, nextLang);
 
-          // Update header nav & lang-switch
+          // Update header logo, nav & lang-switch
+          var nextLogo = nextDoc.querySelector("header.site-header .logo");
+          var curLogo = document.querySelector("header.site-header .logo");
+          if (nextLogo && curLogo) {
+            curLogo.setAttribute("href", absUrl(nextLogo.getAttribute("href") || "", absTargetHref));
+          }
           var nextNav = nextDoc.querySelector("#site-nav ul");
           var curNav = document.querySelector("#site-nav ul");
           if (nextNav && curNav) curNav.innerHTML = nextNav.innerHTML;
@@ -1058,8 +1079,18 @@
 
           // Update <main>
           if (!isDynamicReader) {
+            if (nextMain.hasAttribute("data-root")) {
+              curMain.setAttribute("data-root", nextMain.getAttribute("data-root") || "");
+            }
+            // Normalisasi src gambar relatif di nextMain agar cocok dengan URL baru
+            nextMain.querySelectorAll("img[src]").forEach(function (im) {
+              var s = im.getAttribute("src") || "";
+              if (s && !/^(https?:|data:|blob:|\/)/i.test(s)) {
+                im.setAttribute("src", absUrl(s, absTargetHref));
+              }
+            });
             curMain.innerHTML = nextMain.innerHTML;
-            // Pertahankan foto CMS yang sudah tampil agar 0 kedip
+            // Pertahankan foto CMS yang sudah tampil agar 0 kedip & 0 broken image
             curMain.querySelectorAll("[data-cms-img]").forEach(function (w) {
               var k = w.getAttribute("data-cms-img");
               var prev = k && loadedCmsImgs[k];
