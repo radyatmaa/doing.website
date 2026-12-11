@@ -176,8 +176,44 @@
     var media = h("div", "card__media");
     var im = img(root, e, v.c, 800, 600, true);
     media.appendChild(im);
-    var zb = h("button", "card__zoom", LANG === "en" ? "Quick info" : "Info foto");
+    function cardIcon(kind) {
+      var ns = "http://www.w3.org/2000/svg";
+      var sv = document.createElementNS(ns, "svg");
+      sv.setAttribute("viewBox", "0 0 24 24");
+      sv.setAttribute("width", "15");
+      sv.setAttribute("height", "15");
+      sv.setAttribute("fill", "none");
+      sv.setAttribute("stroke", "currentColor");
+      sv.setAttribute("stroke-width", "1.9");
+      sv.setAttribute("stroke-linecap", "round");
+      sv.setAttribute("stroke-linejoin", "round");
+      sv.setAttribute("aria-hidden", "true");
+      sv.setAttribute("class", "card__act-ico");
+      var paths = kind === "share"
+        ? [
+            ["path", { d: "M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" }],
+            ["polyline", { points: "16 6 12 2 8 6" }],
+            ["line", { x1: "12", y1: "2", x2: "12", y2: "15" }]
+          ]
+        : [
+            ["circle", { cx: "11", cy: "11", r: "7" }],
+            ["line", { x1: "20", y1: "20", x2: "16.2", y2: "16.2" }],
+            ["line", { x1: "11", y1: "8", x2: "11", y2: "14" }],
+            ["line", { x1: "8", y1: "11", x2: "14", y2: "11" }]
+          ];
+      paths.forEach(function (spec) {
+        var el = document.createElementNS(ns, spec[0]);
+        Object.keys(spec[1]).forEach(function (k) { el.setAttribute(k, spec[1][k]); });
+        sv.appendChild(el);
+      });
+      return sv;
+    }
+    var zbLbl = LANG === "en" ? "Quick info" : "Info foto";
+    var zb = h("button", "card__zoom");
     zb.type = "button";
+    zb.title = zbLbl;
+    zb.appendChild(cardIcon("info"));
+    zb.appendChild(h("span", "card__act-lbl", zbLbl));
     zb.setAttribute("data-lightbox", "1");
     zb.setAttribute("data-lb-src", im.src);
     zb.setAttribute("data-lb-alt", im.alt);
@@ -189,8 +225,12 @@
     zb.setAttribute("data-lb-href-label", LANG === "en" ? "Open project story →" : "Baca cerita proyek →");
     zb.setAttribute("aria-label", (LANG === "en" ? "Quick info for " : "Info cepat ") + str(v.c.title));
     media.appendChild(zb);
-    var sh = h("button", "card__share", LANG === "en" ? "Share" : "Bagikan");
+    var shLbl = LANG === "en" ? "Share" : "Bagikan";
+    var sh = h("button", "card__share");
     sh.type = "button";
+    sh.title = shLbl;
+    sh.appendChild(cardIcon("share"));
+    sh.appendChild(h("span", "card__act-lbl", shLbl));
     sh.setAttribute("data-share-open", "1");
     sh.setAttribute("data-share-kind", "portfolio");
     sh.setAttribute("data-share-id", str(e.slug || e.id));

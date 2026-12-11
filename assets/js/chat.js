@@ -99,13 +99,14 @@
     });
     panel.appendChild(chipsRow);
 
-    // Input bar
+    // Input bar (textarea auto-grow agar nyaman mengetik pesan panjang di HP)
     var form = h("form", "da-chat__bar");
-    var input = h("input", "da-chat__in");
-    input.type = "text";
+    var input = h("textarea", "da-chat__in");
+    input.rows = 1;
     input.maxLength = 1000;
     input.placeholder = T.placeholder;
-    input.autocomplete = "off";
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("enterkeyhint", "send");
     var sendBtn = h("button", "da-chat__send", T.send);
     sendBtn.type = "submit";
     form.appendChild(input);
@@ -114,6 +115,61 @@
 
     document.body.appendChild(fab);
     document.body.appendChild(panel);
+
+    function resizeInput() {
+      input.style.height = "auto";
+      input.style.height = Math.min(112, Math.max(40, input.scrollHeight)) + "px";
+    }
+    input.addEventListener("input", resizeInput);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (typeof form.requestSubmit === "function") form.requestSubmit();
+        else form.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    });
+
+    function isMobile() { return window.innerWidth <= 640; }
+    var baseViewportH = window.innerHeight;
+    function syncMobileViewport() {
+      if (panel.hidden || !isMobile()) {
+        panel.style.height = "";
+        panel.style.top = "";
+        panel.style.bottom = "";
+        panel.classList.remove("is-kbd");
+        return;
+      }
+      var vv = window.visualViewport;
+      if (vv) {
+        var hPx = Math.max(220, Math.round(vv.height));
+        var topPx = Math.max(0, Math.round(vv.offsetTop));
+        panel.style.top = topPx + "px";
+        panel.style.bottom = "auto";
+        panel.style.height = hPx + "px";
+        var kbdOpen = (baseViewportH - vv.height) > 120 || vv.height < window.innerHeight * 0.8;
+        panel.classList.toggle("is-kbd", kbdOpen);
+        if (kbdOpen) {
+          requestAnimationFrame(function () { msgs.scrollTop = msgs.scrollHeight; });
+        }
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncMobileViewport);
+      window.visualViewport.addEventListener("scroll", syncMobileViewport);
+    }
+    window.addEventListener("resize", function () {
+      if (panel.hidden) baseViewportH = window.innerHeight;
+      syncMobileViewport();
+    });
+    input.addEventListener("focus", function () {
+      setTimeout(function () {
+        syncMobileViewport();
+        msgs.scrollTop = msgs.scrollHeight;
+      }, 120);
+    });
+    input.addEventListener("blur", function () {
+      setTimeout(syncMobileViewport, 120);
+    });
 
     function addBubble(role, text) {
       var b = h("div", "da-chat__msg da-chat__msg--" + role, text);
@@ -136,7 +192,17 @@
       var next = typeof open === "boolean" ? open : panel.hidden;
       panel.hidden = !next;
       fab.setAttribute("aria-expanded", next ? "true" : "false");
-      if (next) input.focus();
+      document.body.classList.toggle("is-chat-open", next && isMobile());
+      if (next) {
+        baseViewportH = Math.max(baseViewportH, window.innerHeight);
+        syncMobileViewport();
+        msgs.scrollTop = msgs.scrollHeight;
+        // Di desktop langsung fokus ke kolom ketik; di HP biarkan pengguna melihat sapaan & chips dulu
+        if (!isMobile()) input.focus();
+      } else {
+        input.blur();
+        syncMobileViewport();
+      }
     }
 
     fab.addEventListener("click", function () { toggle(); });
@@ -188,7 +254,9 @@
           busy = false;
           input.disabled = false;
           sendBtn.disabled = false;
-          input.focus();
+          resizeInput();
+          msgs.scrollTop = msgs.scrollHeight;
+          if (!isMobile()) input.focus();
         });
     }
 
@@ -197,6 +265,7 @@
       var txt = input.value.trim();
       if (!txt) return;
       input.value = "";
+      resizeInput();
       sendMsg(txt);
     });
 
