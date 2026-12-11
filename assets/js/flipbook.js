@@ -17,14 +17,28 @@
   var btnNext = root.querySelector("[data-fb-next]");
   var status = root.querySelector("[data-fb-status]");
   var countEl = document.querySelector("[data-fb-count]");
-  var base = root.getAttribute("data-root") || "/";
+  var base = (location.protocol === "file:") ? (root.getAttribute("data-root") || "") : "/";
+  function txFor(isEn) {
+    return isEn
+      ? {
+          cover: "Front cover", back: "Back cover", page: "Page", pages: "Pages", of: "of",
+          img: "Company profile page", loading: "Loading…",
+          prev: "Previous page", next: "Next page",
+          roleDesc: "book", ariaLabel: "do/ing architecture company profile, page-turning book"
+        }
+      : {
+          cover: "Sampul depan", back: "Sampul belakang", page: "Halaman", pages: "Halaman", of: "dari",
+          img: "Halaman company profile", loading: "Memuat…",
+          prev: "Halaman sebelumnya", next: "Halaman berikutnya",
+          roleDesc: "buku", ariaLabel: "Company profile do/ing architecture, bisa dibalik"
+        };
+  }
   var EN = root.getAttribute("data-lang") === "en";
-  var TX = EN
-    ? { cover: "Front cover", back: "Back cover", page: "Page", pages: "Pages", of: "of", img: "Company profile page", loading: "Loading…" }
-    : { cover: "Sampul depan", back: "Sampul belakang", page: "Halaman", pages: "Halaman", of: "dari", img: "Halaman company profile", loading: "Memuat…" };
+  var TX = txFor(EN);
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   var pages = [];   // { html: Element } | { img: url } | { blank: true }
+  var rawCount = 0; // jumlah halaman asli (sebelum blank pad)
   var leaves = [];  // { el, front, back }
   var cur = 0;      // jumlah lembar yang sudah dibalik ke kiri
   var animating = 0;
@@ -64,6 +78,7 @@
     return f;
   }
   function build(list) {
+    rawCount = list.length;
     pages = list.slice();
     if (pages.length % 2) pages.push({ blank: true });
     book.textContent = "";
@@ -76,7 +91,8 @@
       book.appendChild(el);
       leaves.push({ el: el, front: fr, back: bk });
     }
-    if (countEl) countEl.textContent = String(list.length);
+    countEl = document.querySelector("[data-fb-count]");
+    if (countEl) countEl.textContent = String(rawCount);
     cur = 0;
     layout();
     root.classList.add("is-ready");
@@ -275,4 +291,18 @@
       else start(fallback);
     })
     .catch(function () { clearTimeout(timer); start(fallback); });
+
+  function setLang(lang) {
+    EN = String(lang || "").slice(0, 2).toLowerCase() === "en";
+    TX = txFor(EN);
+    root.setAttribute("data-lang", EN ? "en" : "id");
+    root.setAttribute("aria-roledescription", TX.roleDesc);
+    root.setAttribute("aria-label", TX.ariaLabel);
+    if (btnPrev) btnPrev.setAttribute("aria-label", TX.prev);
+    if (btnNext) btnNext.setAttribute("aria-label", TX.next);
+    countEl = document.querySelector("[data-fb-count]");
+    if (countEl && rawCount > 0) countEl.textContent = String(rawCount);
+    if (started) updateStatus();
+  }
+  window.DAFlipbook = { setLang: setLang };
 })();
