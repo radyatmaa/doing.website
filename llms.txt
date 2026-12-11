@@ -23,18 +23,20 @@ Fakta singkat:
 - [Beranda](https://www.doing-architecture.com/): ringkasan studio, proyek pilihan, kontak cepat
 - [Proses Design & Build](https://www.doing-architecture.com/proses/): tahapan, termin pembayaran, FAQ
 - [Proyek](https://www.doing-architecture.com/proyek/): portofolio rumah, komersial, interior, renovasi
-- [Studio](https://www.doing-architecture.com/studio/): profil, tim, pendekatan, nilai
+- [Studio / Tentang](https://www.doing-architecture.com/studio/): profil, tim, pendekatan, nilai
 - [Profil perusahaan](https://www.doing-architecture.com/profil-perusahaan/): ringkasan studio, layanan, dan cara kerja
 - [Jurnal](https://www.doing-architecture.com/jurnal/): panduan membangun dan catatan lapangan
 - [Kontak](https://www.doing-architecture.com/kontak/): WhatsApp, email, alamat, form brief proyek
+- [Syarat & Ketentuan + Privasi](https://www.doing-architecture.com/ketentuan/): ketentuan layanan dan kebijakan privasi data proyek
 
 
 ## English
 - [Home](https://www.doing-architecture.com/en/)
 - [Process](https://www.doing-architecture.com/en/process/)
 - [Projects](https://www.doing-architecture.com/en/projects/)
-- [Studio](https://www.doing-architecture.com/en/studio/)
+- [About / Studio](https://www.doing-architecture.com/en/studio/)
 - [Contact](https://www.doing-architecture.com/en/contact/)
+- [Terms & Privacy](https://www.doing-architecture.com/en/terms/)
 - [Design & Build services in Jakarta](https://www.doing-architecture.com/en/services/design-and-build/)
 - [Architectural and house design services in Jakarta](https://www.doing-architecture.com/en/services/architectural-design/)
 - [House construction contractor in Jakarta](https://www.doing-architecture.com/en/services/house-construction/)
@@ -43,3 +45,4 @@ Fakta singkat:
 
 ## Optional
 - [Profil lengkap untuk AI](https://www.doing-architecture.com/llms-full.txt)
+- [MCP Server Card](https://www.doing-architecture.com/.well-known/mcp/server-card.json)
