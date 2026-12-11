@@ -90,33 +90,40 @@
          cukup menautkan ke halaman itu, tidak mengunduh.
          Sumber PDF: yang diunggah dari portal (assets/data/site-files.json); bila belum ada,
          company profile bawaan di repo (assets/company-profile/profile.json). */
-  var dl = document.querySelectorAll("[data-profile-dl]");
-  if (dl.length && window.fetch) {
+  var profileDlPromise = null;
+  function applyProfileDownload() {
+    var dl = document.querySelectorAll("[data-profile-dl]");
+    if (!dl.length || !window.fetch) return;
     var cssLink = document.querySelector('link[rel="stylesheet"][href*="assets/css/site.css"]');
-    var rootPath = cssLink ? cssLink.getAttribute("href").split("assets/css/")[0] : "/";
-    var getJson = function (u, noStore) {
-      return fetch(rootPath + u, { credentials: "same-origin", cache: noStore ? "no-store" : "no-cache" })
-        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-    };
-    var sfP = location.protocol === "file:"
-      ? getJson("assets/data/site-files.json", true)
-      : getJson("portal/api/public-data.php?kind=site_files&_=" + Date.now(), true)
-          .then(function (j) { return (j && j.ok) ? j : getJson("assets/data/site-files.json", true); });
-    sfP
-      .then(function (j) { return (j && j.companyProfile) ? j : getJson("assets/company-profile/profile.json", false); })
-      .then(function (j) {
-        var f = j && j.companyProfile;
-        var url = f && typeof f.url === "string" && /^assets\/(files|company-profile)\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";
-        dl.forEach(function (a) {
-          if (!url) return;
-          a.href = rootPath + url + (f.updated ? "?v=" + encodeURIComponent(String(f.updated).replace(/\D/g, "")) : "");
-          a.setAttribute("download", "doing-architecture-company-profile.pdf");
-          a.removeAttribute("target");
-          if (a.hasAttribute("data-profile-dl-only")) a.hidden = false;
-        });
-      })
-      .catch(function () {});
+    var rootPath = (location.protocol === "file:")
+      ? (cssLink ? cssLink.getAttribute("href").split("assets/css/")[0] : "")
+      : "/";
+    if (!profileDlPromise) {
+      var getJson = function (u, noStore) {
+        return fetch(rootPath + u, { credentials: "same-origin", cache: noStore ? "no-store" : "no-cache" })
+          .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      };
+      var sfP = location.protocol === "file:"
+        ? getJson("assets/data/site-files.json", true)
+        : getJson("portal/api/public-data.php?kind=site_files&_=" + Date.now(), true)
+            .then(function (j) { return (j && j.ok) ? j : getJson("assets/data/site-files.json", true); });
+      profileDlPromise = sfP
+        .then(function (j) { return (j && j.companyProfile) ? j : getJson("assets/company-profile/profile.json", false); })
+        .catch(function () { return null; });
+    }
+    profileDlPromise.then(function (j) {
+      var f = j && j.companyProfile;
+      var url = f && typeof f.url === "string" && /^assets\/(files|company-profile)\/[A-Za-z0-9._-]+\.pdf$/.test(f.url) ? f.url : "";
+      if (!url) return;
+      document.querySelectorAll("[data-profile-dl]").forEach(function (a) {
+        a.href = rootPath + url + (f.updated ? "?v=" + encodeURIComponent(String(f.updated).replace(/\D/g, "")) : "");
+        a.setAttribute("download", "doing-architecture-company-profile.pdf");
+        a.removeAttribute("target");
+        if (a.hasAttribute("data-profile-dl-only")) a.hidden = false;
+      });
+    });
   }
+  applyProfileDownload();
 
   /* 3. Tahun berjalan di footer */
   document.querySelectorAll(".js-year").forEach(function (el) {
@@ -1079,6 +1086,14 @@
 
           // Update <main>
           if (!isDynamicReader) {
+            // Pertahankan flipbook PDF yang sudah dimuat agar tidak reset ke HTML bawaan saat pindah bahasa
+            var liveFb = curMain.querySelector("[data-flipbook]");
+            var hasNextFb = !!nextMain.querySelector("[data-flipbook]");
+            if (liveFb && hasNextFb && liveFb.parentNode) {
+              liveFb.parentNode.removeChild(liveFb);
+            } else {
+              liveFb = null;
+            }
             if (nextMain.hasAttribute("data-root")) {
               curMain.setAttribute("data-root", nextMain.getAttribute("data-root") || "");
             }
@@ -1090,6 +1105,12 @@
               }
             });
             curMain.innerHTML = nextMain.innerHTML;
+            if (liveFb) {
+              var nextFbPlaceholder = curMain.querySelector("[data-flipbook]");
+              if (nextFbPlaceholder && nextFbPlaceholder.parentNode) {
+                nextFbPlaceholder.parentNode.replaceChild(liveFb, nextFbPlaceholder);
+              }
+            }
             // Pertahankan foto CMS yang sudah tampil agar 0 kedip & 0 broken image
             curMain.querySelectorAll("[data-cms-img]").forEach(function (w) {
               var k = w.getAttribute("data-cms-img");
@@ -1110,6 +1131,8 @@
           if (window.DAPortfolio && window.DAPortfolio.setLang) window.DAPortfolio.setLang(nextLang);
           if (window.DAJurnal && window.DAJurnal.setLang) window.DAJurnal.setLang(nextLang);
           if (window.DATeam && window.DATeam.setLang) window.DATeam.setLang(nextLang);
+          if (window.DAFlipbook && window.DAFlipbook.setLang) window.DAFlipbook.setLang(nextLang);
+          applyProfileDownload();
 
           // Pastikan semua elemen reveal langsung terlihat (site.css memakai .is-visible)
           curMain.querySelectorAll("[data-reveal], .reveal-line, [data-draw-line]").forEach(function (el) {
