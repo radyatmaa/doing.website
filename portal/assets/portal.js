@@ -2078,9 +2078,34 @@
         root.insertBefore(hd, root.firstChild);
       }
     } else {
-      form.tier.innerHTML = tiers.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("");
-      var syncDiv = function () { form.division.disabled = form.tier.value === "CEO"; };
+      function dynamicRoleNames(includeAll) {
+        var list = (window.DARoles && window.DARoles.list) ? window.DARoles.list() : [];
+        if (list.length) {
+          var filtered = list.filter(function (r) { return includeAll || Number(r.baseLevel) < 4; });
+          if (filtered.length) return filtered.map(function (r) { return r.name; });
+        }
+        return tiers;
+      }
+      function isCeoTierName(name) {
+        var list = (window.DARoles && window.DARoles.list) ? window.DARoles.list() : [];
+        var hit = list.filter(function (r) { return String(r.name).toLowerCase() === String(name || "").toLowerCase(); })[0];
+        if (hit) return Number(hit.baseLevel) >= 5;
+        return String(name || "").toLowerCase() === "ceo";
+      }
+      function populateTierSelect() {
+        var prev = form.tier.value;
+        var names = dynamicRoleNames(isCEO);
+        form.tier.innerHTML = names.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
+        if (prev && names.indexOf(prev) >= 0) form.tier.value = prev;
+        syncDiv();
+      }
+      var syncDiv = function () { form.division.disabled = isCeoTierName(form.tier.value); };
       form.tier.addEventListener("change", syncDiv);
+      populateTierSelect();
+      document.addEventListener("da:roles-updated", function () {
+        populateTierSelect();
+        refreshServerUsers();
+      });
       form.division.innerHTML = DIVISIONS.filter(function (d) { return isCEO || d === s.division; })
         .map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("");
       if (!isCEO) form.division.value = s.division;
@@ -2508,7 +2533,15 @@
       }
 
       if (act === "edit" && isCEO) {
-        var tierOpts = TIERS.map(function (t) { return '<option' + (t === u.tier ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("");
+        var dynRoles = (window.DARoles && window.DARoles.list) ? window.DARoles.list() : [];
+        var roleNames = dynRoles.length ? dynRoles.map(function (r) { return r.name; }) : TIERS.slice();
+        if (u.tier && roleNames.indexOf(u.tier) < 0) roleNames.push(u.tier);
+        var isCeoName = function (nm) {
+          var hit = dynRoles.filter(function (r) { return String(r.name).toLowerCase() === String(nm || "").toLowerCase(); })[0];
+          if (hit) return Number(hit.baseLevel) >= 5;
+          return String(nm || "").toLowerCase() === "ceo";
+        };
+        var tierOpts = roleNames.map(function (t) { return '<option value="' + esc(t) + '"' + (t === u.tier ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("");
         var divOpts = '<option value=""' + (u.division ? "" : " selected") + '>— Pilih divisi —</option>' + DIVISIONS.map(function (d) { return '<option' + (d === u.division ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("");
         var projAll = (u.projects || []).indexOf("*") >= 0;
         var projHtml = '<label class="check"><input type="checkbox" data-proj="*"' + (projAll ? " checked" : "") + '> Semua proyek</label>' +
@@ -2519,31 +2552,33 @@
           dismiss: false,
           body: '<div class="form sec-edit">' +
             '<div class="field field--full"><label for="ue-name">Nama lengkap</label><input id="ue-name" type="text" value="' + esc(u.name) + '"></div>' +
-            '<div class="field"><label for="ue-tier">Tingkat</label><select id="ue-tier">' + tierOpts + '</select></div>' +
-            '<div class="field"><label for="ue-div">Divisi</label><select id="ue-div">' + divOpts + '</select><span class="hint">Wajib untuk semua akun selain CEO.</span></div>' +
+            '<div class="field"><label for="ue-tier">Peran (Role)</label><select id="ue-tier">' + tierOpts + '</select></div>' +
+            '<div class="field"><label for="ue-div">Divisi</label><select id="ue-div">' + divOpts + '</select><span class="hint">Wajib untuk semua peran selain setara CEO.</span></div>' +
             '<fieldset class="field field--full"><legend>Akses proyek</legend>' + projHtml + '</fieldset>' +
-            '<p class="muted small field--full">Mengubah tingkat atau divisi mengeluarkan semua sesi akun ini agar hak akses baru langsung berlaku.</p>' +
+            '<p class="muted small field--full">Mengubah peran atau divisi mengeluarkan semua sesi akun ini agar hak akses baru langsung berlaku.</p>' +
             '<p id="ue-err" class="form-msg form-msg--bad" role="alert" hidden></p></div>',
           onOpen: function (w) {
             var t = w.querySelector("#ue-tier"), d = w.querySelector("#ue-div");
-            var sync = function () { d.disabled = t.value === "CEO"; };
+            var sync = function () { d.disabled = isCeoName(t.value); };
             t.addEventListener("change", sync); sync();
           },
           buttons: [
             { label: "Batal", value: false },
             { label: "Simpan", primary: true, value: async function (w, mbtn) {
               var er = w.querySelector("#ue-err"), tier = w.querySelector("#ue-tier").value, div = w.querySelector("#ue-div").value;
+              var ceoSel = isCeoName(tier);
               er.hidden = true;
-              if (tier !== "CEO" && !div) { er.textContent = "Pilih divisi akun."; er.hidden = false; return undefined; }
+              if (!ceoSel && !div) { er.textContent = "Pilih divisi akun."; er.hidden = false; return undefined; }
               var projs = Array.prototype.map.call(w.querySelectorAll("[data-proj]:checked"), function (c) { return c.getAttribute("data-proj"); });
               if (projs.indexOf("*") >= 0) projs = ["*"];
               var done = busyBtn(mbtn, "Menyimpan…");
-              var r3 = await callServerAuth({ action: "update_user", csrf: getCsrf(), username: u.username, name: w.querySelector("#ue-name").value.trim(), tier: tier, division: tier === "CEO" ? "" : div, projects: projs });
+              var r3 = await callServerAuth({ action: "update_user", csrf: getCsrf(), username: u.username, name: w.querySelector("#ue-name").value.trim(), tier: tier, division: ceoSel ? "" : div, projects: projs });
               done();
               if (!r3 || !r3.data || !r3.data.ok) { er.textContent = srvMsg(r3, "Gagal menyimpan."); er.hidden = false; return undefined; }
-              audit(s.username, "Ubah akun", u.username + " → " + tier + (div && tier !== "CEO" ? " · " + div : ""));
+              audit(s.username, "Ubah akun", u.username + " → " + tier + (div && !ceoSel ? " · " + div : ""));
               toast(r3.data.message || "Akun diperbarui.");
               await refreshServerUsers();
+              if (window.DARoles && window.DARoles.reload) window.DARoles.reload();
               return true;
             } }
           ]

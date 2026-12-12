@@ -77,11 +77,16 @@ def d11():
     body = f'''      <div id="akses-app" class="core">
       <nav class="sec-tabs" role="tablist" aria-label="Menu Akses &amp; Akun" data-sec-tabs data-sec-default="pengguna">
         <button type="button" class="sec-tab is-active" role="tab" aria-selected="true" data-sec-tab="pengguna">Daftar Pengguna &amp; Persetujuan</button>
+        <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="peran" data-ceo-only>Peran &amp; Wewenang</button>
         <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="tambah">+ Tambah Akun</button>
         <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="keamanan">Keamanan &amp; Cadangan</button>
         <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="identitas">Identitas &amp; Logo</button>
         <button type="button" class="sec-tab" role="tab" aria-selected="false" data-sec-tab="audit" data-ceo-only>Matriks &amp; Log Audit</button>
       </nav>
+
+      <section class="panel" id="roles-panel" data-sec-panel="peran" data-ceo-only aria-labelledby="h-roles">
+        <div id="roles-app"><p class="muted small">Memuat daftar peran dan wewenang…</p></div>
+      </section>
 
       <section class="panel" id="user-form-panel" data-sec-panel="tambah" aria-labelledby="h-new">
         <h2 id="h-new">Tambah akun baru</h2>
@@ -90,7 +95,7 @@ def d11():
           <div class="field"><label for="u-name">Nama lengkap</label><input id="u-name" name="fullname" required></div>
           <div class="field"><label for="u-user">Nama pengguna</label><input id="u-user" name="username" autocomplete="off" required><span class="hint">4–32 karakter: huruf, angka, titik, minus, garis bawah.</span></div>
           <div class="field"><label for="u-pass">Kata sandi awal</label><div class="pw-wrap"><input id="u-pass" name="password" type="password" autocomplete="new-password" required><button class="pw-toggle" type="button" data-pw-toggle="u-pass" aria-label="Tampilkan kata sandi" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></button></div><span class="hint">Pemilik akun wajib menggantinya saat pertama masuk. Disimpan sebagai hash Argon2id.</span></div>
-          <div class="field"><label for="u-tier">Tingkat (kasta)</label><select id="u-tier" name="tier"></select></div>
+          <div class="field"><label for="u-tier">Peran (Role)</label><select id="u-tier" name="tier"></select></div>
           <div class="field"><label for="u-div">Divisi</label><select id="u-div" name="division"></select></div>
           <fieldset class="field" id="user-projects"><legend>Akses proyek</legend>{projects}</fieldset>
           <div class="field field--full"><label class="check"><input type="checkbox" name="showOnStudio" id="u-studio"> Tampilkan di halaman Studio publik (Tim kami) — bisa diubah kapan saja oleh CEO/Head</label></div>
@@ -101,13 +106,13 @@ def d11():
 
       <section class="panel" id="persetujuan" data-sec-panel="pengguna" aria-labelledby="h-pending">
         <div class="panel__head"><h2 id="h-pending">Pengajuan akun menunggu persetujuan CEO</h2><span class="muted" id="pending-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Peran · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
           <tbody id="pending-rows"></tbody></table></div>
       </section>
 
       <section class="panel" data-sec-panel="pengguna" aria-labelledby="h-users">
         <div class="panel__head"><h2 id="h-users">Daftar pengguna</h2><span class="muted" id="user-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Tingkat</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">2FA</th><th scope="col">Tanda tangan</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Peran</th><th scope="col">Divisi</th><th scope="col">Proyek</th><th scope="col">Status</th><th scope="col">2FA</th><th scope="col">Tanda tangan</th><th scope="col">Tim Studio</th><th scope="col">Dibuat oleh</th><th scope="col">Aksi</th></tr></thead>
           <tbody id="user-rows"></tbody></table></div>
         <p class="muted small" style="margin-top:8px" data-ceo-only>Kata sandi semua akun dilindungi hash Argon2id di server. Gunakan menu Akun di bilah atas atau tombol Tanda tangan di daftar pengguna untuk mengelola tanda tangan digital.</p>
       </section>
@@ -180,8 +185,8 @@ def d11():
     # Panel cadangan & enkripsi (agen DATA) mengisi <section data-sec-backup>. Bila berkasnya belum ada,
     # tag 404 tidak memengaruhi halaman (bagian itu tetap kosong).
     page("D11", "akses", "Admin pengguna &amp; akses",
-         "Buat akun, atur kasta, setujui pengajuan, kelola logo laporan, dan cadangkan data. CEO melihat semuanya; Head mengajukan akun tim divisinya untuk disetujui CEO.", body,
-         scripts=["assets/sec-admin.js"], styles=["assets/css/sec-admin.css"])
+         "Buat akun, kelola peran & wewenang (RBAC), setujui pengajuan, kelola logo laporan, dan cadangkan data.", body,
+         scripts=["assets/sec-admin.js", "assets/roles-admin.js"], styles=["assets/css/sec-admin.css", "assets/css/roles-admin.css"])
 
 if __name__ == "__main__":
     d0(); d1(); d2(); d11()

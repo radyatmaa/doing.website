@@ -202,6 +202,10 @@ if ($action === 'login') {
     if ((int)$match['active'] !== 1) {
         da_json(['ok' => false, 'message' => 'Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.'], 403);
     }
+    $roleValid = da_role_validity_for_tier($db, (string)$match['tier']);
+    if (!$roleValid['ok']) {
+        da_json(['ok' => false, 'message' => $roleValid['message']], 403);
+    }
 
     if (password_needs_rehash((string)$match['pass_hash'], da_password_algo())) {
         $db->prepare('UPDATE users SET pass_hash = ?, updated_at = ? WHERE username = ?')
@@ -615,9 +619,15 @@ if ($action === 'create_user') {
     if ($problems) {
         da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
     }
-    $targetLv = da_tier_level($tier);
+    $roleRec = da_role_find($db, $tier);
+    if ($roleRec) {
+        $tier = (string)$roleRec['name'];
+        $targetLv = (int)$roleRec['baseLevel'];
+    } else {
+        $targetLv = da_tier_level($tier);
+    }
     if ($targetLv < 1) {
-        da_json(['ok' => false, 'message' => 'Tingkat (tier) akun tidak dikenal.'], 400);
+        da_json(['ok' => false, 'message' => 'Peran (role) akun tidak dikenal.'], 400);
     }
 
     if ($actorLv === 4) {
@@ -630,14 +640,14 @@ if ($action === 'create_user') {
         }
         $division = $myDiv;
     }
-    if (strtolower($tier) !== 'ceo') {
+    if ($targetLv < 5) {
         $division = da_division_norm($division);
         if ($division === '') {
             da_json(['ok' => false, 'message' => 'Pilih divisi akun: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
         }
     }
 
-    if (strtolower($tier) === 'ceo') {
+    if ($targetLv >= 5) {
         $division = '';
         $projects = ['*'];
     } else {
@@ -969,19 +979,27 @@ if ($action === 'update_user') {
     }
     $isSelf = strcasecmp((string)$row['username'], (string)$me['username']) === 0;
     $tier = array_key_exists('tier', $in) ? trim((string)$in['tier']) : (string)$row['tier'];
-    $canon = ['ceo' => 'CEO', 'head' => 'Head', 'team leader' => 'Team Leader', 'staff' => 'Staff'];
-    if (!isset($canon[strtolower($tier)])) {
-        da_json(['ok' => false, 'message' => 'Tingkat akun tidak dikenal.'], 400);
+    $roleRec = da_role_find($db, $tier);
+    if ($roleRec) {
+        $tier = (string)$roleRec['name'];
+        $targetLv = (int)$roleRec['baseLevel'];
+    } else {
+        $canon = ['ceo' => 'CEO', 'head' => 'Head', 'team leader' => 'Team Leader', 'staff' => 'Staff'];
+        if (!isset($canon[strtolower($tier)])) {
+            da_json(['ok' => false, 'message' => 'Peran akun tidak dikenal.'], 400);
+        }
+        $tier = $canon[strtolower($tier)];
+        $targetLv = da_tier_level($tier);
     }
-    $tier = $canon[strtolower($tier)];
-    if ($isSelf && $tier !== (string)$row['tier']) {
-        da_json(['ok' => false, 'message' => 'Tingkat akun sendiri tidak bisa diubah.'], 400);
+    if ($isSelf && strcasecmp($tier, (string)$row['tier']) !== 0) {
+        da_json(['ok' => false, 'message' => 'Peran akun sendiri tidak bisa diubah.'], 400);
     }
-    if (strtolower((string)$row['tier']) === 'ceo' && $tier !== 'CEO' && (int)$row['active'] === 1 && (int)$row['approved'] === 1 && da_active_ceo_count($db) <= 1) {
+    $wasCeo = da_tier_level((string)$row['tier']) >= 5;
+    if ($wasCeo && $targetLv < 5 && (int)$row['active'] === 1 && (int)$row['approved'] === 1 && da_active_ceo_count($db) <= 1) {
         da_json(['ok' => false, 'message' => 'Harus ada minimal satu CEO aktif.'], 400);
     }
     $division = array_key_exists('division', $in) ? (string)$in['division'] : (string)$row['division'];
-    if ($tier === 'CEO') {
+    if ($targetLv >= 5) {
         $division = '';
         $projects = ['*'];
     } else {

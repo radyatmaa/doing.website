@@ -126,7 +126,10 @@ function da_dummy_hash(): string {
 
 function da_tier_level(string $tier): int {
     $t = strtolower(trim($tier));
-    return match ($t) {
+    if ($t === '') {
+        return 0;
+    }
+    $static = match ($t) {
         'ceo', 'direktur', 'director' => 5,
         'head', 'kepala divisi' => 4,
         'team leader', 'pm', 'project manager', 'site manager' => 3,
@@ -134,6 +137,14 @@ function da_tier_level(string $tier): int {
         'viewer', 'tamu' => 1,
         default => 0,
     };
+    if ($static > 0) {
+        return $static;
+    }
+    // Cek peran kustom atau peran bawaan yang telah di-rename di tabel roles
+    if (function_exists('da_role_find_level')) {
+        return da_role_find_level($tier);
+    }
+    return 0;
 }
 
 function da_csrf_token(): string {
@@ -232,6 +243,10 @@ function da_session_row(PDO $db): array {
     }
     if (!isset($_SESSION['da_sv']) || (int)$_SESSION['da_sv'] !== (int)($row['session_ver'] ?? 1)) {
         return [null, 'Sesi ini sudah diakhiri karena perubahan keamanan akun. Silakan masuk ulang.', 'revoked'];
+    }
+    $roleCheck = da_role_validity_for_tier($db, (string)$row['tier']);
+    if (!$roleCheck['ok']) {
+        return [null, $roleCheck['message'], 'role_expired'];
     }
     $_SESSION['da_last'] = $now;
     return [$row, '', ''];
@@ -1059,6 +1074,19 @@ function da_ensure_schema(PDO $db): void {
             updated_by TEXT NOT NULL DEFAULT 'sistem',
             updated_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS roles (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            base_level INTEGER NOT NULL DEFAULT 2,
+            is_system INTEGER NOT NULL DEFAULT 0,
+            description TEXT NOT NULL DEFAULT '',
+            authorities_json TEXT NOT NULL DEFAULT '[]',
+            valid_from TEXT NOT NULL DEFAULT '',
+            valid_until TEXT NOT NULL DEFAULT '',
+            updated_by TEXT NOT NULL DEFAULT 'sistem',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS master_proposals (
             id TEXT PRIMARY KEY,
             status TEXT NOT NULL,
@@ -1621,9 +1649,292 @@ function da_doc_deck(string $docType): string {
     };
 }
 
+/* ---------------- Peran & Wewenang Dinamis (RBAC + Rentang Tanggal) ---------------- */
+
+function da_authority_catalog(): array {
+    return [
+        [
+            'group' => 'Proyek & Operasi Lapangan',
+            'items' => [
+                ['key' => 'proj_view',     'label' => 'Daftar Proyek & Ruang Kerja (D1)',      'desc' => 'Melihat dan mengelola daftar proyek, info klien, serta jadwal induk.'],
+                ['key' => 'design_rab',    'label' => 'Desain, RAB, RAP & Kurva S (D3)',       'desc' => 'Mengelola gambar kerja, RAB/RAP, AHSP, DHSP, dan Kurva S.'],
+                ['key' => 'field_ops',     'label' => 'Progres, Harian, Opname & Mutu (D4)',   'desc' => 'Mencatat progres harian/mingguan, opname, K3, dan inspeksi mutu.'],
+                ['key' => 'procurement',   'label' => 'Pengadaan, PO & Material (D5)',         'desc' => 'Breakdown material, pesanan pembelian (PO), MAR, dan vendor.'],
+                ['key' => 'handover_docs', 'label' => 'Legal, Izin PBG & Serah Terima (D8/D9)','desc' => 'Mengelola perizinan PBG, dokumen BAST, retensi, dan garansi.'],
+            ],
+        ],
+        [
+            'group' => 'Komersial & Klien',
+            'items' => [
+                ['key' => 'crm_leads',     'label' => 'CRM, Lead Website & Penawaran (D2)',    'desc' => 'Kelola pipeline calon klien, lead masuk, dan surat penawaran.'],
+                ['key' => 'client_portal', 'label' => 'Portal Klien & Tautan Pantau',          'desc' => 'Membuat dan mengatur tautan pantau progres untuk klien.'],
+            ],
+        ],
+        [
+            'group' => 'Keuangan & Penggajian',
+            'items' => [
+                ['key' => 'finance_cash',   'label' => 'Kas Proyek, Termin & Tagihan (D6)',    'desc' => 'Mengelola tagihan termin, pengeluaran proyek, dan arus kas.'],
+                ['key' => 'finance_ledger', 'label' => 'Pembukuan & Laporan Keuangan (JU/COA)','desc' => 'Jurnal umum, daftar akun (COA), Neraca, dan Laba Rugi.'],
+                ['key' => 'payroll_view',   'label' => 'Penggajian & Data Sensitif HR (D7)',   'desc' => 'Akses slip gaji, tunjangan, NPWP, BPJS, dan rekening tim.'],
+            ],
+        ],
+        [
+            'group' => 'Konten Publik & AI',
+            'items' => [
+                ['key' => 'cms_portfolio',  'label' => 'Portofolio, Jurnal & Tim Publik (D10)','desc' => 'Menambah/sunting portofolio proyek, artikel jurnal, dan profil tim.'],
+                ['key' => 'cms_web',        'label' => 'CMS Konten Web, SEO & Company Profile','desc' => 'Ubah teks/foto situs publik, SEO global, dan unggah PDF profil.'],
+                ['key' => 'ai_config',      'label' => 'Pengaturan AI Gemini & Memori Bisnis', 'desc' => 'Mengatur model AI, chat publik Tanya Kami, dan memori pengetahuan.'],
+            ],
+        ],
+        [
+            'group' => 'Persetujuan (Approval)',
+            'items' => [
+                ['key' => 'approve_docs',    'label' => 'Periksa & Setujui Dokumen Proyek',    'desc' => 'Wewenang memeriksa, menyetujui, atau mengembalikan dokumen kerja.'],
+                ['key' => 'approve_finance', 'label' => 'Otorisasi Pembayaran & Pengeluaran',  'desc' => 'Menyetujui status Dibayar dan pengeluaran keuangan proyek.'],
+            ],
+        ],
+        [
+            'group' => 'Tata Kelola & Sistem',
+            'items' => [
+                ['key' => 'user_manage',     'label' => 'Kelola Akun, Peran & Persetujuan (D11)', 'desc' => 'Tambah/ubah akun, setujui pengajuan, dan atur peran/wewenang.'],
+                ['key' => 'brand_config',    'label' => 'Identitas Brand & Kop Laporan PDF',      'desc' => 'Mengganti logo kop laporan dan nama brand pada dokumen PDF.'],
+                ['key' => 'security_backup', 'label' => 'Keamanan 2FA, Cadangan & Log Audit',     'desc' => 'Kebijakan 2FA, cadangan/pulihkan data, dan peninjauan log audit.'],
+            ],
+        ],
+    ];
+}
+
+function da_authority_keys(): array {
+    $keys = [];
+    foreach (da_authority_catalog() as $g) {
+        foreach ($g['items'] as $it) {
+            $keys[] = $it['key'];
+        }
+    }
+    return $keys;
+}
+
+function da_default_roles(): array {
+    $all = da_authority_keys();
+    return [
+        [
+            'id'          => 'ceo',
+            'name'        => 'CEO',
+            'base_level'  => 5,
+            'is_system'   => 1,
+            'description' => 'Wewenang penuh atas seluruh proyek, keuangan, konten publik, akun, dan keamanan sistem.',
+            'authorities' => $all,
+        ],
+        [
+            'id'          => 'head',
+            'name'        => 'Head',
+            'base_level'  => 4,
+            'is_system'   => 1,
+            'description' => 'Kepala divisi: memimpin proyek divisinya, memeriksa/menyetujui dokumen, dan mengajukan akun tim.',
+            'authorities' => [
+                'proj_view', 'design_rab', 'field_ops', 'procurement', 'handover_docs',
+                'crm_leads', 'client_portal', 'finance_cash', 'payroll_view',
+                'cms_portfolio', 'cms_web', 'approve_docs', 'user_manage', 'brand_config',
+            ],
+        ],
+        [
+            'id'          => 'team_leader',
+            'name'        => 'Team Leader',
+            'base_level'  => 3,
+            'is_system'   => 1,
+            'description' => 'Pemimpin tim / PM / Site Manager: eksekusi desain, RAB, jadwal lapangan, pengadaan, dan portal klien.',
+            'authorities' => [
+                'proj_view', 'design_rab', 'field_ops', 'procurement', 'handover_docs',
+                'crm_leads', 'client_portal', 'cms_portfolio', 'approve_docs',
+            ],
+        ],
+        [
+            'id'          => 'staff',
+            'name'        => 'Staff',
+            'base_level'  => 2,
+            'is_system'   => 1,
+            'description' => 'Pelaksana divisi: input data proyek, laporan harian, dan konten sesuai penugasan proyek.',
+            'authorities' => [
+                'proj_view', 'design_rab', 'field_ops', 'procurement', 'cms_portfolio',
+            ],
+        ],
+    ];
+}
+
+function da_roles_ensure_seeded(PDO $db): void {
+    static $seeded = false;
+    if ($seeded) {
+        return;
+    }
+    $seeded = true;
+    try {
+        $cnt = (int)$db->query('SELECT COUNT(*) FROM roles')->fetchColumn();
+        if ($cnt > 0) {
+            return;
+        }
+        $now = da_now();
+        $st = $db->prepare('
+            INSERT OR IGNORE INTO roles (id, name, base_level, is_system, description, authorities_json, valid_from, valid_until, updated_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, "", "", "sistem", ?, ?)
+        ');
+        foreach (da_default_roles() as $r) {
+            $st->execute([
+                $r['id'],
+                $r['name'],
+                $r['base_level'],
+                $r['is_system'],
+                $r['description'],
+                json_encode($r['authorities'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                $now,
+                $now,
+            ]);
+        }
+    } catch (Throwable $e) {
+        // Jangan gagalkan bootstrap bila tabel belum siap
+    }
+}
+
+function da_role_status(array $row): array {
+    $today = gmdate('Y-m-d', time() + 7 * 3600); // WIB
+    $from = trim((string)($row['valid_from'] ?? ''));
+    $until = trim((string)($row['valid_until'] ?? ''));
+    if (strtolower((string)($row['id'] ?? '')) === 'ceo') {
+        return ['code' => 'active', 'ok' => true, 'message' => ''];
+    }
+    if ($from !== '' && $today < $from) {
+        return ['code' => 'scheduled', 'ok' => false, 'message' => 'Peran "' . ($row['name'] ?? '') . '" baru mulai berlaku pada ' . $from . '. Hubungi CEO bila perlu diaktifkan lebih awal.'];
+    }
+    if ($until !== '' && $today > $until) {
+        return ['code' => 'expired', 'ok' => false, 'message' => 'Masa berlaku peran "' . ($row['name'] ?? '') . '" telah berakhir pada ' . $until . '. Hubungi CEO untuk perpanjangan.'];
+    }
+    return ['code' => 'active', 'ok' => true, 'message' => ''];
+}
+
+function da_roles_all(PDO $db, bool $refresh = false): array {
+    static $cache = null;
+    if ($cache !== null && !$refresh) {
+        return $cache;
+    }
+    da_roles_ensure_seeded($db);
+    $counts = [];
+    try {
+        foreach ($db->query('SELECT LOWER(tier) AS t, COUNT(*) AS c FROM users GROUP BY LOWER(tier)')->fetchAll() as $u) {
+            $counts[(string)$u['t']] = (int)$u['c'];
+        }
+    } catch (Throwable $e) {
+    }
+    $rows = $db->query('SELECT * FROM roles ORDER BY base_level DESC, is_system DESC, LOWER(name) ASC')->fetchAll();
+    $out = [];
+    foreach ($rows as $r) {
+        $auths = json_decode((string)($r['authorities_json'] ?? '[]'), true);
+        if (!is_array($auths)) {
+            $auths = [];
+        }
+        $st = da_role_status($r);
+        $out[] = [
+            'id'          => (string)$r['id'],
+            'name'        => (string)$r['name'],
+            'baseLevel'   => (int)$r['base_level'],
+            'isSystem'    => (int)$r['is_system'] === 1,
+            'description' => (string)($r['description'] ?? ''),
+            'authorities' => array_values($auths),
+            'validFrom'   => (string)($r['valid_from'] ?? ''),
+            'validUntil'  => (string)($r['valid_until'] ?? ''),
+            'status'      => $st['code'],
+            'userCount'   => $counts[strtolower((string)$r['name'])] ?? 0,
+            'updatedBy'   => (string)($r['updated_by'] ?? 'sistem'),
+            'updatedAt'   => (string)($r['updated_at'] ?? ''),
+        ];
+    }
+    $cache = $out;
+    return $out;
+}
+
+function da_role_find(PDO $db, string $tierOrId): ?array {
+    $q = strtolower(trim($tierOrId));
+    if ($q === '') {
+        return null;
+    }
+    foreach (da_roles_all($db) as $r) {
+        if (strtolower($r['name']) === $q || strtolower($r['id']) === $q) {
+            return $r;
+        }
+    }
+    return null;
+}
+
+function da_role_find_level(string $tier): int {
+    try {
+        $r = da_role_find(da_db(), $tier);
+        return $r ? (int)$r['baseLevel'] : 0;
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+function da_role_validity_for_tier(PDO $db, string $tier): array {
+    $r = da_role_find($db, $tier);
+    if (!$r) {
+        return ['code' => 'active', 'ok' => true, 'message' => ''];
+    }
+    return da_role_status([
+        'id'          => $r['id'],
+        'name'        => $r['name'],
+        'valid_from'  => $r['validFrom'],
+        'valid_until' => $r['validUntil'],
+    ]);
+}
+
+function da_user_has_authority(array $u, string $authKey): bool {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 5) {
+        return true;
+    }
+    try {
+        $r = da_role_find(da_db(), (string)($u['tier'] ?? ''));
+        if ($r) {
+            return in_array($authKey, $r['authorities'], true);
+        }
+    } catch (Throwable $e) {
+    }
+    return false;
+}
+
 function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
     if (da_tier_level((string)$u['tier']) >= 5) {
         return true;
+    }
+    if ($deck === 'D0') {
+        return true;
+    }
+    // Cek checklist authorities peran kustom / yang disesuaikan CEO
+    $deckAuthMap = [
+        'D1'  => ['proj_view'],
+        'D2'  => ['crm_leads'],
+        'D3'  => ['design_rab'],
+        'D4'  => ['field_ops'],
+        'D5'  => ['procurement'],
+        'D6'  => ['finance_cash', 'finance_ledger'],
+        'D7'  => ['payroll_view', 'field_ops'],
+        'D8'  => ['handover_docs'],
+        'D9'  => ['handover_docs', 'field_ops'],
+        'D10' => ['cms_portfolio', 'cms_web', 'ai_config'],
+        'D11' => ['user_manage', 'brand_config', 'security_backup'],
+    ];
+    try {
+        $role = da_role_find(da_db(), (string)($u['tier'] ?? ''));
+        if ($role) {
+            $needed = $deckAuthMap[$deck] ?? [];
+            foreach ($needed as $k) {
+                if (in_array($k, $role['authorities'], true)) {
+                    return true;
+                }
+            }
+            // Jika peran kustom (bukan bawaan), ikuti checklist wewenang secara ketat
+            if (!$role['isSystem']) {
+                return false;
+            }
+        }
+    } catch (Throwable $e) {
     }
     $div = trim((string)($u['division'] ?? ''));
     if ($div === '') {
@@ -1653,19 +1964,19 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
 /** Field rahasia KAR: hanya untuk pengguna yang lolos da_user_can_payroll. */
 const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening', 'nik'];
 
-/** Satu aturan penggajian: CEO, Head (divisi apa pun, asal sudah diisi), atau divisi HR / Finance. */
+/** Satu aturan penggajian: CEO, peran berwewenang payroll_view, Head berdivisi, atau divisi HR / Finance. */
 function da_user_can_payroll(array $u): bool {
     $lv = da_tier_level((string)($u['tier'] ?? ''));
     $div = trim((string)($u['division'] ?? ''));
-    if ($lv >= 5 || ($lv === 4 && $div !== '')) {
+    if ($lv >= 5 || da_user_has_authority($u, 'payroll_view') || ($lv === 4 && $div !== '')) {
         return true;
     }
     return strcasecmp($div, 'HR') === 0 || strcasecmp($div, 'Finance') === 0;
 }
 
-/** Pembukuan perusahaan (JU, COA, LKSET): CEO atau divisi Finance. Divisi kosong TIDAK otomatis lolos. */
+/** Pembukuan perusahaan (JU, COA, LKSET): CEO, peran berwewenang finance_ledger, atau divisi Finance. */
 function da_user_is_finance(array $u): bool {
-    if (da_tier_level((string)($u['tier'] ?? '')) >= 5) {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 5 || da_user_has_authority($u, 'finance_ledger')) {
         return true;
     }
     return strcasecmp(trim((string)($u['division'] ?? '')), 'Finance') === 0;
