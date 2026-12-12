@@ -62,18 +62,29 @@ body.sec-gate-open { overflow: hidden; }
   background: #0e0e0e; border-color: #0e0e0e; color: #fff;
 }
 
-/* ---------- Daftar periksa kata sandi (✓/✗ + teks) ---------- */
-.pwc { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
-.pwc__item { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--ink-muted); min-height: 24px; transition: color .15s var(--ease, ease); }
+/* ---------- Daftar periksa kata sandi (✓/✗ + bar progres + warna status) ---------- */
+.pwc-wrap { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fafaf9; transition: border-color .18s var(--ease, ease), background-color .18s var(--ease, ease); }
+.pwc-wrap.is-all-ok { border-color: #15803d; background: #f0fdf4; }
+.pwc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.pwc-status { font-size: 12px; font-weight: 700; color: var(--ink-muted); letter-spacing: .01em; transition: color .18s var(--ease, ease); }
+.pwc-wrap.is-all-ok .pwc-status { color: #15803d; }
+.pwc-meter { height: 4px; width: 100%; background: #e5e5e3; border-radius: 99px; overflow: hidden; margin-bottom: 8px; }
+.pwc-meter__fill { height: 100%; width: 0%; background: #b45309; border-radius: 99px; transition: width .2s var(--ease, ease), background-color .2s var(--ease, ease); }
+.pwc-wrap.is-mid .pwc-meter__fill { background: #d97706; }
+.pwc-wrap.is-all-ok .pwc-meter__fill { background: #15803d; }
+.pwc { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; }
+.pwc__item { display: flex; align-items: center; gap: 8px; font-size: 12.5px; line-height: 1.35; color: var(--ink-muted); min-height: 24px; transition: color .15s var(--ease, ease); }
 .pwc__mark {
   flex: none; width: 18px; height: 18px; display: inline-grid; place-items: center;
-  border: 1px solid #b4b4b0; border-radius: 50%; color: #8f8f8f; background: #fff;
-  transition: background-color .15s var(--ease, ease), border-color .15s var(--ease, ease), color .15s var(--ease, ease);
+  border: 1.5px solid #c4c4bf; border-radius: 50%; color: #9a9a95; background: #fff;
+  transition: background-color .15s var(--ease, ease), border-color .15s var(--ease, ease), color .15s var(--ease, ease), transform .15s var(--ease, ease);
 }
 .pwc__mark svg { width: 11px; height: 11px; }
-.pwc__item.is-ok { color: #0e0e0e; }
-.pwc__item.is-ok .pwc__mark { background: #0e0e0e; border-color: #0e0e0e; color: #fff; }
+.pwc__item.is-ok { color: #14532d; font-weight: 600; }
+.pwc__item.is-ok .pwc__mark { background: #15803d; border-color: #15803d; color: #fff; transform: scale(1.04); }
+.field input.is-pw-ok { border-color: #15803d; }
 .ui-modal__body .pwc { grid-template-columns: 1fr; }
+@media (max-width: 520px) { .pwc { grid-template-columns: 1fr; } }
 
 /* ---------- Langkah pasang 2FA ---------- */
 .sec-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }

@@ -310,10 +310,12 @@ if ($action === 'register') {
     }
 
     $capAns = trim((string)($in['captcha'] ?? ''));
-    $capTok = trim((string)($in['captchaToken'] ?? ''));
-    $capStore = $_SESSION['da_captcha'] ?? null;
-    $capSecret = (string)($_SESSION['da_captcha_secret'] ?? '');
-    unset($_SESSION['da_captcha']);
+    $capTok = (string)($in['captchaToken'] ?? '');
+    $capStore = ($capTok !== '' && isset($_SESSION['da_captchas'][$capTok])) ? $_SESSION['da_captchas'][$capTok] : null;
+    if ($capTok !== '') {
+        unset($_SESSION['da_captchas'][$capTok]);
+    }
+    $capSecret = (string)($_SESSION['da_cap_secret'] ?? '');
 
     if (!is_array($capStore) || (int)($capStore['exp'] ?? 0) < time() || $capSecret === '') {
         da_json([
