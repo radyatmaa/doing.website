@@ -426,7 +426,8 @@
     if (regForm && regForm.password && typeof attachPwChecklist === "function") {
       regChk = attachPwChecklist(regForm.password, {
         username: function () { return regForm.username ? regForm.username.value : ""; },
-        usernameInput: regForm.username
+        usernameInput: regForm.username,
+        confirm: regForm.password2
       });
     }
 
@@ -629,18 +630,34 @@
      opts: username() → string, current: <input> sandi lama, confirm: <input> ulangi, submit: tombol yang dikunci. */
   function attachPwChecklist(input, opts) {
     opts = opts || {};
+    var wrap = document.createElement("div");
+    wrap.className = "pwc-wrap";
+    var head = document.createElement("div");
+    head.className = "pwc-head";
+    var stEl = document.createElement("span");
+    stEl.className = "pwc-status";
+    head.appendChild(stEl);
+    var meter = document.createElement("div");
+    meter.className = "pwc-meter";
+    meter.setAttribute("aria-hidden", "true");
+    var fill = document.createElement("div");
+    fill.className = "pwc-meter__fill";
+    meter.appendChild(fill);
     var list = document.createElement("ul");
     list.className = "pwc";
     list.id = uid("pwc");
     list.setAttribute("aria-live", "polite");
     list.setAttribute("aria-label", "Syarat kata sandi");
+    wrap.appendChild(head);
+    wrap.appendChild(meter);
+    wrap.appendChild(list);
     var anchor = input.closest(".pw-wrap") || input;
-    anchor.insertAdjacentElement("afterend", list);
+    anchor.insertAdjacentElement("afterend", wrap);
     var prevDesc = input.getAttribute("aria-describedby");
     input.setAttribute("aria-describedby", (prevDesc ? prevDesc + " " : "") + list.id);
     var items = {};
     function render() {
-      var rules = pwRules(input.value, opts), allOk = true;
+      var rules = pwRules(input.value, opts), okCount = 0;
       rules.forEach(function (r) {
         var li = items[r.k];
         if (!li) {
@@ -658,8 +675,19 @@
           li.querySelector(".pwc__mark").innerHTML = r.ok ? ICO_YES : ICO_NO;
           li.querySelector(".pwc__sr").textContent = r.ok ? " — terpenuhi" : " — belum";
         }
-        if (!r.ok) allOk = false;
+        if (r.ok) okCount++;
       });
+      var total = rules.length || 1;
+      var allOk = okCount === total;
+      var pct = Math.round((okCount / total) * 100);
+      fill.style.width = pct + "%";
+      wrap.classList.toggle("is-all-ok", allOk);
+      wrap.classList.toggle("is-mid", !allOk && okCount >= Math.ceil(total / 2));
+      stEl.textContent = allOk
+        ? "Semua kriteria kata sandi terpenuhi ✓"
+        : ("Syarat kata sandi: " + okCount + "/" + total + " terpenuhi");
+      input.classList.toggle("is-pw-ok", allOk);
+      if (opts.confirm) opts.confirm.classList.toggle("is-pw-ok", allOk && opts.confirm.value.length > 0);
       var extra = opts.extraValid ? opts.extraValid() : true;
       if (opts.submit) opts.submit.disabled = !(allOk && extra);
       return allOk;
