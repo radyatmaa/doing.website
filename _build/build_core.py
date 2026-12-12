@@ -105,8 +105,8 @@ def d11():
       </section>
 
       <section class="panel" id="persetujuan" data-sec-panel="pengguna" aria-labelledby="h-pending">
-        <div class="panel__head"><h2 id="h-pending">Pengajuan akun menunggu persetujuan CEO</h2><span class="muted" id="pending-count"></span></div>
-        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Peran · divisi</th><th scope="col">Diajukan oleh</th><th scope="col">Keputusan</th></tr></thead>
+        <div class="panel__head"><h2 id="h-pending">Pengajuan &amp; pendaftaran akun menunggu persetujuan (CEO / Head)</h2><span class="muted" id="pending-count"></span></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Nama</th><th scope="col">Peran · divisi</th><th scope="col">Sumber / diajukan</th><th scope="col">Keputusan</th></tr></thead>
           <tbody id="pending-rows"></tbody></table></div>
       </section>
 
