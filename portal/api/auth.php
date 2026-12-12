@@ -297,6 +297,123 @@ if ($action === 'login_2fa_cancel') {
     da_json(['ok' => true]);
 }
 
+/* ---------------- 2c. Pendaftaran akun mandiri (menunggu persetujuan CEO / Head) ---------------- */
+if ($action === 'register') {
+    if (trim((string)($in['website'] ?? '')) !== '') {
+        da_json(['ok' => false, 'message' => 'Permintaan ditolak.'], 400);
+    }
+
+    $ip = da_client_ip();
+    $wait = da_login_rate_check($db, 'register_ip:' . $ip);
+    if ($wait > 0) {
+        da_locked_response($wait);
+    }
+
+    $capAns = trim((string)($in['captcha'] ?? ''));
+    $capTok = trim((string)($in['captchaToken'] ?? ''));
+    $capStore = $_SESSION['da_captcha'] ?? null;
+    $capSecret = (string)($_SESSION['da_captcha_secret'] ?? '');
+    unset($_SESSION['da_captcha']);
+
+    if (!is_array($capStore) || (int)($capStore['exp'] ?? 0) < time() || $capSecret === '') {
+        da_json([
+            'ok'           => false,
+            'captchaError' => true,
+            'message'      => 'Kode verifikasi kedaluwarsa. Muat ulang kode lalu coba lagi.',
+        ], 400);
+    }
+    $expectedHash = (string)($capStore['hash'] ?? '');
+    $nonce = (string)($capStore['nonce'] ?? '');
+    $calcHash = hash_hmac('sha256', strtoupper($capAns) . '|' . $nonce . '|' . $capTok, $capSecret);
+    if ($capAns === '' || $expectedHash === '' || !hash_equals($expectedHash, $calcHash)) {
+        da_json([
+            'ok'           => false,
+            'captchaError' => true,
+            'message'      => 'Kode verifikasi (CAPTCHA) salah. Silakan coba lagi.',
+        ], 400);
+    }
+
+    da_login_rate_record($db, 'register_ip:' . $ip, false, 10, 1800);
+
+    $name = trim((string)($in['name'] ?? $in['fullname'] ?? ''));
+    $username = trim((string)($in['username'] ?? ''));
+    $password = (string)($in['password'] ?? '');
+    $division = da_division_norm((string)($in['division'] ?? ''));
+    $studioRole = trim((string)($in['studioRole'] ?? $in['roleNote'] ?? ''));
+    if (mb_strlen($studioRole) > 80) {
+        $studioRole = mb_substr($studioRole, 0, 80);
+    }
+
+    if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 80) {
+        da_json(['ok' => false, 'message' => 'Nama lengkap wajib diisi (2–80 karakter).'], 400);
+    }
+    if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
+        da_json(['ok' => false, 'message' => 'Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, garis bawah).'], 400);
+    }
+    if ($division === '') {
+        da_json(['ok' => false, 'message' => 'Pilih divisi Anda: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+    }
+    $problems = da_password_problems($password, $username);
+    if ($problems) {
+        da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
+    }
+
+    $chk = $db->prepare('SELECT 1 FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1');
+    $chk->execute([$username]);
+    if ($chk->fetchColumn()) {
+        da_json(['ok' => false, 'message' => 'Nama pengguna "' . $username . '" sudah dipakai. Pilih nama pengguna lain.'], 409);
+    }
+
+    $now = da_now();
+    $db->prepare('
+        INSERT INTO users (
+            username, name, pass_hash, tier, division, projects_json,
+            approved, active, status, must_change_pass,
+            show_on_studio, studio_role, studio_bio, studio_photo,
+            created_by, approved_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)
+    ')->execute([
+        $username,
+        $name,
+        da_hash_password($password),
+        'Staff',
+        $division,
+        '[]',
+        'pending',
+        $studioRole,
+        '',
+        '',
+        'daftar_mandiri',
+        '',
+        $now,
+        $now,
+    ]);
+
+    // Notifikasi ke semua CEO aktif & Head divisi terkait
+    $reviewers = $db->prepare("
+        SELECT username FROM users
+         WHERE approved = 1 AND active = 1
+           AND (LOWER(tier) = 'ceo' OR (LOWER(tier) = 'head' AND LOWER(division) = LOWER(?)))
+    ");
+    $reviewers->execute([$division]);
+    $meta = json_encode(['from' => $username, 'fromName' => $name, 'type' => 'akun', 'project' => '_global'], JSON_UNESCAPED_UNICODE);
+    $stNotif = $db->prepare('INSERT INTO notifications (id, target_user, title, body, link, read_by_json, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    foreach ($reviewers->fetchAll() as $rev) {
+        $nid = 'n-' . bin2hex(random_bytes(8));
+        $title = "Pendaftaran akun baru: {$name} ({$username}) · Divisi {$division}";
+        $bodyTxt = $studioRole !== '' ? "Jabatan: {$studioRole}. Menunggu persetujuan CEO atau Head." : 'Menunggu persetujuan CEO atau Head.';
+        $stNotif->execute([$nid, (string)$rev['username'], $title, $bodyTxt, 'akses/', '[]', $meta, $now]);
+    }
+
+    da_audit($db, $username, 'Daftar akun mandiri', $username, ['division' => $division, 'role' => $studioRole]);
+
+    da_json([
+        'ok'      => true,
+        'pending' => true,
+        'message' => 'Pendaftaran berhasil dikirim! Akun Anda akan aktif setelah disetujui oleh CEO atau Head divisi ' . $division . '.',
+    ], 201);
+}
+
 /* ---------------- Semua aksi lain wajib terautentikasi + CSRF ----------------
    Akun yang wajib ganti kata sandi / wajib pasang 2FA hanya boleh memakai aksi di bawah ini. */
 const DA_RESTRICTED_OK = ['logout', 'change_password', 'totp_begin', 'totp_enable', 'security_status'];
@@ -737,10 +854,14 @@ if ($action === 'create_user') {
     ]);
 }
 
-/* ---------------- 6. Setujui / tolak pengajuan akun (CEO) ---------------- */
+/* ---------------- 6. Setujui / tolak pengajuan & pendaftaran akun (CEO & Head) ---------------- */
 if ($action === 'approve_user') {
-    if (da_tier_level((string)$me['tier']) < 5) {
-        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat menyetujui atau menolak akun.'], 403);
+    $actorLv = da_tier_level((string)$me['tier']);
+    if ($actorLv < 4) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO atau Head divisi yang dapat menyetujui atau menolak akun.'], 403);
+    }
+    if ($actorLv === 4) {
+        da_head_needs_division($me);
     }
     $targetUser = trim((string)($in['username'] ?? ''));
     $approve = !array_key_exists('approve', $in) || (bool)$in['approve'];
@@ -750,6 +871,14 @@ if ($action === 'approve_user') {
     $row = $st->fetch();
     if (!$row) {
         da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
+    }
+    if ($actorLv === 4) {
+        $targetLv = da_tier_level((string)$row['tier']);
+        $myDiv = trim((string)($me['division'] ?? ''));
+        $tDiv = trim((string)($row['division'] ?? ''));
+        if ($targetLv >= 4 || strcasecmp($myDiv, $tDiv) !== 0) {
+            da_json(['ok' => false, 'message' => 'Head hanya dapat menyetujui atau menolak akun di bawahnya pada divisi ' . $myDiv . '.'], 403);
+        }
     }
 
     if ($approve && da_tier_level((string)$row['tier']) < 5 && da_division_norm((string)$row['division']) === '') {
@@ -773,7 +902,7 @@ if ($action === 'approve_user') {
         da_remove_user_from_studio($db, (string)$updatedRow['username'], $me['username']);
     }
 
-    if (!empty($row['created_by']) && strcasecmp((string)$row['created_by'], $me['username']) !== 0 && $row['created_by'] !== 'sistem') {
+    if (!empty($row['created_by']) && strcasecmp((string)$row['created_by'], $me['username']) !== 0 && !in_array((string)$row['created_by'], ['sistem', 'daftar_mandiri'], true)) {
         $nid = 'n-' . bin2hex(random_bytes(8));
         $txt = 'Pengajuan akun ' . $row['username'] . ($approve ? ' disetujui ' : ' ditolak ') . $me['name'];
         $meta = json_encode(['from' => $me['username'], 'fromName' => $me['name'], 'type' => 'akun', 'project' => '_global'], JSON_UNESCAPED_UNICODE);

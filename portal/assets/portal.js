@@ -387,7 +387,7 @@
         if (!srv.data.ok || !srv.data.user) {
           var errTxt = srv.data.message || "Nama pengguna atau kata sandi salah.";
           if (/menunggu|pending/i.test(errTxt)) {
-            show(msg, "Akun Anda masih menunggu persetujuan CEO sebelum dapat masuk.", false);
+            show(msg, "Akun Anda masih menunggu persetujuan CEO atau Head divisi sebelum dapat masuk.", false);
           } else if (srv.status === 403) {
             show(msg, errTxt, false);
           } else {
@@ -398,8 +398,8 @@
         }
         var u = srv.data.user;
         var st = statusOf(u);
-        if (st === "pending") { show(msg, "Akun ini masih menunggu persetujuan CEO.", false); loadCaptcha(); return; }
-        if (st === "rejected") { show(msg, "Pembuatan akun ini ditolak CEO.", false); loadCaptcha(); return; }
+        if (st === "pending") { show(msg, "Akun ini masih menunggu persetujuan CEO atau Head divisi.", false); loadCaptcha(); return; }
+        if (st === "rejected") { show(msg, "Pendaftaran akun ini ditolak oleh CEO atau Head divisi.", false); loadCaptcha(); return; }
         if (st !== "active") { show(msg, "Akun ini dinonaktifkan. Hubungi CEO atau Head divisi.", false); loadCaptcha(); return; }
 
         if (Array.isArray(srv.data.projects) && !Array.isArray(u.projects)) u.projects = srv.data.projects;
@@ -408,6 +408,113 @@
         window.location.href = "dashboard/";
       } finally {
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Masuk"; }
+      }
+    });
+
+    /* Tab Masuk ↔ Daftar Akun + Form Pendaftaran Mandiri */
+    var regForm = $("#register-form");
+    var regMsg = $("#reg-msg");
+    var regSubmit = $("#reg-submit");
+    var capField = $("#captcha-field");
+    var regCapSlot = $("#reg-captcha-slot");
+    var tabLogin = $("#tab-login");
+    var tabReg = $("#tab-register");
+    var authFootNote = $("#auth-foot-note");
+    var hLogin = $("#h-login");
+    var regChk = null;
+
+    if (regForm && regForm.password && typeof attachPwChecklist === "function") {
+      regChk = attachPwChecklist(regForm.password, {
+        username: function () { return regForm.username ? regForm.username.value : ""; },
+        usernameInput: regForm.username
+      });
+    }
+
+    function setAuthTab(mode) {
+      var isReg = mode === "register";
+      if (tabLogin) { tabLogin.classList.toggle("is-active", !isReg); tabLogin.setAttribute("aria-selected", !isReg ? "true" : "false"); }
+      if (tabReg) { tabReg.classList.toggle("is-active", isReg); tabReg.setAttribute("aria-selected", isReg ? "true" : "false"); }
+      if (form) form.hidden = isReg;
+      if (regForm) regForm.hidden = !isReg;
+      if ($("#login-2fa-form")) $("#login-2fa-form").hidden = true;
+      if (hLogin) hLogin.textContent = isReg ? "Daftar akun baru" : "Masuk dengan akun";
+      if (authFootNote) {
+        authFootNote.innerHTML = isReg
+          ? "Sudah punya akun aktif? Pilih tab <strong>Masuk</strong> di atas. Akun baru akan aktif setelah disetujui oleh CEO atau Head divisi."
+          : "Belum punya akun? Pilih tab <strong>Daftar Akun</strong> di atas. Akun aktif setelah disetujui oleh CEO atau Head divisi.";
+      }
+      if (capField) {
+        if (isReg && regCapSlot) {
+          regCapSlot.appendChild(capField);
+        } else if (!isReg && form && msg) {
+          form.insertBefore(capField, msg);
+        }
+      }
+      hideMsg(msg);
+      hideMsg(regMsg);
+      if (!capState.token || Date.now() > capState.exp) loadCaptcha();
+    }
+
+    if (tabLogin) tabLogin.addEventListener("click", function () { setAuthTab("login"); });
+    if (tabReg) tabReg.addEventListener("click", function () { setAuthTab("register"); });
+
+    if (regForm) regForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      if (regForm.website && regForm.website.value.trim()) { show(regMsg, "Permintaan ditolak.", false); return; }
+      var fullname = regForm.fullname.value.trim();
+      var uname = regForm.username.value.trim();
+      var div = regForm.division.value;
+      var roleNote = regForm.studioRole ? regForm.studioRole.value.trim() : "";
+      var pw = regForm.password.value;
+      var pw2 = regForm.password2.value;
+      var capAns = capIn ? capIn.value.trim() : "";
+
+      if (fullname.length < 2) { show(regMsg, "Nama lengkap wajib diisi (minimal 2 karakter).", false); regForm.fullname.focus(); return; }
+      if (!/^[A-Za-z0-9_.-]{3,32}$/.test(uname)) { show(regMsg, "Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, atau garis bawah).", false); regForm.username.focus(); return; }
+      if (!div) { show(regMsg, "Pilih divisi Anda terlebih dahulu.", false); regForm.division.focus(); return; }
+      if (pw !== pw2) { show(regMsg, "Konfirmasi kata sandi tidak cocok.", false); regForm.password2.focus(); return; }
+      if (!capState.token || Date.now() > capState.exp) {
+        show(regMsg, "Kode verifikasi kedaluwarsa. Memuat ulang CAPTCHA…", false);
+        loadCaptcha();
+        return;
+      }
+      if (!capAns) { show(regMsg, "Isi jawaban verifikasi keamanan (CAPTCHA) terlebih dahulu.", false); if (capIn) capIn.focus(); return; }
+
+      if (regSubmit) { regSubmit.disabled = true; regSubmit.textContent = "Mengirim pendaftaran…"; }
+      hideMsg(regMsg);
+      try {
+        var srv = await callServerAuth({
+          action: "register",
+          name: fullname,
+          username: uname,
+          division: div,
+          studioRole: roleNote,
+          password: pw,
+          captcha: capAns,
+          captchaToken: capState.token,
+          website: regForm.website ? regForm.website.value : ""
+        });
+        if (!srv || !srv.serverAvailable || !srv.data || typeof srv.data.ok !== "boolean") {
+          show(regMsg, "Server pendaftaran tidak terjangkau. Pastikan koneksi stabil lalu coba lagi.", false);
+          return;
+        }
+        if (srv.status === 400 && srv.data.captchaError) {
+          show(regMsg, srv.data.message || "Jawaban CAPTCHA salah. Silakan coba lagi.", false);
+          loadCaptcha();
+          if (capIn) capIn.focus();
+          return;
+        }
+        if (!srv.data.ok) {
+          show(regMsg, srv.data.message || "Pendaftaran gagal. Periksa kembali isian Anda.", false);
+          loadCaptcha();
+          return;
+        }
+        regForm.reset();
+        if (regChk && regChk.render) regChk.render();
+        loadCaptcha();
+        show(regMsg, srv.data.message || "Pendaftaran berhasil dikirim! Tunggu persetujuan CEO atau Head divisi.", true);
+      } finally {
+        if (regSubmit) { regSubmit.disabled = false; regSubmit.textContent = "Daftar Akun"; }
       }
     });
 
@@ -2697,29 +2804,48 @@
       }
     });
 
+    function canApprovePending(u) {
+      if (isCEO) return true;
+      var isHead = s.tier === "Head" || rank(s.tier) === 1;
+      if (isHead && s.division && u.division && String(u.division).toLowerCase() === String(s.division).toLowerCase()) {
+        return rank(u.tier) > rank(s.tier);
+      }
+      return false;
+    }
     function renderPending() {
       var box = $("#pending-rows");
       if (!box) return;
-      var pend = serverUsers.filter(function (u) { return statusOf(u) === "pending" && (isCEO || sameUser(u.createdBy, s.username)); });
+      var pend = serverUsers.filter(function (u) {
+        return statusOf(u) === "pending" && (canApprovePending(u) || sameUser(u.createdBy, s.username));
+      });
       $("#pending-count").textContent = pend.length ? pend.length + " menunggu" : "Tidak ada";
       box.innerHTML = pend.length ? pend.map(function (u) {
-        var btns = isCEO
+        var canDecide = canApprovePending(u);
+        var btns = canDecide
           ? '<div class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-approve="1" data-u="' + esc(u.username) + '">Setujui</button><button type="button" class="btn btn--sm btn--danger" data-approve="0" data-u="' + esc(u.username) + '">Tolak</button></div>'
-          : '<span class="badge badge--warn">Menunggu CEO</span>';
+          : '<span class="badge badge--warn">Menunggu CEO / Head</span>';
         var av = u.studioPhoto ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">' : '';
+        var roleTag = u.studioRole ? '<div class="muted small" style="margin-top:2px">' + esc(u.studioRole) + '</div>' : '';
         var studioTag = u.showOnStudio ? '<div style="margin-top:4px"><span class="badge badge--info">Tampil di /studio/ setelah disetujui</span></div>' : '';
-        return "<tr><td><div class=\"u-name-cell\">" + av + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span>" + studioTag + "</div></div></td><td>" + esc(u.tier) + " · " + (u.division ? esc(u.division) : (u.tier === "CEO" ? "Semua" : '<span class="badge badge--warn">Divisi belum diisi</span>')) +
-          "</td><td>" + esc(u.createdBy) + "<br><span class=\"muted small\">" + esc(u.createdAt) + "</span></td><td>" + btns + "</td></tr>";
-      }).join("") : '<tr><td colspan="4" class="muted">Tidak ada pengajuan akun.</td></tr>';
+        var srcLabel = u.createdBy === "daftar_mandiri"
+          ? '<span class="badge badge--info">Daftar mandiri</span>'
+          : esc(u.createdBy || "—");
+        return "<tr><td><div class=\"u-name-cell\">" + av + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span>" + roleTag + studioTag + "</div></div></td><td>" + esc(u.tier) + " · " + (u.division ? esc(u.division) : (u.tier === "CEO" ? "Semua" : '<span class="badge badge--warn">Divisi belum diisi</span>')) +
+          "</td><td>" + srcLabel + "<br><span class=\"muted small\">" + esc(u.createdAt) + "</span></td><td>" + btns + "</td></tr>";
+      }).join("") : '<tr><td colspan="4" class="muted">Tidak ada pengajuan atau pendaftaran akun.</td></tr>';
     }
     var pendBox = $("#pending-rows");
     if (pendBox) pendBox.addEventListener("click", async function (e) {
       var b = e.target.closest("button[data-approve]");
-      if (!b || !isCEO) return;
+      if (!b) return;
       var uname = b.getAttribute("data-u");
       var u = serverUsers.filter(function (x) { return sameUser(x.username, uname); })[0];
-      if (!u) return;
+      if (!u || !canApprovePending(u)) return;
       var ok = b.getAttribute("data-approve") === "1";
+      if (!ok && window.DAUI) {
+        var confRej = await DAUI.confirm("Tolak pendaftaran akun " + u.name + " (" + u.username + ")?", { title: "Tolak Akun", okLabel: "Tolak", danger: true });
+        if (!confRej) return;
+      }
       b.disabled = true;
       try {
         var srvAp = await callServerAuth({
@@ -2732,8 +2858,8 @@
           if (window.DAUI) DAUI.toast((srvAp && srvAp.data && srvAp.data.message) || "Gagal memproses persetujuan akun.", "bad");
           return;
         }
-        audit(s.username, ok ? "Setujui akun" : "Tolak akun", u.username + " (diajukan " + u.createdBy + ")");
-        if (window.DAUI) DAUI.toast("Akun " + u.username + (ok ? " disetujui." : " ditolak."), ok ? "ok" : "info");
+        audit(s.username, ok ? "Setujui akun" : "Tolak akun", u.username + " (" + (u.createdBy === "daftar_mandiri" ? "daftar mandiri" : "diajukan " + u.createdBy) + ")");
+        if (window.DAUI) DAUI.toast("Akun " + u.username + (ok ? " disetujui dan langsung aktif." : " ditolak."), ok ? "ok" : "info");
         await refreshServerUsers();
       } finally {
         b.disabled = false;

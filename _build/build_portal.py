@@ -272,6 +272,10 @@ def login():
       </header>
       <div class="login-box login-box--single">
         <section class="panel" aria-labelledby="h-login">
+          <div class="login-tabs" role="tablist" aria-label="Pilih mode akses">
+            <button type="button" class="login-tab is-active" role="tab" aria-selected="true" id="tab-login" data-auth-tab="login">Masuk</button>
+            <button type="button" class="login-tab" role="tab" aria-selected="false" id="tab-register" data-auth-tab="register">Daftar Akun</button>
+          </div>
           <h2 id="h-login">Masuk dengan akun</h2>
           <form id="login-form" class="form" style="grid-template-columns:1fr" novalidate>
             <div class="hp" aria-hidden="true"><label for="hp-website">Website</label><input id="hp-website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -286,7 +290,7 @@ def login():
                 <button class="pw-toggle" type="button" data-pw-toggle="password" aria-label="Tampilkan kata sandi" aria-pressed="false">{eye_svg}</button>
               </div>
             </div>
-            <div class="field">
+            <div class="field" id="captcha-field">
               <label for="captcha-input">Verifikasi keamanan (CAPTCHA)</label>
               <div class="captcha-row">
                 <div class="captcha-img" id="captcha-img" aria-live="polite">Memuat…</div>
@@ -296,6 +300,50 @@ def login():
             </div>
             <p id="login-msg" class="form-msg" role="alert" hidden></p>
             <button class="btn btn--primary btn--block" id="login-submit" type="submit">Masuk</button>
+          </form>
+          <form id="register-form" class="form" style="grid-template-columns:1fr" novalidate hidden>
+            <div class="hp" aria-hidden="true"><label for="reg-website">Website</label><input id="reg-website" name="website" tabindex="-1" autocomplete="off"></div>
+            <div class="field">
+              <label for="reg-name">Nama lengkap</label>
+              <input id="reg-name" name="fullname" autocomplete="name" maxlength="80" placeholder="Nama lengkap Anda" required>
+            </div>
+            <div class="field">
+              <label for="reg-user">Nama pengguna</label>
+              <input id="reg-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="Mis. budi.santoso" required>
+              <span class="hint">3–32 karakter: huruf, angka, titik, minus, atau garis bawah.</span>
+            </div>
+            <div class="field">
+              <label for="reg-div">Divisi</label>
+              <select id="reg-div" name="division" required>
+                <option value="">— Pilih divisi —</option>
+                <option value="Desain">Desain</option>
+                <option value="Konstruksi">Konstruksi</option>
+                <option value="Finance">Finance</option>
+                <option value="HR">HR</option>
+                <option value="Administrasi">Administrasi</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="reg-role">Jabatan / posisi <span class="muted small">(opsional)</span></label>
+              <input id="reg-role" name="studioRole" maxlength="80" placeholder="Mis. Arsitek, Site Engineer, Admin">
+            </div>
+            <div class="field">
+              <label for="reg-pass">Kata sandi</label>
+              <div class="pw-wrap">
+                <input id="reg-pass" name="password" type="password" autocomplete="new-password" required>
+                <button class="pw-toggle" type="button" data-pw-toggle="reg-pass" aria-label="Tampilkan kata sandi" aria-pressed="false">{eye_svg}</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="reg-pass2">Ulangi kata sandi</label>
+              <div class="pw-wrap">
+                <input id="reg-pass2" name="password2" type="password" autocomplete="new-password" required>
+                <button class="pw-toggle" type="button" data-pw-toggle="reg-pass2" aria-label="Tampilkan kata sandi" aria-pressed="false">{eye_svg}</button>
+              </div>
+            </div>
+            <div id="reg-captcha-slot"></div>
+            <p id="reg-msg" class="form-msg" role="status" hidden></p>
+            <button class="btn btn--primary btn--block" id="reg-submit" type="submit">Daftar Akun</button>
           </form>
           <form id="login-2fa-form" class="form sec-l2" style="grid-template-columns:1fr" novalidate hidden>
             <p class="muted small" id="l2-hint">Perangkat ini belum dikenal. Buka aplikasi autentikator di ponsel, lalu masukkan kode 6 digit. Setelah itu perangkat ini diingat 30 hari.</p>
@@ -308,7 +356,7 @@ def login():
             <button class="btn btn--primary btn--block" id="l2-submit" type="submit" disabled>Verifikasi</button>
             <div class="sec-l2__alt"><button type="button" class="sec-linkbtn" id="l2-toggle">Pakai kode cadangan</button><button type="button" class="sec-linkbtn" id="l2-back">Kembali</button></div>
           </form>
-          <p class="muted small" style="margin-top:16px">Akun baru dibuat oleh CEO atau Head divisi lewat deck D11 Akses &amp; akun.</p>
+          <p class="muted small" id="auth-foot-note" style="margin-top:16px">Belum punya akun? Pilih tab <strong>Daftar Akun</strong> di atas. Akun aktif setelah disetujui oleh CEO atau Head divisi.</p>
         </section>
       </div>
       <p class="muted small" style="margin-top:16px;text-align:center"><a href="../">← Kembali ke situs</a></p>
