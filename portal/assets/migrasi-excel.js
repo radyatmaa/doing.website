@@ -119,7 +119,8 @@
     ];
 
     var rabHdr = [
-      "kode_wbs", "seksi", "sub", "kelompok", "uraian", "spesifikasi", "satuan", "volume",
+      "kode_wbs", "kategori_pekerjaan", "sub_kategori", "kelompok_pekerjaan", "uraian_pekerjaan",
+      "spesifikasi", "satuan", "volume",
       "hs_material_rap", "hs_jasa_rap", "hs_rap", "hs_rab",
       "set_ahsp_rab", "kode_ahsp_rab", "set_ahsp_rap", "kode_ahsp_rap",
       "jumlah_rab", "bobot_pct",
@@ -127,13 +128,14 @@
     ];
     var rabRap = [
       rabHdr,
-      ["# CONTOH (diabaikan) 1.00.00.01", "PEKERJAAN PERSIAPAN", "", "Persiapan", "Pembersihan lokasi & pengukuran", "Manual, puing dibuang keluar lokasi", "m²", 100, 0, 25000, 25000, 25000, "PUPR", "1.1.1", "DOING", "1.1.1", 2500000, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      ["# CONTOH (diabaikan) 1.00.00.01", "PEKERJAAN PERSIAPAN", "", "PEK. BONGKARAN", "Pembersihan & bongkar dinding eksisting", "Manual, puing dibuang keluar lokasi", "m²", 100, 0, 25000, 25000, 25000, "PUPR", "1.1.1", "DOING", "1.1.1", 2500000, 50, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ["# CONTOH (diabaikan) 3.03.00.01", "PEKERJAAN STRUKTUR", "PEKERJAAN KOLOM & BALOK PRAKTIS", "PEK. KOLOM PRAKTIS 15 x 15 CM", "Pasang bekisting kolom praktis", "Plywood 9mm + kaso 5/7", "m²", 21.3, 60000, 30000, 90000, 90000, "PUPR", "1.1.1", "DOING", "1.1.1", 1917000, 50, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     ];
 
-    var spekHdr = ["kode_wbs", "uraian_pekerjaan", "kode_material", "nama_material", "kelas", "merek", "standar", "spesifikasi", "catatan_pekerjaan"];
+    var spekHdr = ["kode_wbs", "kategori_pekerjaan", "sub_kategori", "kelompok_pekerjaan", "uraian_pekerjaan", "kode_material", "nama_material", "kelas", "merek", "standar", "spesifikasi", "catatan_pekerjaan"];
     var spek = [
       spekHdr,
-      ["# CONTOH (diabaikan) 1.00.00.01", "Pemasangan dinding bata ringan", "B.001", "Semen Portland 50 kg", "B", "Tiga Roda / Semen Gresik", "SNI 7064:2014", "PCC kemasan 50 kg, umur produksi < 3 bulan", "Pasangan rapi sesuai gambar kerja"]
+      ["# CONTOH (diabaikan) 3.03.00.01", "PEKERJAAN STRUKTUR", "PEKERJAAN KOLOM & BALOK PRAKTIS", "PEK. KOLOM PRAKTIS 15 x 15 CM", "Sitemix beton K250", "B.001", "Semen Portland 50 kg", "B", "Tiga Roda / Semen Gresik", "SNI 7064:2014", "PCC kemasan 50 kg, umur produksi < 3 bulan", "Mutu beton K-250 sesuai gambar struktur"]
     ];
 
     var gbrHdr = ["no_gambar", "judul", "disiplin", "tahap", "revisi", "skala", "tanggal", "status", "keterangan"];
@@ -150,8 +152,8 @@
       ["Harga_Sewa", "Opsional", "Daftar harga sewa alat / peralatan (DHSP)."],
       ["AHSP_RAB", "Opsional", "Analisa Harga Satuan Pekerjaan untuk mode RAB (masuk ke set PUPR). Satu kode analisa dapat terdiri dari beberapa baris komponen upah, bahan, dan alat."],
       ["AHSP_RAP", "Opsional", "Analisa Harga Satuan Pekerjaan untuk mode RAP (masuk ke set DOING). Jika suatu item tidak memiliki rumusan AHSP RAB, cukup isi AHSP RAP di sini."],
-      ["RAB_RAP", "Ya (inti)", "Daftar pekerjaan RAB + RAP + Jadwal mingguan W1..Wn. Kolom W1..Wn diisi persentase rencana item pada minggu tsb (total 100 per item). Tambah kolom W13, W14, dst. sesuai durasi proyek."],
-      ["Spesifikasi_Teknik", "Opsional", "Spesifikasi teknis & pemilihan kelas material (A–D) per kode_wbs dan kode_material. Terhubung langsung dengan menu Perencanaan > Spesifikasi Teknik dan Cetak PDF."],
+      ["RAB_RAP", "Ya (inti)", "Struktur 4 tingkat lengkap: kategori_pekerjaan (I..IX: PEK. PERSIAPAN, STRUKTUR, dll.) → sub_kategori (A..O: PEK. KOLOM & BALOK PRAKTIS, dll.) → kelompok_pekerjaan (PEK. KOLOM PRAKTIS 15 x 15 CM, dll.) → uraian_pekerjaan. Kolom W1..Wn diisi % rencana mingguan (total 100 per item)."],
+      ["Spesifikasi_Teknik", "Opsional", "Spesifikasi teknis & pemilihan kelas material (A–D) per kode_wbs dan kode_material. Menampilkan kategori_pekerjaan, sub_kategori, dan kelompok_pekerjaan agar posisi pekerjaan selalu jelas."],
       ["Drawing_List", "Opsional", "Register gambar kerja (GBR) yang otomatis masuk ke menu Perencanaan > Teknik & Gambar."],
       ["Aturan Baris Contoh (#)", "Penting", "Setiap baris yang sel pertamanya diawali tanda # otomatis diabaikan saat impor."],
       ["Aturan Angka", "Penting", "Gunakan angka biasa di Excel (atau format Indonesia 1.250.000,50). Jangan ketik teks 'Rp' di dalam sel angka."],
@@ -165,8 +167,8 @@
       { name: "Harga_Sewa", rows: hargaSewa, widths: [12, 16, 44, 9, 16, 28, 34] },
       { name: "AHSP_RAB", rows: ahspRab, widths: [14, 42, 10, 10, 15, 38, 10, 12, 15, 12] },
       { name: "AHSP_RAP", rows: ahspRap, widths: [14, 42, 10, 10, 15, 38, 10, 12, 15, 12] },
-      { name: "RAB_RAP", rows: rabRap, widths: [13, 28, 22, 18, 42, 32, 8, 10, 15, 15, 15, 15, 12, 13, 12, 13, 16, 10, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7] },
-      { name: "Spesifikasi_Teknik", rows: spek, widths: [13, 38, 16, 34, 8, 24, 24, 38, 38] },
+      { name: "RAB_RAP", rows: rabRap, widths: [13, 30, 32, 32, 42, 32, 8, 10, 15, 15, 15, 15, 12, 13, 12, 13, 16, 10, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7] },
+      { name: "Spesifikasi_Teknik", rows: spek, widths: [13, 28, 30, 30, 38, 16, 34, 8, 24, 24, 38, 38] },
       { name: "Drawing_List", rows: gbr, widths: [13, 38, 14, 22, 8, 12, 14, 12, 32] },
       { name: "Panduan", rows: panduan, widths: [24, 14, 88] }
     ];
@@ -409,10 +411,10 @@
     var hdr = rows[0].row;
     var ALIAS = {
       wbs: ["kodewbs", "wbs", "kode", "kodeitem"],
-      sec: ["seksi", "section", "bagian", "divisi"],
-      sub: ["sub", "subseksi", "subbagian"],
-      grp: ["kelompok", "group"],
-      name: ["uraian", "uraianpekerjaan", "item", "pekerjaan", "nama"],
+      sec: ["kategoripekerjaan", "kategori", "seksi", "section", "bagian", "divisi"],
+      sub: ["subkategori", "subkategoripekerjaan", "sub", "subseksi", "subbagian"],
+      grp: ["kelompokpekerjaan", "subkategoridetail", "kelompok", "group", "subkelompok"],
+      name: ["uraianpekerjaan", "uraian", "item", "pekerjaan", "nama"],
       spec: ["spesifikasi", "spec", "spesifikasiteknis"],
       unit: ["satuan", "sat", "unit"],
       vol: ["volume", "vol", "kuantitas", "qty"],
@@ -426,7 +428,7 @@
       ahspRap: ["kodeahsprap", "ahsprap"]
     };
     var m = hdrMap(hdr, ALIAS);
-    if (m.sec < 0 || m.name < 0 || m.unit < 0 || m.vol < 0) return { tree: [], items: [], totalRab: 0, totalRap: 0, nWeeks: 0, scheduled: 0, anomalies: ["Kolom wajib RAB_RAP tidak lengkap (seksi, uraian, satuan, volume)."] };
+    if (m.sec < 0 || m.name < 0 || m.unit < 0 || m.vol < 0) return { tree: [], items: [], totalRab: 0, totalRap: 0, nWeeks: 0, scheduled: 0, nSubs: 0, nGroups: 0, anomalies: ["Kolom wajib RAB_RAP tidak lengkap (kategori_pekerjaan, uraian_pekerjaan, satuan, volume)."] };
 
     // Detect weekly schedule columns W1..Wn or M1..Mn
     var wCols = [];
@@ -562,7 +564,14 @@
       delete it._rawW;
     });
 
-    return { tree: tree, items: items, totalRab: totalRab, totalRap: totalRap, nWeeks: nWeeks, scheduled: scheduled, anomalies: anomalies };
+    var nSubs = 0, grpSet = {};
+    tree.forEach(function (s) {
+      (s.subs || []).forEach(function (b) {
+        if (b.no !== "-") nSubs++;
+        (b.items || []).forEach(function (it) { if (it.group) grpSet[s.name + "|" + b.name + "|" + it.group] = 1; });
+      });
+    });
+    return { tree: tree, items: items, totalRab: totalRab, totalRap: totalRap, nWeeks: nWeeks, scheduled: scheduled, nSubs: nSubs, nGroups: Object.keys(grpSet).length, anomalies: anomalies };
   }
 
   function parseSpektekSheet(sh, defaultKelas) {
@@ -999,7 +1008,7 @@
                 chk("mig-c-harga", p.found.harga, "Harga Dasar (DHSP): " + p.harga.data.bahan.length + " Bahan · " + p.harga.data.jasa.length + " Upah · " + p.harga.data.sewa.length + " Sewa") +
                 chk("mig-c-ahsp-rab", p.found.ahspRab, "AHSP Mode RAB (PUPR): " + p.ahspRab.count + " analisa (" + p.ahspRab.comps + " komponen)") +
                 chk("mig-c-ahsp-rap", p.found.ahspRap, "AHSP Mode RAP (DOING): " + p.ahspRap.count + " analisa (" + p.ahspRap.comps + " komponen)") +
-                chk("mig-c-rab", p.found.rab, "RAB, RAP & Jadwal Kurva S: " + p.rab.items.length + " item · " + p.rab.tree.length + " seksi") +
+                chk("mig-c-rab", p.found.rab, "RAB, RAP & Jadwal Kurva S: " + p.rab.items.length + " item · " + p.rab.tree.length + " kategori · " + (p.rab.nSubs || 0) + " sub kategori · " + (p.rab.nGroups || 0) + " kelompok") +
                 chk("mig-c-spek", p.found.spektek, "Spesifikasi Teknik: " + p.spektek.count + " baris material & catatan") +
                 chk("mig-c-gbr", p.found.drawings, "Register Gambar (GBR): " + p.drawings.length + " lembar gambar kerja") +
               "</div>" +

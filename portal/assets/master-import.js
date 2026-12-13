@@ -431,12 +431,22 @@
      Format: RAB (satu baris per item pekerjaan)
      ===================================================== */
   var RB = I.rab = {
-    HDR: ["kode_wbs", "seksi", "sub", "kelompok", "uraian", "spesifikasi", "satuan", "volume", "harga_satuan", "set_ahsp", "kode_ahsp", "jumlah", "bobot_pct"],
-    ALIAS: { wbs: ["kodewbs", "wbs", "kode", "kodeitem"], sec: ["seksi", "section", "bagian", "divisi"], sub: ["sub", "subseksi", "subbagian"], grp: ["kelompok", "group"],
-      name: ["uraian", "uraianpekerjaan", "item", "pekerjaan", "nama"], spec: ["spesifikasi", "spec", "spesifikasiteknis"], unit: ["satuan", "sat", "unit"],
-      vol: ["volume", "vol", "kuantitas", "qty"], hs: ["hargasatuan", "hs", "hsrab", "harga"], set: ["setahsp", "set"], ahsp: ["kodeahsp", "ahsp"] },
+    HDR: ["kode_wbs", "kategori_pekerjaan", "sub_kategori", "kelompok_pekerjaan", "uraian_pekerjaan", "spesifikasi", "satuan", "volume", "harga_satuan", "set_ahsp", "kode_ahsp", "jumlah", "bobot_pct"],
+    ALIAS: {
+      wbs: ["kodewbs", "wbs", "kode", "kodeitem"],
+      sec: ["kategoripekerjaan", "kategori", "seksi", "section", "bagian", "divisi"],
+      sub: ["subkategori", "subkategoripekerjaan", "sub", "subseksi", "subbagian"],
+      grp: ["kelompokpekerjaan", "subkategoridetail", "kelompok", "group", "subkelompok"],
+      name: ["uraianpekerjaan", "uraian", "item", "pekerjaan", "nama"],
+      spec: ["spesifikasi", "spec", "spesifikasiteknis"],
+      unit: ["satuan", "sat", "unit"],
+      vol: ["volume", "vol", "kuantitas", "qty"],
+      hs: ["hargasatuan", "hs", "hsrab", "harga"],
+      set: ["setahsp", "setahsprab", "set"],
+      ahsp: ["kodeahsp", "kodeahsprab", "ahsp"]
+    },
     SETS: { pupr: "PUPR", dki: "DKI", rabsendiri: "RABSENDIRI", sendiri: "PROYEK", proyek: "PROYEK", analisissendiri: "PROYEK", "": "" },
-    WIDTHS: [12, 28, 24, 18, 44, 24, 8, 11, 16, 11, 12, 18, 10],
+    WIDTHS: [13, 30, 32, 32, 42, 26, 8, 11, 16, 11, 12, 18, 10],
     rows: function (rab) {
       var out = [RB.HDR], tot = 0;
       (rab || []).forEach(function (s) { (s.subs || []).forEach(function (b) { (b.items || []).forEach(function (it) { tot += +it.jml || 0; }); }); });
@@ -448,15 +458,25 @@
     },
     template: function (name) {
       I.template(name || "template-rab.xlsx", { sheet: "RAB", header: RB.HDR, widths: RB.WIDTHS,
-        examples: [["1.01.00.01", "PEKERJAAN PERSIAPAN", "", "", "Contoh uraian pekerjaan", "", "m²", 0, 0, "PUPR", "", "", ""]],
-        notes: [["kode_wbs", "disarankan", "Kode item (mis. 1.01.00.01). Kosong = dibuat otomatis. Kode sama = item yang sama (diperbarui)."],
-          ["seksi", "ya", "Nama seksi/divisi WBS (mis. PEKERJAAN PERSIAPAN). Seksi baru dibuat bila belum ada."],
-          ["sub", "tidak", "Nama sub di dalam seksi. Kosong = langsung di bawah seksi."], ["kelompok", "tidak", "Pengelompokan item di dalam sub."],
-          ["uraian", "ya", "Uraian pekerjaan."], ["spesifikasi", "tidak", "Spesifikasi teknis singkat."], ["satuan", "ya", "Satuan pekerjaan."],
-          ["volume", "ya", "Volume pekerjaan."], ["harga_satuan", "tidak", "Harga satuan RAB (Rp). Kosong = 0."],
-          ["set_ahsp", "tidak", "PUPR, DKI, RABSENDIRI, atau PROYEK (analisis sendiri). Kosong = PUPR."], ["kode_ahsp", "tidak", "Kode analisa AHSP acuan item."],
-          ["jumlah, bobot_pct", "—", "Hanya keluaran ekspor; diabaikan saat impor (dihitung ulang)."]],
-        extra: ["Harga pelaksanaan (RAP) tidak ada di berkas RAB; RAP disusun di halaman RAP dan tetap tersimpan saat RAB diimpor ulang."] });
+        examples: [
+          ["1.00.00.01", "PEKERJAAN PERSIAPAN", "", "PEK. BONGKARAN", "Pembersihan & bongkar dinding eksisting", "Manual, puing dibuang keluar lokasi", "m²", 20, 45000, "PUPR", "", "", ""],
+          ["3.03.00.01", "PEKERJAAN STRUKTUR", "PEKERJAAN KOLOM & BALOK PRAKTIS", "PEK. KOLOM PRAKTIS 15 x 15 CM", "Pasang bekisting kolom praktis", "Plywood 9mm + kaso 5/7", "m²", 21.3, 90000, "PUPR", "", "", ""]
+        ],
+        notes: [
+          ["kode_wbs", "disarankan", "Kode item berurutan (mis. 3.03.00.01). Kosong = dibuat otomatis."],
+          ["kategori_pekerjaan", "ya", "Tingkat 1 (Romawi I, II, III...): mis. PEKERJAAN PERSIAPAN, PEKERJAAN STRUKTUR, PEKERJAAN ARSITEKTUR."],
+          ["sub_kategori", "tidak", "Tingkat 2 (Huruf A, B, C...): mis. PEKERJAAN KOLOM & BALOK PRAKTIS, PEKERJAAN DINDING LANTAI 1. Kosong = langsung di bawah Kategori."],
+          ["kelompok_pekerjaan", "tidak", "Tingkat 3 (Sub Kategori Detail / Kelompok): mis. PEK. KOLOM PRAKTIS 15 x 15 CM, PEK. STRUKTUR PLAT LANTAI FASAD. Membuat posisi pekerjaan seperti Bekisting/Besi/Beton selalu jelas."],
+          ["uraian_pekerjaan", "ya", "Tingkat 4 (Item pekerjaan): mis. PEK. PASANG BEKISTING, PEK. BESI 4D10 POLOS, PEK. SITEMIX BETON K250."],
+          ["spesifikasi", "tidak", "Spesifikasi teknis singkat (tersinkron ke menu Spesifikasi Teknik)."],
+          ["satuan", "ya", "Satuan pekerjaan (m², m³, m¹, Kg, Bh, Ls, dll.)."],
+          ["volume", "ya", "Volume pekerjaan."],
+          ["harga_satuan", "tidak", "Harga satuan RAB (Rp). Kosong = 0."],
+          ["set_ahsp", "tidak", "PUPR, DKI, RABSENDIRI, atau PROYEK. Kosong = PUPR."],
+          ["kode_ahsp", "tidak", "Kode analisa AHSP acuan item."],
+          ["jumlah, bobot_pct", "—", "Keluaran ekspor; dihitung ulang otomatis saat impor."]
+        ],
+        extra: ["Format kolom lama (seksi, sub, kelompok, uraian) tetap didukung otomatis saat impor."] });
     },
     /* analisa berkas terhadap RAB sekarang */
     analyze: function (text, rab, mode) {
@@ -464,7 +484,7 @@
       if (!P.rows.length) { r.fatal = "Tidak ada data. Pilih berkas atau tempel isi tabel."; return r; }
       var m = I.headerMap(P.rows[0], RB.ALIAS);
       var miss = ["sec", "name", "unit", "vol"].filter(function (k) { return m[k] < 0; });
-      if (miss.length) { r.fatal = "Kolom wajib tidak ditemukan di baris pertama: " + miss.map(function (k) { return { sec: "seksi", name: "uraian", unit: "satuan", vol: "volume" }[k]; }).join(", ") + "."; return r; }
+      if (miss.length) { r.fatal = "Kolom wajib tidak ditemukan di baris pertama: " + miss.map(function (k) { return { sec: "kategori_pekerjaan", name: "uraian_pekerjaan", unit: "satuan", vol: "volume" }[k]; }).join(", ") + "."; return r; }
       var have = Object.create(null); (rab || []).forEach(function (s) { (s.subs || []).forEach(function (b) { (b.items || []).forEach(function (it) { have[it.wbs] = { it: it, sec: s.name, sub: b.no === "-" ? "" : b.name }; }); }); });
       var seen = Object.create(null);
       P.rows.slice(1).forEach(function (row, ix) {

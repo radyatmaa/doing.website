@@ -191,7 +191,7 @@
                   parameter: ref ? (ref.parameter || "") : ""
                 };
               });
-              return { wbs: it.wbs, name: nm(it), ahsp: ah ? ah.code : (it.ahsp || ""), note: note, materials: mats };
+              return { wbs: it.wbs, name: nm(it), group: it.group || "", ahsp: ah ? ah.code : (it.ahsp || ""), note: note, materials: mats };
             })
           };
         })
@@ -278,11 +278,17 @@
           if (sub.no !== "-") {
             rows += '<tr class="sub">' + td(esc(sub.no), "ctr") + td(esc(sub.name), "", ' colspan="6"') + "</tr>";
           }
+          var lastG = "";
           (sub.items || []).forEach(function (it) {
+            var gName = String(it.group || "").trim();
+            if (gName !== lastG) {
+              lastG = gName;
+              if (gName) rows += '<tr class="sub">' + td("") + td("▸ " + esc(gName), "ind1", ' colspan="6"') + "</tr>";
+            }
             var mats = it.materials || [];
             if (!mats.length) {
               rows += "<tr>" + td(esc(it.wbs), "ctr") +
-                td("<strong>" + esc(it.name) + "</strong>" + (it.ahsp ? '<span class="st-rmat-sub">AHSP: ' + esc(it.ahsp) + "</span>" : ""), "ind1") +
+                td("<strong>" + esc(it.name) + "</strong>" + (it.ahsp ? '<span class="st-rmat-sub">AHSP: ' + esc(it.ahsp) + "</span>" : ""), gName ? "ind2" : "ind1") +
                 td('<span class="muted">—</span>') + td("—", "ctr") + td("—") + td("—") +
                 td(esc(it.note || "—")) + "</tr>";
               return;
@@ -864,22 +870,23 @@
 
     function exportXlsx(asCsv) {
       if (!IM()) return;
-      var rows = [["Seksi", "Kode WBS", "Uraian Pekerjaan", "Kode AHSP", "Material (dari AHSP)", "Ref. Master", "Kelas Material", "Merek Acuan", "Standar SNI", "Spesifikasi Teknik"]];
+      var rows = [["Kategori Pekerjaan", "Sub Kategori", "Kelompok Pekerjaan", "Kode WBS", "Uraian Pekerjaan", "Kode AHSP", "Material (dari AHSP)", "Ref. Master", "Kelas Material", "Merek Acuan", "Standar SNI", "Spesifikasi Teknik"]];
       rab.forEach(function (sec) {
         (sec.subs || []).forEach(function (sub) {
+          var subLbl = sub.no !== "-" ? (sub.no + ". " + sub.name) : "";
           (sub.items || []).forEach(function (it) {
             var mats = materialsOfItem(it);
             var rec = state.items[it.wbs] || {};
             var note = rec.note != null && rec.note !== "" ? rec.note : (it.spec || "");
             if (!mats.length) {
-              rows.push([sec.no + ". " + sec.name, it.wbs, nm(it), it.ahsp || "", "(Belum ada material AHSP)", "", "", "", "", note]);
+              rows.push([sec.no + ". " + sec.name, subLbl, it.group || "", it.wbs, nm(it), it.ahsp || "", "(Belum ada material AHSP)", "", "", "", "", note]);
               return;
             }
             mats.forEach(function (mat) {
               var ms = getMatSpec(it, mat);
               var ref = refById(ms.refId);
               rows.push([
-                sec.no + ". " + sec.name, it.wbs, nm(it), it.ahsp || "",
+                sec.no + ". " + sec.name, subLbl, it.group || "", it.wbs, nm(it), it.ahsp || "",
                 mat.name, ref ? ref.material : "",
                 ms.kelas ? "Kelas " + ms.kelas : "",
                 ms.merek || "", ms.standar || "", ms.spec || note
@@ -890,7 +897,7 @@
       });
       var base = "spesifikasi-teknik-" + (proj || "proyek").toLowerCase() + "-" + S.today();
       if (asCsv) IM().download(base + ".csv", IM().csv(rows));
-      else IM().xlsx(base + ".xlsx", [{ name: "Spesifikasi Teknik", rows: rows, widths: [24, 12, 36, 12, 28, 28, 12, 28, 24, 52] }]);
+      else IM().xlsx(base + ".xlsx", [{ name: "Spesifikasi Teknik", rows: rows, widths: [26, 28, 28, 12, 36, 12, 28, 28, 12, 28, 24, 52] }]);
     }
 
     function render() {
@@ -937,7 +944,7 @@
 
       h += '<div class="st-bar">' +
         '<div class="st-bar__group">' +
-          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:260px">' +
+          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, kelompok, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:260px">' +
         "</div>" +
         (!ro && totalMats ? '<div class="st-bar__group"><span class="muted small">Terapkan kelas massal ke semua material:</span><div class="st-cls-pick">' +
           ["A", "B", "C", "D"].map(function (c) {
@@ -953,12 +960,17 @@
         rab.forEach(function (sec) {
           var secInner = "";
           (sec.subs || []).forEach(function (sub) {
-            var subInner = "";
+            var subInner = "", lastG = "";
             (sub.items || []).forEach(function (it) {
               var mats = materialsOfItem(it);
+              var gName = String(it.group || "").trim();
               if (s) {
-                var hay = (it.wbs + " " + nm(it) + " " + mats.map(function (m) { return m.name; }).join(" ")).toLowerCase();
+                var hay = (it.wbs + " " + gName + " " + nm(it) + " " + mats.map(function (m) { return m.name; }).join(" ")).toLowerCase();
                 if (hay.indexOf(s) < 0) return;
+              }
+              if (gName !== lastG) {
+                lastG = gName;
+                if (gName) subInner += '<div class="st-grphead"><span>▸ ' + esc(gName) + "</span></div>";
               }
               var rec = state.items[it.wbs] || {};
               var legacyNote = (rec.note != null && rec.note !== "") ? rec.note : (it.spec || "");

@@ -83,6 +83,10 @@
   padding: 9px 16px; background: #fafaf9; border-bottom: 1px solid var(--line, #e5e5e2);
   font-size: 13px; font-weight: 700; color: #333; display: flex; align-items: center; gap: 8px;
 }
+.st-grphead {
+  padding: 7px 16px 7px 26px; background: #f4f4f1; border-bottom: 1px solid var(--line, #e5e5e2);
+  border-left: 3px solid #111; font-size: 12.5px; font-weight: 700; color: #111; letter-spacing: .01em;
+}
 .st-work { border-bottom: 1px solid var(--line, #e5e5e2); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
 .st-work:last-child { border-bottom: 0; }
 .st-work__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

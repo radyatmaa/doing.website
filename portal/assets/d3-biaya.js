@@ -1751,7 +1751,7 @@
       if (!ro) h += '<div class="dc-rab-ops"><button type="button" class="dc-x" data-act="itup" title="Naikkan urutan" aria-label="Naikkan">↑</button><button type="button" class="dc-x" data-act="itdn" title="Turunkan urutan" aria-label="Turunkan">↓</button><button type="button" class="dc-x" data-act="itmove" title="Pindah ke seksi / sub lain (atau keluar dari sub)" aria-label="Pindah pekerjaan">⇄</button><button type="button" class="dc-x" data-act="itdel" title="Hapus item" aria-label="Hapus item">×</button></div>';
       h += "</div>";
       h += '<div class="dc-rab-grid">';
-      h += '<label class="dc-rab-field"><span>Kelompok</span>' + (ro ? '<span class="small">' + esc(it.group || "—") + "</span>" : '<input class="dc-in" list="' + dlId + '" data-f="group" value="' + esc(it.group || "") + '" placeholder="Kelompok" aria-label="Kelompok">') + "</label>";
+      h += '<label class="dc-rab-field"><span>Kelompok (Sub Detail)</span>' + (ro ? '<span class="small">' + esc(it.group || "—") + "</span>" : '<input class="dc-in" list="' + dlId + '" data-f="group" value="' + esc(it.group || "") + '" placeholder="mis. PEK. KOLOM 15x15" aria-label="Kelompok pekerjaan">') + "</label>";
       h += '<label class="dc-rab-field"><span>Satuan</span>' + (ro ? '<span class="small">' + esc(it.unit || "—") + "</span>" : unitSelect(it.unit, 'data-f="unit"', "Satuan")) + "</label>";
       h += '<label class="dc-rab-field"><span>Volume</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
       h += '<label class="dc-rab-field"><span>Harga Satuan (Rp)</span>' + (ro ? '<span class="small num">' + nf(it.hs) + "</span>" : inp("hs", it.hs, "dc-n", 1, "Harga satuan", "0")) + "</label>";
@@ -1767,18 +1767,31 @@
       var ro = !canEdit(), named = sub.no !== "-", id = "dl-g-" + si + "-" + bi, groups = [];
       sub.items.forEach(function (it) { if (it.group && groups.indexOf(it.group) < 0) groups.push(it.group); });
       var h = '<div class="dc-sub" data-b="' + bi + '">';
-      if (named) h += '<div class="dc-subhead"><strong class="dc-no">' + esc(sub.no) + "</strong>" + (ro ? '<span class="dc-nm">' + esc(sub.name) + "</span>" : '<input class="dc-in dc-nm" data-bf="name" value="' + esc(sub.name) + '" aria-label="Nama sub">') +
-        '<span class="dc-tot num dc-btot"></span>' + (ro ? "" : '<button type="button" class="dc-x" data-act="subup" aria-label="Naikkan sub">↑</button><button type="button" class="dc-x" data-act="subdn" aria-label="Turunkan sub">↓</button><button type="button" class="dc-x" data-act="subdel" aria-label="Hapus sub">×</button>') + "</div>";
-      else if (sec.subs.length > 1) h += '<div class="dc-subhead"><span class="badge badge--neutral">Langsung di bawah seksi</span><span class="dc-tot num dc-btot"></span></div>';
+      if (named) h += '<div class="dc-subhead"><strong class="dc-no">' + esc(sub.no) + "</strong>" + (ro ? '<span class="dc-nm">' + esc(sub.name) + "</span>" : '<input class="dc-in dc-nm" data-bf="name" value="' + esc(sub.name) + '" aria-label="Nama sub kategori">') +
+        '<span class="dc-tot num dc-btot"></span>' + (ro ? "" : '<button type="button" class="dc-x" data-act="subup" aria-label="Naikkan sub kategori">↑</button><button type="button" class="dc-x" data-act="subdn" aria-label="Turunkan sub kategori">↓</button><button type="button" class="dc-x" data-act="subdel" aria-label="Hapus sub kategori">×</button>') + "</div>";
+      else if (sec.subs.length > 1) h += '<div class="dc-subhead"><span class="badge badge--neutral">Langsung di bawah kategori</span><span class="dc-tot num dc-btot"></span></div>';
       h += '<datalist id="' + id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join("") + "</datalist>";
       h += '<div class="dc-rab-list" data-drop-list="1">';
       if (!sub.items.length) h += '<div class="dc-rab-empty">Belum ada item di sini.' + (ro ? "" : " Tarik item ke area ini atau tambah di bawah.") + "</div>";
-      sub.items.forEach(function (it, ii) { h += itemCard(it, ii, bi, si); });
+      var lastG = "", grpNum = 0;
+      sub.items.forEach(function (it, ii) {
+        var gName = String(it.group || "").trim();
+        if (gName !== lastG) {
+          lastG = gName;
+          if (gName) {
+            grpNum++;
+            var gCnt = 0;
+            for (var k = ii; k < sub.items.length && String(sub.items[k].group || "").trim() === gName; k++) gCnt++;
+            h += '<div class="dc-grphead" data-grp="' + esc(gName) + '"><span class="dc-grphead__no">' + grpNum + '.</span><strong class="dc-grphead__nm">' + esc(gName) + '</strong><span class="badge badge--neutral">' + gCnt + ' item</span><span class="dc-tot num dc-gtot"></span></div>';
+          }
+        }
+        h += itemCard(it, ii, bi, si);
+      });
       h += "</div>";
       if (!ro) {
         h += '<div class="dc-rab-addcard"><h4 class="dc-rab-addcard__title">+ Tambah Pekerjaan Baru</h4><div class="dc-rab-addgrid">' +
-          '<label class="dc-w2">Uraian pekerjaan *<input class="dc-in" data-a="name" placeholder="Contoh: Pasangan dinding bata merah 1:4" aria-label="Uraian item baru"></label>' +
-          '<label>Kelompok<input class="dc-in" list="' + id + '" data-a="group" placeholder="Opsional" aria-label="Kelompok item baru"></label>' +
+          '<label class="dc-w2">Uraian pekerjaan *<input class="dc-in" data-a="name" placeholder="Contoh: Pasang bekisting / Pasangan dinding hebel" aria-label="Uraian item baru"></label>' +
+          '<label>Kelompok (Sub Kategori Detail)<input class="dc-in" list="' + id + '" data-a="group" placeholder="mis. PEK. KOLOM PRAKTIS 15x15" aria-label="Kelompok item baru"></label>' +
           '<label>Satuan *' + unitSelect("", 'data-a="unit"', "Satuan item baru") + "</label>" +
           '<label>Volume<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="vol" placeholder="0" aria-label="Volume item baru"></label>' +
           '<label>Harga Satuan (Rp)<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="hs" placeholder="0 atau otomatis AHSP" aria-label="HS item baru"></label>' +
@@ -1790,27 +1803,27 @@
     }
     function secHtml(sec, si) {
       var ro = !canEdit(), op = open.indexOf(sec) >= 0;
-      var h = '<section class="dc-sec" data-s="' + si + '"><header class="dc-sechead"><button type="button" class="dc-tgl" data-act="tgl" aria-expanded="' + op + '" aria-label="Buka atau tutup seksi">' + (op ? "▾" : "▸") + "</button><strong class=\"dc-no\">" + esc(sec.no) + "</strong>" +
-        (ro ? '<span class="dc-nm">' + esc(sec.name) + "</span>" : '<input class="dc-in dc-nm" data-sf="name" value="' + esc(sec.name) + '" aria-label="Nama seksi">') + '<span class="dc-tot num dc-stot"></span>' +
-        (ro ? "" : '<button type="button" class="dc-x" data-act="secup" aria-label="Naikkan seksi">↑</button><button type="button" class="dc-x" data-act="secdn" aria-label="Turunkan seksi">↓</button><button type="button" class="dc-x" data-act="secdel" aria-label="Hapus seksi">×</button>') +
+      var h = '<section class="dc-sec" data-s="' + si + '"><header class="dc-sechead"><button type="button" class="dc-tgl" data-act="tgl" aria-expanded="' + op + '" aria-label="Buka atau tutup kategori">' + (op ? "▾" : "▸") + "</button><strong class=\"dc-no\">" + esc(sec.no) + "</strong>" +
+        (ro ? '<span class="dc-nm">' + esc(sec.name) + "</span>" : '<input class="dc-in dc-nm" data-sf="name" value="' + esc(sec.name) + '" aria-label="Nama kategori pekerjaan">') + '<span class="dc-tot num dc-stot"></span>' +
+        (ro ? "" : '<button type="button" class="dc-x" data-act="secup" aria-label="Naikkan kategori">↑</button><button type="button" class="dc-x" data-act="secdn" aria-label="Turunkan kategori">↓</button><button type="button" class="dc-x" data-act="secdel" aria-label="Hapus kategori">×</button>') +
         '</header><div class="dc-secbody"' + (op ? "" : " hidden") + ">";
       sec.subs.forEach(function (sub, bi) { h += subHtml(sec, si, sub, bi); });
-      if (!ro) h += '<div class="dc-addsub"><input class="dc-in" data-a="subname" placeholder="Nama sub baru (mis. PEKERJAAN DINDING)" aria-label="Nama sub baru"><button type="button" class="btn btn--sm" data-act="subadd">+ Sub</button></div>';
+      if (!ro) h += '<div class="dc-addsub"><input class="dc-in" data-a="subname" placeholder="Nama sub kategori baru (mis. PEKERJAAN KOLOM & BALOK PRAKTIS)" aria-label="Nama sub kategori baru"><button type="button" class="btn btn--sm" data-act="subadd">+ Sub Kategori</button></div>';
       return h + "</div></section>";
     }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Urutan &amp; kode WBS otomatis tersinkron ke <a href="../rap/">RAP</a> dan <a href="../spesifikasi/">Spesifikasi Teknik (Kelas Material A–D)</a>.</p>' +
+      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Struktur 4 tingkat: <strong>Kategori Pekerjaan</strong> (I, II…) → <strong>Sub Kategori</strong> (A, B…) → <strong>Kelompok / Sub Detail</strong> (mis. PEK. KOLOM 15×15) → <strong>Uraian Pekerjaan</strong>. Urutan &amp; kode WBS otomatis tersinkron ke <a href="../rap/">RAP</a>, <a href="../jadwal/">Jadwal</a>, dan <a href="../spesifikasi/">Spesifikasi Teknik (A–D)</a>.</p>' +
         (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + RABDEFLIST.map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
-        '<p class="muted small">Tip: Tarik ikon <strong>⋮⋮</strong> untuk mengatur urutan (kode WBS otomatis diurutkan kecil → besar dari atas ke bawah), atau klik <strong>⇄</strong> untuk pindah seksi/sub.</p></div><div data-sum></div>';
+        '<p class="muted small">Tip: Tarik ikon <strong>⋮⋮</strong> untuk mengatur urutan (kode WBS otomatis diurutkan kecil → besar dari atas ke bawah), atau klik <strong>⇄</strong> untuk pindah kategori / sub kategori / kelompok.</p></div><div data-sum></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
       h += '<div class="dc-tools">' + ioBar(true, !rab.length) + "</div>";
-      h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS, uraian, kode AHSP…" aria-label="Cari item RAB" value="' + esc(q) + '"><button type="button" class="btn btn--sm" data-act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-act="closeall">Tutup semua</button>' +
+      h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS, kelompok, uraian, kode AHSP…" aria-label="Cari item RAB" value="' + esc(q) + '"><button type="button" class="btn btn--sm" data-act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-act="closeall">Tutup semua</button>' +
         (!ro && rab.length ? '<button type="button" class="btn btn--sm" data-act="renumwbs" title="Urutkan ulang seluruh kode WBS dari kecil ke besar">Urutkan Kode WBS</button>' : "") +
         '<a class="btn btn--sm" href="../spesifikasi/">Spesifikasi Teknik (A–D) ↗</a></div>';
-      if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong.' + (ro ? "" : " Mulai dengan menambah seksi pertama di bawah.") + "</p>";
+      if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong.' + (ro ? "" : " Mulai dengan menambah kategori pekerjaan pertama di bawah.") + "</p>";
       rab.forEach(function (sec, si) { h += secHtml(sec, si); });
-      if (!ro) h += '<div class="dc-addsec"><input class="dc-in" data-a="secname" placeholder="Nama seksi baru (mis. PEKERJAAN PERSIAPAN)" aria-label="Nama seksi baru"><button type="button" class="btn btn--primary" data-act="secadd">+ Seksi</button></div>';
+      if (!ro) h += '<div class="dc-addsec"><input class="dc-in" data-a="secname" placeholder="Nama kategori pekerjaan baru (mis. PEKERJAAN PERSIAPAN)" aria-label="Nama kategori pekerjaan baru"><button type="button" class="btn btn--primary" data-act="secadd">+ Kategori Pekerjaan</button></div>';
       if (!totalAhsp(AS)) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>') ;
       RABLIST.forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + (AS[st][c].unit ? " (" + esc(AS[st][c].unit) + ")" : "") + "</option>"; }).join("") + "</datalist>"; });
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); paint(); filter();
@@ -1821,6 +1834,9 @@
         var sec = rab[+se.dataset.s]; if (!sec) return; $(".dc-stot", se).textContent = nf(sec.total);
         $$(".dc-sub", se).forEach(function (sb) {
           var sub = sec.subs[+sb.dataset.b]; var bt = $(".dc-btot", sb); if (bt) bt.textContent = nf(sub.total);
+          var gSums = {};
+          sub.items.forEach(function (it) { var g = String(it.group || "").trim(); if (g) gSums[g] = (gSums[g] || 0) + (+it.jml || 0); });
+          $$(".dc-grphead", sb).forEach(function (gh) { var gt = $(".dc-gtot", gh); if (gt) gt.textContent = "Rp " + nf(gSums[gh.getAttribute("data-grp")] || 0); });
           $$(".dc-item", sb).forEach(function (card) { var it = sub.items[+card.dataset.i]; if (!it) return; $(".dc-j", card).textContent = nf(it.jml); $(".dc-b", card).textContent = nf(it.bobot, 3); });
         });
       });
@@ -1918,12 +1934,17 @@
       if (!L.it) return;
       function subOpts(si) {
         var sc = rab[si];
-        var opts = '<option value="-1">— Langsung di bawah seksi (keluar dari sub) —</option>';
+        var opts = '<option value="-1">— Langsung di bawah kategori (keluar dari sub) —</option>';
         if (sc) sc.subs.forEach(function (sb, bi) {
-          var lbl = sb.no === "-" ? "Langsung di bawah seksi (tanpa sub)" : ("Sub " + sb.no + " — " + (sb.name || "(tanpa nama)"));
+          var lbl = sb.no === "-" ? "Langsung di bawah kategori (tanpa sub)" : ("Sub " + sb.no + " — " + (sb.name || "(tanpa nama)"));
           opts += '<option value="' + bi + '"' + (si === L.si && bi === L.bi ? " selected" : "") + ">" + esc(lbl) + "</option>";
         });
         return opts;
+      }
+      function grpDatalist(si, bi) {
+        var sc = rab[si], sb = sc && bi >= 0 ? sc.subs[bi] : null, seen = [];
+        if (sb) sb.items.forEach(function (x) { if (x.group && seen.indexOf(x.group) < 0) seen.push(x.group); });
+        return seen.map(function (g) { return '<option value="' + esc(g) + '">'; }).join("");
       }
       var secOpts = rab.map(function (sc, si) {
         return '<option value="' + si + '"' + (si === L.si ? " selected" : "") + ">" + esc(sc.no + ". " + sc.name) + "</option>";
@@ -1934,23 +1955,37 @@
         body: '<div class="dc-pull">' +
           '<p class="small"><strong>' + esc(L.it.wbs) + "</strong> — " + esc(nm(L.it)) + "</p>" +
           '<p class="muted small">Kode WBS otomatis diurutkan ulang dari kecil ke besar dan disinkronkan ke Spesifikasi Teknik &amp; prasyarat jadwal.</p>' +
-          '<label class="dc-lab" for="mv-sec">Seksi tujuan</label><select id="mv-sec" class="dc-in" data-mv="sec">' + secOpts + "</select>" +
-          '<label class="dc-lab" for="mv-sub" style="margin-top:8px">Sub tujuan</label><select id="mv-sub" class="dc-in" data-mv="sub">' + subOpts(L.si) + "</select>" +
+          '<label class="dc-lab" for="mv-sec">Kategori Pekerjaan tujuan</label><select id="mv-sec" class="dc-in" data-mv="sec">' + secOpts + "</select>" +
+          '<label class="dc-lab" for="mv-sub" style="margin-top:8px">Sub Kategori tujuan</label><select id="mv-sub" class="dc-in" data-mv="sub">' + subOpts(L.si) + "</select>" +
+          '<label class="dc-lab" for="mv-grp" style="margin-top:8px">Kelompok / Sub Detail (opsional — kosongkan untuk item langsung)</label><input id="mv-grp" class="dc-in" list="dl-mv-grp" data-mv="grp" value="' + esc(L.it.group || "") + '" placeholder="mis. PEK. KOLOM PRAKTIS 15 x 15 CM"><datalist id="dl-mv-grp">' + grpDatalist(L.si, L.bi) + "</datalist>" +
           "</div>",
         buttons: [{ label: "Batal", value: null }, { label: "Pindahkan", primary: true, value: function (w) {
-          return { si: +$('[data-mv="sec"]', w).value, bi: +$('[data-mv="sub"]', w).value };
+          return { si: +$('[data-mv="sec"]', w).value, bi: +$('[data-mv="sub"]', w).value, grp: ($('[data-mv="grp"]', w).value || "").trim() };
         } }]
       });
       var w = $$(".ui-modal").pop();
       if (w) {
         w.addEventListener("change", function (e) {
-          if (e.target.getAttribute("data-mv") === "sec") {
-            $('[data-mv="sub"]', w).innerHTML = subOpts(+e.target.value);
+          var mv = e.target.getAttribute("data-mv");
+          if (mv === "sec") {
+            var subSel = $('[data-mv="sub"]', w);
+            subSel.innerHTML = subOpts(+e.target.value);
+            var dl = $("#dl-mv-grp", w);
+            if (dl) dl.innerHTML = grpDatalist(+e.target.value, +subSel.value);
+          } else if (mv === "sub") {
+            var dl2 = $("#dl-mv-grp", w);
+            if (dl2) dl2.innerHTML = grpDatalist(+$('[data-mv="sec"]', w).value, +e.target.value);
           }
         });
       }
       p.then(function (res) {
         if (!res) return;
+        L.it.group = res.grp;
+        if (res.si === L.si && res.bi === L.bi) {
+          touched = true; sv.mark(); render();
+          toast("Kelompok pekerjaan diperbarui.", "ok");
+          return;
+        }
         var mv = moveItemTo(L.si, L.bi, L.ii, res.si, res.bi, null);
         if (mv) toast("Pekerjaan dipindahkan — kode WBS sekarang " + mv.wbs + ".", "ok");
       });
@@ -2050,6 +2085,10 @@
     ed.addEventListener("change", function (e) {
       var t = e.target;
       var f = t.getAttribute("data-f");
+      if (f === "group") {
+        var Lg = loc(t); if (!Lg.it) return;
+        touched = true; Lg.it.group = t.value.trim(); sv.mark(); render(); return;
+      }
       if (f === "unit") {
         var Lu = loc(t); if (!Lu.it) return;
         touched = true; Lu.it.unit = t.value; paint(); sv.mark(); return;
@@ -2339,8 +2378,17 @@
           h += '<tr class="dc-ag dc-ag-sec" data-as="' + si + '"><td class="ctr">' + esc(s.no) + "</td><td colspan=\"4\">" + esc(s.name) + "</td>" + aggCells(agg(its)) + "</tr>";
           s.subs.forEach(function (b, bi) {
             if (b.no !== "-") h += '<tr class="dc-ag" data-as="' + si + '" data-ab="' + bi + '"><td class="ctr">' + esc(b.no) + '</td><td colspan="4">' + esc(b.name) + "</td>" + aggCells(agg(b.items)) + "</tr>";
+            var lastG = "";
             b.items.forEach(function (it, ii) {
-              h += '<tr class="dc-item" data-s="' + si + '" data-b="' + bi + '" data-i="' + ii + '" data-q="' + esc((it.wbs + " " + nm(it) + " " + (it.ahsp || "")).toLowerCase()) + '">' + td(esc(it.wbs), "dc-w") + td(esc(nm(it))) + td(esc(it.unit), "ctr") + td(nf(it.vol, 2), "num") + td(nf(it.hs), "num") + td(nf(it.jml), "num") +
+              var gName = String(it.group || "").trim();
+              if (gName !== lastG) {
+                lastG = gName;
+                if (gName) {
+                  var gIts = b.items.filter(function (x) { return String(x.group || "").trim() === gName; });
+                  h += '<tr class="dc-ag dc-ag-grp" data-as="' + si + '" data-ab="' + bi + '" data-ag="' + esc(gName) + '"><td></td><td colspan="4">▸ ' + esc(gName) + "</td>" + aggCells(agg(gIts)) + "</tr>";
+                }
+              }
+              h += '<tr class="dc-item" data-s="' + si + '" data-b="' + bi + '" data-i="' + ii + '" data-q="' + esc((it.wbs + " " + gName + " " + nm(it) + " " + (it.ahsp || "")).toLowerCase()) + '">' + td(esc(it.wbs), "dc-w") + td(esc(nm(it))) + td(esc(it.unit), "ctr") + td(nf(it.vol, 2), "num") + td(nf(it.hs), "num") + td(nf(it.jml), "num") +
                 rapCell(it, ro) + td(ro ? nf(it.hsMaterial) : '<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-f="hsMaterial" value="' + esc(it.hsMaterial || "") + '" aria-label="HS material RAP">', "num") +
                 td(ro ? nf(it.hsJasa) : '<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-f="hsJasa" value="' + esc(it.hsJasa || "") + '" aria-label="HS jasa RAP">', "num") + td("", "num dc-c1") + td("", "num dc-c2") + td("", "num dc-c3") + td("", "num dc-c4") +
                 td("", "num dc-c5") + td("", "num dc-c6") + td("", "ctr dc-c7") + "</tr>";
@@ -2365,7 +2413,12 @@
         $(".dc-c7", tr).innerHTML = badge(st[0], st[1]); tr.setAttribute("data-st", st[1]);
       });
       $$("tr.dc-ag", ed).forEach(function (tr) {
-        var s = rab[+tr.dataset.as], its = []; if (tr.dataset.ab != null) its = s.subs[+tr.dataset.ab].items; else s.subs.forEach(function (b) { its = its.concat(b.items); });
+        var s = rab[+tr.dataset.as], its = [];
+        if (tr.dataset.ag != null) {
+          var ag = tr.dataset.ag;
+          its = (s.subs[+tr.dataset.ab].items || []).filter(function (x) { return String(x.group || "").trim() === ag; });
+        } else if (tr.dataset.ab != null) its = s.subs[+tr.dataset.ab].items;
+        else s.subs.forEach(function (b) { its = its.concat(b.items); });
         var a = agg(its), cs = tr.children; cs[2].textContent = nf(a.rab); cs[7].textContent = nf(a.rapl); cs[8].textContent = nf(a.mar); cs[9].textContent = a.rab ? nf(a.mp, 1) + "%" : "";
       });
       var a = agg(all), el = $("[data-sum]", ed), neg = all.filter(function (i) { return rapStat(i)[0] === "bad"; }).length, anom = rapAnomalies(all);
@@ -2667,9 +2720,18 @@
       rows += ac(ag(its), td(esc(sec.no), "ctr") + td(esc(sec.name), "", ' colspan="4"'), "sec");
       sec.subs.forEach(function (sub) {
         if (sub.no !== "-") rows += ac(ag(sub.items), td(esc(sub.no), "ctr") + td(esc(sub.name), "", ' colspan="4"'), "sub");
+        var lastG = "";
         sub.items.forEach(function (it) {
+          var gName = String(it.group || "").trim();
+          if (gName !== lastG) {
+            lastG = gName;
+            if (gName) {
+              var gIts = sub.items.filter(function (x) { return String(x.group || "").trim() === gName; });
+              rows += ac(ag(gIts), td("") + td("▸ " + esc(gName), "ind1", ' colspan="4"'), "sub");
+            }
+          }
           var mar = it.jml - it.jmlRAP, mp = it.jml ? mar / it.jml * 100 : 0, st = rapStat({ jml: it.jml, jmlRAP: it.jmlRAP });
-          rows += "<tr>" + td(esc(it.wbs), "ctr") + td(esc(it.name), "ind1") + td(esc(it.unit), "ctr") + td(nf(it.vol, 2), "num") + td(nf(it.hs), "num") + td(nf(it.jml), "num") + td(esc((it.rapSet === "PROYEK" ? "Sendiri " : "Doing ") + (it.rapKode || "—")), "ctr") +
+          rows += "<tr>" + td(esc(it.wbs), "ctr") + td(esc(it.name), gName ? "ind2" : "ind1") + td(esc(it.unit), "ctr") + td(nf(it.vol, 2), "num") + td(nf(it.hs), "num") + td(nf(it.jml), "num") + td(esc((it.rapSet === "PROYEK" ? "Sendiri " : "Doing ") + (it.rapKode || "—")), "ctr") +
             td(nf(it.hsMaterial), "num") + td(nf(it.hsJasa), "num") + td(nf(it.hsRAP), "num") + td(nf(it.jmlRAP), "num") + td(nf(mar), "num") + td(it.jml ? nf(mp, 1) + "%" : "", "num") + td(it.acu ? nf(it.acu) : "—", "num") + td(it.acu && it.hsRAP ? nf((it.hsRAP - it.acu) / it.acu * 100, 1) + "%" : "—", "num") + td(esc(st[1]), "ctr") + "</tr>";
         });
       });
