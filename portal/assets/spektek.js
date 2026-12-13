@@ -5,15 +5,23 @@
    ========================================================= */
 (function () {
   "use strict";
-  var S = window.DAStore, F = S.fmt, esc = F.esc, C = window.DACalc;
+  var S = window.DAStore, F = S.fmt, esc = F.esc, C = window.DACalc, FM = window.DAForms;
+  if (S.registerPage) S.registerPage("SPK", "perencanaan/spesifikasi/");
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function IM() { return window.DAImport; }
   function toast(m, k) { if (window.DAUI && DAUI.toast) DAUI.toast(m, k || "info"); }
   function ask(m, o) { return window.DAUI && DAUI.confirm ? Promise.resolve(DAUI.confirm(m, o || {})) : Promise.resolve(false); }
   function tell(m, o) { if (window.DAUI && DAUI.alert) return Promise.resolve(DAUI.alert(m, o || {})); toast(m, "info"); return Promise.resolve(); }
-  function nf(n) { return F.num(n || 0, 0); }
+  function nf(n, d) { return F.num(n || 0, d || 0); }
   function nm(it) { return String((it && it.name) || "").replace(/^-\s*/, ""); }
+  function td(h, c, x) { return "<td" + (c ? ' class="' + c + '"' : "") + (x || "") + ">" + (h == null ? "" : h) + "</td>"; }
+  function rtable(heads, colnos, body, foot, cls) {
+    return '<div class="rtable-wrap"><table class="rtable' + (cls ? " " + cls : "") + '"><thead><tr>' +
+      heads.map(function (x) { return "<th>" + x + "</th>"; }).join("") +
+      '</tr><tr class="colno">' + colnos.map(function (x) { return "<th>" + x + "</th>"; }).join("") +
+      "</tr></thead><tbody>" + body + "</tbody>" + (foot ? "<tfoot>" + foot + "</tfoot>" : "") + "</table></div>";
+  }
 
   var CLASSES = [
     { k: "A", label: "Kelas A", sub: "Premium / Acuan" },
@@ -22,6 +30,7 @@
     { k: "D", label: "Kelas D", sub: "Minimum / Red Flag" },
     { k: "K", label: "Kustom", sub: "Spesifikasi Khusus" }
   ];
+  var CLS_LABEL = { A: "Kelas A (Premium)", B: "Kelas B (Menengah-Atas)", C: "Kelas C (Ekonomis)", D: "Kelas D (Minimum / Red Flag)", K: "Kustom" };
 
   function getMasterList() {
     var saved = S.lib ? S.lib("spek:material") : null;
@@ -84,6 +93,416 @@
       if (score > bestScore) { bestScore = score; best = ref; }
     });
     return bestScore >= 3 ? best : null;
+  }
+
+  /* =========================================================
+     SNAPSHOT & LAPORAN RESMI (selaras DAReport + DAForms)
+     ========================================================= */
+  function loadAhspSets(projCode) {
+    var sets = ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
+    (S.PSETS || []).forEach(function (k) { if (sets.indexOf(k) < 0) sets.push(k); });
+    var o = {};
+    sets.forEach(function (k) { o[k] = S.ahsp(k, projCode) || {}; });
+    return o;
+  }
+  function ahspOfItemWith(it, AS) {
+    var rSet = it.ahspSet || "PUPR";
+    if (it.ahsp && AS[rSet] && AS[rSet][it.ahsp]) return { set: rSet, code: it.ahsp, data: AS[rSet][it.ahsp] };
+    if (it.ahsp && AS.PUPR && AS.PUPR[it.ahsp]) return { set: "PUPR", code: it.ahsp, data: AS.PUPR[it.ahsp] };
+    var pSet = it.ahspRapSet || "DOING";
+    var pCode = it.ahspRap || it.ahsp;
+    if (pCode && AS[pSet] && AS[pSet][pCode]) return { set: pSet, code: pCode, data: AS[pSet][pCode] };
+    return null;
+  }
+  function matsOfItemWith(it, AS, stateItems) {
+    var out = [], seen = {};
+    var ah = ahspOfItemWith(it, AS);
+    if (ah && ah.data && Array.isArray(ah.data.groups)) {
+      ah.data.groups.forEach(function (g) {
+        if (C.dhspGroup(g.name) !== "bahan") return;
+        (g.rows || []).forEach(function (r) {
+          var k = (r.code || r.name || "").trim();
+          if (!k || seen[k]) return;
+          seen[k] = 1;
+          out.push({ key: k, code: r.code || "", name: r.name || k, unit: r.unit || "", koef: +r.koef || 0, source: "ahsp", ahspCode: ah.code });
+        });
+      });
+    }
+    var rec = (stateItems || {})[it.wbs];
+    if (rec && Array.isArray(rec.manualMats)) {
+      rec.manualMats.forEach(function (m) {
+        if (m && m.key && !seen[m.key]) {
+          seen[m.key] = 1;
+          out.push({ key: m.key, code: "Manual", name: m.name || "Material tambahan", unit: m.unit || "", koef: 0, source: "manual" });
+        }
+      });
+    }
+    return out;
+  }
+  function snapSpek(projCode) {
+    projCode = projCode || S.current() || "";
+    var rab = S.data("rab", projCode) || [];
+    var AS = loadAhspSets(projCode);
+    var master = getMasterList();
+    var raw = S.data("spektek", projCode);
+    var st = (raw && typeof raw === "object") ? raw : { defaultKelas: "B", items: {} };
+    var stItems = (st.items && typeof st.items === "object") ? st.items : {};
+    var refMap = {};
+    master.forEach(function (x) { refMap[x.id] = x; });
+
+    var totalWork = 0, totalMats = 0, filledMats = 0;
+    var clsCount = { A: 0, B: 0, C: 0, D: 0, K: 0, none: 0 };
+    var sections = rab.map(function (sec) {
+      return {
+        no: sec.no,
+        name: sec.name,
+        subs: (sec.subs || []).map(function (sub) {
+          return {
+            no: sub.no,
+            name: sub.name || "",
+            items: (sub.items || []).map(function (it) {
+              totalWork++;
+              var rec = stItems[it.wbs] || {};
+              var note = (rec.note != null && rec.note !== "") ? rec.note : (it.spec || "");
+              var ah = ahspOfItemWith(it, AS);
+              var mats = matsOfItemWith(it, AS, stItems).map(function (mat) {
+                totalMats++;
+                var ms = (rec.materials || {})[mat.key];
+                var sug = !ms ? suggestRef(mat.name, master) : null;
+                var refId = ms ? (ms.refId || "") : (sug ? sug.id : "");
+                var ref = refId ? refMap[refId] : null;
+                var kelas = ms ? (ms.kelas || "") : "";
+                var merek = ms ? (ms.merek || "") : "";
+                var standar = ms ? (ms.standar || (ref ? ref.standar || "" : "")) : (ref ? ref.standar || "" : "");
+                var spec = ms ? (ms.spec || "") : "";
+                if (kelas && clsCount[kelas] != null) { clsCount[kelas]++; filledMats++; }
+                else { clsCount.none++; if (spec) filledMats++; }
+                return {
+                  key: mat.key,
+                  code: mat.code || "",
+                  name: mat.name,
+                  unit: mat.unit || "",
+                  source: mat.source,
+                  refName: ref ? ref.material : "",
+                  kelas: kelas,
+                  merek: merek,
+                  standar: standar,
+                  spec: spec,
+                  parameter: ref ? (ref.parameter || "") : ""
+                };
+              });
+              return { wbs: it.wbs, name: nm(it), ahsp: ah ? ah.code : (it.ahsp || ""), note: note, materials: mats };
+            })
+          };
+        })
+      };
+    });
+    return {
+      at: S.now(),
+      defaultKelas: st.defaultKelas || "B",
+      totalWork: totalWork,
+      totalMats: totalMats,
+      filledMats: filledMats,
+      clsCount: clsCount,
+      sections: sections
+    };
+  }
+
+  function clsSummaryStr(cc) {
+    if (!cc) return "—";
+    var parts = [];
+    ["A", "B", "C", "D", "K"].forEach(function (k) { if (cc[k]) parts.push((k === "K" ? "Kustom" : "Kelas " + k) + ": " + cc[k]); });
+    if (cc.none) parts.push("Belum dipilih: " + cc.none);
+    return parts.length ? parts.join(" · ") : "Belum ada material";
+  }
+
+  function renderSpekReportBody(snap, mode, catatan) {
+    if (!snap || !snap.sections || !snap.sections.length) {
+      return '<p class="report__note">Belum ada pekerjaan di RAB pada snapshot spesifikasi teknik ini.</p>';
+    }
+    var cc = snap.clsCount || { A: 0, B: 0, C: 0, D: 0, K: 0, none: 0 };
+    var totM = snap.totalMats || 0;
+    var sumRows = [
+      ["Kelas A", "Premium / Acuan Utama", cc.A || 0],
+      ["Kelas B", "Menengah-Atas (Setara Pertama)", cc.B || 0],
+      ["Kelas C", "Ekonomis (Masih Standar SNI)", cc.C || 0],
+      ["Kelas D", "Spesifikasi Minimum / Wajib Cek Ketat (Red Flag)", cc.D || 0],
+      ["Kustom", "Spesifikasi Khusus / Non-Katalog", cc.K || 0],
+      ["Belum dipilih", "Belum ditetapkan kelas materialnya", cc.none || 0]
+    ].map(function (r, idx) {
+      var pct = totM ? nf(r[2] / totM * 100, 1) + "%" : "0%";
+      return "<tr>" + td(idx + 1, "ctr") + td("<strong>" + esc(r[0]) + "</strong>") + td(esc(r[1])) + td(nf(r[2]), "num") + td(pct, "num") + "</tr>";
+    }).join("");
+    var sumFoot = "<tr>" + td("TOTAL MATERIAL TERDAFTAR", "", ' colspan="3"') + td(nf(totM), "num") + td(totM ? "100,0%" : "0%", "num") + "</tr>";
+    var h = "<h3>A. Rekapitulasi Distribusi Kelas Material</h3>" +
+      rtable(["No", "Kelas Material", "Keterangan Klasifikasi", "Jumlah Material", "Porsi %"], ["[1]", "[2]", "[3]", "[4]", "[5] = [4] ÷ Σ[4]"], sumRows, sumFoot);
+
+    if (mode === "ringkas") {
+      // Daftar rekap material unik lintas pekerjaan (cocok A4 Tegak / Pengadaan & RKS ringkas)
+      var map = {}, order = [];
+      snap.sections.forEach(function (sec) {
+        (sec.subs || []).forEach(function (sub) {
+          (sub.items || []).forEach(function (it) {
+            (it.materials || []).forEach(function (m) {
+              var uk = (m.name || "").trim().toLowerCase() + "|" + (m.kelas || "") + "|" + (m.merek || "").trim().toLowerCase();
+              if (!map[uk]) {
+                map[uk] = { name: m.name, code: m.code, kelas: m.kelas, merek: m.merek, standar: m.standar, spec: m.spec || it.note || "", wbsList: [] };
+                order.push(uk);
+              }
+              if (map[uk].wbsList.indexOf(it.wbs) < 0) map[uk].wbsList.push(it.wbs);
+            });
+          });
+        });
+      });
+      var mRows = order.map(function (uk, i) {
+        var r = map[uk];
+        var clsBadge = r.kelas ? '<span class="st-rcls st-rcls--' + esc(r.kelas) + '">' + (r.kelas === "K" ? "Kustom" : "Kelas " + esc(r.kelas)) + "</span>" : "—";
+        return "<tr>" + td(i + 1, "ctr") +
+          td("<strong>" + esc(r.name) + "</strong>" + (r.code ? '<span class="st-rmat-sub">' + esc(r.code) + "</span>" : "")) +
+          td(clsBadge, "ctr") +
+          td(esc(r.merek || "—")) +
+          td(esc(r.standar || "—")) +
+          td(esc(r.spec || "—")) +
+          td(esc(r.wbsList.join(", ")), "ctr") + "</tr>";
+      }).join("");
+      h += '<h3 class="pb-before">B. Daftar Rekap Material &amp; Spesifikasi Teknis (Ringkas)</h3>';
+      h += mRows
+        ? rtable(["No", "Material (dari AHSP)", "Kelas", "Merek Acuan", "Standar Acuan", "Spesifikasi Teknik (RKS)", "Ref. WBS"], ["[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"], mRows, "", "rtable--wide")
+        : '<p class="report__note">Belum ada komponen material yang terdeteksi dari AHSP maupun input manual.</p>';
+    } else {
+      // Mode lengkap — rincian per seksi, sub, pekerjaan & material (A4 Mendatar / Landscape)
+      var rows = "";
+      snap.sections.forEach(function (sec) {
+        rows += '<tr class="sec">' + td(esc(sec.no), "ctr") + td(esc(sec.name), "", ' colspan="6"') + "</tr>";
+        (sec.subs || []).forEach(function (sub) {
+          if (sub.no !== "-") {
+            rows += '<tr class="sub">' + td(esc(sub.no), "ctr") + td(esc(sub.name), "", ' colspan="6"') + "</tr>";
+          }
+          (sub.items || []).forEach(function (it) {
+            var mats = it.materials || [];
+            if (!mats.length) {
+              rows += "<tr>" + td(esc(it.wbs), "ctr") +
+                td("<strong>" + esc(it.name) + "</strong>" + (it.ahsp ? '<span class="st-rmat-sub">AHSP: ' + esc(it.ahsp) + "</span>" : ""), "ind1") +
+                td('<span class="muted">—</span>') + td("—", "ctr") + td("—") + td("—") +
+                td(esc(it.note || "—")) + "</tr>";
+              return;
+            }
+            mats.forEach(function (m, mi) {
+              var isCont = mi > 0;
+              var clsBadge = m.kelas ? '<span class="st-rcls st-rcls--' + esc(m.kelas) + '">' + (m.kelas === "K" ? "Kustom" : "Kelas " + esc(m.kelas)) + "</span>" : "—";
+              var specCell = esc(m.spec || it.note || "—");
+              if (m.parameter && (!m.spec || m.spec.indexOf(m.parameter.slice(0, 20)) < 0)) {
+                specCell += '<span class="st-rmat-sub">Cek mutu: ' + esc(m.parameter) + "</span>";
+              }
+              rows += "<tr" + (isCont ? ' class="st-rcont"' : "") + ">" +
+                td(isCont ? "" : esc(it.wbs), isCont ? "ctr st-rempty" : "ctr") +
+                td(isCont ? "" : ("<strong>" + esc(it.name) + "</strong>" + (it.ahsp ? '<span class="st-rmat-sub">AHSP: ' + esc(it.ahsp) + "</span>" : "")), isCont ? "ind1 st-rempty" : "ind1") +
+                td("<strong>" + esc(m.name) + "</strong>" + (m.code ? '<span class="st-rmat-sub">' + esc(m.code) + (m.unit ? " · " + esc(m.unit) : "") + "</span>" : "")) +
+                td(clsBadge, "ctr") +
+                td(esc(m.merek || "—")) +
+                td(esc(m.standar || "—")) +
+                td(specCell) + "</tr>";
+            });
+          });
+        });
+      });
+      h += '<h3 class="pb-before">B. Rincian Spesifikasi Teknik per Pekerjaan &amp; Material</h3>' +
+        rtable(
+          ["Kode WBS", "Uraian Pekerjaan", "Material (dari AHSP)", "Kelas", "Merek Acuan", "Standar Acuan", "Spesifikasi Teknik (RKS)"],
+          ["[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"],
+          rows, "", "rtable--wide"
+        );
+    }
+    h += '<p class="report__note">Dokumen ini tersinkron dengan uraian pekerjaan RAB dan daftar komponen bahan pada AHSP proyek. Merek acuan mengacu pada Katalog Master Spesifikasi Material perusahaan (Kelas A–D) atau setara dengan persetujuan tertulis konsultan/pemberi tugas (MAR).</p>';
+    if (catatan) h += '<p class="report__note"><strong>Catatan:</strong> ' + esc(catatan).replace(/\n/g, "<br>") + "</p>";
+    return h;
+  }
+
+  function renderMasterReportBody(list) {
+    if (!list || !list.length) return '<p class="report__note">Katalog master spesifikasi material kosong.</p>';
+    var rows = "", curDiv = "";
+    list.forEach(function (x, i) {
+      var d = (x.divisi || "LAINNYA").trim();
+      if (d !== curDiv) {
+        curDiv = d;
+        rows += '<tr class="sec">' + td("", "ctr") + td(esc(d), "", ' colspan="7"') + "</tr>";
+      }
+      rows += "<tr>" +
+        td(i + 1, "ctr") +
+        td("<strong>" + esc(x.material) + "</strong>" + (x.parameter ? '<span class="st-rmat-sub">Mutu: ' + esc(x.parameter) + "</span>" : "")) +
+        td(esc(x.standar || "—")) +
+        td(esc(x.kelasA || "—")) +
+        td(esc(x.kelasB || "—")) +
+        td(esc(x.kelasC || "—")) +
+        td(esc(x.kelasD || "—")) +
+        td(esc(x.spesifikasi || "—")) +
+      "</tr>";
+    });
+    return rtable(
+      ["No", "Material / Item", "Standar Acuan", "Kelas A (Premium)", "Kelas B (Menengah-Atas)", "Kelas C (Ekonomis)", "Kelas D (Min / Red Flag)", "Contoh Spesifikasi (RKS)"],
+      ["[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]"],
+      rows, "", "rtable--wide"
+    ) + '<p class="report__note">Katalog acuan perusahaan (Master Data › Spesifikasi Material). Digunakan sebagai referensi pemilihan kelas material pada setiap proyek.</p>';
+  }
+
+  function printArticleHtml(articleHtml) {
+    var host = document.getElementById("st-print-host");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "st-print-host";
+      host.className = "report-host";
+      document.body.appendChild(host);
+    }
+    host.innerHTML = articleHtml;
+    if (window.DAReport && DAReport.decorate) DAReport.decorate(host);
+    var art = host.querySelector(".report");
+    if (art && window.DAReport && DAReport.print) DAReport.print(art);
+    else window.print();
+  }
+
+  function openSpekPrintPreview(snap) {
+    var mode = "lengkap";
+    function buildArticle(m, idAttr) {
+      var landscape = m !== "ringkas";
+      var meta = [
+        "JUMLAH PEKERJAAN|" + nf(snap.totalWork) + " item",
+        "JUMLAH MATERIAL|" + nf(snap.totalMats) + " entri (" + nf(snap.filledMats) + " terspesifikasi)",
+        "DISTRIBUSI KELAS|" + clsSummaryStr(snap.clsCount)
+      ].join(";");
+      return '<article class="report' + (landscape ? " report--landscape" : "") + '"' + (idAttr ? ' id="' + idAttr + '"' : "") +
+        ' data-report-title="SPESIFIKASI TEKNIS &amp; DAFTAR MATERIAL (RKS)"' +
+        ' data-report-no="SPK-' + esc((S.current() || "PRY")) + '-DRAFT"' +
+        ' data-report-date="' + esc(S.today()) + '"' +
+        ' data-report-status="Pratinjau Langsung"' +
+        ' data-report-meta="' + esc(meta) + '"' +
+        ' data-report-sign="Dibuat oleh|Team Leader;Diperiksa oleh|Team Leader / Head;Disetujui oleh|Head / CEO">' +
+        renderSpekReportBody(snap, m, "") +
+        "</article>";
+    }
+    DAUI.modal({
+      title: "Pratinjau Laporan & Cetak PDF — Spesifikasi Teknik (RKS)",
+      xl: true,
+      body: '<div class="st-rpt-bar">' +
+        '<div class="st-bar__group"><span class="small"><strong>Bentuk cetak:</strong></span>' +
+          '<select class="dc-in" id="st-prev-mode" aria-label="Bentuk cetak">' +
+            '<option value="lengkap" selected>Rincian per Pekerjaan &amp; Material (A4 Mendatar / Landscape)</option>' +
+            '<option value="ringkas">Rekap Daftar Material Unik (A4 Tegak / Portrait)</option>' +
+          "</select></div>" +
+        '<span class="muted small">Format resmi portal (kop, logo, tabel bernomor &amp; blok tanda tangan).</span>' +
+      '</div><div class="st-rpt-paper" id="st-prev-host"></div>',
+      onOpen: function (w) {
+        var host = $("#st-prev-host", w), selM = $("#st-prev-mode", w);
+        function paintPrev() {
+          host.innerHTML = buildArticle(mode, "st-live-report");
+          if (window.DAReport && DAReport.decorate) DAReport.decorate(host);
+        }
+        selM.addEventListener("change", function () { mode = selM.value; paintPrev(); });
+        paintPrev();
+      },
+      buttons: [
+        { label: "Tutup", value: false },
+        { label: "Unduh / Cetak PDF", primary: true, value: function () {
+          printArticleHtml(buildArticle(mode, "st-print-report"));
+          return undefined;
+        } }
+      ]
+    });
+  }
+
+  function openMasterPrintPreview(list, divLabel) {
+    var meta = "CAKUPAN|" + (divLabel || "Semua Divisi") + ";JUMLAH REFERENSI|" + nf(list.length) + " material (Kelas A–D)";
+    function buildMasterArt(idAttr) {
+      return '<article class="report report--landscape"' + (idAttr ? ' id="' + idAttr + '"' : "") +
+        ' data-report-noproject="1"' +
+        ' data-report-title="KATALOG MASTER SPESIFIKASI MATERIAL (KELAS A–D)"' +
+        ' data-report-no="MASTER-SPK-' + esc(S.today().replace(/-/g, "")) + '"' +
+        ' data-report-date="' + esc(S.today()) + '"' +
+        ' data-report-meta="' + esc(meta) + '"' +
+        ' data-report-sign="Disusun oleh|Head Teknik / Perencanaan;Disetujui oleh|CEO">' +
+        renderMasterReportBody(list) +
+        "</article>";
+    }
+    DAUI.modal({
+      title: "Pratinjau Laporan & Cetak PDF — Master Spesifikasi Material",
+      xl: true,
+      body: '<div class="st-rpt-paper" id="st-mprev-host">' + buildMasterArt("st-master-report") + "</div>",
+      onOpen: function (w) {
+        var host = $("#st-mprev-host", w);
+        if (window.DAReport && DAReport.decorate) DAReport.decorate(host);
+      },
+      buttons: [
+        { label: "Tutup", value: false },
+        { label: "Unduh / Cetak PDF", primary: true, value: function () {
+          printArticleHtml(buildMasterArt("st-master-print-report"));
+          return undefined;
+        } }
+      ]
+    });
+  }
+
+  /* Registrasi skema dokumen resmi SPK pada DAForms (persetujuan, snapshot & cetak PDF resmi) */
+  if (FM && FM.define) {
+    var canRebuild = function (d) { return d.status === "draf" || d.status === "dikembalikan"; };
+    var takeSpk = function (d) {
+      d.data.snapshot = snapSpek();
+      d.data.totalWork = d.data.snapshot.totalWork;
+      d.data.totalMats = d.data.snapshot.totalMats;
+      d.data.filledMats = d.data.snapshot.filledMats;
+    };
+    FM.define({
+      type: "SPK",
+      title: "Spesifikasi Teknik",
+      reportTitle: "SPESIFIKASI TEKNIS & DAFTAR MATERIAL (RKS)",
+      page: "perencanaan/spesifikasi/",
+      no: "SPK-{S}-{nn}",
+      scope: "project",
+      workflow: true,
+      create: "Team Leader",
+      approve: { check: "Team Leader", approve: "Head" },
+      titleField: false,
+      newLabel: "Buat dokumen SPK",
+      intro: "Dokumen Spesifikasi Teknik (RKS) menyimpan snapshot daftar pekerjaan RAB, material AHSP, kelas material (A–D), dan spesifikasi teknis saat dibuat untuk diperiksa, disetujui, dan diunduh sebagai PDF resmi.",
+      orientation: function (d) { return d.data.mode === "ringkas" ? "portrait" : "landscape"; },
+      sign: [["Dibuat oleh", "Team Leader"], ["Diperiksa oleh", "Team Leader / Head"], ["Disetujui oleh", "Head / CEO"]],
+      list: [
+        { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
+        { label: "Bentuk cetak", get: function (d) { return d.data.mode === "ringkas" ? "Rekap material (tegak)" : "Lengkap per pekerjaan (mendatar)"; } },
+        { label: "Pekerjaan", num: true, get: function (d) { return nf(d.data.totalWork); } },
+        { label: "Material", num: true, get: function (d) { return nf(d.data.filledMats) + " / " + nf(d.data.totalMats); } }
+      ],
+      summary: function (d) { return nf(d.data.totalWork) + " pekerjaan · " + nf(d.data.totalMats) + " material"; },
+      meta: function (d) {
+        var sn = d.data.snapshot || {};
+        return [
+          ["JUMLAH PEKERJAAN", nf(sn.totalWork || d.data.totalWork || 0) + " item"],
+          ["JUMLAH MATERIAL", nf(sn.totalMats || d.data.totalMats || 0) + " entri (" + nf(sn.filledMats || d.data.filledMats || 0) + " terspesifikasi)"],
+          ["DISTRIBUSI KELAS", clsSummaryStr(sn.clsCount)]
+        ];
+      },
+      fields: [
+        { key: "date", label: "Tanggal", type: "date", default: function () { return S.today(); } },
+        { key: "mode", label: "Bentuk cetak", type: "select", default: "lengkap",
+          options: [
+            { value: "lengkap", label: "Lengkap per pekerjaan & material (A4 mendatar)" },
+            { value: "ringkas", label: "Ringkas daftar material unik (A4 tegak)" }
+          ],
+          help: "Lengkap = rincian setiap pekerjaan RAB beserta material AHSP & kelas A–D. Ringkas = daftar unik seluruh material proyek." },
+        { key: "nWork", label: "Jumlah pekerjaan pada snapshot", type: "computed", format: "number", calc: function (d) { return d.data.snapshot ? d.data.snapshot.totalWork : 0; } },
+        { key: "nMat", label: "Jumlah material pada snapshot", type: "computed", format: "number", calc: function (d) { return d.data.snapshot ? d.data.snapshot.totalMats : 0; } },
+        { key: "dist", label: "Distribusi kelas material", type: "computed", calc: function (d) { return d.data.snapshot ? clsSummaryStr(d.data.snapshot.clsCount) : "—"; } },
+        { key: "diambil", label: "Snapshot diambil", type: "computed", calc: function (d) { return d.data.snapshot ? F.time(d.data.snapshot.at) : ""; } },
+        { key: "catatan", label: "Catatan (tercetak)", type: "textarea", help: "Opsional; muncul di bawah tabel laporan RKS." }
+      ],
+      init: function (d) { d.data.date = d.data.date || S.today(); d.data.mode = d.data.mode || "lengkap"; takeSpk(d); },
+      validate: function (d) {
+        if (canRebuild(d)) { takeSpk(d); S.docs.save(d); }
+        return d.data.snapshot && d.data.snapshot.sections && d.data.snapshot.sections.length ? [] : ["RAB masih kosong — isi dulu di halaman RAB"];
+      },
+      actions: [{ label: "Perbarui snapshot dari data terkini", show: function (d) { return canRebuild(d); }, run: function (d, c, mount) { takeSpk(d); S.docs.save(d); mount.edit(d); } }],
+      report: function (doc) {
+        return renderSpekReportBody(doc.data.snapshot, doc.data.mode || "lengkap", doc.data.catatan || "");
+      }
+    });
   }
 
   /* =========================================================
@@ -198,6 +617,7 @@
         "</div>" +
         '<div class="st-bar__group">' +
           (ed ? '<button type="button" class="btn btn--primary btn--sm" data-act="add">+ Tambah Material</button>' : '<span class="muted small">Hanya Head &amp; CEO yang dapat menyunting Master Data.</span>') +
+          '<button type="button" class="btn btn--sm" data-act="print">Cetak / PDF Katalog</button>' +
           '<button type="button" class="btn btn--sm" data-act="xlsx">Ekspor Excel</button>' +
           '<button type="button" class="btn btn--sm" data-act="csv">Ekspor CSV</button>' +
           (ed && isMasterEdited() ? '<button type="button" class="btn btn--sm" data-act="reset">Reset ke Bawaan (70)</button>' : "") +
@@ -276,6 +696,7 @@
         });
       } else if (act === "xlsx") exportXlsx(false);
       else if (act === "csv") exportXlsx(true);
+      else if (act === "print") openMasterPrintPreview(filtered(), div || "Semua Divisi");
     });
 
     S.on("lib", function (e) { if (e && (e.name === "spek:material" || e.name === "*")) { load(); render(); } });
@@ -497,9 +918,10 @@
           '<a class="btn btn--sm" href="../../data/spesifikasi/">Kelola Master Spesifikasi (Kelas A–D) ↗</a>' +
         "</div>" +
         '<div class="st-bar__group">' +
+          '<button type="button" class="btn btn--sm" data-act="print">Pratinjau &amp; Cetak PDF</button>' +
+          (!ro ? '<a class="btn btn--primary btn--sm" href="#SPK:new" data-act="newdoc">Buat Dokumen SPK (Persetujuan &amp; PDF)</a>' : "") +
           '<button type="button" class="btn btn--sm" data-act="xlsx">Ekspor Excel</button>' +
           '<button type="button" class="btn btn--sm" data-act="csv">Ekspor CSV</button>' +
-          '<button type="button" class="btn btn--sm" data-act="print">Cetak / PDF RKS</button>' +
         "</div></div>";
 
       h += '<div class="st-kpis">' +
@@ -673,9 +1095,10 @@
       var b = e.target.closest("[data-act]"); if (!b) return;
       var act = b.getAttribute("data-act");
       if (act === "save") { saveNow(true); return; }
+      if (act === "newdoc") { saveNow(false); return; }
       if (act === "xlsx") { saveNow(false); exportXlsx(false); return; }
       if (act === "csv") { saveNow(false); exportXlsx(true); return; }
-      if (act === "print") { saveNow(false); window.print(); return; }
+      if (act === "print") { saveNow(false); openSpekPrintPreview(snapSpek(proj)); return; }
       if (act === "bulk" && canEdit()) {
         var cls = b.getAttribute("data-cls");
         ask("Terapkan material Kelas " + cls + " ke seluruh material yang cocok dengan referensi Master? (Spesifikasi teknis material akan diperbarui mengikuti Kelas " + cls + ")", { title: "Terapkan Kelas " + cls + " Massal", okLabel: "Terapkan" }).then(function (ok) {
@@ -729,14 +1152,27 @@
     S.on("data", function (e) { if (e && (e.key === "rab" || e.key === "spektek" || e.undo)) { load(); render(); } });
     S.on("lib", function (e) { if (e && (e.name === "spek:material" || e.name === "*")) { load(); render(); } });
     load(); render();
+    return { flush: function () { if (dirty) saveNow(false); } };
   }
 
+  var started = false;
   function init() {
-    var host = $("[data-spek]"); if (!host) return;
+    var host = $("[data-spek]"); if (!host || started) return; started = true;
     var root = $("[data-spek-root]", host) || host;
     var mode = host.getAttribute("data-spek");
-    if (mode === "master") startMaster(root);
-    else startProject(root);
+    if (mode === "master") {
+      startMaster(root);
+      return;
+    }
+    var mod = startProject(root);
+    host.addEventListener("click", function (e) { if (e.target.closest(".dc-docs [data-act]") && mod && mod.flush) mod.flush(); }, true);
+    function route() {
+      var isDoc = /^#SPK:/.test(location.hash || "");
+      host.classList.toggle("dc-editing", isDoc);
+      if (isDoc && mod && mod.flush) mod.flush();
+    }
+    window.addEventListener("hashchange", route);
+    route();
   }
   document.addEventListener("DOMContentLoaded", function () { S.ready().then(init); });
   if (document.readyState !== "loading") S.ready().then(init);

@@ -482,7 +482,7 @@
      Path relatif ke folder portal/. Jenis baru boleh ditambahkan lewat DAStore.registerPage(). */
   var PAGES = {
     // D3 Perencanaan
-    KTR: "perencanaan/kontrak/", RAB: "perencanaan/rab/", RAP: "perencanaan/rap/", DHSP: "perencanaan/dhsp/",
+    KTR: "perencanaan/kontrak/", RAB: "perencanaan/rab/", RAP: "perencanaan/rap/", SPK: "perencanaan/spesifikasi/", DHSP: "perencanaan/dhsp/",
     AHSP: "perencanaan/ahsp/", JDW: "perencanaan/jadwal/", RPB: "perencanaan/pengawasan/", LPB: "perencanaan/pengawasan/",
     DOK: "perencanaan/dokumen/", GBR: "perencanaan/teknik/", MAR: "perencanaan/teknik/", RFI: "perencanaan/teknik/",
     HP: "perencanaan/teknik/", EOT: "perencanaan/teknik/",
