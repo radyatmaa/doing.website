@@ -371,10 +371,12 @@
     var ah = function (k) { var i = S.masterAhspInfo ? S.masterAhspInfo(k) : null; return i ? i.count || 0 : 0; };
     var nH = S.hargaCount ? S.hargaCount(S.masterHarga()) : 0, nK = (S.masterHargaIndex ? S.masterHargaIndex() : []).length;
     var nU = (S.proposals ? S.proposals() : []).filter(function (p) { return p.status === "pending"; }).length;
+    var nSp = (S.lib && Array.isArray(S.lib("spek:material")) ? S.lib("spek:material").length : 70);
     var L = [
       [B + "data/ahsp/", "AHSP master", num(ah("PUPR")) + " PUPR Cipta Karya · " + num(ah("DKI")) + " Jakarta · " + num(ah("DOING")) + " RAP do/ing"],
       [B + "data/harga/", "Harga bahan, upah & sewa", num(nH) + " baris harga Jakarta (JKT, bawaan) · " + num(nK) + " kota lain" + (nU ? " · " + num(nU) + " usulan menunggu" : "")],
-      [B + "data/dhsp/", "DHSP master", "Harga satuan pekerjaan dari AHSP master dan harga kota"]
+      [B + "data/dhsp/", "DHSP master", "Harga satuan pekerjaan dari AHSP master dan harga kota"],
+      [B + "data/spesifikasi/", "Spesifikasi material (Kelas A–D)", num(nSp) + " referensi material, merek A–D, standar SNI & RKS"]
     ];
     $("#vnd-links").innerHTML = L.map(function (l) {
       return '<a class="tile" href="' + esc(l[0]) + '"><strong>' + esc(l[1]) + "</strong><span>" + esc(l[2]) + "</span></a>";

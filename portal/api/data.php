@@ -13,7 +13,7 @@ require_once __DIR__ . '/master.php';
 
 /** Kunci pustaka AHSP/harga master yang boleh dibaca/disimpan. Kota harga: harga:<KODE> (dimuat malas). */
 function da_lib_key_ok(string $k): bool {
-    if (in_array($k, ['harga', 'harga:index', 'ahsp:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil'], true)) {
+    if (in_array($k, ['harga', 'harga:index', 'ahsp:index', 'ahsp:PUPR', 'ahsp:DOING', 'ahsp:DKI', 'ahsp:RABSENDIRI', 'ahsp:ANALISIS', 'material:riil', 'spek:material'], true)) {
         return true;
     }
     // ahsp:<KODE> = kategori AHSP tambahan yang dibuat Head/CEO (terdaftar di ahsp:index)
@@ -183,6 +183,7 @@ if ($method === 'GET') {
         'ahsp:index' => null,
         'harga:index' => null,
         'material:riil' => null,
+        'spek:material' => null,
     ];
     $brand = new stdClass();
     $signatures = new stdClass();

@@ -38,4 +38,14 @@ bp.shell("D1", "data/harga", "Harga dasar per kota",
          "Harga dasar bahan, upah (jasa), dan sewa alat per kota: Jabodetabek (bawaan), Semarang, Surabaya, Sukabumi, dan kota lain yang ditambahkan. Head dan CEO menyunting langsung; peran lain mengusulkan material atau harga baru untuk disetujui. Proyek memanggil harga kota dari halaman Bahan, Jasa & Sewa.",
          body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/master-data.js", "assets/master-usulan.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
          subnav=bp.SUBNAV["D1"], doc_title="Harga dasar per kota")
-print("D1 AHSP master, DHSP master, Harga dasar selesai")
+
+body = f'''      <div class="dc st-wrap" data-spek="master">
+        <div data-spek-root><p class="muted">Memuat master spesifikasi material…</p></div>
+      </div>
+{NOJS}'''
+bp.shell("D1", "data/spesifikasi", "Master Spesifikasi Material (Kelas A–D)",
+         "Katalog acuan spesifikasi teknis (RKS), standar SNI, parameter uji mutu, dan klasifikasi merek material Kelas A (Premium) s/d Kelas D (Minimum/Red Flag). Head &amp; CEO dapat menambah, menyunting, dan mengekspor referensi untuk seluruh proyek.",
+         body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/spek-seed.js", "assets/spektek.js"],
+         styles=["assets/css/d3-biaya.css", "assets/css/spektek.css"],
+         subnav=bp.SUBNAV["D1"], doc_title="Master Spesifikasi Material")
+print("D1 AHSP master, DHSP master, Harga dasar, Spesifikasi material selesai")

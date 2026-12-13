@@ -947,7 +947,7 @@
     return null;
   }
   /* pustaka besar (AHSP master, material riil): hanya di memori halaman, dimuat dari server dengan loadLib(name) */
-  var LIBNAMES = ["harga", "harga:index", "ahsp:index", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI", "ahsp:ANALISIS", "material:riil"];
+  var LIBNAMES = ["harga", "harga:index", "ahsp:index", "ahsp:PUPR", "ahsp:DOING", "ahsp:DKI", "ahsp:RABSENDIRI", "ahsp:ANALISIS", "material:riil", "spek:material"];
   function isAhspLib(name) { return /^ahsp:[A-Z][A-Z0-9]{1,15}$/.test(name); }
   function isLibName(name) { return LIBNAMES.indexOf(name) >= 0 || isAhspLib(name); }
   var memLib = {}, memView = {}, lazyMeta = {}, libLoading = {};
@@ -1052,7 +1052,7 @@
     });
   }
   function libKey(name) { return "lib:" + name; }
-  function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa (master)" : name.indexOf("harga:") === 0 ? "harga kota " + name.slice(6) : name === "ahsp:index" ? "daftar kategori AHSP" : AHSP_SETS[name.split(":")[1] === "ANALISIS" ? "PROYEK" : name.split(":")[1]] || name; }
+  function libLabel(name) { return name === "harga" ? "harga Bahan/Jasa/Sewa (master)" : name === "spek:material" ? "spesifikasi material (master)" : name.indexOf("harga:") === 0 ? "harga kota " + name.slice(6) : name === "ahsp:index" ? "daftar kategori AHSP" : AHSP_SETS[name.split(":")[1] === "ANALISIS" ? "PROYEK" : name.split(":")[1]] || name; }
   function resetLib(name) {
     if (!canMaster()) return false;
     del("da_lib:" + name); del("da_libmeta:" + name); setMem(name, undefined);
