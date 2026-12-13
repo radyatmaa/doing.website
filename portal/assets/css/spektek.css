@@ -129,7 +129,33 @@
   .st-work { padding: 12px; }
   .st-mcard { padding: 12px 14px; }
 }
-@media print {
-  .st-bar, .st-pills, .dc-tools, .btn, .st-cls-pick, .st-mat__field select, .topbar, .sidenav, .subnav, .page-head__meta { display: none !important; }
-  .st-sec, .st-mcard, .st-work, .st-mat { break-inside: avoid; border-color: #ccc; }
+
+/* ---- Laporan Resmi Spesifikasi Teknik (selaras DAReport / .rtable) ---- */
+.st-rpt-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; background: #fafaf9; border: 1px solid var(--line, #ddd); border-radius: 8px; margin-bottom: 12px;
 }
+.st-rpt-paper {
+  background: #ecece9; padding: 16px; border-radius: 8px; overflow: auto;
+}
+.st-rpt-paper .report {
+  background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.1);
+  margin: 0 auto; padding: 20px 24px; max-width: 1080px;
+}
+.rtable tr.st-rcont td { border-top-style: dashed; border-top-color: #d6d6d2; }
+.rtable tr.st-rcont td.st-rempty { border-top-color: transparent; color: transparent; }
+.rtable .st-rcls {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; font-weight: 700; font-size: 11px;
+  border: 1px solid #222; white-space: nowrap;
+}
+.rtable .st-rcls--A { background: #111; color: #fff; }
+.rtable .st-rcls--B { background: #444; color: #fff; border-color: #444; }
+.rtable .st-rcls--C { background: #ececec; color: #111; border-color: #999; }
+.rtable .st-rcls--D { background: #fff; color: #b91c1c; border-color: #b91c1c; }
+.rtable .st-rcls--K { background: #fff; color: #555; border-color: #bbb; }
+.rtable .st-rmat-sub { display: block; font-size: 9.5px; color: #666; }
+
+@media print {
+  .rtable .st-rcls { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+

@@ -50,11 +50,14 @@ page("ahsp", "perencanaan/ahsp", "Analisa Harga Satuan Pekerjaan (AHSP)",
 
 # Spesifikasi Teknik (sinkron uraian pekerjaan RAB + material AHSP + pemilihan kelas material A–D dari Master Data)
 _spek_body = '''      <div class="dc st-wrap" data-spek="proyek">
-        <div data-spek-root><p class="muted">Memuat spesifikasi teknik proyek…</p></div>
+        <div data-dc="editor" data-spek-root><p class="muted">Memuat spesifikasi teknik proyek…</p></div>
+        <section class="dc-docs" data-dc="docs" aria-label="Dokumen SPK untuk persetujuan dan PDF">
+          <div data-forms="SPK"></div>
+        </section>
       </div>
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
 bp.shell("D3", "perencanaan/spesifikasi", "Spesifikasi Teknik &amp; Kelas Material",
-         "Tersinkron otomatis dengan uraian pekerjaan RAB dan daftar material di AHSP. Pilih kelas mutu material (A–D) dari Master Data perusahaan dan sunting spesifikasi teknis (RKS) setiap material.",
+         "Tersinkron otomatis dengan uraian pekerjaan RAB dan daftar material di AHSP. Pilih kelas mutu material (A–D) dari Master Data perusahaan, sunting spesifikasi teknis (RKS), lalu terbitkan sebagai dokumen laporan PDF resmi.",
          _spek_body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/spek-seed.js", "assets/spektek.js"],
          styles=["assets/css/d3-biaya.css", "assets/css/spektek.css"], subnav=D3_SUBNAV, doc_title="Spesifikasi Teknik")
 print("D3 biaya selesai")
