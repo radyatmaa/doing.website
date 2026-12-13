@@ -47,4 +47,14 @@ page("harga", "perencanaan/harga", "Bahan, Jasa & Sewa (harga satuan dasar)",
      extra=["assets/master-usulan.js"], after='\n      <div data-usulan id="usulan"></div>')
 page("ahsp", "perencanaan/ahsp", "Analisa Harga Satuan Pekerjaan (AHSP)",
      "AHSP proyek: salinan dari master (PUPR Cipta Karya, Jakarta, RAB sendiri, RAP do/ing) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP", libs=MASTER_LIBS)
+
+# Spesifikasi Teknik (sinkron uraian pekerjaan RAB + material AHSP + pemilihan kelas material A–D dari Master Data)
+_spek_body = '''      <div class="dc st-wrap" data-spek="proyek">
+        <div data-spek-root><p class="muted">Memuat spesifikasi teknik proyek…</p></div>
+      </div>
+      <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
+bp.shell("D3", "perencanaan/spesifikasi", "Spesifikasi Teknik &amp; Kelas Material",
+         "Tersinkron otomatis dengan uraian pekerjaan RAB dan daftar material di AHSP. Pilih kelas mutu material (A–D) dari Master Data perusahaan dan sunting spesifikasi teknis (RKS) setiap material.",
+         _spek_body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/spek-seed.js", "assets/spektek.js"],
+         styles=["assets/css/d3-biaya.css", "assets/css/spektek.css"], subnav=D3_SUBNAV, doc_title="Spesifikasi Teknik")
 print("D3 biaya selesai")

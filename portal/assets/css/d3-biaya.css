@@ -362,3 +362,67 @@ tr.dc-add td { background: #fafafa; }
   .dc-cmp-pick, .dc-cmp-summary { grid-template-columns: 1fr; }
 }
 
+/* ---- AHSP: Unified Mode Switcher [ RAB | RAP ] & Simplified UX ---- */
+.dc-modebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; background: #fafaf9; border: 1px solid var(--line, #ddd); border-radius: 8px;
+  margin-bottom: 12px;
+}
+.dc-modebar__left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dc-modebar__right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dc-seg {
+  display: inline-flex; border: 1.5px solid #111; border-radius: 7px; overflow: hidden; background: #fff;
+}
+.dc-seg__btn {
+  border: 0; background: transparent; color: #333; font: inherit; font-size: 13px; font-weight: 700;
+  padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  transition: background .12s, color .12s;
+}
+.dc-seg__btn + .dc-seg__btn { border-left: 1px solid #d4d4d0; }
+.dc-seg__btn:hover { background: #f2f2f0; color: #111; }
+.dc-seg__btn.is-on { background: #111; color: #fff; }
+.dc-seg__btn .dc-seg__cnt {
+  font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px;
+  background: rgba(0,0,0,.08);
+}
+.dc-seg__btn.is-on .dc-seg__cnt { background: rgba(255,255,255,.22); color: #fff; }
+.dc-setpick { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-muted, #555); }
+.dc-setpick select { min-width: 190px; }
+.dc-pair-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+  padding: 12px 14px; background: #fafaf9; border: 1px solid var(--line, #ddd);
+  border-left: 4px solid #111; border-radius: 8px; margin-bottom: 12px; align-items: center;
+}
+.dc-pair-strip__item { display: flex; flex-direction: column; gap: 2px; }
+.dc-pair-strip__item span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted, #666); }
+.dc-pair-strip__item strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.dc-ah-more {
+  border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 14px;
+  background: #fff; margin-bottom: 12px;
+}
+.dc-ah-more > summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: #333; list-style: none;
+  display: flex; align-items: center; gap: 8px;
+}
+.dc-ah-more > summary::before { content: "▸"; display: inline-block; transition: transform .15s; }
+.dc-ah-more[open] > summary::before { transform: rotate(90deg); }
+.dc-ah-more__body { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line, #ddd); margin-top: 8px; }
+
+/* ---- XL Komparasi AHSP Modal ---- */
+.dc-cmp-nav {
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.8fr) auto;
+  gap: 8px 10px; align-items: center; padding: 10px 12px;
+  background: #fafaf9; border: 1px solid var(--line, #ddd); border-radius: 8px; margin-bottom: 12px;
+}
+.dc-cmp-nav__btns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.dc-cmp-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+@media (max-width: 820px) {
+  .dc-cmp-nav { grid-template-columns: 1fr; }
+  .dc-modebar { padding: 10px 12px; }
+  .dc-seg { width: 100%; }
+  .dc-seg__btn { flex: 1 1 0; justify-content: center; padding: 8px 10px; }
+  .dc-setpick { width: 100%; }
+  .dc-setpick select { flex: 1 1 auto; min-width: 0; }
+}
+
+

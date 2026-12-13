@@ -636,7 +636,7 @@
 
   /* ---------- Ringkasan ---------- */
   var FORMAT = [
-    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"], ["RAPL", "Realisasi lapangan (RAPL)", "konstruksi/rapl/"],
+    ["KTR", "Kontrak & termin", "perencanaan/kontrak/"], ["RAB", "Rencana Anggaran Biaya", "perencanaan/rab/"], ["RAP", "Rencana Anggaran Pelaksanaan", "perencanaan/rap/"], ["SPK", "Spesifikasi Teknik & Kelas Material", "perencanaan/spesifikasi/"], ["RAPL", "Realisasi lapangan (RAPL)", "konstruksi/rapl/"],
     ["DHSP", "Daftar Harga Satuan Pekerjaan", "perencanaan/dhsp/"], ["HARGA", "Bahan, Jasa & Sewa (harga dasar)", "perencanaan/harga/"], ["AHSP", "Analisa Harga Satuan", "perencanaan/ahsp/"], ["JDW", "Jadwal & Kurva S", "perencanaan/jadwal/"],
     ["RPB", "Rencana Pengawasan Berkala", "perencanaan/pengawasan/"], ["LPB", "Laporan Pengawasan Berkala", "perencanaan/pengawasan/"]
   ];
@@ -644,6 +644,7 @@
     var items = C.rabItems();
     if (t === "KTR") { var k = S.docs.list({ type: "KTR" })[0]; return k ? F.rp(k.data.nilai) + (k.data.asumsi ? " · asumsi" : "") : ""; }
     if (t === "RAB") return items.length ? items.length + " item · " + F.rp(C.rabTotal()) : "";
+    if (t === "SPK") { var sp = S.data("spektek") || {}; var cnt = Object.keys(sp.items || {}).length; return cnt ? cnt + " pekerjaan terspesifikasi" : (items.length ? items.length + " item siap diisi" : ""); }
     if (t === "AHSP") { var a = S.data("ahsp") || {}; return Object.keys(a).length ? Object.keys(a).length + " kode analisa" : ""; }
     if (t === "DHSP") { var h = S.data("dhsp") || {}; var c = (h.upah || []).length + (h.bahan || []).length + (h.sewa || []).length; return c ? c + " harga satuan dasar" : ""; }
     if (t === "RAP") return items.length ? items.length + " item · biaya langsung + BTL" : "";

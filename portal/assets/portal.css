@@ -553,7 +553,11 @@ body[data-deck="D4"] .rtable-wrap { max-width: 100%; }
 .ui-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; }
 .ui-modal__back { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
 .ui-modal__box { position: relative; background: #fff; color: var(--ink); border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.3); width: min(440px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overscroll-behavior: contain; overflow: auto; padding: 20px 20px 16px; display: grid; gap: 12px; animation: uiIn .14s ease-out; }
-.ui-modal__box--wide { width: min(640px, 100%); }
+.ui-modal__box--wide { width: min(680px, 100%); }
+.ui-modal__box--xl { width: min(1180px, 95vw); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; overflow: hidden; padding: 18px 22px 14px; }
+.ui-modal__box--xl .ui-modal__title { flex: 0 0 auto; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.ui-modal__box--xl .ui-modal__body { flex: 1 1 auto; overflow: auto; padding-right: 4px; min-height: 0; }
+.ui-modal__box--xl .ui-modal__btns { flex: 0 0 auto; margin-top: 4px; }
 @keyframes uiIn { from { transform: translateY(8px) scale(.98); opacity: 0; } }
 .ui-modal__title { font-size: 17px; margin: 0; }
 .ui-modal__msg { margin: 0; line-height: 1.5; }
@@ -795,7 +799,7 @@ th.sticky { background: var(--surface); z-index: 2; }
 /* modal jadi lembar dari bawah di ponsel */
 @media (max-width: 700px) {
   .ui-modal { align-items: end; padding: 0; }
-  .ui-modal__box, .ui-modal__box--wide { width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px)); animation-name: uiSheet; box-shadow: 0 -8px 24px rgba(0,0,0,.18); }
+  .ui-modal__box, .ui-modal__box--wide, .ui-modal__box--xl { width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; padding: 18px 14px calc(14px + env(safe-area-inset-bottom, 0px)); animation-name: uiSheet; box-shadow: 0 -8px 24px rgba(0,0,0,.18); }
   .ui-modal__btns { position: sticky; bottom: 0; background: #fff; margin-top: 4px; }
   .ui-modal__btns .btn { flex: 1 1 0; }
   .ui-notif { position: fixed; left: 8px; right: 8px; top: calc(var(--topbar-h) + 8px); width: auto; }

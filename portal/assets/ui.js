@@ -77,7 +77,7 @@
       var wrap = document.createElement("div");
       wrap.className = "ui-modal";
       var titleId = "ui-mt-" + stack.length + "-" + Date.now().toString(36);
-      wrap.innerHTML = '<div class="ui-modal__back"></div><div class="ui-modal__box' + (opts.wide ? " ui-modal__box--wide" : "") + '" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
+      wrap.innerHTML = '<div class="ui-modal__back"></div><div class="ui-modal__box' + (opts.xl ? " ui-modal__box--xl" : opts.wide ? " ui-modal__box--wide" : "") + '" role="dialog" aria-modal="true" aria-labelledby="' + titleId + '">' +
         '<h2 class="ui-modal__title" id="' + titleId + '">' + esc(opts.title || "Pemberitahuan") + "</h2>" +
         '<div class="ui-modal__body">' + (opts.body || "") + "</div>" +
         '<div class="ui-modal__btns">' + buttons.map(function (b, i) {
@@ -673,6 +673,7 @@
         ["Kontrak & Termin (KTR)", "Nilai kontrak, pasal, retensi & jadwal termin", "perencanaan/kontrak/", "D3", "proyek", "", "ktr kontrak spk termin retensi pemeliharaan"],
         ["RAB (Rencana Anggaran Biaya)", "WBS pekerjaan, volume, AHSP, harga kontrak & pembanding baseline", "perencanaan/rab/", "D3", "proyek", "", "rab boq anggaran biaya kontrak wbs baseline"],
         ["RAP (Rencana Anggaran Pelaksanaan)", "Target biaya pelaksanaan, BTL & margin", "perencanaan/rap/", "D3", "proyek", "", "rap margin biaya pelaksanaan btl overhead"],
+        ["Spesifikasi Teknik & Kelas Material (RKS)", "Sinkron uraian RAB, material AHSP & pilih kelas material A–D", "perencanaan/spesifikasi/", "D3", "proyek", "", "spesifikasi teknik rks kelas material merek a b c d sni"],
         ["Jadwal & Kurva S (JDW + Baseline)", "Bobot mingguan, kunci baseline kontrak, dependensi FS & auto-shift", "perencanaan/jadwal/", "D3", "proyek", "", "jdw jadwal kurva s gantt kritis prasyarat autoshift baseline kunci"],
         ["Kalender & Jadwal Harian", "Kalender kerja, profil pemakaian material & biaya mingguan", "perencanaan/kalender/", "D3", "proyek", "", "kalender harian mingguan jadwal"],
         ["Breakdown Material & Kemasan Pasar", "Konversi AHSP ke item pasar, waste %, lead time & vendor", "perencanaan/kalender/#material", "D3", "proyek", "", "breakdown material kemasan pasar waste lead time"],
@@ -712,6 +713,7 @@
         ["Pengadaan Perusahaan (Lintas Proyek)", "Pantau PO & vendor seluruh proyek", "perusahaan/pengadaan/", "D5", "kantor", "", "pengadaan perusahaan lintas proyek"],
         ["Administrasi Perusahaan (Surat, Legal, Aset)", "Arsip perusahaan, SBU/legalitas, inventaris & langganan", "perusahaan/administrasi/", "D8", "kantor", "", "administrasi perusahaan aset inventaris legalitas surat"],
         ["Master Data — Vendor, AHSP & Harga Kota", "Data pool master AHSP, DHSP & harga per kota", "data/", "D1", "kantor", "", "master data pool vendor ahsp dhsp harga kota"],
+        ["Master Spesifikasi Material (Kelas A–D)", "Kelola referensi merek, kelas mutu A–D & standar SNI perusahaan", "data/spesifikasi/", "D1", "kantor", "", "master spesifikasi material kelas a b c d merek sni rks"],
         ["Konten Web Publik (CMS)", "Sunting teks & foto seluruh 34 halaman website publik", "jurnal/konten/", "D10", "kantor", "", "cms konten web publik teks foto landing page"],
         ["Portofolio Proyek Publik", "Atur urutan drag-drop, arsip & foto portofolio website", "jurnal/portofolio/", "D10", "kantor", "", "portofolio proyek website publik galeri"],
         ["Tim Studio Publik", "Kelola profil 1:1 tim yang tampil di halaman Studio", "jurnal/tim/", "D10", "kantor", "", "tim studio publik anggota profil"],
