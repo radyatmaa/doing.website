@@ -22,6 +22,7 @@ def d0():
           <div class="panel__head"><h2 id="h-portfolio">Portofolio proyek</h2><span class="btn-row"><a class="btn btn--sm" href="../proyek/klien/">Portal klien &amp; WhatsApp</a><a class="btn btn--sm btn--primary" href="../proyek/">Semua proyek</a></span></div>
           <div id="dash-portfolio"><p class="muted">Memuat ringkasan proyek…</p></div>
         </section>
+        <section class="panel" id="dash-migration" aria-labelledby="h-mig"></section>
         <section class="panel" id="dash-appr-panel" aria-labelledby="h-appr">
           <h2 id="h-appr">Akun menunggu persetujuan <span class="badge badge--ok" id="approval-count">0 item</span></h2>
           <ul class="list" id="approval-list"></ul>
@@ -29,7 +30,8 @@ def d0():
         </section>
       </div>'''
     page("D0", "dashboard", "Dashboard perusahaan",
-         "Ringkasan seluruh proyek yang dapat Anda akses: nilai kontrak, tagihan, biaya, persetujuan, dan kondisi lapangan.", body)
+         "Ringkasan seluruh proyek yang dapat Anda akses: nilai kontrak, tagihan, biaya, persetujuan, dan kondisi lapangan.", body,
+         scripts=["assets/xlsx.js", "assets/master-import.js", "assets/spek-seed.js", "assets/migrasi-excel.js"])
 
 # ---------------------------------------------------------------- D1
 def d1():
