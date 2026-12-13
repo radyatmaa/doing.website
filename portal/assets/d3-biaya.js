@@ -345,13 +345,75 @@
     });
   }
 
+  /* ---------------- satuan seragam & perkiraan tenaga kerja ---------------- */
+  var STD_UNITS = ["m²", "m³", "m¹", "m", "kg", "ton", "bh", "unit", "titik", "set", "Ls", "OH", "jam", "hari", "bln", "btg", "lbr", "sak", "ltr", "pcs", "paket"];
+  function unitSelect(val, attr, label, cls) {
+    var v = String(val == null ? "" : val).trim();
+    var list = STD_UNITS.slice();
+    if (v && list.indexOf(v) < 0) list.unshift(v);
+    return '<select class="dc-in ' + (cls || "") + '" ' + attr + ' aria-label="' + esc(label || "Satuan") + '">' +
+      '<option value="">— Sat —</option>' +
+      list.map(function (u) { return '<option value="' + esc(u) + '"' + (u === v ? " selected" : "") + ">" + esc(u) + "</option>"; }).join("") +
+      "</select>";
+  }
+  function calcLaborEstimate(rab, AS, H) {
+    var byRole = {}, order = [], totalOh = 0, totalCost = 0, matchedItems = 0, totalItems = 0;
+    var weeks = (S.data("weeks") || []).length || (S.project() || {}).weeks || 12;
+    var dpw = 6;
+    try { var sd = +localStorage.getItem("da_labor_dpw"); if (sd >= 5 && sd <= 7) dpw = sd; } catch (e) {}
+    var weeklyOh = [];
+    for (var wi = 0; wi < weeks; wi++) weeklyOh.push(0);
+    (rab || []).forEach(function (sec) {
+      (sec.subs || []).forEach(function (sub) {
+        (sub.items || []).forEach(function (it) {
+          totalItems++;
+          var vol = +it.vol || 0;
+          if (!(vol > 0) || !it.ahsp) return;
+          var st = setRab(it);
+          var a = (AS[st] || {})[it.ahsp] || (AS.PUPR || {})[it.ahsp] || (AS.PROYEK || {})[it.ahsp];
+          if (!a || !Array.isArray(a.groups)) return;
+          var upahGrp = a.groups.filter(function (g) { return C.dhspGroup(g.name) === "upah"; })[0];
+          if (!upahGrp || !Array.isArray(upahGrp.rows) || !upahGrp.rows.length) return;
+          var itemOh = 0, pArr = Array.isArray(it.plan) ? it.plan : [];
+          var pSum = pArr.reduce(function (acc, v) { return acc + (+v || 0); }, 0);
+          upahGrp.rows.forEach(function (r) {
+            var k = +r.koef || 0;
+            if (!(k > 0)) return;
+            var oh = vol * k;
+            var hit = C.dhspFind(r.code, r.name, "upah", H);
+            var pr = hit ? (+hit.price || 0) : (+r.price || 0);
+            var cost = oh * pr;
+            var rk = (r.code || r.name || "Tenaga").trim();
+            if (!byRole[rk]) { byRole[rk] = { code: r.code || "", name: r.name || rk, oh: 0, cost: 0 }; order.push(rk); }
+            byRole[rk].oh += oh;
+            byRole[rk].cost += cost;
+            if (pSum > 0) {
+              pArr.forEach(function (pv, idx) { if (idx < weeks && +pv > 0) weeklyOh[idx] += oh * ((+pv) / pSum); });
+            }
+            itemOh += oh; totalOh += oh; totalCost += cost;
+          });
+          if (itemOh > 0) matchedItems++;
+        });
+      });
+    });
+    var workDays = Math.max(1, weeks * dpw);
+    var avgWorkers = totalOh / workDays;
+    var peakOh = 0, peakW = 0;
+    weeklyOh.forEach(function (v, idx) { if (v > peakOh) { peakOh = v; peakW = idx + 1; } });
+    var peakWorkers = peakOh > 0 ? (peakOh / dpw) : avgWorkers;
+    var rows = order.map(function (k) {
+      var r = byRole[k]; r.avgDay = r.oh / workDays; return r;
+    }).sort(function (a, b) { return b.oh - a.oh; });
+    return { rows: rows, totalOh: totalOh, totalCost: totalCost, avgWorkers: avgWorkers, peakWorkers: peakWorkers, peakW: peakW, weeks: weeks, dpw: dpw, matchedItems: matchedItems, totalItems: totalItems };
+  }
+
   /* =====================================================
      Bahan, Jasa & Sewa (halaman harga/) — satu pustaka harga untuk SEMUA set AHSP
      ===================================================== */
   var DH = { tab: "bahan" };
   var TABS = ["bahan", "upah", "sewa"];
   function startHarga(root, ed) {
-    var dh, SA, q = "", pg = 0, PAGE = 50, hl = "", msg = "";
+    var dh, SA, q = "", uf = "all", pg = 0, PAGE = 50, hl = "", msg = "";
     var sv = mk("harga", function () { return dh; }, { edited: function (pc) { return S.isEdited("harga", pc); }, baseLabel: "Belum ada harga proyek", canReset: function () { return false; },
       set: function (v, pc) { return S.setData("dhsp", v, pc); } });
     function load() {
@@ -364,34 +426,84 @@
     }
     function useTxt(e) { return e ? ASETS.filter(function (s) { return e[s]; }).map(function (s) { return SETSHORT[s] + " " + e[s]; }).join(" · ") : ""; }
     function hargaTotal() { return GK.reduce(function (a, k) { return a + dh[k].length; }, 0); }
-    function filtered() {
+    function filtered(use) {
       var rows = dh[DH.tab], s = q.trim().toLowerCase(), out = [];
-      rows.forEach(function (r, i) { if (!s || (r.code + " " + r.name + " " + (r.unit || "") + " " + (r.note || "")).toLowerCase().indexOf(s) >= 0) out.push(i); });
+      rows.forEach(function (r, i) {
+        if (s && (r.code + " " + r.name + " " + (r.unit || "") + " " + (r.note || "")).toLowerCase().indexOf(s) < 0) return;
+        var isUsed = !!(use && use[DH.tab + "|" + r.code]);
+        if (uf === "used" && !isUsed) return;
+        if (uf === "unused" && isUsed) return;
+        out.push(i);
+      });
       return out;
     }
+    function applyCityQuick(kota, tbObj, mode) {
+      sv.flush();
+      S.pullHarga(kota, { mode: mode || "merge", tambahan: tbObj || {} }).then(function (r) {
+        if (!r || !r.ok) { tell((r && r.reason) || "Gagal memuat harga kota " + S.kotaLabel(kota) + "."); return; }
+        load();
+        msg = "Harga proyek diperbarui ke kota " + S.kotaLabel(kota) + ": " + nf(r.count) + " baris (" + r.added + " ditambah, " + r.updated + " diperbarui). Semua AHSP & DHSP otomatis mengikuti.";
+        toast("Harga kota " + S.kotaLabel(kota) + " diterapkan.", "ok");
+        render();
+      });
+    }
     function render() {
-      var ro = !canEdit(), idx = filtered(), pages = Math.max(1, Math.ceil(idx.length / PAGE));
+      var ro = !canEdit(), use = useMap(), idx = filtered(use), pages = Math.max(1, Math.ceil(idx.length / PAGE));
       if (pg >= pages) pg = pages - 1; if (pg < 0) pg = 0;
-      var use = useMap(), rows = dh[DH.tab], show = idx.slice(pg * PAGE, pg * PAGE + PAGE);
+      var rows = dh[DH.tab], show = idx.slice(pg * PAGE, pg * PAGE + PAGE);
+      var cities = S.masterHargaIndex ? S.masterHargaIndex() : [];
+      var curKota = (dh.src && dh.src.kota) ? dh.src.kota : "DEFAULT";
+      var curTb = (dh.src && dh.src.tambahan) ? dh.src.tambahan : { bahan: 0, jasa: 0, sewa: 0 };
+      var usedTotal = 0;
+      GK.forEach(function (k) { (dh[k] || []).forEach(function (r) { if (use[k + "|" + r.code]) usedTotal++; }); });
+
       var h = '<div data-bar></div>';
-      h += '<div class="dc-card"><label class="dc-lab" for="dh-basis">Dasar harga (sumber/SE/wilayah)</label>' +
-        (ro ? '<p>' + esc(dh.basis || "—") + "</p>" : '<input id="dh-basis" class="dc-in" data-bf="basis" value="' + esc(dh.basis) + '" placeholder="mis. SE Bina Konstruksi … Kab. …">') +
-        '<p class="muted small">Harga ini milik proyek ini saja dan dipakai semua analisa AHSP di proyek. Master perusahaan tidak berubah; ambil harga dasar kota dengan tombol di bawah.</p>' +
-        (dh.src ? '<p class="small"><span class="badge badge--neutral">dari ' + "harga kota " + esc(S.kotaLabel(dh.src.kota)) + (dh.src.at ? " · " + esc(fromDate(dh.src.at)) : "") + "</span>" +
-          (dh.src.tambahan ? ' <span class="badge badge--info">tambahan lokasi: bahan ' + nf(dh.src.tambahan.bahan, 2) + "%, upah " + nf(dh.src.tambahan.jasa, 2) + "%, sewa " + nf(dh.src.tambahan.sewa, 2) + "%</span>" : "") + "</p>" : "") + "</div>";
-      h += '<div class="dc-tools">' + (ro ? "" : '<button type="button" class="btn btn--primary btn--sm" data-act="pullh">Panggil harga dasar kota</button>') + ioBar(true, !hargaTotal()) + "</div>";
-      if (!hargaTotal()) h += '<p class="fx-emptylist">Belum ada harga di proyek ini — panggil harga dasar kota dari master' + (ro ? "." : ", atau tambah baris manual.") + "</p>";
+      h += '<div class="dc-kpis">' +
+        '<div class="dc-kpi"><span>Kota harga aktif</span><strong>' + esc(S.kotaLabel(curKota)) + '</strong></div>' +
+        '<div class="dc-kpi"><span>Total komponen</span><strong>' + nf(hargaTotal()) + ' baris</strong></div>' +
+        '<div class="dc-kpi"><span>Dipakai di AHSP proyek</span><strong>' + nf(usedTotal) + ' baris</strong></div>' +
+        '<div class="dc-kpi"><span>Rincian</span><strong>' + nf(dh.bahan.length) + ' B · ' + nf(dh.upah.length) + ' T · ' + nf(dh.sewa.length) + ' S</strong></div>' +
+      '</div>';
+
+      var cityOpts = '<option value="DEFAULT"' + (curKota === "DEFAULT" ? " selected" : "") + '>' + esc(S.kotaLabel("DEFAULT")) + ' (Bawaan · ' + nf(S.hargaCount(S.masterHarga())) + ' item)</option>' +
+        cities.map(function (c) {
+          return '<option value="' + esc(c.kode) + '"' + (curKota === c.kode ? " selected" : "") + (c.n ? "" : " disabled") + '>' +
+            esc(c.nama) + (c.provinsi ? ", " + esc(c.provinsi) : "") + (c.n ? " (" + nf(c.n) + " item)" : " (kosong)") + '</option>';
+        }).join("");
+      h += '<div class="dc-city-card">' +
+        '<div class="dc-city-grid">' +
+          '<label>Pilih Kota Harga Dasar (ganti kota untuk memperbarui harga proyek)<select class="dc-in" data-city="kota"' + (ro ? " disabled" : "") + '>' + cityOpts + '</select></label>' +
+          '<label>Tambahan Bahan (%)<input class="dc-in" type="number" step="any" data-city="tb-bahan" value="' + esc(curTb.bahan || 0) + '"' + (ro ? " disabled" : "") + '></label>' +
+          '<label>Tambahan Upah (%)<input class="dc-in" type="number" step="any" data-city="tb-jasa" value="' + esc(curTb.jasa || 0) + '"' + (ro ? " disabled" : "") + '></label>' +
+          '<label>Tambahan Sewa (%)<input class="dc-in" type="number" step="any" data-city="tb-sewa" value="' + esc(curTb.sewa || 0) + '"' + (ro ? " disabled" : "") + '></label>' +
+          (ro ? "" : '<button type="button" class="btn btn--primary" data-act="applycity">Terapkan Kota</button>') +
+        '</div>' +
+        '<div class="dc-tools" style="margin:0">' +
+          '<label class="dc-lab" for="dh-basis" style="margin:0">Dasar / catatan sumber:</label>' +
+          (ro ? '<span class="small">' + esc(dh.basis || "—") + '</span>' : '<input id="dh-basis" class="dc-in" style="flex:1 1 240px" data-bf="basis" value="' + esc(dh.basis) + '" placeholder="mis. SE Bina Konstruksi / Survei toko material proyek">') +
+          (ro ? "" : '<button type="button" class="btn btn--sm" data-act="pullh">Opsi lanjutan…</button>') +
+          ioBar(true, !hargaTotal()) +
+        '</div>' +
+      '</div>';
+
+      if (!hargaTotal()) h += '<p class="fx-emptylist">Belum ada harga di proyek ini — pilih kota di atas untuk menarik harga dasar dari master' + (ro ? "." : ", atau tambah baris manual.") + "</p>";
       h += '<div class="dc-tabs" role="tablist">' + TABS.map(function (k) {
         return '<button type="button" role="tab" data-act="tab" data-k="' + k + '" aria-selected="' + (DH.tab === k) + '">' + GNAME[k] + " (" + nf(dh[k].length) + ")</button>";
       }).join("") + "</div>";
-      h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode, uraian, satuan…" aria-label="Cari di ' + GNAME[DH.tab] + '" value="' + esc(q) + '">' +
+      h += '<div class="dc-tools">' +
+        '<input type="search" class="dc-in dc-q" placeholder="Cari kode, uraian, satuan…" aria-label="Cari di ' + GNAME[DH.tab] + '" value="' + esc(q) + '">' +
+        '<div class="dc-pills" role="group" aria-label="Saring pemakaian">' +
+          '<button type="button" class="dc-pill' + (uf === "all" ? " is-on" : "") + '" data-act="uf" data-uf="all">Semua</button>' +
+          '<button type="button" class="dc-pill' + (uf === "used" ? " is-on" : "") + '" data-act="uf" data-uf="used">Dipakai AHSP</button>' +
+          '<button type="button" class="dc-pill' + (uf === "unused" ? " is-on" : "") + '" data-act="uf" data-uf="unused">Belum dipakai</button>' +
+        '</div>' +
         '<span class="muted small">' + nf(idx.length) + " dari " + nf(rows.length) + " baris</span><span class=\"dc-spacer\"></span>" +
         '<a class="btn btn--sm" href="../dhsp/">Lihat DHSP (rekap)</a></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
       if (!ro) {
         h += '<details class="dc-add"' + (rows.length ? "" : " open") + '><summary>+ Tambah baris ' + esc(GNAME[DH.tab].toLowerCase()) + '</summary><div class="dc-addgrid">' +
           '<label>Kode<input class="dc-in" data-a="code" placeholder="mis. L.01.50"></label><label class="dc-w2">Uraian<input class="dc-in" data-a="name"></label>' +
-          '<label>Satuan<input class="dc-in" data-a="unit" placeholder="OH / m³ / Jam"></label><label>Harga (Rp)<input class="dc-in" type="number" inputmode="decimal" step="any" data-a="price"></label>' +
+          '<label>Satuan' + unitSelect("", 'data-a="unit"', "Satuan baru") + '</label><label>Harga (Rp)<input class="dc-in" type="number" inputmode="decimal" step="any" data-a="price"></label>' +
           '<label class="dc-w2">Catatan<input class="dc-in" data-a="note"></label><button type="button" class="btn btn--primary" data-act="add">Tambah</button></div></details>';
       }
       h += '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Kode</th><th>Uraian</th><th>Sat</th><th class="num">Harga (Rp)</th><th>Catatan</th><th>Dipakai di AHSP</th>' + (ro ? "" : "<th></th>") + "</tr></thead><tbody>";
@@ -401,7 +513,7 @@
         h += '<tr data-i="' + i + '"' + (hl && hl === r.code ? ' class="is-hl"' : "") + ">";
         if (ro) h += td(esc(r.code)) + td(esc(r.name)) + td(esc(r.unit || ""), "ctr") + td(nf(r.price, 2), "num") + td(esc(r.note || ""));
         else h += td('<input class="dc-in" data-f="code" value="' + esc(r.code) + '" aria-label="Kode">') + td('<input class="dc-in" data-f="name" value="' + esc(r.name) + '" aria-label="Uraian">') +
-          td('<input class="dc-in dc-s" data-f="unit" value="' + esc(r.unit || "") + '" aria-label="Satuan">') + td('<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" data-f="price" value="' + esc(r.price == null ? "" : r.price) + '" aria-label="Harga">') +
+          td(unitSelect(r.unit || "", 'data-f="unit"', "Satuan", "dc-s")) + td('<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" data-f="price" value="' + esc(r.price == null ? "" : r.price) + '" aria-label="Harga">') +
           td('<input class="dc-in" data-f="note" value="' + esc(r.note || "") + '" aria-label="Catatan">');
         h += td(e ? '<a href="../ahsp/" title="Jumlah komponen AHSP yang memakai baris ini">' + esc(useTxt(e)) + "</a>" : '<span class="muted">—</span>', "ctr");
         if (!ro) h += td('<button type="button" class="btn btn--sm btn--danger" data-act="del" data-i="' + i + '" aria-label="Hapus baris">Hapus</button>', "ctr");
@@ -409,7 +521,7 @@
       });
       h += '</tbody></table></div><div class="dc-pager"><button type="button" class="btn btn--sm" data-act="prev"' + (pg ? "" : " disabled") + '>← Sebelumnya</button><span>Halaman ' + (pg + 1) + " dari " + pages +
         '</span><button type="button" class="btn btn--sm" data-act="next"' + (pg < pages - 1 ? "" : " disabled") + ">Berikutnya →</button></div>";
-      h += '<p class="muted small">Kode sama boleh ada di kelompok berbeda. Ubah kode, uraian, atau satuan akan ikut memperbarui komponen di semua set AHSP. Lihat <a href="../ahsp/">AHSP</a>.</p>';
+      h += '<p class="muted small">Mengubah kota atau harga di sini langsung memperbarui perhitungan seluruh analisa <a href="../ahsp/">AHSP</a> dan rekap <a href="../dhsp/">DHSP</a> proyek tanpa mengubah master perusahaan.</p>';
       var keep = document.activeElement && document.activeElement.classList.contains("dc-q");
       ed.innerHTML = h; sv.bind($("[data-bar]", ed));
       if (keep) { var qi = $(".dc-q", ed); qi.focus(); qi.setSelectionRange(q.length, q.length); }
@@ -433,7 +545,22 @@
       if (t.getAttribute("data-f") === "price") { var tr = t.closest("tr"); dh[DH.tab][+tr.dataset.i].price = t.value === "" ? 0 : num(t.value); sv.mark(); }
     });
     ed.addEventListener("change", function (e) {
-      var t = e.target, f = t.getAttribute("data-f"); if (!f || f === "price") return;
+      var t = e.target;
+      if (t.getAttribute("data-city") === "kota") {
+        var k = t.value;
+        var cities = S.masterHargaIndex ? S.masterHargaIndex() : [];
+        var cObj = cities.filter(function (x) { return x.kode === k; })[0];
+        var defTb = (cObj && +cObj.tambahan) ? +cObj.tambahan : 0;
+        ["bahan", "jasa", "sewa"].forEach(function (g) {
+          var inp = $('[data-city="tb-' + g + '"]', ed);
+          if (inp) inp.value = defTb;
+        });
+        conf("Ganti harga dasar proyek ke kota " + S.kotaLabel(k) + "?\n\nHarga komponen yang cocok akan otomatis diperbarui mengikuti standar kota ini, dan AHSP/DHSP ikut menghitung ulang.", { title: "Ganti Kota Harga Dasar", okLabel: "Terapkan Kota" }, function () {
+          applyCityQuick(k, { bahan: defTb, jasa: defTb, sewa: defTb }, "merge");
+        });
+        return;
+      }
+      var f = t.getAttribute("data-f"); if (!f || f === "price") return;
       var tr = t.closest("tr"), r = dh[DH.tab][+tr.dataset.i], val = t.value.trim();
       if ((f === "code" || f === "name") && !val) { tell("Kode dan uraian tidak boleh kosong."); t.value = r[f]; return; }
       var oc = r.code, on = r.name; r[f] = val;
@@ -448,6 +575,16 @@
       if (act === "save") sv.save(true);
       else if (act === "reset") sv.reset(function () { load(); render(); });
       else if (act === "pullh") { sv.flush(); pullHargaModal(function (t) { load(); msg = t; render(); }); }
+      else if (act === "applycity") {
+        var kSel = $('[data-city="kota"]', ed), kota = kSel ? kSel.value : "DEFAULT";
+        var tb = {
+          bahan: num(($('[data-city="tb-bahan"]', ed) || {}).value || 0),
+          jasa: num(($('[data-city="tb-jasa"]', ed) || {}).value || 0),
+          sewa: num(($('[data-city="tb-sewa"]', ed) || {}).value || 0)
+        };
+        applyCityQuick(kota, tb, "merge");
+      }
+      else if (act === "uf") { uf = b.getAttribute("data-uf") || "all"; pg = 0; render(); }
       else if (act === "tab") { DH.tab = b.getAttribute("data-k"); q = ""; pg = 0; hl = ""; msg = ""; history.replaceState(null, "", "#" + DH.tab); render(); }
       else if (act === "prev") { pg--; render(); } else if (act === "next") { pg++; render(); }
       else if (act === "del") {
@@ -734,8 +871,15 @@
         return true;
       });
       var nSel = Object.keys(sel).filter(function (c) { return sel[c] && D[c]; }).length;
+      var unusedInSet = codes().filter(function (c) { return !U[c]; }).length;
       var h = (MM ? '<div class="dc-tools"><a class="btn btn--sm" href="./">&larr; Kartu AHSP master</a></div>' : "") + tabsHtml() + '<p class="muted small">' + setNote() + '</p><div data-bar></div>';
-      if (!MM && !ro) h += '<div class="dc-tools"><button type="button" class="btn btn--primary btn--sm" data-act="pull">Panggil dari master</button><span class="muted small">Master: ' + nf(Object.keys(S.masterAhsp(set)).length) + " analisa di " + esc(SETTAB[set]) + "</span></div>";
+      if (!MM) {
+        h += '<div class="dc-tools">' +
+          (!ro ? '<button type="button" class="btn btn--primary btn--sm" data-act="pull">Panggil dari master</button>' : '') +
+          '<button type="button" class="btn btn--sm" data-act="compare">Komparasi AHSP RAB vs RAP</button>' +
+          (!ro ? '<button type="button" class="btn btn--sm" data-act="cleanup"' + (unusedInSet ? '' : ' disabled') + '>Bersihkan AHSP tak terpakai (' + nf(unusedInSet) + ')</button>' : '') +
+          '<span class="muted small">Master: ' + nf(Object.keys(S.masterAhsp(set)).length) + " analisa di " + esc(SETTAB[set]) + "</span></div>";
+      }
       h += '<div class="dc-tools">' + ioBar(true, !codes().length) + "</div>";
       if (!MM && !totalAhsp(AS)) h += emptyAhspHint(ro ? "" : "");
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode atau uraian…" aria-label="Cari analisa" value="' + esc(aq) + '">' +
@@ -916,6 +1060,154 @@
       if (act === "save") sv.save(true);
       else if (act === "reset") sv.reset(function () { load(); route(); });
       else if (act === "pull") { sv.flush(); pullAhspModal(set, function (st, t) { load(); msg = t; if (st !== set) location.hash = "#" + st; else route(); }); }
+      else if (act === "cleanup" && !MM && !ro) {
+        sv.flush();
+        var uAll = usageMap(set, R);
+        var unused = codes().filter(function (c) { return !uAll[c]; });
+        if (!unused.length) { tell("Semua analisa pada set " + SETTAB[set] + " sudah dipakai di RAB/RAP."); return; }
+        var rowsHtml = unused.map(function (c) {
+          var a = A()[c];
+          return '<label class="dc-pullrow"><input type="checkbox" data-cl="' + esc(c) + '" checked><strong>' + esc(c) + '</strong><span>' + esc(a.name) + '</span><span class="muted small">' + esc(a.unit || "") + '</span></label>';
+        }).join("");
+        DAUI.modal({
+          title: "Bersihkan AHSP tak terpakai (" + SETTAB[set] + ")",
+          wide: true,
+          body: '<div class="dc-pull">' +
+            '<p class="small">Analisa di bawah ini <strong>tidak dipakai di RAB maupun RAP</strong> proyek ini. Hapus yang tidak dibutuhkan agar daftar AHSP tetap bersih.</p>' +
+            '<div class="dc-pulllist">' + rowsHtml + '</div>' +
+            '<label class="dc-chk"><input type="checkbox" id="cl-dhsp" checked> <strong>Otomatis bersihkan juga item Bahan, Jasa &amp; Sewa (DHSP)</strong> yang tidak lagi dirujuk oleh AHSP proyek mana pun</label>' +
+            '<p class="muted small">Master perusahaan tidak ikut berubah; analisa yang dihapus tetap bisa dipanggil ulang kapan saja dari master.</p></div>',
+          buttons: [
+            { label: "Batal", value: false },
+            { label: "Bersihkan sekarang", primary: true, danger: true, value: function (w) {
+              var picked = $$('[data-cl]:checked', w).map(function (x) { return x.getAttribute("data-cl"); });
+              if (!picked.length) return false;
+              var cleanDhsp = !!$("#cl-dhsp", w).checked;
+              picked.forEach(function (c) { delete A()[c]; delete sel[c]; });
+              saveSet(set);
+              var dhspRemoved = 0;
+              if (cleanDhsp) {
+                var dhCur = S.harga(proj);
+                var usedComp = {};
+                ASETS.forEach(function (stK) {
+                  Object.keys(AS[stK] || {}).forEach(function (cK) {
+                    (AS[stK][cK].groups || []).forEach(function (g) {
+                      var gk = C.dhspGroup(g.name);
+                      (g.rows || []).forEach(function (r) { if (r.code) usedComp[gk + "|" + r.code] = true; });
+                    });
+                  });
+                });
+                GK.forEach(function (gk) {
+                  var arr = dhCur[gk] || [];
+                  var next = arr.filter(function (r) { return !!usedComp[gk + "|" + r.code]; });
+                  dhspRemoved += (arr.length - next.length);
+                  dhCur[gk] = next;
+                });
+                dhCur.jasa = dhCur.upah;
+                if (dhspRemoved > 0) S.setData("dhsp", dhCur, proj);
+              }
+              S.audit("Bersihkan AHSP tak terpakai", picked.length + " AHSP (" + SETTAB[set] + ")" + (dhspRemoved ? " + " + dhspRemoved + " DHSP" : ""));
+              load();
+              msg = "Clean up selesai: " + picked.length + " analisa AHSP tak terpakai dihapus" + (dhspRemoved ? ", dan " + dhspRemoved + " item Bahan/Jasa/Sewa (DHSP) yatim ikut dibersihkan." : ".");
+              toast(msg, "ok");
+              route();
+              return true;
+            } }
+          ]
+        });
+      }
+      else if (act === "compare" && !MM) {
+        sv.flush();
+        var rabIts = allItems(R).filter(function (it) { return it.ahsp || it.ahspRap; });
+        var rabSetOpts = function (selSet) { return RABLIST.map(function (k) { return '<option value="' + k + '"' + (k === selSet ? " selected" : "") + '>' + esc(SETTAB[k]) + '</option>'; }).join(""); };
+        var rapSetOpts = function (selSet) { return RAPLIST.map(function (k) { return '<option value="' + k + '"' + (k === selSet ? " selected" : "") + '>' + esc(SETTAB[k]) + '</option>'; }).join(""); };
+        var codeOpts = function (stK, selCode) {
+          var cs = Object.keys(AS[stK] || {}).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; });
+          return '<option value="">— Pilih kode —</option>' + cs.map(function (c) {
+            return '<option value="' + esc(c) + '"' + (c === selCode ? " selected" : "") + '>' + esc(c + " — " + (AS[stK][c].name || "")) + '</option>';
+          }).join("");
+        };
+        var defRabSet = RABSET[set] ? set : "PUPR";
+        var defRabCode = (cur && RABSET[set]) ? cur : (Object.keys(AS[defRabSet] || {})[0] || "");
+        var defRapSet = "DOING";
+        var defRapCode = (AS.DOING && AS.DOING[defRabCode]) ? defRabCode : (Object.keys(AS.DOING || {})[0] || "");
+        var rabPickHtml = rabIts.length
+          ? '<label class="dc-lab">Pilih cepat dari item RAB (otomatis mengisi pasangan AHSP RAB &amp; RAP)<select class="dc-in" id="cmp-item"><option value="">— Pilih item pekerjaan RAB —</option>' +
+              rabIts.map(function (it, idx) { return '<option value="' + idx + '">' + esc(it.wbs + " · " + nm(it) + " [RAB: " + (it.ahsp || "—") + " | RAP: " + (rapCode(it) || "—") + "]") + '</option>'; }).join("") + '</select></label>'
+          : '';
+        DAUI.modal({
+          title: "Komparasi Koefisien AHSP: RAB vs RAP",
+          wide: true,
+          body: '<div class="dc-pull">' + rabPickHtml +
+            '<div class="dc-cmp-pick">' +
+              '<div class="dc-cmp-box"><h4>AHSP RAB (Kontrak / Klien)</h4>' +
+                '<select class="dc-in" id="cmp-rab-set">' + rabSetOpts(defRabSet) + '</select>' +
+                '<select class="dc-in" id="cmp-rab-code">' + codeOpts(defRabSet, defRabCode) + '</select></div>' +
+              '<div class="dc-cmp-box"><h4>AHSP RAP (Pelaksanaan Internal)</h4>' +
+                '<select class="dc-in" id="cmp-rap-set">' + rapSetOpts(defRapSet) + '</select>' +
+                '<select class="dc-in" id="cmp-rap-code">' + codeOpts(defRapSet, defRapCode) + '</select></div>' +
+            '</div><div id="cmp-out"></div></div>',
+          onOpen: function (w) {
+            var sRab = $("#cmp-rab-set", w), cRab = $("#cmp-rab-code", w), sRap = $("#cmp-rap-set", w), cRap = $("#cmp-rap-code", w), selIt = $("#cmp-item", w), out = $("#cmp-out", w);
+            function drawCmp() {
+              var a1 = (AS[sRab.value] || {})[cRab.value], a2 = (AS[sRap.value] || {})[cRap.value];
+              if (!a1 && !a2) { out.innerHTML = '<p class="muted small">Pilih kode AHSP RAB dan AHSP RAP di atas untuk membandingkan koefisien.</p>'; return; }
+              var p1 = a1 ? C.ahspPrice(a1, H) : { subtotal: 0, ohAmount: 0, total: 0 };
+              var p2 = a2 ? C.ahspPrice(a2, H) : { subtotal: 0, ohAmount: 0, total: 0 };
+              var diffTot = p1.total - p2.total;
+              var effPct = p1.total > 0 ? (diffTot / p1.total * 100) : 0;
+              var sh = '<div class="dc-cmp-summary">' +
+                '<div class="dc-cmp-stat"><span>HSP RAB (' + esc(cRab.value || "—") + ')</span><strong>' + rp(p1.total) + '</strong></div>' +
+                '<div class="dc-cmp-stat"><span>HSP RAP (' + esc(cRap.value || "—") + ')</span><strong>' + rp(p2.total) + '</strong></div>' +
+                '<div class="dc-cmp-stat"><span>Selisih / Efisiensi (RAB − RAP)</span><strong class="' + (diffTot >= 0 ? "dc-diff-save" : "dc-diff-over") + '">' + (diffTot >= 0 ? "+" : "−") + rp(Math.abs(diffTot)) + ' (' + (diffTot >= 0 ? "+" : "−") + nf(Math.abs(effPct), 1) + '%)</strong></div>' +
+              '</div>';
+              GK.forEach(function (gk, gi) {
+                var g1 = a1 && (a1.groups || []).filter(function (g) { return C.dhspGroup(g.name) === gk; })[0];
+                var g2 = a2 && (a2.groups || []).filter(function (g) { return C.dhspGroup(g.name) === gk; })[0];
+                var map = {}, ord = [];
+                var addR = function (rows, side) {
+                  (rows || []).forEach(function (r) {
+                    var k = (r.code || r.name || "").trim();
+                    if (!k) return;
+                    if (!map[k]) {
+                      var hit = C.dhspFind(r.code, r.name, gk, H);
+                      map[k] = { code: r.code || "", name: r.name || k, unit: r.unit || "", price: hit ? (+hit.price || 0) : (+r.price || 0), k1: 0, k2: 0 };
+                      ord.push(k);
+                    }
+                    if (side === 1) map[k].k1 += (+r.koef || 0); else map[k].k2 += (+r.koef || 0);
+                  });
+                };
+                if (g1) addR(g1.rows, 1);
+                if (g2) addR(g2.rows, 2);
+                if (!ord.length) return;
+                sh += '<h4 class="dc-h3">' + letter(gi) + '. ' + esc(GAHSP[gk]) + '</h4><div class="dc-twrap"><table class="dc-table"><thead><tr><th>Komponen</th><th>Sat</th><th class="num">Koef RAB</th><th class="num">Koef RAP</th><th class="num">Δ Koef</th><th class="num">Biaya RAB</th><th class="num">Biaya RAP</th><th class="num">Selisih (Rp)</th></tr></thead><tbody>' +
+                  ord.map(function (k) {
+                    var r = map[k], dk = r.k1 - r.k2, b1 = r.k1 * r.price, b2 = r.k2 * r.price, db = b1 - b2;
+                    var cls = Math.abs(dk) < 0.0001 ? "" : (dk > 0 ? "dc-diff-save" : "dc-diff-over");
+                    return '<tr><td><strong>' + esc(r.name) + '</strong> <span class="muted small">' + esc(r.code) + '</span></td><td class="ctr">' + esc(r.unit) + '</td>' +
+                      '<td class="num">' + nf(r.k1, 4) + '</td><td class="num">' + nf(r.k2, 4) + '</td>' +
+                      '<td class="num ' + cls + '">' + (dk > 0 ? "+" : dk < 0 ? "−" : "") + nf(Math.abs(dk), 4) + '</td>' +
+                      '<td class="num">' + nf(b1, 0) + '</td><td class="num">' + nf(b2, 0) + '</td>' +
+                      '<td class="num ' + (db >= 0 ? "dc-diff-save" : "dc-diff-over") + '">' + (db > 0 ? "+" : db < 0 ? "−" : "") + nf(Math.abs(db), 0) + '</td></tr>';
+                  }).join("") + '</tbody></table></div>';
+              });
+              out.innerHTML = sh;
+            }
+            sRab.addEventListener("change", function () { cRab.innerHTML = codeOpts(sRab.value, ""); drawCmp(); });
+            sRap.addEventListener("change", function () { cRap.innerHTML = codeOpts(sRap.value, ""); drawCmp(); });
+            cRab.addEventListener("change", drawCmp);
+            cRap.addEventListener("change", drawCmp);
+            if (selIt) selIt.addEventListener("change", function () {
+              var it = rabIts[+selIt.value]; if (!it) return;
+              sRab.value = setRab(it); cRab.innerHTML = codeOpts(sRab.value, it.ahsp || "");
+              sRap.value = setRap(it); cRap.innerHTML = codeOpts(sRap.value, rapCode(it) || "");
+              drawCmp();
+            });
+            drawCmp();
+          },
+          buttons: [{ label: "Tutup", primary: true, value: true }]
+        });
+      }
       else if (act === "upd") { var uc = b.getAttribute("data-c"); conf("Perbarui analisa " + uc + " dengan versi master? Suntingan di proyek untuk analisa ini akan ditimpa.", { title: "Perbarui dari master", okLabel: "Perbarui", danger: true }, function () { sv.flush(); updFromMaster([uc], set); msg = "Analisa " + uc + " diperbarui dari master."; toast(msg, "ok"); route(); }); }
       else if (act === "updsel") {
         var uch = Object.keys(sel).filter(function (x) { return sel[x] && A()[x] && A()[x].src; });
@@ -1048,19 +1340,46 @@
     }
     function itemQ(it) { return (it.wbs + " " + nm(it) + " " + (it.group || "") + " " + (it.ahsp || "") + " " + (it.spec || "")).toLowerCase(); }
 
-    function inp(f, v, cls, type, label) {
-      return '<input class="dc-in ' + (cls || "") + '"' + (type ? ' type="number" inputmode="decimal" step="any" min="0"' : "") + ' data-f="' + f + '" value="' + esc(v == null ? "" : v) + '" aria-label="' + label + '">';
+    function inp(f, v, cls, type, label, ph) {
+      return '<input class="dc-in ' + (cls || "") + '"' + (type ? ' type="number" inputmode="decimal" step="any" min="0"' : "") + (ph ? ' placeholder="' + esc(ph) + '"' : "") + ' data-f="' + f + '" value="' + esc(v == null ? "" : v) + '" aria-label="' + esc(label) + '">';
     }
-    function itemRow(it, ii, bi, si) {
-      var ro = !canEdit(), a = it.ahsp, st = setRab(it);
-      var h = '<tr class="dc-item" data-i="' + ii + '">' + td(esc(it.wbs), "dc-w");
-      if (ro) h += td(esc(it.group || "")) + td(esc(nm(it))) + td(esc(it.spec || "")) + td(esc(it.unit), "ctr") + td(nf(it.vol, 2), "num") + td(nf(it.hs), "num");
-      else h += td(inp("group", it.group, "", 0, "Kelompok")) + td(inp("name", nm(it), "", 0, "Uraian")) + td(inp("spec", it.spec, "", 0, "Spesifikasi")) + td(inp("unit", it.unit, "dc-s", 0, "Satuan")) +
-        td(inp("vol", it.vol, "dc-n", 1, "Volume")) + td(inp("hs", it.hs, "dc-n", 1, "Harga satuan"));
-      h += td("", "num dc-j") + td("", "num dc-b");
-      h += '<td class="dc-ahc">' + (ro ? esc((st === "PUPR" ? "" : SETSHORT[st] + " ") + (a || "")) : '<select class="dc-in dc-ss" data-f="ahspSet" aria-label="Set AHSP">' + RABOPT(st) + '</select><input class="dc-in dc-s" list="dl-ahsp-' + st + '" data-f="ahsp" value="' + esc(a || "") + '" aria-label="Kode AHSP">') + (a && AS[st][a] ? ' <a class="dc-lnk" href="' + ahHref(st, a) + '" title="Buka analisa ' + esc(a) + " di " + esc(SETTAB[st]) + '">↗</a>' : "") + "</td>";
-      if (!ro) h += td('<button type="button" class="dc-x" data-act="itup" aria-label="Naikkan">↑</button><button type="button" class="dc-x" data-act="itdn" aria-label="Turunkan">↓</button><button type="button" class="dc-x" data-act="itdel" aria-label="Hapus item">×</button>', "dc-ops");
-      return h + "</tr>";
+    function syncUnitUi(container, attrName, unitVal) {
+      var u = String(unitVal || "").trim();
+      if (!u || !container) return;
+      var sel = $('[' + attrName + ']', container);
+      if (!sel) return;
+      if (sel.tagName === "SELECT") {
+        var found = false;
+        for (var k = 0; k < sel.options.length; k++) if (sel.options[k].value === u) { found = true; break; }
+        if (!found) { var opt = document.createElement("option"); opt.value = u; opt.textContent = u; sel.appendChild(opt); }
+        sel.value = u;
+      } else {
+        sel.value = u;
+      }
+    }
+    function itemCard(it, ii, bi, si) {
+      var ro = !canEdit(), a = it.ahsp, st = setRab(it), dlId = "dl-g-" + si + "-" + bi;
+      var h = '<article class="dc-rab-card dc-item" data-i="' + ii + '"' + (ro ? "" : ' draggable="true"') + ">";
+      h += '<div class="dc-rab-card__top">';
+      if (!ro) h += '<span class="dc-drag-handle" title="Tarik untuk memindahkan pekerjaan (antar sub atau keluar ke seksi)" aria-hidden="true">⋮⋮</span>';
+      h += '<span class="dc-rab-wbs">' + esc(it.wbs) + "</span>";
+      h += ro ? '<span class="dc-rab-name">' + esc(nm(it)) + "</span>" : '<input class="dc-in dc-rab-name" data-f="name" value="' + esc(nm(it)) + '" placeholder="Uraian pekerjaan *" aria-label="Uraian pekerjaan">';
+      h += '<div class="dc-rab-totals"><span class="dc-rab-jml">Rp <span class="dc-j"></span></span><span class="dc-rab-bob"><span class="dc-b"></span>%</span></div>';
+      if (!ro) h += '<div class="dc-rab-ops"><button type="button" class="dc-x" data-act="itup" title="Naikkan urutan" aria-label="Naikkan">↑</button><button type="button" class="dc-x" data-act="itdn" title="Turunkan urutan" aria-label="Turunkan">↓</button><button type="button" class="dc-x" data-act="itmove" title="Pindah ke seksi / sub lain (atau keluar dari sub)" aria-label="Pindah pekerjaan">⇄</button><button type="button" class="dc-x" data-act="itdel" title="Hapus item" aria-label="Hapus item">×</button></div>';
+      h += "</div>";
+      h += '<div class="dc-rab-grid">';
+      h += '<label class="dc-rab-field"><span>Kelompok</span>' + (ro ? '<span class="small">' + esc(it.group || "—") + "</span>" : '<input class="dc-in" list="' + dlId + '" data-f="group" value="' + esc(it.group || "") + '" placeholder="Kelompok" aria-label="Kelompok">') + "</label>";
+      h += '<label class="dc-rab-field dc-rab-field--wide"><span>Spesifikasi</span>' + (ro ? '<span class="small">' + esc(it.spec || "—") + "</span>" : inp("spec", it.spec, "", 0, "Spesifikasi", "Spesifikasi teknis")) + "</label>";
+      h += '<label class="dc-rab-field"><span>Satuan</span>' + (ro ? '<span class="small">' + esc(it.unit || "—") + "</span>" : unitSelect(it.unit, 'data-f="unit"', "Satuan")) + "</label>";
+      h += '<label class="dc-rab-field"><span>Volume</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
+      h += '<label class="dc-rab-field"><span>Harga Satuan (Rp)</span>' + (ro ? '<span class="small num">' + nf(it.hs) + "</span>" : inp("hs", it.hs, "dc-n", 1, "Harga satuan", "0")) + "</label>";
+      h += '<div class="dc-rab-field dc-rab-field--wide"><span>Analisa AHSP (sinkron satuan &amp; HS)</span><div class="dc-rab-ahsp-row">' +
+        (ro ? '<span class="small">' + esc((st === "PUPR" ? "" : SETSHORT[st] + " ") + (a || "—")) + "</span>"
+          : '<select class="dc-in dc-ss" data-f="ahspSet" aria-label="Set AHSP">' + RABOPT(st) + '</select><input class="dc-in" list="dl-ahsp-' + st + '" data-f="ahsp" value="' + esc(a || "") + '" placeholder="Kode AHSP" aria-label="Kode AHSP">') +
+        (a && AS[st][a] ? ' <a class="dc-lnk" href="' + ahHref(st, a) + '" title="Buka analisa ' + esc(a) + " di " + esc(SETTAB[st]) + '">↗</a>' : "") +
+        "</div></div>";
+      h += "</div></article>";
+      return h;
     }
     function subHtml(sec, si, sub, bi) {
       var ro = !canEdit(), named = sub.no !== "-", id = "dl-g-" + si + "-" + bi, groups = [];
@@ -1068,16 +1387,25 @@
       var h = '<div class="dc-sub" data-b="' + bi + '">';
       if (named) h += '<div class="dc-subhead"><strong class="dc-no">' + esc(sub.no) + "</strong>" + (ro ? '<span class="dc-nm">' + esc(sub.name) + "</span>" : '<input class="dc-in dc-nm" data-bf="name" value="' + esc(sub.name) + '" aria-label="Nama sub">') +
         '<span class="dc-tot num dc-btot"></span>' + (ro ? "" : '<button type="button" class="dc-x" data-act="subup" aria-label="Naikkan sub">↑</button><button type="button" class="dc-x" data-act="subdn" aria-label="Turunkan sub">↓</button><button type="button" class="dc-x" data-act="subdel" aria-label="Hapus sub">×</button>') + "</div>";
-      h += '<div class="dc-twrap"><table class="dc-table dc-rab"><thead><tr><th>Kode WBS</th><th>Kelompok</th><th>Uraian pekerjaan</th><th>Spesifikasi</th><th>Sat</th><th class="num">Volume</th><th class="num">HS (Rp)</th><th class="num">Jumlah (Rp)</th><th class="num">Bobot %</th><th>Kode AHSP</th>' + (ro ? "" : "<th></th>") + "</tr></thead><tbody>";
-      if (!sub.items.length) h += '<tr class="dc-noitem"><td colspan="11" class="dc-empty">Belum ada item.</td></tr>';
-      sub.items.forEach(function (it, ii) { h += itemRow(it, ii, bi, si); });
-      h += "</tbody>";
-      if (!ro) h += '<tfoot><tr class="dc-add"><td class="muted small">item baru</td><td><input class="dc-in" list="' + id + '" data-a="group" placeholder="Kelompok" aria-label="Kelompok item baru"><datalist id="' + id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join("") + "</datalist></td>" +
-        '<td><input class="dc-in" data-a="name" placeholder="Uraian pekerjaan *" aria-label="Uraian item baru"></td><td><input class="dc-in" data-a="spec" placeholder="Spesifikasi" aria-label="Spesifikasi item baru"></td>' +
-        '<td><input class="dc-in dc-s" data-a="unit" placeholder="Sat *" aria-label="Satuan item baru"></td><td><input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="vol" placeholder="Vol" aria-label="Volume item baru"></td>' +
-        '<td><input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="hs" placeholder="HS" aria-label="HS item baru"></td><td colspan="2"></td><td class="dc-ahc"><select class="dc-in dc-ss" data-a="ahspSet" aria-label="Set AHSP item baru">' + RABOPT(RABDEF) + '</select><input class="dc-in dc-s" list="dl-ahsp-' + RABDEF + '" data-a="ahsp" placeholder="AHSP" aria-label="Kode AHSP item baru"></td>' +
-        '<td><button type="button" class="btn btn--sm btn--primary" data-act="itadd">+ Item</button></td></tr></tfoot>';
-      return h + "</table></div></div>";
+      else if (sec.subs.length > 1) h += '<div class="dc-subhead"><span class="badge badge--neutral">Langsung di bawah seksi</span><span class="dc-tot num dc-btot"></span></div>';
+      h += '<datalist id="' + id + '">' + groups.map(function (g) { return '<option value="' + esc(g) + '">'; }).join("") + "</datalist>";
+      h += '<div class="dc-rab-list" data-drop-list="1">';
+      if (!sub.items.length) h += '<div class="dc-rab-empty">Belum ada item di sini.' + (ro ? "" : " Tarik item ke area ini atau tambah di bawah.") + "</div>";
+      sub.items.forEach(function (it, ii) { h += itemCard(it, ii, bi, si); });
+      h += "</div>";
+      if (!ro) {
+        h += '<div class="dc-rab-addcard"><h4 class="dc-rab-addcard__title">+ Tambah Pekerjaan Baru</h4><div class="dc-rab-addgrid">' +
+          '<label class="dc-w2">Uraian pekerjaan *<input class="dc-in" data-a="name" placeholder="Contoh: Pasangan dinding bata merah 1:4" aria-label="Uraian item baru"></label>' +
+          '<label>Kelompok<input class="dc-in" list="' + id + '" data-a="group" placeholder="Opsional" aria-label="Kelompok item baru"></label>' +
+          '<label>Satuan *' + unitSelect("", 'data-a="unit"', "Satuan item baru") + "</label>" +
+          '<label class="dc-w2">Spesifikasi<input class="dc-in" data-a="spec" placeholder="Spesifikasi material / mutu" aria-label="Spesifikasi item baru"></label>' +
+          '<label>Volume<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="vol" placeholder="0" aria-label="Volume item baru"></label>' +
+          '<label>Harga Satuan (Rp)<input class="dc-in dc-n" type="number" inputmode="decimal" step="any" min="0" data-a="hs" placeholder="0 atau otomatis AHSP" aria-label="HS item baru"></label>' +
+          '<label class="dc-w2">Analisa AHSP (opsional — otomatis isi satuan &amp; HS)<div class="dc-rab-ahsp-row"><select class="dc-in dc-ss" data-a="ahspSet" aria-label="Set AHSP item baru">' + RABOPT(RABDEF) + '</select><input class="dc-in" list="dl-ahsp-' + RABDEF + '" data-a="ahsp" placeholder="Pilih kode AHSP…" aria-label="Kode AHSP item baru"></div></label>' +
+          '<div><button type="button" class="btn btn--primary" data-act="itadd" style="width:100%">+ Tambah Item</button></div>' +
+          "</div></div>";
+      }
+      return h + "</div>";
     }
     function secHtml(sec, si) {
       var ro = !canEdit(), op = open.indexOf(sec) >= 0;
@@ -1091,9 +1419,9 @@
     }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Harga satuan mengacu AHSP resmi (PUPR, Pemprov DKI) atau AHSP RAB sendiri. Biaya pelaksanaan internal disusun di <a href="../rap/">RAP</a>; biaya nyata di lapangan tercatat di <a href="../../konstruksi/rapl/">RAPL</a>.</p>' +
+      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Harga satuan mengacu AHSP resmi (PUPR, Pemprov DKI) atau AHSP RAB sendiri. Urutan pekerjaan otomatis tersinkron ke <a href="../rap/">RAP</a>; biaya lapangan tercatat di <a href="../../konstruksi/rapl/">RAPL</a>.</p>' +
         (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + RABDEFLIST.map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
-        '<p class="muted small">Tiap item tetap boleh memakai set lain (kolom Kode AHSP).</p></div><div data-sum></div>';
+        '<p class="muted small">Tip: Tarik ikon <strong>⋮⋮</strong> untuk memindahkan pekerjaan (termasuk ke sub/seksi lain atau lepas di judul seksi untuk mengeluarkan dari sub), atau gunakan tombol <strong>⇄</strong>.</p></div><div data-sum></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
       h += '<div class="dc-tools">' + ioBar(true, !rab.length) + "</div>";
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS, uraian, kode AHSP…" aria-label="Cari item RAB" value="' + esc(q) + '"><button type="button" class="btn btn--sm" data-act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-act="closeall">Tutup semua</button></div>';
@@ -1101,7 +1429,7 @@
       rab.forEach(function (sec, si) { h += secHtml(sec, si); });
       if (!ro) h += '<div class="dc-addsec"><input class="dc-in" data-a="secname" placeholder="Nama seksi baru (mis. PEKERJAAN PERSIAPAN)" aria-label="Nama seksi baru"><button type="button" class="btn btn--primary" data-act="secadd">+ Seksi</button></div>';
       if (!totalAhsp(AS)) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>') ;
-      RABLIST.forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + "</option>"; }).join("") + "</datalist>"; });
+      RABLIST.forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + (AS[st][c].unit ? " (" + esc(AS[st][c].unit) + ")" : "") + "</option>"; }).join("") + "</datalist>"; });
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); paint(); filter();
     }
     function paint() {
@@ -1110,7 +1438,7 @@
         var sec = rab[+se.dataset.s]; if (!sec) return; $(".dc-stot", se).textContent = nf(sec.total);
         $$(".dc-sub", se).forEach(function (sb) {
           var sub = sec.subs[+sb.dataset.b]; var bt = $(".dc-btot", sb); if (bt) bt.textContent = nf(sub.total);
-          $$("tr.dc-item", sb).forEach(function (tr) { var it = sub.items[+tr.dataset.i]; $(".dc-j", tr).textContent = nf(it.jml); $(".dc-b", tr).textContent = nf(it.bobot, 3); });
+          $$(".dc-item", sb).forEach(function (card) { var it = sub.items[+card.dataset.i]; if (!it) return; $(".dc-j", card).textContent = nf(it.jml); $(".dc-b", card).textContent = nf(it.bobot, 3); });
         });
       });
       paintSum();
@@ -1130,6 +1458,26 @@
       }
       if (rab.length) h += '<details class="dc-rekap"><summary>Rekapitulasi per seksi</summary><table class="dc-table"><thead><tr><th>No</th><th>Uraian</th><th class="num">Jumlah (Rp)</th><th class="num">Bobot %</th></tr></thead><tbody>' +
         rab.map(function (s) { return "<tr>" + td(esc(s.no), "ctr") + td(esc(s.name)) + td(nf(s.total, 2), "num") + td(tot ? nf(s.total / tot * 100, 3) : "0", "num") + "</tr>"; }).join("") + "</tbody></table></details>";
+      if (rab.length) {
+        var lb = calcLaborEstimate(rab, AS, H);
+        h += '<details class="dc-rekap"><summary>Perkiraan Tenaga Kerja (Koefisien AHSP RAB · ' + nf(lb.totalOh, 1) + " OH · ~" + nf(lb.avgWorkers, 1) + " org/hari)</summary>";
+        if (!lb.rows.length) {
+          h += '<p class="muted small" style="margin:8px 0 0">Belum ada pekerjaan dengan kode AHSP RAB yang memuat komponen Tenaga Kerja. Pilih kode AHSP pada item RAB agar estimasi tenaga kerja terhitung otomatis.</p>';
+        } else {
+          h += '<div class="dc-labor-kpis" style="margin-top:10px">' +
+            '<div class="dc-labor-kpi"><span>Total kebutuhan</span><strong>' + nf(lb.totalOh, 1) + " OH</strong></div>" +
+            '<div class="dc-labor-kpi"><span>Rata-rata (' + lb.weeks + " mgg · " + lb.dpw + ' hr/mgg)</span><strong>' + nf(lb.avgWorkers, 1) + " org/hari</strong></div>" +
+            '<div class="dc-labor-kpi"><span>Perkiraan puncak' + (lb.peakW ? " (M" + lb.peakW + ")" : "") + '</span><strong>' + nf(lb.peakWorkers, 1) + " org/hari</strong></div>" +
+            '<div class="dc-labor-kpi"><span>Estimasi biaya upah</span><strong>' + rp(lb.totalCost) + "</strong></div>" +
+            "</div>" +
+            '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Jenis Tenaga Kerja</th><th class="num">Total OH</th><th class="num">Rata-rata / hari</th><th class="num">Estimasi Upah</th></tr></thead><tbody>' +
+            lb.rows.map(function (r) {
+              return "<tr>" + td(esc(r.name) + (r.code ? ' <span class="muted small">(' + esc(r.code) + ")</span>" : "")) + td(nf(r.oh, 2), "num") + td(nf(r.avgDay, 1) + " org", "num") + td(rp(r.cost), "num") + "</tr>";
+            }).join("") +
+            '</tbody></table></div><p class="muted small" style="margin:8px 0 0">Terhitung dari ' + nf(lb.matchedItems) + " dari " + nf(lb.totalItems) + ' item RAB yang terhubung ke AHSP. Atur jumlah hari kerja (5/6/7) di <a href="../">Dashboard Perencanaan</a>.</p>';
+        }
+        h += "</details>";
+      }
       h += '<p class="muted small">Kurva S dan laporan harian memakai RAB ini: perubahan volume atau harga ikut mengubah bobot item di <a href="../jadwal/">Jadwal &amp; Kurva S</a> dan <a href="../../konstruksi/harian/">laporan harian</a>. Kode WBS item lama tidak berubah. RAP/margin diisi di <a href="../rap/">RAP</a>; harga dari analisa di <a href="../ahsp/">AHSP</a>.</p>';
       if (!(touched || sv.dirty || S.isEdited("rab"))) h += warnHtml(chk);
       if (canEdit()) h += '<p><a class="btn btn--primary btn--sm" href="#RAB:new" data-act="newdoc">Buat dokumen RAB (persetujuan &amp; PDF)</a></p>';
@@ -1141,23 +1489,166 @@
         var sec = rab[+se.dataset.s], any = false, body = $(".dc-secbody", se);
         $$(".dc-sub", se).forEach(function (sb) {
           var sub = sec.subs[+sb.dataset.b];
-          $$("tr.dc-item", sb).forEach(function (tr) { var ok = !s || itemQ(sub.items[+tr.dataset.i]).indexOf(s) >= 0; tr.hidden = !ok; if (ok) any = true; });
+          $$(".dc-item", sb).forEach(function (card) { var ok = !s || itemQ(sub.items[+card.dataset.i]).indexOf(s) >= 0; card.hidden = !ok; if (ok) any = true; });
         });
         if (s) { se.hidden = !any; body.hidden = !any; } else { se.hidden = false; body.hidden = open.indexOf(sec) < 0; }
       });
     }
     function loc(el) {
-      var se = el.closest(".dc-sec"), sb = el.closest(".dc-sub"), tr = el.closest("tr.dc-item");
+      var se = el.closest(".dc-sec"), sb = el.closest(".dc-sub"), card = el.closest(".dc-item");
       var sec = se && rab[+se.dataset.s], sub = sb && sec && sec.subs[+sb.dataset.b];
-      return { sec: sec, sub: sub, si: se ? +se.dataset.s : -1, bi: sb ? +sb.dataset.b : -1, it: tr && sub ? sub.items[+tr.dataset.i] : null, ii: tr ? +tr.dataset.i : -1 };
+      return { sec: sec, sub: sub, si: se ? +se.dataset.s : -1, bi: sb ? +sb.dataset.b : -1, it: card && sub ? sub.items[+card.dataset.i] : null, ii: card ? +card.dataset.i : -1 };
     }
     function swap(arr, i, d) { var j = i + d; if (j < 0 || j >= arr.length) return false; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
     function structural(m) { msg = m || ""; renumber(); sv.mark(); render(); }
+    function moveItemTo(fromSi, fromBi, fromIi, toSi, toBi, toIi) {
+      var fSec = rab[fromSi], tSec = rab[toSi];
+      if (!fSec || !tSec) return false;
+      var fSub = fSec.subs[fromBi];
+      if (!fSub || !fSub.items[fromIi]) return false;
+      if (toBi === -1) {
+        if (tSec.subs[0] && tSec.subs[0].no === "-") {
+          toBi = 0;
+        } else {
+          tSec.subs.unshift({ no: "-", name: "", total: 0, items: [] });
+          if (fromSi === toSi) fromBi += 1;
+          toBi = 0;
+        }
+      }
+      var tSub = tSec.subs[toBi];
+      if (!tSub) return false;
+      if (toIi == null || toIi < 0 || toIi > tSub.items.length) toIi = tSub.items.length;
+      if (fromSi === toSi && fromBi === toBi) {
+        if (fromIi === toIi || fromIi + 1 === toIi) return false;
+        if (fromIi < toIi) toIi--;
+      }
+      var moved = fSub.items.splice(fromIi, 1)[0];
+      tSub.items.splice(toIi, 0, moved);
+      if (open.indexOf(tSec) < 0) open.push(tSec);
+      touched = true;
+      renumber();
+      sv.mark();
+      render();
+      return moved;
+    }
+    function openMoveModal(L) {
+      if (!L.it) return;
+      function subOpts(si) {
+        var sc = rab[si];
+        var opts = '<option value="-1">— Langsung di bawah seksi (keluar dari sub) —</option>';
+        if (sc) sc.subs.forEach(function (sb, bi) {
+          var lbl = sb.no === "-" ? "Langsung di bawah seksi (tanpa sub)" : ("Sub " + sb.no + " — " + (sb.name || "(tanpa nama)"));
+          opts += '<option value="' + bi + '"' + (si === L.si && bi === L.bi ? " selected" : "") + ">" + esc(lbl) + "</option>";
+        });
+        return opts;
+      }
+      var secOpts = rab.map(function (sc, si) {
+        return '<option value="' + si + '"' + (si === L.si ? " selected" : "") + ">" + esc(sc.no + ". " + sc.name) + "</option>";
+      }).join("");
+      var p = DAUI.modal({
+        title: "Pindahkan Pekerjaan",
+        dismiss: null,
+        body: '<div class="dc-pull">' +
+          '<p class="small"><strong>' + esc(L.it.wbs) + "</strong> — " + esc(nm(L.it)) + "</p>" +
+          '<p class="muted small">Kode WBS lama tetap dipertahankan agar laporan lapangan &amp; RAP tetap terhubung.</p>' +
+          '<label class="dc-lab" for="mv-sec">Seksi tujuan</label><select id="mv-sec" class="dc-in" data-mv="sec">' + secOpts + "</select>" +
+          '<label class="dc-lab" for="mv-sub" style="margin-top:8px">Sub tujuan</label><select id="mv-sub" class="dc-in" data-mv="sub">' + subOpts(L.si) + "</select>" +
+          "</div>",
+        buttons: [{ label: "Batal", value: null }, { label: "Pindahkan", primary: true, value: function (w) {
+          return { si: +$('[data-mv="sec"]', w).value, bi: +$('[data-mv="sub"]', w).value };
+        } }]
+      });
+      var w = $$(".ui-modal").pop();
+      if (w) {
+        w.addEventListener("change", function (e) {
+          if (e.target.getAttribute("data-mv") === "sec") {
+            $('[data-mv="sub"]', w).innerHTML = subOpts(+e.target.value);
+          }
+        });
+      }
+      p.then(function (res) {
+        if (!res) return;
+        var mv = moveItemTo(L.si, L.bi, L.ii, res.si, res.bi, null);
+        if (mv) toast("Pekerjaan " + mv.wbs + " dipindahkan.", "ok");
+      });
+    }
     function fillHs(it, code, st) {
       var p = Math.round(hspOf(code, st));
       if (!(p > 0 && p !== Math.round(+it.hs || 0))) return;
       conf("Isi harga satuan item ini dengan HSP analisa " + code + " (" + SETTAB[st] + ", Rp " + nf(p) + ")?" + (+it.hs ? "\nHS sekarang: Rp " + nf(it.hs) + "." : ""), { title: "Isi HS dari AHSP", okLabel: "Isi HS" }, function () { setHs(it, p); touched = true; sv.mark(); render(); });
     }
+
+    var dragSrc = null, dragAllow = false;
+    function clearDragUi() {
+      $$(".is-dragging, .is-drop-before, .is-drop-after, .is-drop-over", ed).forEach(function (el) {
+        el.classList.remove("is-dragging", "is-drop-before", "is-drop-after", "is-drop-over");
+      });
+    }
+    ed.addEventListener("mousedown", function (e) {
+      dragAllow = !e.target.closest("input, select, textarea, button, a");
+    });
+    ed.addEventListener("dragstart", function (e) {
+      var card = e.target.closest(".dc-rab-card");
+      if (!card || !canEdit() || !dragAllow) { e.preventDefault(); return; }
+      var L = loc(card);
+      if (!L.it) { e.preventDefault(); return; }
+      dragSrc = { si: L.si, bi: L.bi, ii: L.ii };
+      card.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", L.it.wbs || "rab-item"); } catch (er) {}
+      }
+    });
+    ed.addEventListener("dragover", function (e) {
+      if (!dragSrc) return;
+      var card = e.target.closest(".dc-rab-card");
+      var list = e.target.closest(".dc-rab-list");
+      var sh = e.target.closest(".dc-sechead");
+      var subh = e.target.closest(".dc-subhead");
+      if (!card && !list && !sh && !subh) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+      $$(".is-drop-before, .is-drop-after, .is-drop-over", ed).forEach(function (el) {
+        el.classList.remove("is-drop-before", "is-drop-after", "is-drop-over");
+      });
+      if (card) {
+        var r = card.getBoundingClientRect();
+        card.classList.add(e.clientY < r.top + r.height / 2 ? "is-drop-before" : "is-drop-after");
+      } else if (list) {
+        list.classList.add("is-drop-over");
+      } else if (subh) {
+        subh.classList.add("is-drop-over");
+      } else if (sh) {
+        sh.classList.add("is-drop-over");
+      }
+    });
+    ed.addEventListener("drop", function (e) {
+      if (!dragSrc) return;
+      var card = e.target.closest(".dc-rab-card");
+      var list = e.target.closest(".dc-rab-list");
+      var sh = e.target.closest(".dc-sechead");
+      var subh = e.target.closest(".dc-subhead");
+      if (!card && !list && !sh && !subh) return;
+      e.preventDefault();
+      var src = dragSrc; dragSrc = null; clearDragUi();
+      var mv = null;
+      if (card) {
+        var L = loc(card), r = card.getBoundingClientRect();
+        var after = e.clientY >= r.top + r.height / 2;
+        mv = moveItemTo(src.si, src.bi, src.ii, L.si, L.bi, L.ii + (after ? 1 : 0));
+      } else if (list) {
+        var L2 = loc(list);
+        mv = moveItemTo(src.si, src.bi, src.ii, L2.si, L2.bi, null);
+      } else if (subh) {
+        var L3 = loc(subh);
+        mv = moveItemTo(src.si, src.bi, src.ii, L3.si, L3.bi, null);
+      } else if (sh) {
+        var se = sh.closest(".dc-sec");
+        if (se) mv = moveItemTo(src.si, src.bi, src.ii, +se.dataset.s, -1, null);
+      }
+      if (mv) toast("Pekerjaan " + mv.wbs + " dipindahkan.", "ok");
+    });
+    ed.addEventListener("dragend", function () { dragSrc = null; clearDragUi(); });
 
     ed.addEventListener("input", function (e) {
       var t = e.target;
@@ -1176,24 +1667,54 @@
     ed.addEventListener("change", function (e) {
       var t = e.target;
       var f = t.getAttribute("data-f");
+      if (f === "unit") {
+        var Lu = loc(t); if (!Lu.it) return;
+        touched = true; Lu.it.unit = t.value; paint(); sv.mark(); return;
+      }
       if (f === "ahsp" || f === "ahspSet") {
-        touched = true; var L = loc(t), tr = t.closest("tr"), inpA = $('[data-f="ahsp"]', tr);
+        touched = true; var L = loc(t), card = t.closest(".dc-item"), inpA = $('[data-f="ahsp"]', card);
         if (f === "ahspSet") L.it.ahspSet = t.value; else L.it.ahsp = t.value.trim();
         var st = setRab(L.it), code = L.it.ahsp; inpA.setAttribute("list", "dl-ahsp-" + st);
-        var a = $(".dc-lnk", tr); if (a) a.remove();
-        if (code && AS[st][code]) { inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>'); fillHs(L.it, code, st); }
-        else if (code) autoPull(st, code, sv.projectCode, function (ok) {
+        var a = $(".dc-lnk", card); if (a) a.remove();
+        if (code && AS[st][code]) {
+          inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>');
+          if (AS[st][code].unit) { L.it.unit = AS[st][code].unit; syncUnitUi(card, 'data-f="unit"', L.it.unit); }
+          fillHs(L.it, code, st);
+        } else if (code) autoPull(st, code, sv.projectCode, function (ok) {
           if (!ok) { toast("Kode AHSP " + code + " belum ada di " + SETTAB[st] + " proyek maupun master (buat dulu di halaman AHSP).", "info"); return; }
           AS[st] = S.ahsp(st, sv.projectCode) || {};
-          if (L.it.ahsp === code) { fillHs(L.it, code, st); inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>'); }
+          if (L.it.ahsp === code) {
+            if (AS[st][code] && AS[st][code].unit) { L.it.unit = AS[st][code].unit; syncUnitUi(card, 'data-f="unit"', L.it.unit); }
+            fillHs(L.it, code, st);
+            inpA.insertAdjacentHTML("afterend", ' <a class="dc-lnk" href="' + ahHref(st, code) + '" title="Buka analisa">↗</a>');
+          }
           paint(); sv.mark(); toast("Analisa " + code + " disalin dari master " + SETTAB[st] + " ke proyek.", "ok");
         });
         paint(); sv.mark(); return;
       }
-      if (t.getAttribute("data-a") === "ahspSet") { var rw = t.closest("tr"); $('[data-a="ahsp"]', rw).setAttribute("list", "dl-ahsp-" + t.value); }
+      if (t.getAttribute("data-a") === "ahspSet") {
+        var rw = t.closest(".dc-rab-addcard");
+        if (rw) $('[data-a="ahsp"]', rw).setAttribute("list", "dl-ahsp-" + t.value);
+      }
+      if (t.getAttribute("data-a") === "ahsp") {
+        var rw2 = t.closest(".dc-rab-addcard");
+        if (rw2) {
+          var st2 = ($('[data-a="ahspSet"]', rw2) || {}).value || RABDEF;
+          var cd2 = t.value.trim();
+          var hitA = cd2 && (AS[st2] || {})[cd2];
+          if (hitA) {
+            if (hitA.unit) syncUnitUi(rw2, 'data-a="unit"', hitA.unit);
+            var hsEl = $('[data-a="hs"]', rw2);
+            if (hsEl && !hsEl.value.trim()) {
+              var p2 = Math.round(hspOf(cd2, st2));
+              if (p2 > 0) hsEl.value = p2;
+            }
+          }
+        }
+      }
       if (t.hasAttribute("data-rabdef") && RABSET[t.value]) {
         RABDEF = t.value; try { localStorage.setItem("da_rabset", RABDEF); } catch (er) { }
-        $$('tr.dc-add [data-a="ahspSet"]', ed).forEach(function (x) { x.value = RABDEF; $('[data-a="ahsp"]', x.closest("tr")).setAttribute("list", "dl-ahsp-" + RABDEF); });
+        $$('.dc-rab-addcard [data-a="ahspSet"]', ed).forEach(function (x) { x.value = RABDEF; $('[data-a="ahsp"]', x.closest(".dc-rab-addcard")).setAttribute("list", "dl-ahsp-" + RABDEF); });
       }
     });
     ed.addEventListener("click", function (e) {
@@ -1201,7 +1722,7 @@
       if (go) {
         e.preventDefault(); var pos = findWbs(rab, go.getAttribute("data-go")); if (!pos) return;
         q = ""; var sc = rab[pos[0]]; if (open.indexOf(sc) < 0) open.push(sc); render();
-        var tr = $$(".dc-sec", ed)[pos[0]].querySelectorAll(".dc-sub")[pos[1]].querySelectorAll("tr.dc-item")[pos[2]]; tr.classList.add("is-hl"); tr.scrollIntoView({ block: "center" }); return;
+        var card = $$(".dc-sec", ed)[pos[0]].querySelectorAll(".dc-sub")[pos[1]].querySelectorAll(".dc-item")[pos[2]]; if (card) { card.classList.add("is-hl"); card.scrollIntoView({ block: "center" }); } return;
       }
       var b = e.target.closest("[data-act]"); if (!b) return; var act = b.getAttribute("data-act");
       if (act === "newdoc") { sv.flush(); return; }
@@ -1237,15 +1758,18 @@
         case "subdn": if (swap(L.sec.subs, L.bi, 1)) structural(); break;
         case "itup": if (swap(L.sub.items, L.ii, -1)) { sv.mark(); render(); } break;
         case "itdn": if (swap(L.sub.items, L.ii, 1)) { sv.mark(); render(); } break;
+        case "itmove": openMoveModal(L); break;
         case "itdel": {
           var u = usageOf(L.it.wbs);
           conf("Hapus item " + L.it.wbs + " — " + nm(L.it) + " (" + rp(L.it.jml) + ")?" + (u ? "\n\nKode ini dipakai di " + u + " dokumen lapangan; dokumen itu kehilangan acuan." : ""), { title: "Hapus item", okLabel: "Hapus", danger: true }, function () { L.sub.items.splice(L.ii, 1); msg = "Item " + L.it.wbs + " dihapus."; sv.mark(); render(); }); break;
         }
         case "itadd": {
-          var row = b.closest("tr"), g = function (k) { return $('[data-a="' + k + '"]', row).value.trim(); };
-          if (!g("name") || !g("unit")) { tell("Uraian dan satuan wajib diisi."); return; }
-          var hs = g("hs") === "" ? 0 : num(g("hs")), code = g("ahsp"), ast = RABSET[$('[data-a="ahspSet"]', row).value] ? $('[data-a="ahspSet"]', row).value : "PUPR";
-          var it = { wbs: nextWbs(L.sec, L.sub, g("group")), name: g("name"), group: g("group") || "", spec: g("spec") || null, unit: g("unit"), vol: num(g("vol")), hsMaterial: 0, hsJasa: 0, hsRAP: hs, jmlRAP: 0, margin: 0, ahsp: code, ahspSet: ast, hs: hs, jml: 0, bobot: 0, plan: [] };
+          var row = b.closest(".dc-rab-addcard"), g = function (k) { return $('[data-a="' + k + '"]', row).value.trim(); };
+          var code = g("ahsp"), ast = RABSET[$('[data-a="ahspSet"]', row).value] ? $('[data-a="ahspSet"]', row).value : "PUPR";
+          var unitVal = g("unit") || (code && AS[ast][code] && AS[ast][code].unit ? AS[ast][code].unit : "");
+          if (!g("name") || !unitVal) { tell("Uraian dan satuan wajib diisi."); return; }
+          var hs = g("hs") === "" ? 0 : num(g("hs"));
+          var it = { wbs: nextWbs(L.sec, L.sub, g("group")), name: g("name"), group: g("group") || "", spec: g("spec") || null, unit: unitVal, vol: num(g("vol")), hsMaterial: 0, hsJasa: 0, hsRAP: hs, jmlRAP: 0, margin: 0, ahsp: code, ahspSet: ast, hs: hs, jml: 0, bobot: 0, plan: [] };
           var insert = function () {
             if (code && AS[ast][code] && !hs) fillHs(it, code, ast);
             var pos = L.sub.items.length; if (it.group) { for (var k = L.sub.items.length - 1; k >= 0; k--) if (L.sub.items[k].group === it.group) { pos = k + 1; break; } }
