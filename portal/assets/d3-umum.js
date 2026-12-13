@@ -944,8 +944,14 @@
       for (var w = 1; w <= n; w++) h += '<th class="d3-wh" title="' + (wks[w - 1] ? esc(F.dateShort(wks[w - 1].start) + " – " + F.dateShort(wks[w - 1].end)) : "") + '">W' + w + (wks[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wks[w - 1].start)) + "</span>" : "") + "</th>";
       h += "<th>Σ</th></tr></thead><tbody>";
       (sec.subs || []).forEach(function (sub, bi) {
-        if (sub.name) h += '<tr class="d3-subrow"><td colspan="' + (n + 8) + '"><strong>' + esc(sub.no) + " " + esc(sub.name) + "</strong></td></tr>";
+        if (sub.name) h += '<tr class="d3-subrow"><td colspan="' + (n + 8) + '"><strong>' + esc(sub.no) + ". " + esc(sub.name) + "</strong></td></tr>";
+        var lastG = "";
         (sub.items || []).forEach(function (it, ii) {
+          var gName = String(it.group || "").trim();
+          if (gName !== lastG) {
+            lastG = gName;
+            if (gName) h += '<tr class="d3-grprow"><td colspan="' + (n + 8) + '">▸ ' + esc(gName) + "</td></tr>";
+          }
           var b = bmap.get(it) || 0, plan = it.plan || [], rg = inferRange(plan);
           var isCrit = !!cm.crit[it.wbs], conf = cm.conflicts[it.wbs];
           var flags = (isCrit ? ' ' + badge("bad", "Kritis") : "") + (conf ? ' ' + badge("warn", "Bentrok " + conf) : "");

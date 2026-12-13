@@ -26,6 +26,7 @@
 .d3-plan td.d3-wc { padding: 3px 2px; }
 .d3-plan .d3-wh { text-align: center; }
 .d3-plan .d3-subrow td, .d3-sectable .d3-subrow td { background: var(--surface); }
+.d3-plan .d3-grprow td { background: #f4f4f1; font-weight: 600; font-size: 12px; color: #222; border-left: 3px solid #111; padding-left: 14px; }
 .d3-sectable td.d3-on { background: #ececec; }
 .nowrap { white-space: nowrap; }
 .d3-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
