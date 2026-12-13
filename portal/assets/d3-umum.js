@@ -681,6 +681,100 @@
     h += '<div class="kpi"><span class="label">Durasi</span><span class="value">' + n + ' minggu</span><span class="muted small">' + (p.start ? esc(F.dateShort(p.start) + " – " + F.dateShort(end)) : "tanggal mulai belum diisi") + "</span></div>";
     h += '<div class="kpi"><span class="label">Kurva S minggu ini</span><span class="value">' + (items.length ? (wk >= 1 && wk <= n ? "W" + wk + " · " + F.num(cumNow, 1) + "%" : wk > n ? "Selesai" : "Belum mulai") : "—") + '</span><span class="muted small">' + (items.length ? "rencana kum.; realisasi " + F.num(real, 1) + "%" : "jadwal belum disusun") + "</span></div>";
     h += "</div></section>";
+    // Panel Perkiraan Tenaga Kerja dari Koefisien AHSP RAB
+    var daysPerWeek = 6;
+    try { var savedDpw = +localStorage.getItem("da_labor_dpw"); if (savedDpw >= 5 && savedDpw <= 7) daysPerWeek = savedDpw; } catch (e) {}
+    var labor = (function () {
+      var rab = S.data("rab") || [];
+      var H = S.harga() || {};
+      var AS = {
+        PUPR: S.ahsp("PUPR") || {},
+        DKI: S.ahsp("DKI") || {},
+        RABSENDIRI: S.ahsp("RABSENDIRI") || {},
+        PROYEK: S.ahsp("PROYEK") || {},
+        DOING: S.ahsp("DOING") || {}
+      };
+      var byRole = {}, order = [], totalOh = 0, totalCost = 0, matchedItems = 0;
+      var weeklyOh = zeros(n);
+      (rab || []).forEach(function (sec) {
+        (sec.subs || []).forEach(function (sub) {
+          (sub.items || []).forEach(function (it) {
+            var vol = +it.vol || 0;
+            if (!(vol > 0) || !it.ahsp) return;
+            var st = (it.ahspSet && AS[it.ahspSet]) ? it.ahspSet : "PUPR";
+            var a = (AS[st] || {})[it.ahsp] || (AS.PUPR || {})[it.ahsp] || (AS.PROYEK || {})[it.ahsp];
+            if (!a || !Array.isArray(a.groups)) return;
+            var upahGrp = a.groups.filter(function (g) { return C.dhspGroup(g.name) === "upah"; })[0];
+            if (!upahGrp || !Array.isArray(upahGrp.rows) || !upahGrp.rows.length) return;
+            var itemOh = 0;
+            var pArr = Array.isArray(it.plan) ? it.plan : [];
+            var pSum = sum(pArr);
+            upahGrp.rows.forEach(function (r) {
+              var k = +r.koef || 0;
+              if (!(k > 0)) return;
+              var oh = vol * k;
+              var hit = C.dhspFind(r.code, r.name, "upah", H);
+              var pr = hit ? (+hit.price || 0) : (+r.price || 0);
+              var cost = oh * pr;
+              var rk = (r.code || r.name || "Tenaga").trim();
+              if (!byRole[rk]) {
+                byRole[rk] = { code: r.code || "", name: r.name || rk, unit: r.unit || "OH", oh: 0, cost: 0, weekly: zeros(n) };
+                order.push(rk);
+              }
+              byRole[rk].oh += oh;
+              byRole[rk].cost += cost;
+              if (pSum > 0) {
+                pArr.forEach(function (pv, wi) {
+                  if (wi < n && +pv > 0) {
+                    var wOh = oh * ((+pv) / pSum);
+                    byRole[rk].weekly[wi] += wOh;
+                    weeklyOh[wi] += wOh;
+                  }
+                });
+              }
+              itemOh += oh;
+              totalOh += oh;
+              totalCost += cost;
+            });
+            if (itemOh > 0) matchedItems++;
+          });
+        });
+      });
+      var totalWorkDays = Math.max(1, n * daysPerWeek);
+      var avgWorkers = totalOh / totalWorkDays;
+      var peakW = 0, peakOh = 0;
+      weeklyOh.forEach(function (v, wi) { if (v > peakOh) { peakOh = v; peakW = wi + 1; } });
+      var peakWorkers = peakOh > 0 ? (peakOh / daysPerWeek) : avgWorkers;
+      var rows = order.map(function (k) {
+        var r = byRole[k];
+        var rPeak = 0;
+        r.weekly.forEach(function (v) { if (v > rPeak) rPeak = v; });
+        r.avgDay = r.oh / totalWorkDays;
+        r.peakDay = rPeak > 0 ? (rPeak / daysPerWeek) : r.avgDay;
+        return r;
+      }).sort(function (a, b) { return b.oh - a.oh; });
+      return { rows: rows, totalOh: totalOh, totalCost: totalCost, avgWorkers: avgWorkers, peakWorkers: peakWorkers, peakW: peakW, matchedItems: matchedItems, totalItems: items.length };
+    })();
+    h += '<section class="panel" id="d3-labor-panel"><div class="panel__head"><h2>Perkiraan Tenaga Kerja (Koefisien AHSP RAB)</h2>' +
+      '<div class="d3-labor-days" role="group" aria-label="Hari kerja per minggu"><span>Hari kerja/minggu:</span>' +
+      [5, 6, 7].map(function (d) { return '<button type="button" class="' + (daysPerWeek === d ? "is-on" : "") + '" data-d3-dpw="' + d + '">' + d + ' hr</button>'; }).join("") +
+      '</div></div>';
+    if (!labor.rows.length) {
+      h += '<p class="muted small">Belum ada kebutuhan tenaga kerja yang dapat dihitung. Pastikan item di <a href="' + link("perencanaan/rab/") + '">RAB</a> sudah memiliki volume dan terhubung ke kode <a href="' + link("perencanaan/ahsp/") + '">AHSP</a> yang berisi koefisien tenaga.</p>';
+    } else {
+      h += '<div class="grid grid-4 d3-kpis" style="margin-bottom:14px">' +
+        '<div class="kpi"><span class="label">Total kebutuhan tenaga</span><span class="value">' + F.num(labor.totalOh, 1) + ' OH</span><span class="muted small">dari ' + labor.matchedItems + ' dari ' + labor.totalItems + ' item RAB</span></div>' +
+        '<div class="kpi"><span class="label">Rata-rata pekerja / hari</span><span class="value">' + Math.ceil(labor.avgWorkers) + ' org</span><span class="muted small">' + F.num(labor.avgWorkers, 1) + ' org/hr (' + n + ' mgg × ' + daysPerWeek + ' hr)</span></div>' +
+        '<div class="kpi"><span class="label">Perkiraan puncak / hari</span><span class="value">' + Math.ceil(labor.peakWorkers) + ' org</span><span class="muted small">' + (labor.peakW ? ('Puncak di W' + labor.peakW + ' · ' + F.num(labor.peakWorkers, 1) + ' org/hr') : 'Isi jadwal mingguan untuk deteksi puncak') + '</span></div>' +
+        '<div class="kpi"><span class="label">Estimasi biaya upah</span><span class="value">' + esc(F.rp(labor.totalCost)) + '</span><span class="muted small">mengikuti harga upah proyek</span></div>' +
+        '</div>';
+      h += '<div class="table-wrap"><table class="table"><thead><tr><th>Jenis Tenaga Kerja</th><th>Kode</th><th class="num">Total OH</th><th class="num">Rata-rata (org/hr)</th><th class="num">Puncak (org/hr)</th><th class="num">Estimasi Upah (Rp)</th></tr></thead><tbody>' +
+        labor.rows.map(function (r) {
+          return '<tr><td><strong>' + esc(r.name) + '</strong></td><td class="ctr muted small">' + esc(r.code || "—") + '</td><td class="num">' + F.num(r.oh, 2) + '</td><td class="num">' + F.num(r.avgDay, 1) + ' (' + Math.ceil(r.avgDay) + ')</td><td class="num">' + F.num(r.peakDay, 1) + ' (' + Math.ceil(r.peakDay) + ')</td><td class="num">' + esc(F.rp(r.cost)) + '</td></tr>';
+        }).join("") +
+        '</tbody><tfoot><tr><td colspan="2"><strong>TOTAL</strong></td><td class="num"><strong>' + F.num(labor.totalOh, 2) + ' OH</strong></td><td class="num"><strong>' + Math.ceil(labor.avgWorkers) + ' org</strong></td><td class="num"><strong>' + Math.ceil(labor.peakWorkers) + ' org</strong></td><td class="num"><strong>' + esc(F.rp(labor.totalCost)) + '</strong></td></tr></tfoot></table></div>';
+    }
+    h += "</section>";
     h += '<section class="panel"><h2>Status per format</h2><div class="table-wrap"><table class="table"><thead><tr><th>Format</th><th>Isi</th><th>Status terakhir</th><th>Dokumen</th><th></th></tr></thead><tbody>';
     FORMAT.forEach(function (f) {
       var docs = S.docs.list({ type: f[0] }), last = docs[0];
@@ -698,6 +792,15 @@
     h += "</tbody></table></div></details>";
     if (!baru) h += '<p class="muted small no-print">Proyek baru? <a href="?baru=1">Tampilkan langkah awal</a>.</p>';
     root.innerHTML = h;
+    if (!root._dpwBound) {
+      root._dpwBound = true;
+      root.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-d3-dpw]");
+        if (!b) return;
+        try { localStorage.setItem("da_labor_dpw", b.getAttribute("data-d3-dpw")); } catch (err) {}
+        renderRingkasan(root);
+      });
+    }
   }
 
   /* ---------- Editor jadwal & Kurva S ---------- */
