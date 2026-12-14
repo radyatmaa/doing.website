@@ -1,0 +1,552 @@
+/* =========================================================
+   do/ing architecture — Finance Proyek Hub
+   (Tagihan & Scan Nota tabs, Pengeluaran & PDF Pratinjau,
+    Jurnal Proyek, Cost Control toolbar & Bukti Modal)
+   ========================================================= */
+
+/* ---- Segmented tab bar (Tagihan & Scan Nota) ---- */
+.fin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 var(--s3);
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.fin-tabs__seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fin-tabs__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.fin-tabs__btn:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+.fin-tabs__btn.is-active {
+  color: var(--accent-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.fin-tabs__btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.fin-tabs__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fin-tabs__links a {
+  font-size: 12.5px;
+  text-decoration: none;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-muted);
+  background: #fff;
+}
+.fin-tabs__links a:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* ---- Cost Control status bar ---- */
+.fin-cc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 var(--s2);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.fin-cc-bar__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  margin: 0;
+  cursor: pointer;
+}
+.fin-cc-bar__toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+
+/* ---- Pengeluaran & Jurnal Summary Hub ---- */
+.fin-hub {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--s3);
+  margin: 0 0 var(--s3);
+}
+.fin-hub__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+.fin-hub__head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.fin-hub__head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.fin-hub__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fin-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: var(--s2);
+}
+.fin-kpis--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fin-kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fin-kpi--dark {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.fin-kpi--dark .fin-kpi__label,
+.fin-kpi--dark .fin-kpi__sub {
+  color: rgba(255, 255, 255, .72);
+}
+.fin-kpi--warn {
+  background: #fffaf0;
+  border-color: #e6c68a;
+}
+.fin-kpi__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.fin-kpi__val {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  word-break: break-word;
+}
+.fin-kpi__sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+/* ---- Filter bar (Jurnal & Pratinjau) ---- */
+.fin-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 12px;
+  padding: 14px;
+  margin: 0 0 var(--s2);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  align-items: end;
+}
+.fin-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--ink-muted);
+  margin: 0;
+}
+.fin-filters input,
+.fin-filters select {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  min-height: 36px;
+}
+.fin-filters__search {
+  grid-column: span 2;
+}
+.fin-filters__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--ink) !important;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.fin-filters__check input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  accent-color: var(--ink);
+}
+
+/* ---- Jurnal Table ---- */
+.fin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  min-width: 960px;
+}
+.fin-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: 700;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line-strong);
+  text-align: left;
+  white-space: nowrap;
+}
+.fin-table thead th.num {
+  text-align: right;
+}
+.fin-table tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  line-height: 1.45;
+}
+.fin-table tbody tr:hover {
+  background: #fafafa;
+}
+.fin-table tfoot td {
+  padding: 12px;
+  background: var(--surface);
+  border-top: 2px solid var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fin-table__debit {
+  color: var(--ok);
+  font-weight: 600;
+}
+.fin-table__kredit {
+  color: var(--ink);
+  font-weight: 600;
+}
+.fin-table__neg {
+  color: var(--bad);
+  font-weight: 700;
+}
+.fin-table__no {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.fin-table__desc strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.fin-table__desc span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+.fin-proof-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fin-proof-btn:hover {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
+/* ---- Modal (Bukti Invoice & Pratinjau PDF Pengeluaran) ---- */
+.fin-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(17, 17, 17, .64);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.fin-modal__card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  width: min(1160px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+}
+.fin-modal__card--sm {
+  width: min(760px, 100%);
+}
+.fin-modal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.fin-modal__head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.fin-modal__body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  background: var(--surface);
+}
+.fin-modal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+/* Proof gallery inside modal & PDF report */
+.fin-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.fin-proof-item {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.fin-proof-item__media {
+  background: #f8f8f8;
+  min-height: 200px;
+  max-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+}
+.fin-proof-item__media img {
+  max-width: 100%;
+  max-height: 360px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+.fin-proof-item__pdf {
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.fin-proof-item__cap {
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.fin-proof-item__cap strong {
+  display: block;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+
+/* Preview sheet inside modal */
+.fin-preview-sheet {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.fin-preview-sheet .report {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+/* Print layout for photo attachment grid inside DAReport */
+.report__proof-section {
+  margin-top: 22px;
+  page-break-before: auto;
+}
+.report__proof-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.report__proof-card {
+  border: 1px solid #cfcfcf;
+  padding: 8px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  background: #fff;
+}
+.report__proof-card img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+  background: #fafafa;
+  margin-bottom: 6px;
+}
+.report__proof-meta {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #222;
+}
+.report__proof-meta strong {
+  display: block;
+  font-size: 11px;
+}
+
+/* Body-level offscreen print host */
+.fin-print-host {
+  position: fixed;
+  left: -99999px;
+  top: 0;
+  width: 1100px;
+  background: #fff;
+}
+@media print {
+  .fin-print-host {
+    position: static !important;
+    left: auto !important;
+    width: auto !important;
+  }
+  .report__proof-card img {
+    max-height: 210px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .fin-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .fin-kpis,
+  .fin-kpis--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fin-proof-grid,
+  .report__proof-grid {
+    grid-template-columns: 1fr;
+  }
+  .fin-filters__search {
+    grid-column: span 1;
+  }
+}
+@media (max-width: 600px) {
+  .fin-hub {
+    padding: 14px;
+  }
+  .fin-kpis,
+  .fin-kpis--4 {
+    grid-template-columns: 1fr;
+  }
+  .fin-modal {
+    padding: 8px;
+  }
+  .fin-modal__body {
+    padding: 12px;
+  }
+  .fin-tabs__btn {
+    min-height: 42px;
+    flex: 1;
+    justify-content: center;
+  }
+}

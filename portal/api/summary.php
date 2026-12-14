@@ -114,7 +114,7 @@ function sm_bill_row(array $d, string $type, float $tagihan, float $net): array 
     ];
 }
 
-function sm_cost_by_project(array $byr, array $kas, array $mdr, array $lbr): array {
+function sm_cost_by_project(array $byr, array $kas, array $mdr, array $lbr, array $byt = []): array {
     $c = [];
     $add = function (array $docs, string $key) use (&$c) {
         foreach ($docs as $d) {
@@ -123,7 +123,7 @@ function sm_cost_by_project(array $byr, array $kas, array $mdr, array $lbr): arr
             }
         }
     };
-    $add($byr, 'nilai'); $add($kas, 'keluar'); $add($mdr, 'bruto'); $add($lbr, 'total');
+    $add($byr, 'nilai'); $add($byt, 'nilai'); $add($kas, 'keluar'); $add($mdr, 'bruto'); $add($lbr, 'total');
     return $c;
 }
 
@@ -169,7 +169,7 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
     $tek = sm_can_deck($user, 'D3') || sm_can_deck($user, 'D4');
     $adm = sm_can_deck($user, 'D8');
     $types = ['OPN', 'LH'];
-    if ($fin) { array_push($types, 'INV', 'BIL', 'BYR', 'KAS', 'MDR', 'LBR'); }
+    if ($fin) { array_push($types, 'INV', 'BIL', 'BYR', 'BYT', 'KAS', 'MDR', 'LBR'); }
     if ($tek) { array_push($types, 'RFI', 'HP'); }
     if ($adm) { $types[] = 'IZN'; }
     $docs = sm_docs($db, $types, array_keys($projects));
@@ -189,7 +189,7 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
         if ($b['due'] !== '' && $b['due'] < $today) { $a['over'] = ($a['over'] ?? 0) + $b['outstanding']; }
         unset($a);
     }
-    $cost = $fin ? sm_cost_by_project($docs['BYR'], $docs['KAS'], $docs['MDR'], $docs['LBR']) : [];
+    $cost = $fin ? sm_cost_by_project($docs['BYR'], $docs['KAS'], $docs['MDR'], $docs['LBR'], $docs['BYT']) : [];
 
     // klien: nama dari registri (hanya Team Leader ke atas), selain itu isian bebas proyek
     $regName = [];
@@ -259,9 +259,9 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
 
 function sm_action_finance(PDO $db, array $user, array $projects): array {
     $today = da_today();
-    $docs = sm_docs($db, ['INV', 'BIL', 'BYR', 'KAS', 'MDR', 'LBR'], array_keys($projects));
+    $docs = sm_docs($db, ['INV', 'BIL', 'BYR', 'BYT', 'KAS', 'MDR', 'LBR'], array_keys($projects));
     $bills = sm_bills($docs['INV'], $docs['BIL']);
-    $cost = sm_cost_by_project($docs['BYR'], $docs['KAS'], $docs['MDR'], $docs['LBR']);
+    $cost = sm_cost_by_project($docs['BYR'], $docs['KAS'], $docs['MDR'], $docs['LBR'], $docs['BYT']);
 
     $recv = [];
     $per = [];
@@ -293,7 +293,7 @@ function sm_action_finance(PDO $db, array $user, array $projects): array {
         $mk = substr($b['paidDate'], 0, 7);
         if ($b['paid'] > 0 && isset($months[$mk])) { $months[$mk]['in'] += $b['paid']; }
     }
-    foreach ($docs['BYR'] as $d) {
+    foreach (array_merge($docs['BYR'], $docs['BYT']) as $d) {
         $mk = substr(sm_date($d['data']['date'] ?? ''), 0, 7);
         if (sm_approved($d) && isset($months[$mk])) { $months[$mk]['out'] += sm_num($d['data']['nilai'] ?? 0); }
     }
@@ -458,6 +458,7 @@ function sm_action_lapkeu(PDO $db, array $user, array $projects): array {
         'INV' => [['date', 'nilai', 'ppnPct', 'pphPct', 'statusBayar', 'diterima', 'tglBayar'], 'date'],
         'BIL' => [['mode', 'date', 'bruto', 'potDp', 'potRet', 'dpp', 'ppn', 'tagihan', 'pph', 'neto', 'statusBayar', 'diterima', 'tglBayar', 'tax'], 'date'],
         'BYR' => [['date', 'kategori', 'po', 'uph', 'nilai'], 'date'],
+        'BYT' => [['date', 'skema', 'seksi', 'uph', 'bruto', 'potKasbon', 'potRetensi', 'nilai'], 'date'],
         'KAS' => [['dari', 'sampai', 'isi', 'rows'], 'dari'],
         'MDR' => [['date', 'bruto', 'ret', 'kasbon', 'bayar'], 'date'],
         'LBR' => [['date', 'total'], 'date'],

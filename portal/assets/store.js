@@ -497,7 +497,7 @@
     SRP: "perusahaan/administrasi/surat/", LGP: "perusahaan/administrasi/legal/", ASET: "perusahaan/administrasi/aset/", KNP: "perusahaan/administrasi/kontrak/",
     JU: "perusahaan/finance/jurnal/", COA: "perusahaan/finance/jurnal/", LKSET: "perusahaan/finance/laporan/",
     RFQ: "pengadaan/", PO: "pengadaan/", PNR: "pengadaan/", STK: "pengadaan/stok/",
-    INV: "finance/", BIL: "finance/billing/", BYR: "finance/", CC: "finance/", KAS: "finance/kas-kecil/",
+    INV: "finance/", BIL: "finance/billing/", BYR: "finance/pengeluaran/", BYT: "finance/pengeluaran/", CC: "finance/cost-control/", KAS: "finance/kas-kecil/", JRN: "finance/jurnal/",
     SRT: "administrasi/", LGL: "administrasi/", MOM: "administrasi/", IZN: "administrasi/perizinan/",
     PL: "serah-terima/", GRS: "serah-terima/",
     ART: "jurnal/"
@@ -2138,7 +2138,13 @@
         var dt = (d.data && d.data.date) || "";
         return !upTo || dt <= upTo;
       });
-      var costSum = byr.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0);
+      var byt = docList({ type: "BYT", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        return !upTo || dt <= upTo;
+      });
+      var costSum = byr.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0) +
+        byt.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0);
 
       var items = calc.rabItems(opts.rab), byWbs = {}, total = 0;
       items.forEach(function (it) {
@@ -2158,7 +2164,7 @@
         cost: Math.round(costSum),
         opnProgress: lastOpn && lastOpn.data ? round4(+lastOpn.data.progress || total) : 0,
         opnNilai: lastOpn && lastOpn.data ? Math.round(+lastOpn.data.nilaiKum || 0) : 0,
-        byrCount: byr.length
+        byrCount: byr.length + byt.length
       };
     },
     /* termin dari dokumen Kontrak (KTR) disetujui/terakhir: [{no, label, pct, value, syarat, progress}] */

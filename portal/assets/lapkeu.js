@@ -261,7 +261,7 @@
     return api;
   };
 
-  var BYR_KAT = { Material: "@bmaterial", Upah: "@bupah", Alat: "@balat", Subkon: "@bsubkon", Umum: "@bbtl" };
+  var BYR_KAT = { Material: "@bmaterial", Upah: "@bupah", Alat: "@balat", "SMKK (K3)": "@bbtl", Subkon: "@bsubkon", Umum: "@bbtl" };
   function kasKat(k) {
     k = norm(k);
     if (/material/.test(k)) return "@bmaterial";
@@ -315,6 +315,15 @@
       else if (x.uph && byId[x.uph]) e.dr("@utanggaji", v);
       else e.dr(BYR_KAT[x.kategori] || "@bbtl", v);
       e.cr(kas, v).done();
+    });
+    L("BYT").forEach(function (d) {
+      var x = d.data, bruto = round(x.bruto) || round(x.nilai), ksb = round(x.potKasbon), ret = round(x.potRetensi), net = round(x.nilai);
+      var e = book.entry(x.date, "BYT", d.no, P, "Opname tukang (" + (x.skema || "Harian") + ")");
+      if (x.uph && byId[x.uph]) e.dr("@utanggaji", bruto);
+      else e.dr("@bupah", bruto);
+      if (ksb) e.cr("@uangmuka", ksb);
+      if (ret) e.cr("@utangsubkon", ret);
+      e.cr(kas, net).done();
     });
     Object.keys(poPaid).forEach(function (id) {
       var diff = poPaid[id] - (poRecv[id] || 0);
@@ -957,7 +966,7 @@
   /* =========================================================
      Laporan keuangan proyek (proyek aktif, data lokal DAStore)
      ========================================================= */
-  var PTYPES = ["INV", "BIL", "BYR", "KAS", "MDR", "LBR", "KSB", "UPH", "PO", "PNR", "KTR", "CCO", "OPN", "BA"];
+  var PTYPES = ["INV", "BIL", "BYR", "BYT", "KAS", "MDR", "LBR", "KSB", "UPH", "PO", "PNR", "KTR", "CCO", "OPN", "BA"];
   function localBundle() {
     var p = S.project() || {}, docs = {};
     PTYPES.forEach(function (t) { docs[t] = S.docs.list({ type: t, scope: "project", status: ["disetujui", "aktif"] }); });

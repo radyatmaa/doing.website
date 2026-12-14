@@ -1104,12 +1104,20 @@
       var box = root.querySelector("#d4l-res"); if (!box) return;
       var q = st.q.trim().toLowerCase(), have = (st.doc.data.pekerjaan || []).map(function (r) { return r.wbs; });
       if (!q) { box.innerHTML = ""; return; }
-      var hits = CA.rabItems().filter(function (it) { return have.indexOf(it.wbs) < 0 && (it.wbs.toLowerCase().indexOf(q) >= 0 || it.name.toLowerCase().indexOf(q) >= 0); }).slice(0, 12);
-      box.innerHTML = hits.length ? hits.map(function (it) { return '<button type="button" class="d4l-hit" data-act="additem" data-wbs="' + esc(it.wbs) + '"><strong>' + esc(it.wbs) + "</strong> " + esc(clean(it.name)) + " <small>(" + esc(it.unit) + ")</small></button>"; }).join("") : '<p class="muted small">Tidak ada item cocok.</p>';
+      var hits = CA.rabItems().filter(function (it) {
+        if (have.indexOf(it.wbs) >= 0) return false;
+        var hay = (it.wbs + " " + (it.name || "") + " " + (it.group || "") + " " + (it.subName || "") + " " + (it.secName || "")).toLowerCase();
+        return hay.indexOf(q) >= 0;
+      }).slice(0, 15);
+      box.innerHTML = hits.length ? hits.map(function (it) {
+        var ctx = [it.subName, it.group].filter(Boolean).join(" › ");
+        return '<button type="button" class="d4l-hit" data-act="additem" data-wbs="' + esc(it.wbs) + '"><strong>' + esc(it.wbs) + "</strong> " + esc(clean(it.name)) + " <small>(" + esc(it.unit) + ")" + (ctx ? " · " + esc(ctx) : "") + "</small></button>";
+      }).join("") : '<p class="muted small">Tidak ada item cocok.</p>';
     }
     function addItem(it) {
       var rows = st.doc.data.pekerjaan = st.doc.data.pekerjaan || [];
-      rows.push({ wbs: it.wbs, uraian: clean(it.name), sat: it.unit, volRab: it.vol, lokasi: "", vol: 0 });
+      var nm = clean(it.name);
+      rows.push({ wbs: it.wbs, uraian: it.group ? "[" + it.group + "] " + nm : nm, sat: it.unit, volRab: it.vol, lokasi: "", vol: 0 });
     }
     function rerenderItems() {
       var box = root.querySelector("#d4l-items");

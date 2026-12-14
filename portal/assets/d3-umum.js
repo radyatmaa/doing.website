@@ -49,16 +49,51 @@
     var n = nW(), items = C.rabItems(rab), secs = {}, order = [];
     items.forEach(function (it) {
       var s = secs[it.sec];
-      if (!s) { s = secs[it.sec] = { no: it.sec, name: it.secName, bobot: 0, weekly: zeros(n), first: 0, last: 0, items: 0, scheduled: 0 }; order.push(it.sec); }
+      if (!s) {
+        s = secs[it.sec] = { no: it.sec, name: it.secName, bobot: 0, weekly: zeros(n), first: 0, last: 0, items: 0, scheduled: 0, _subMap: {}, _subOrder: [] };
+        order.push(it.sec);
+      }
+      var subKey = (it.sub || "") + "||" + (it.subName || "");
+      var sb = s._subMap[subKey];
+      if (!sb) {
+        sb = s._subMap[subKey] = { no: it.sub || "", name: it.subName || "", bobot: 0, weekly: zeros(n), first: 0, last: 0, items: 0, scheduled: 0, _grpMap: {}, _grpOrder: [] };
+        s._subOrder.push(subKey);
+      }
+      var grpName = String(it.group || "").trim();
+      var gp = null;
+      if (grpName) {
+        gp = sb._grpMap[grpName];
+        if (!gp) {
+          gp = sb._grpMap[grpName] = { name: grpName, bobot: 0, weekly: zeros(n), first: 0, last: 0, items: 0, scheduled: 0 };
+          sb._grpOrder.push(grpName);
+        }
+      }
       s.bobot += it.bobotCalc; s.items++;
+      sb.bobot += it.bobotCalc; sb.items++;
+      if (gp) { gp.bobot += it.bobotCalc; gp.items++; }
+
       var wk = itemWeekly(it, n), any = false;
       wk.forEach(function (v, i) {
-        if (v > 0) { any = true; s.weekly[i] += v; if (!s.first || i + 1 < s.first) s.first = i + 1; if (i + 1 > s.last) s.last = i + 1; }
+        if (v > 0) {
+          any = true;
+          s.weekly[i] += v; if (!s.first || i + 1 < s.first) s.first = i + 1; if (i + 1 > s.last) s.last = i + 1;
+          sb.weekly[i] += v; if (!sb.first || i + 1 < sb.first) sb.first = i + 1; if (i + 1 > sb.last) sb.last = i + 1;
+          if (gp) { gp.weekly[i] += v; if (!gp.first || i + 1 < gp.first) gp.first = i + 1; if (i + 1 > gp.last) gp.last = i + 1; }
+        }
       });
-      if (any) s.scheduled++;
+      if (any) { s.scheduled++; sb.scheduled++; if (gp) gp.scheduled++; }
     });
     var rows = order.map(function (k) {
-      var s = secs[k]; s.bobot = n4(s.bobot); s.weekly = s.weekly.map(n4); return s;
+      var s = secs[k];
+      var subs = s._subOrder.map(function (sk) {
+        var sb = s._subMap[sk];
+        var groups = sb._grpOrder.map(function (gk) {
+          var g = sb._grpMap[gk];
+          return { name: g.name, bobot: n4(g.bobot), weekly: g.weekly.map(n4), first: g.first, last: g.last, items: g.items, scheduled: g.scheduled };
+        });
+        return { no: sb.no, name: sb.name, bobot: n4(sb.bobot), weekly: sb.weekly.map(n4), first: sb.first, last: sb.last, items: sb.items, scheduled: sb.scheduled, groups: groups };
+      });
+      return { no: s.no, name: s.name, bobot: n4(s.bobot), weekly: s.weekly.map(n4), first: s.first, last: s.last, items: s.items, scheduled: s.scheduled, subs: subs };
     });
     return { kurvaS: C.kurvaS(rab, n), rows: rows, real: real || realSeries(), weeks: n, total: C.rabTotal(rab), snapDate: S.today() };
   }
@@ -123,19 +158,30 @@
   function todayFrac() { var d = C.dayOf(S.today()); return d >= 1 ? d / 7 : 0; }
   function realCum(snap, i) { return snap.real && snap.real[i] != null ? snap.real[i] : null; }
 
-  /* tabel seksi × minggu (layar: .table; laporan: .rtable) */
-  function secTable(snap, report) {
+  /* tabel kategori (dan opsional Sub Kategori + Kelompok) × minggu */
+  function secTable(snap, report, detailed) {
     var n = snap.weeks, cls = report ? "rtable rtable--gantt" : "table d3-sectable", h = "";
     var wk = weeksArr();
-    h += '<div class="' + (report ? "rtable-wrap" : "table-wrap") + '"><table class="' + cls + '"><thead><tr><th>No</th><th>Seksi pekerjaan</th><th>Bobot %</th><th title="Tanggal mulai, progres 0%">MC0' + (wk[0] ? '<br><span class="d3-wd">' + esc(F.dateShort(wk[0].start)) + "</span>" : "") + "</th>";
+    h += '<div class="' + (report ? "rtable-wrap" : "table-wrap") + '"><table class="' + cls + '"><thead><tr><th>No</th><th>' + (detailed ? "Kategori › Sub Kategori › Kelompok Pekerjaan" : "Kategori pekerjaan") + '</th><th>Bobot %</th><th title="Tanggal mulai, progres 0%">MC0' + (wk[0] ? '<br><span class="d3-wd">' + esc(F.dateShort(wk[0].start)) + "</span>" : "") + "</th>";
     for (var w = 1; w <= n; w++) h += "<th>W" + w + (wk[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wk[w - 1].end)) + "</span>" : "") + "</th>";
     h += "<th>Σ</th></tr>";
     if (report) { h += '<tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th><th>[4]</th>'; for (w = 1; w <= n; w++) h += "<th>[" + (4 + w) + "]</th>"; h += "<th>[" + (5 + n) + "]</th></tr>"; }
     h += "</thead><tbody>";
+    function weekCells(arr) {
+      return (arr || []).map(function (v) { return '<td class="num' + (v > 0 ? " d3-on" : "") + '">' + (v > 0 ? numFmt(v, 2) : "") + "</td>"; }).join("");
+    }
     snap.rows.forEach(function (r) {
-      h += "<tr><td class=\"ctr\">" + esc(r.no) + "</td><td>" + esc(r.name) + '</td><td class="num">' + numFmt(r.bobot, 3) + "</td><td></td>";
-      r.weekly.forEach(function (v) { h += '<td class="num' + (v > 0 ? " d3-on" : "") + '">' + (v > 0 ? numFmt(v, 2) : "") + "</td>"; });
-      h += '<td class="num">' + numFmt(sum(r.weekly), 3) + "</td></tr>";
+      h += '<tr class="' + (detailed ? "d3-catrow" : "") + '"><td class="ctr">' + esc(r.no) + "</td><td>" + esc(r.name) + '</td><td class="num">' + numFmt(r.bobot, 3) + "</td><td></td>" + weekCells(r.weekly) + '<td class="num">' + numFmt(sum(r.weekly), 3) + "</td></tr>";
+      if (detailed && r.subs && r.subs.length) {
+        r.subs.forEach(function (sb) {
+          if (sb.name) {
+            h += '<tr class="d3-subrow"><td class="ctr">' + esc(sb.no || "") + '</td><td>' + esc(sb.name) + '</td><td class="num">' + numFmt(sb.bobot, 3) + "</td><td></td>" + weekCells(sb.weekly) + '<td class="num">' + numFmt(sum(sb.weekly), 3) + "</td></tr>";
+          }
+          (sb.groups || []).forEach(function (g) {
+            h += '<tr class="d3-grprow"><td class="ctr">▸</td><td>' + esc(g.name) + '</td><td class="num">' + numFmt(g.bobot, 3) + "</td><td></td>" + weekCells(g.weekly) + '<td class="num">' + numFmt(sum(g.weekly), 3) + "</td></tr>";
+          });
+        });
+      }
     });
     h += "</tbody><tfoot>";
     h += '<tr><td colspan="2">RENCANA per minggu</td><td class="num">' + numFmt(sum(snap.rows.map(function (r) { return r.bobot; })), 3) + '</td><td class="num">0</td>' + snap.kurvaS.map(function (k) { return '<td class="num">' + numFmt(k.plan, 2) + "</td>"; }).join("") + '<td class="num">' + numFmt(sum(snap.kurvaS.map(function (k) { return k.plan; })), 2) + "</td></tr>";
@@ -354,16 +400,20 @@
     list: [
       { label: "Tanggal", get: function (d) { return esc(F.dateShort(d.data.date)); } },
       { label: "Kum. rencana akhir", num: true, get: function (d) { var k = d.data.kurvaS || []; return k.length ? esc(F.num(k[k.length - 1].cum, 2) + "%") : "—"; } },
-      { label: "Format PDF", get: function (d) { return d.data.format === "tegak" ? "Ringkasan (tegak)" : "Kurva S + tabel (mendatar)"; } }
+      { label: "Format PDF", get: function (d) { return d.data.format === "tegak" ? "Ringkasan (tegak)" : d.data.format === "rinci" ? "Kurva S + rinci Sub/Kelompok" : "Kurva S + tabel (mendatar)"; } }
     ],
     fields: [
       { key: "date", label: "Tanggal snapshot", type: "date", default: function () { return S.today(); } },
-      { key: "format", label: "Format PDF", type: "select", default: "mendatar", options: [{ value: "mendatar", label: "Kurva S + tabel (mendatar)" }, { value: "tegak", label: "Ringkasan per seksi (tegak)" }] },
+      { key: "format", label: "Format PDF", type: "select", default: "mendatar", options: [
+        { value: "mendatar", label: "Kurva S + tabel kategori (mendatar)" },
+        { value: "rinci", label: "Kurva S + tabel rinci Kategori › Sub › Kelompok (mendatar)" },
+        { value: "tegak", label: "Ringkasan per kategori (tegak)" }
+      ] },
       { key: "catatan", label: "Catatan", type: "textarea", print: false },
       { key: "pratinjau", label: "Isi snapshot", type: "html", render: function (d) {
         var k = d.data.kurvaS || [];
         if (!k.length || !k[k.length - 1].cum) return '<p class="muted">Snapshot kosong — susun rencana mingguan di editor, lalu tekan “Perbarui snapshot”.</p>';
-        return '<div class="d3-chart">' + chartSvg(k, d.data.real, 0, true) + "</div>" + legendHtml(true) + '<p class="muted small">Snapshot ' + esc(F.date(d.data.snapDate || d.data.date)) + " · " + (d.data.rows || []).length + " seksi · " + k.length + " minggu.</p>";
+        return '<div class="d3-chart">' + chartSvg(k, d.data.real, 0, true) + "</div>" + legendHtml(true) + '<p class="muted small">Snapshot ' + esc(F.date(d.data.snapDate || d.data.date)) + " · " + (d.data.rows || []).length + " kategori · " + k.length + " minggu.</p>";
       } }
     ],
     init: function (d) { Object.assign(d.data, snapshot()); },
@@ -382,7 +432,7 @@
       var sd = d.data.snapDate || d.data.date, frac = sd === S.today() ? todayFrac() : 0;
       if (d.data.format === "tegak") {
         h += '<h3>A. Kurva S</h3><div class="d3-rchart">' + chartSvg(snap.kurvaS, snap.real, frac) + "</div>" + legendHtml(true);
-        h += '<h3>B. Ringkasan per seksi</h3><div class="rtable-wrap"><table class="rtable"><thead><tr><th>No</th><th>Seksi pekerjaan</th><th>Bobot %</th><th>Mulai</th><th>Selesai</th><th>Item terjadwal</th></tr><tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th><th>[4]</th><th>[5]</th><th>[6]</th></tr></thead><tbody>';
+        h += '<h3>B. Ringkasan per kategori</h3><div class="rtable-wrap"><table class="rtable"><thead><tr><th>No</th><th>Kategori pekerjaan</th><th>Bobot %</th><th>Mulai</th><th>Selesai</th><th>Item terjadwal</th></tr><tr class="colno"><th>[1]</th><th>[2]</th><th>[3]</th><th>[4]</th><th>[5]</th><th>[6]</th></tr></thead><tbody>';
         snap.rows.forEach(function (r) {
           h += '<tr><td class="ctr">' + esc(r.no) + "</td><td>" + esc(r.name) + '</td><td class="num">' + F.num(r.bobot, 3) + '</td><td class="ctr">' + (r.first ? "W" + r.first : "—") + '</td><td class="ctr">' + (r.last ? "W" + r.last : "—") + '</td><td class="ctr">' + r.scheduled + " / " + r.items + "</td></tr>";
         });
@@ -394,8 +444,9 @@
         });
         h += "</tbody></table></div>";
       } else {
+        var isDet = d.data.format === "rinci";
         h += '<h3>A. Kurva S</h3><div class="d3-rchart">' + chartSvg(snap.kurvaS, snap.real, frac) + "</div>" + legendHtml(true);
-        h += "<h3>B. Bobot rencana per minggu per seksi</h3>" + secTable(snap, true);
+        h += "<h3>B. Bobot rencana per minggu " + (isDet ? "(Kategori › Sub Kategori › Kelompok)" : "per kategori") + "</h3>" + secTable(snap, true, isDet);
       }
       h += '<p class="report__note">Bobot dalam % dari total nilai RAB. Kurva S memakai rencana mingguan per item RAB; realisasi dihitung dari laporan harian' + (tf ? " sampai minggu ke-" + tf : "") + ". Snapshot per " + esc(F.date(sd)) + ".</p>";
       if (d.data.catatan) h += '<div class="report__text"><strong>Catatan</strong><p>' + esc(d.data.catatan).replace(/\n/g, "<br>") + "</p></div>";
@@ -805,10 +856,17 @@
   }
 
   /* ---------- Editor jadwal & Kurva S ---------- */
-  var J = { root: null, projectCode: "", rab: null, real: null, open: null, timer: null, self: false };
+  var J = { root: null, projectCode: "", rab: null, real: null, open: null, timer: null, self: false, secDetailed: false, fltSec: "", fltSub: "", fltQ: "", fltUnsched: false };
   function inferRange(plan) {
     var a = -1, b = -1; (plan || []).forEach(function (v, i) { if (+v > 0) { if (a < 0) a = i; b = i; } });
     return a < 0 ? [1, 1] : [a + 1, b - a + 1];
+  }
+  function groupRange(list) {
+    var a = 9999, b = 0;
+    (list || []).forEach(function (it) {
+      (it.plan || []).forEach(function (v, i) { if (+v > 0) { if (i + 1 < a) a = i + 1; if (i + 1 > b) b = i + 1; } });
+    });
+    return b > 0 ? [a, b - a + 1] : [1, 1];
   }
   function sumCell(plan, bobot) {
     var s = sum(plan);
@@ -874,7 +932,13 @@
     }
     viz.innerHTML = blBar + '<div class="d3-chart">' + chartSvg(snap.kurvaS, J.real, todayFrac(), true, hasBl ? bl.kurvaS : null) + "</div>" + legendHtml(true, hasBl) +
       '<p class="small">' + (wk >= 1 && wk <= n ? "Minggu ke-" + wk + ": rencana kumulatif <strong>" + F.num(cum, 2) + "%</strong>, realisasi <strong>" + F.num(real, 2) + "%</strong>, deviasi <strong>" + F.num(real - cum, 2) + " poin</strong>." : wk > n ? "Masa pelaksanaan telah lewat." : "Pekerjaan belum dimulai.") + "</p>";
-    if (secs) secs.innerHTML = "<h3>Bobot rencana per seksi × minggu</h3>" + secTable(snap, false);
+    if (secs) {
+      secs.innerHTML = '<div class="d3-sechead"><h3>Bobot rencana × minggu</h3>' +
+        '<div class="btn-row" role="group" aria-label="Tingkat rincian tabel Kurva S">' +
+        '<button type="button" class="btn btn--sm' + (!J.secDetailed ? " btn--primary" : "") + '" data-d3act="sec-mode" data-mode="ringkas">Ringkas (Kategori)</button>' +
+        '<button type="button" class="btn btn--sm' + (J.secDetailed ? " btn--primary" : "") + '" data-d3act="sec-mode" data-mode="rinci">Rinci (Kategori › Sub › Kelompok)</button>' +
+        '</div></div>' + secTable(snap, false, J.secDetailed);
+    }
   }
   function parsePreds(s) {
     return String(s || "").split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -926,6 +990,17 @@
     var cm = criticalMap(items), nConf = Object.keys(cm.conflicts).length, nCrit = Object.keys(cm.crit).length;
     var edit = S.atLeast("Team Leader"), dis = edit ? "" : " disabled", wks = weeksArr();
     var w0 = wks[0] ? wks[0].start : "", wl = wks[wks.length - 1], used = lastUsedWeek(items);
+
+    // Pilihan Sub Kategori dinamis berdasarkan filter Kategori
+    var activeSecObj = J.fltSec ? J.rab.filter(function (s) { return s.no === J.fltSec; })[0] : null;
+    var subChoices = [];
+    if (activeSecObj) {
+      (activeSecObj.subs || []).forEach(function (sb) { if (sb.name) subChoices.push({ key: sb.no + "||" + sb.name, label: (sb.no ? sb.no + ". " : "") + sb.name }); });
+    }
+    if (J.fltSub && !subChoices.some(function (x) { return x.key === J.fltSub; })) J.fltSub = "";
+    var qLow = String(J.fltQ || "").trim().toLowerCase();
+    var filtering = !!(J.fltSec || J.fltSub || qLow || J.fltUnsched);
+
     var h = '<section class="panel d3-waktu"><div class="panel__head"><h2>Waktu pelaksanaan</h2></div>' +
       '<div class="d3-wform"><label>Tanggal mulai (MC0 / W0)<input type="date" class="input" data-d3f="start" value="' + esc(w0) + '"' + dis + "></label>" +
       '<label>Jumlah minggu<input type="number" inputmode="numeric" class="input" data-d3f="weeks" min="' + Math.max(1, used) + '" max="260" value="' + n + '"' + dis + "></label>" +
@@ -933,38 +1008,97 @@
       (w0 ? '<p class="small">MC0 (progres 0%) = <strong>' + esc(F.date(w0)) + "</strong>. W1 = " + esc(F.dateShort(wks[0].start)) + " – " + esc(F.dateShort(wks[0].end)) + " (7 hari pertama sejak mulai), W2 = " + (wks[1] ? esc(F.dateShort(wks[1].start)) + " – " + esc(F.dateShort(wks[1].end)) : "—") + ", dan seterusnya. Selesai W" + n + ": <strong>" + esc(F.date(wl.end)) + "</strong>.</p>" : "") +
       '<p class="muted small">Ubah tanggal mulai, maka tanggal semua minggu ikut bergeser; rencana bobot per minggu tidak berubah. Minggu yang sudah berisi rencana (sampai W' + used + ") tidak bisa dihapus.</p></section>";
     h += '<section class="panel"><div class="panel__head"><h2>Kurva S</h2></div><div id="d3-viz"></div><div id="d3-secs"></div></section>';
-    h += '<section class="panel"><div class="panel__head"><h2>Editor rencana mingguan</h2><div class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-d3act="autoshift"' + dis + '>Auto-shift dependensi</button><button type="button" class="btn btn--sm" data-d3act="openall">Buka semua seksi</button><button type="button" class="btn btn--sm" data-d3act="closeall">Tutup semua</button></div></div>' +
-      '<p class="muted small">Isi <strong>Prasyarat (FS)</strong> (kode WBS pendahulu, mis. <code>1.1</code>) lalu tekan <strong>Auto-shift dependensi</strong> agar pekerjaan turunan otomatis mundur bila pendahulunya molor (termasuk molor realisasi LH) — kalender &amp; belanja material ikut bergeser otomatis. Jalur kritis ditandai <strong>Kritis</strong> (' + nCrit + ' item).' + (nConf ? ' ' + badge("bad", nConf + " bentrok urutan prasyarat") : "") + (edit ? "" : " Peran Anda hanya dapat melihat.") + '</p><p id="d3-msg" class="d3-msg" aria-live="polite"></p>' +
-      '<datalist id="d3-wbs-list">' + items.map(function (it) { return '<option value="' + esc(it.wbs) + '">' + esc(String(it.name || "").replace(/^-\s*/, "")) + "</option>"; }).join("") + "</datalist>";
+    h += '<section class="panel"><div class="panel__head"><h2>Editor rencana mingguan (Kategori › Sub Kategori › Kelompok)</h2><div class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-d3act="autoshift"' + dis + '>Auto-shift dependensi</button><button type="button" class="btn btn--sm" data-d3act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-d3act="closeall">Tutup semua</button></div></div>' +
+      '<p class="muted small">Atur jadwal per item, atau gunakan kontrol <strong>Jadwal Massal</strong> pada baris <strong>Sub Kategori</strong> / <strong>Kelompok Pekerjaan</strong> (mis. <em>PEK. KOLOM 15x15</em>) untuk menyebar bobot banyak item sekaligus. Jalur kritis ditandai <strong>Kritis</strong> (' + nCrit + ' item).' + (nConf ? ' ' + badge("bad", nConf + " bentrok urutan prasyarat") : "") + (edit ? "" : " Peran Anda hanya dapat melihat.") + '</p>' +
+      '<div class="d3-jflt">' +
+        '<label>Kategori Pekerjaan<select data-d3flt="sec"><option value="">Semua kategori (' + J.rab.length + ')</option>' +
+          J.rab.map(function (s) { return '<option value="' + esc(s.no) + '"' + (J.fltSec === s.no ? " selected" : "") + '>' + esc(s.no + ". " + s.name) + '</option>'; }).join("") +
+        '</select></label>' +
+        '<label>Sub Kategori<select data-d3flt="sub"' + (subChoices.length ? "" : " disabled") + '><option value="">' + (subChoices.length ? "Semua sub kategori (" + subChoices.length + ")" : "Pilih kategori dulu") + '</option>' +
+          subChoices.map(function (sb) { return '<option value="' + esc(sb.key) + '"' + (J.fltSub === sb.key ? " selected" : "") + '>' + esc(sb.label) + '</option>'; }).join("") +
+        '</select></label>' +
+        '<label>Cari Pekerjaan / Kelompok / WBS<input type="search" data-d3flt="q" placeholder="mis. kolom, bekisting, 2.1…" value="' + esc(J.fltQ) + '"></label>' +
+        '<label class="d3-jflt__chk"><input type="checkbox" data-d3flt="unsched"' + (J.fltUnsched ? " checked" : "") + '> Hanya belum terjadwal</label>' +
+      '</div>' +
+      '<p id="d3-msg" class="d3-msg" aria-live="polite"></p>' +
+      '<datalist id="d3-wbs-list">' + items.map(function (it) { return '<option value="' + esc(it.wbs) + '">' + esc((it.group ? "[" + it.group + "] " : "") + String(it.name || "").replace(/^-\s*/, "")) + "</option>"; }).join("") + "</datalist>";
+
+    var shownSections = 0;
     J.rab.forEach(function (sec, si) {
-      var cnt = 0, sch = 0, bad = 0, bob = 0;
-      (sec.subs || []).forEach(function (sub) { (sub.items || []).forEach(function (it) { cnt++; var b = bmap.get(it) || 0, s = sum(it.plan); bob += b; if (s) { sch++; if (Math.abs(s - b) > 0.001) bad++; } }); });
-      h += '<details class="d3-sec" data-sec="' + esc(sec.no) + '"' + (J.open[sec.no] ? " open" : "") + '><summary><strong>' + esc(sec.no) + ". " + esc(sec.name) + '</strong> <span class="muted small">bobot ' + F.num(bob, 2) + "% · " + sch + "/" + cnt + " item terjadwal</span>" + (cnt - sch ? " " + badge("warn", cnt - sch + " belum") : "") + (bad ? " " + badge("warn", bad + " ≠ bobot") : "") + "</summary>";
-      h += '<div class="table-wrap"><table class="table d3-plan"><thead><tr><th>Kode</th><th>Uraian</th><th>Bobot %</th><th>Prasyarat (FS)</th><th>Mulai</th><th>Durasi</th><th>Aksi</th>';
-      for (var w = 1; w <= n; w++) h += '<th class="d3-wh" title="' + (wks[w - 1] ? esc(F.dateShort(wks[w - 1].start) + " – " + F.dateShort(wks[w - 1].end)) : "") + '">W' + w + (wks[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wks[w - 1].start)) + "</span>" : "") + "</th>";
-      h += "<th>Σ</th></tr></thead><tbody>";
+      if (J.fltSec && sec.no !== J.fltSec) return;
+      var cnt = 0, sch = 0, bad = 0, bob = 0, visCount = 0;
+      var bodyRows = "";
       (sec.subs || []).forEach(function (sub, bi) {
-        if (sub.name) h += '<tr class="d3-subrow"><td colspan="' + (n + 8) + '"><strong>' + esc(sub.no) + ". " + esc(sub.name) + "</strong></td></tr>";
+        var subKey = (sub.no || "") + "||" + (sub.name || "");
+        if (J.fltSub && subKey !== J.fltSub) return;
+        var subAll = sub.items || [];
+        var subVisible = [];
+        subAll.forEach(function (it, ii) {
+          var b = bmap.get(it) || 0, s = sum(it.plan);
+          cnt++; bob += b; if (s) { sch++; if (Math.abs(s - b) > 0.001) bad++; }
+          if (J.fltUnsched && s > 0) return;
+          if (qLow) {
+            var hay = (it.wbs + " " + (it.name || "") + " " + (it.group || "") + " " + (sub.name || "") + " " + (sec.name || "")).toLowerCase();
+            if (hay.indexOf(qLow) < 0) return;
+          }
+          subVisible.push({ it: it, ii: ii });
+        });
+        if (!subVisible.length) return;
+        visCount += subVisible.length;
+
+        if (sub.name) {
+          var sRg = groupRange(subAll);
+          var sBob = subAll.reduce(function (a, it) { return a + (bmap.get(it) || 0); }, 0);
+          bodyRows += '<tr class="d3-subrow" data-batch-scope="sub" data-si="' + si + '" data-bi="' + bi + '"><td colspan="' + (n + 8) + '">' +
+            '<div class="d3-batch">' +
+              '<span class="d3-batch__title"><strong>' + esc(sub.no) + ". " + esc(sub.name) + '</strong> <span class="muted small">(' + subAll.length + ' item · bobot ' + F.num(sBob, 2) + '%)</span></span>' +
+              (edit ? '<span class="d3-batch__ctrl"><span>Jadwal massal Sub:</span> Mulai W<input type="number" class="d3-bms" min="1" max="' + n + '" value="' + sRg[0] + '"> Durasi<input type="number" class="d3-bdur" min="1" max="' + n + '" value="' + sRg[1] + '"> <button type="button" class="btn btn--sm" data-d3act="batch-spread">Terapkan (' + subAll.length + ')</button> <button type="button" class="btn btn--sm" data-d3act="batch-clear">Kosongkan</button></span>' : "") +
+            '</div></td></tr>';
+        }
+
+        // Hitung item per kelompok untuk batch header
+        var grpItemsMap = {};
+        subAll.forEach(function (it) {
+          var gn = String(it.group || "").trim();
+          if (gn) (grpItemsMap[gn] = grpItemsMap[gn] || []).push(it);
+        });
         var lastG = "";
-        (sub.items || []).forEach(function (it, ii) {
+        subVisible.forEach(function (entry) {
+          var it = entry.it, ii = entry.ii;
           var gName = String(it.group || "").trim();
           if (gName !== lastG) {
             lastG = gName;
-            if (gName) h += '<tr class="d3-grprow"><td colspan="' + (n + 8) + '">▸ ' + esc(gName) + "</td></tr>";
+            if (gName) {
+              var gList = grpItemsMap[gName] || [it];
+              var gRg = groupRange(gList);
+              var gBob = gList.reduce(function (a, x) { return a + (bmap.get(x) || 0); }, 0);
+              bodyRows += '<tr class="d3-grprow" data-batch-scope="grp" data-si="' + si + '" data-bi="' + bi + '" data-grp="' + esc(gName) + '"><td colspan="' + (n + 8) + '">' +
+                '<div class="d3-batch">' +
+                  '<span class="d3-batch__title">▸ ' + esc(gName) + ' <span class="muted small">(' + gList.length + ' item · bobot ' + F.num(gBob, 2) + '%)</span></span>' +
+                  (edit ? '<span class="d3-batch__ctrl">Mulai W<input type="number" class="d3-bms" min="1" max="' + n + '" value="' + gRg[0] + '"> Durasi<input type="number" class="d3-bdur" min="1" max="' + n + '" value="' + gRg[1] + '"> <button type="button" class="btn btn--sm" data-d3act="batch-spread">Terapkan (' + gList.length + ')</button> <button type="button" class="btn btn--sm" data-d3act="batch-clear">Kosongkan</button></span>' : "") +
+                '</div></td></tr>';
+            }
           }
           var b = bmap.get(it) || 0, plan = it.plan || [], rg = inferRange(plan);
           var isCrit = !!cm.crit[it.wbs], conf = cm.conflicts[it.wbs];
           var flags = (isCrit ? ' ' + badge("bad", "Kritis") : "") + (conf ? ' ' + badge("warn", "Bentrok " + conf) : "");
-          h += '<tr data-si="' + si + '" data-bi="' + bi + '" data-ii="' + ii + '" data-bobot="' + b.toFixed(6) + '"><td class="ctr nowrap">' + esc(it.wbs) + "</td><td>" + esc(String(it.name || "").replace(/^-\s*/, "")) + flags + '</td><td class="num">' + F.num(b, 3) + "</td>" +
+          bodyRows += '<tr data-si="' + si + '" data-bi="' + bi + '" data-ii="' + ii + '" data-bobot="' + b.toFixed(6) + '"><td class="ctr nowrap">' + esc(it.wbs) + "</td><td>" + esc(String(it.name || "").replace(/^-\s*/, "")) + flags + '</td><td class="num">' + F.num(b, 3) + "</td>" +
             '<td><input type="text" class="d3-pred" list="d3-wbs-list" value="' + esc(it.pred || "") + '" placeholder="WBS" aria-label="Prasyarat ' + esc(it.wbs) + '"' + dis + "></td>" +
             '<td><input type="number" inputmode="decimal" class="d3-ms" min="1" max="' + n + '" value="' + rg[0] + '" aria-label="Minggu mulai ' + esc(it.wbs) + '"' + dis + '></td><td><input type="number" inputmode="decimal" class="d3-dur" min="1" max="' + n + '" value="' + rg[1] + '" aria-label="Durasi minggu ' + esc(it.wbs) + '"' + dis + "></td>" +
             '<td class="nowrap"><button type="button" class="btn btn--sm" data-d3act="spread"' + dis + '>Sebar rata</button> <button type="button" class="btn btn--sm" data-d3act="clear" title="Kosongkan rencana item ini"' + dis + ">Kosongkan</button></td>";
-          for (var k = 0; k < n; k++) h += '<td class="d3-wc"><input type="number" inputmode="decimal" class="d3-wk" data-w="' + k + '" min="0" step="0.0001" value="' + (+plan[k] ? n4(plan[k]) : "") + '" aria-label="' + esc(it.wbs) + " minggu " + (k + 1) + '"' + dis + "></td>";
-          h += '<td class="num d3-sumc">' + sumCell(plan, b) + "</td></tr>";
+          for (var k = 0; k < n; k++) bodyRows += '<td class="d3-wc"><input type="number" inputmode="decimal" class="d3-wk" data-w="' + k + '" min="0" step="0.0001" value="' + (+plan[k] ? n4(plan[k]) : "") + '" aria-label="' + esc(it.wbs) + " minggu " + (k + 1) + '"' + dis + "></td>";
+          bodyRows += '<td class="num d3-sumc">' + sumCell(plan, b) + "</td></tr>";
         });
       });
-      h += "</tbody></table></div></details>";
+      if (!visCount) return;
+      shownSections++;
+      var isOpen = filtering || !!J.open[sec.no];
+      h += '<details class="d3-sec" data-sec="' + esc(sec.no) + '"' + (isOpen ? " open" : "") + '><summary><strong>' + esc(sec.no) + ". " + esc(sec.name) + '</strong> <span class="muted small">bobot ' + F.num(bob, 2) + "% · " + sch + "/" + cnt + " item terjadwal</span>" + (cnt - sch ? " " + badge("warn", cnt - sch + " belum") : "") + (bad ? " " + badge("warn", bad + " ≠ bobot") : "") + "</summary>";
+      h += '<div class="table-wrap"><table class="table d3-plan"><thead><tr><th>Kode</th><th>Uraian</th><th>Bobot %</th><th>Prasyarat (FS)</th><th>Mulai</th><th>Durasi</th><th>Aksi</th>';
+      for (var w = 1; w <= n; w++) h += '<th class="d3-wh" title="' + (wks[w - 1] ? esc(F.dateShort(wks[w - 1].start) + " – " + F.dateShort(wks[w - 1].end)) : "") + '">W' + w + (wks[w - 1] ? '<br><span class="d3-wd">' + esc(F.dateShort(wks[w - 1].start)) + "</span>" : "") + "</th>";
+      h += "<th>Σ</th></tr></thead><tbody>" + bodyRows + "</tbody></table></div></details>";
     });
+    if (!shownSections) h += '<p class="muted" style="padding:12px 0">Tidak ada item RAB yang cocok dengan filter ini.</p>';
     h += "</section>";
     root.innerHTML = h;
     refreshViz();
@@ -1031,6 +1165,42 @@
     msg(txt);
     if (window.DAUI && DAUI.toast) DAUI.toast(txt, "ok");
   }
+  function applyBatchSchedule(tr, clearOnly) {
+    if (!S.atLeast("Team Leader") || !J.rab) return;
+    var scope = tr.getAttribute("data-batch-scope");
+    var si = +tr.getAttribute("data-si"), bi = +tr.getAttribute("data-bi"), grp = tr.getAttribute("data-grp") || "";
+    var sub = J.rab[si] && J.rab[si].subs && J.rab[si].subs[bi];
+    if (!sub) return;
+    var n = nW(), ms = 1, du = 1;
+    if (!clearOnly) {
+      ms = Math.floor(+tr.querySelector(".d3-bms").value);
+      du = Math.floor(+tr.querySelector(".d3-bdur").value);
+      if (!(ms >= 1) || !(du >= 1) || ms + du - 1 > n) {
+        msg("Minggu mulai + durasi massal harus berada dalam W1–W" + n + ".", true);
+        return;
+      }
+    }
+    var bmap = new Map();
+    C.rabItems(J.rab).forEach(function (it) { bmap.set(it.ref, it.bobotCalc); });
+    var count = 0;
+    (sub.items || []).forEach(function (it) {
+      if (scope === "grp" && String(it.group || "").trim() !== grp) return;
+      var bob = bmap.get(it) || 0, plan = zeros(n);
+      if (!clearOnly && bob > 0) {
+        var each = n4(bob / du);
+        for (var i = 0; i < du; i++) plan[ms - 1 + i] = i === du - 1 ? n4(bob - each * (du - 1)) : each;
+      }
+      it.plan = plan;
+      count++;
+    });
+    if (!count) return;
+    flush();
+    renderJadwal(J.root);
+    var label = scope === "grp" ? "Kelompok “" + grp + "”" : "Sub Kategori “" + (sub.name || sub.no) + "”";
+    var info = clearOnly ? "Jadwal dikosongkan untuk " + count + " item di " + label + "." : "Jadwal W" + ms + (du > 1 ? "–W" + (ms + du - 1) : "") + " diterapkan ke " + count + " item di " + label + ".";
+    msg(info);
+    if (window.DAUI && DAUI.toast) DAUI.toast(info, "ok");
+  }
   function lastUsedWeek(items) { var u = 0; items.forEach(function (it) { (it.plan || []).forEach(function (v, i) { if (+v) u = Math.max(u, i + 1); }); }); return u; }
   function setWeeks(start, n) {
     if (!S.atLeast("Team Leader")) return;
@@ -1058,8 +1228,20 @@
     refreshViz(); scheduleSave();
   }
   function bindJadwal(root) {
+    var qTmr = null;
     root.addEventListener("input", function (e) {
       var t = e.target;
+      if (t.getAttribute && t.getAttribute("data-d3flt") === "q") {
+        J.fltQ = t.value;
+        var pos = t.selectionStart;
+        clearTimeout(qTmr);
+        qTmr = setTimeout(function () {
+          renderJadwal(root);
+          var inp = root.querySelector('[data-d3flt="q"]');
+          if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (err) {} }
+        }, 180);
+        return;
+      }
       if (t.classList && t.classList.contains("d3-pred")) {
         var trP = t.closest("tr"); if (!trP) return;
         itemOf(trP).pred = t.value.trim();
@@ -1073,6 +1255,13 @@
       afterEdit(tr);
     });
     root.addEventListener("change", function (e) {
+      var flt = e.target.getAttribute && e.target.getAttribute("data-d3flt");
+      if (flt) {
+        if (flt === "sec") { J.fltSec = e.target.value; J.fltSub = ""; renderJadwal(root); }
+        else if (flt === "sub") { J.fltSub = e.target.value; renderJadwal(root); }
+        else if (flt === "unsched") { J.fltUnsched = !!e.target.checked; renderJadwal(root); }
+        return;
+      }
       var f = e.target.getAttribute && e.target.getAttribute("data-d3f"); if (!f) return;
       var sIn = root.querySelector('[data-d3f="start"]'), nIn = root.querySelector('[data-d3f="weeks"]');
       setWeeks(sIn.value, Math.max(1, Math.min(260, Math.round(+nIn.value || nW()))));
@@ -1085,7 +1274,13 @@
       if (act === "autoshift") { autoShiftDeps(); return; }
       if (act === "baseline-lock") { lockBaseline(false); return; }
       if (act === "baseline-clear") { lockBaseline(true); return; }
+      if (act === "sec-mode") { J.secDetailed = b.getAttribute("data-mode") === "rinci"; refreshViz(); return; }
       if (act === "openall" || act === "closeall") { root.querySelectorAll("details.d3-sec").forEach(function (d) { d.open = act === "openall"; J.open[d.getAttribute("data-sec")] = d.open; }); return; }
+      if (act === "batch-spread" || act === "batch-clear") {
+        var btr = b.closest("tr[data-batch-scope]");
+        if (btr) applyBatchSchedule(btr, act === "batch-clear");
+        return;
+      }
       var tr = b.closest("tr"); if (!tr) return;
       var it = itemOf(tr), bob = +tr.getAttribute("data-bobot"), plan = zeros(n);
       if (act === "spread") {
