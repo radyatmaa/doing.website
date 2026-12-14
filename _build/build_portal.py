@@ -33,8 +33,9 @@ SUBNAV = {
         ("Opname", "konstruksi/opname"), ("RAPL (realisasi biaya)", "konstruksi/rapl", "D3"), ("Material", "konstruksi/material"),
         ("Inspeksi &amp; K3", "konstruksi/inspeksi"), ("NCR", "konstruksi/ncr"), ("Perubahan", "konstruksi/perubahan"), ("Berita acara", "konstruksi/berita-acara")],
  "D5": _esc_nav([("RFQ, PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok"), ("Scan Nota & Invoice (AI)", "finance/scan-nota")]),
- "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Scan Nota & Invoice (AI)", "finance/scan-nota"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
-       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
+ "D6": _esc_nav([("Tagihan & Scan Nota", "finance"), ("Pengeluaran & Opname Tukang", "finance/pengeluaran"), ("Jurnal Proyek", "finance/jurnal"),
+       ("Cost Control", "finance/cost-control"), ("Paket tagihan termin", "finance/billing"), ("Kas kecil", "finance/kas-kecil"),
+       ("Arus kas & Earned RAP", "finance/arus-kas"), ("Pajak", "finance/pajak"), ("Laporan keuangan proyek", "finance/laporan")]),
  "D7": _esc_nav([("Pekerja proyek & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
  # tingkat perusahaan (bukan per proyek)
  "CO_D6": _esc_nav([("Ringkasan", "perusahaan/finance"), ("Laporan keuangan", "perusahaan/finance/laporan"), ("Jurnal umum & akun", "perusahaan/finance/jurnal")]),

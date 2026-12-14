@@ -471,7 +471,56 @@
      Halaman Kalender & material
      ===================================================== */
   var root = document.querySelector("[data-kalender]");
-  var st = { tab: "kalender", month: "", day: "", week: 0, all: false, from: "", open: {} };
+  var st = { tab: "kalender", month: "", day: "", week: 0, all: false, from: "", open: {}, sec: "", sub: "", q: "" };
+  function itemCrumb(it) {
+    var parts = [];
+    if (it.secName) parts.push((it.sec ? it.sec + ". " : "") + it.secName);
+    if (it.subName) parts.push((it.sub ? it.sub + ". " : "") + it.subName);
+    if (it.group) parts.push(it.group);
+    return parts.join(" › ");
+  }
+  function rabSecList(m) {
+    var out = [], seen = {};
+    (m.items || []).forEach(function (it) {
+      if (!seen[it.sec]) { seen[it.sec] = 1; out.push({ no: it.sec, name: it.secName || "" }); }
+    });
+    return out;
+  }
+  function rabSubList(m, secNo) {
+    if (!secNo) return [];
+    var out = [], seen = {};
+    (m.items || []).forEach(function (it) {
+      if (it.sec !== secNo || !it.subName) return;
+      var k = (it.sub || "") + "||" + it.subName;
+      if (!seen[k]) { seen[k] = 1; out.push({ key: k, label: (it.sub ? it.sub + ". " : "") + it.subName }); }
+    });
+    return out;
+  }
+  function filterItems(m, list) {
+    var qLow = String(st.q || "").trim().toLowerCase();
+    return (list || []).filter(function (it) {
+      if (st.sec && it.sec !== st.sec) return false;
+      if (st.sub && ((it.sub || "") + "||" + (it.subName || "")) !== st.sub) return false;
+      if (qLow) {
+        var hay = (it.wbs + " " + (it.name || "") + " " + (it.group || "") + " " + (it.subName || "") + " " + (it.secName || "")).toLowerCase();
+        if (hay.indexOf(qLow) < 0) return false;
+      }
+      return true;
+    });
+  }
+  function catFilterBar(m) {
+    var secs = rabSecList(m), subs = rabSubList(m, st.sec);
+    if (st.sub && !subs.some(function (s) { return s.key === st.sub; })) st.sub = "";
+    return '<div class="kl-flt">' +
+      '<label>Kategori Pekerjaan<select data-k-f="sec"><option value="">Semua kategori (' + secs.length + ')</option>' +
+        secs.map(function (s) { return '<option value="' + esc(s.no) + '"' + (st.sec === s.no ? " selected" : "") + '>' + esc(s.no + ". " + s.name) + '</option>'; }).join("") +
+      '</select></label>' +
+      '<label>Sub Kategori<select data-k-f="sub"' + (subs.length ? "" : " disabled") + '><option value="">' + (subs.length ? "Semua sub kategori (" + subs.length + ")" : "Pilih kategori dulu") + '</option>' +
+        subs.map(function (sb) { return '<option value="' + esc(sb.key) + '"' + (st.sub === sb.key ? " selected" : "") + '>' + esc(sb.label) + '</option>'; }).join("") +
+      '</select></label>' +
+      '<label>Cari Pekerjaan / Kelompok / WBS<input type="search" data-k-f="q" placeholder="mis. kolom, bekisting, plester…" value="' + esc(st.q) + '"></label>' +
+    '</div>';
+  }
   function tabs() {
     var T = [["kalender", "Kalender"], ["mingguan", "Jadwal mingguan"], ["harian", "Jadwal harian"], ["material", "Breakdown material"], ["belanja", "Ringkasan belanja"], ["biaya", "Biaya mingguan (RAP vs RAPL)"]];
     return '<div class="dc-tabs kl-tabs" role="tablist" aria-label="Bagian kalender">' + T.map(function (t) { return '<button type="button" role="tab" data-k-act="tab" data-k="' + t[0] + '" aria-selected="' + (st.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>";
@@ -513,10 +562,11 @@
     var x = needs(m, d, d)[0], wk = weekIdx(m, d), ed = canEdit();
     var h = '<section class="panel kl-daypanel" id="kl-day"><h2>' + esc(dShort(d)) + " " + dt(d).getFullYear() + (wk >= 0 ? ' <span class="muted small">· minggu ke-' + (wk + 1) + "</span>" : "") + "</h2>";
     if (!x.works.length) return h + '<p class="muted">Tidak ada pekerjaan terjadwal pada tanggal ini.</p></section>';
-    h += '<h3>Pekerjaan</h3><div class="dc-twrap"><table class="dc-table"><thead><tr><th>WBS</th><th>Uraian</th><th class="num">Volume hari ini</th><th>Status</th>' + (ed ? "<th></th>" : "") + "</tr></thead><tbody>";
+    h += '<h3>Pekerjaan</h3><div class="dc-twrap"><table class="dc-table"><thead><tr><th>WBS</th><th>Uraian &amp; Kategori RAB</th><th class="num">Volume hari ini</th><th>Status</th>' + (ed ? "<th></th>" : "") + "</tr></thead><tbody>";
     x.works.forEach(function (w) {
       var s = w.lh ? badge("ok", "Realisasi LH") : w.st === 2 ? badge("ok", "Selesai") : w.est ? badge("neutral", "Perkiraan (belum dijadwalkan harian)") : badge("info", "Rencana");
-      h += "<tr><td>" + esc(w.it.wbs) + "</td><td>" + esc(nm(w.it)) + '</td><td class="num">' + q(w.vol) + " " + esc(w.it.unit || "") + "</td><td>" + s + "</td>" +
+      var cr = itemCrumb(w.it);
+      h += "<tr><td>" + esc(w.it.wbs) + "</td><td><strong>" + esc(nm(w.it)) + "</strong>" + (cr ? '<span class="kl-crumb">' + esc(cr) + "</span>" : "") + '</td><td class="num">' + q(w.vol) + " " + esc(w.it.unit || "") + "</td><td>" + s + "</td>" +
         (ed ? '<td class="mi-ops">' + (w.lh ? '<span class="muted small">dari LH</span>' : '<button type="button" class="btn btn--sm' + (w.st === 2 ? "" : " btn--primary") + '" data-k-act="done" data-w="' + esc(w.it.wbs) + '" data-k="' + d + '">' + (w.st === 2 ? "Batalkan selesai" : "Tandai selesai") + "</button>") + "</td>" : "") + "</tr>";
     });
     h += "</tbody></table></div>";
@@ -536,7 +586,7 @@
     return h + '</tbody><tfoot><tr><td colspan="5">Jumlah</td><td class="num">' + nf(tot) + "</td>" + (withFor ? "<td></td>" : "") + "</tr></tfoot></table></div>";
   }
 
-  /* ---- jadwal mingguan (format LEIS + Prasyarat FS & Jalur Kritis) ---- */
+  /* ---- jadwal mingguan (format LEIS + 4-Level Kategori RAB + Prasyarat FS & Jalur Kritis) ---- */
   function parsePreds(s) {
     return String(s || "").split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
   }
@@ -555,13 +605,19 @@
     return crit;
   }
   function viewMingguan(m) {
-    var n = m.weeks.length, crit = criticalSet(m);
-    var h = delayedBanner(m) + '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Dari rencana mingguan di <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a> (termasuk prasyarat FS &amp; jalur kritis). Ubah bobot atau auto-shift dependensi di sana; jadwal harian dan belanja material mengikuti otomatis.</p>' +
+    var n = m.weeks.length, crit = criticalSet(m), list = filterItems(m, m.items);
+    var h = delayedBanner(m) + '<section class="panel"><h2>Jadwal pelaksanaan pekerjaan (mingguan)</h2><p class="muted small">Mengikuti hierarki 4 tingkat RAB (Kategori › Sub Kategori › Kelompok › Uraian) dari <a href="' + link("perencanaan/jadwal/") + '">Jadwal &amp; Kurva S</a>.</p>' +
+      catFilterBar(m) +
       '<div class="dc-twrap"><table class="dc-table kl-gantt"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Prasyarat</th><th>Sat</th><th class="num">Volume</th><th class="num">Bobot %</th><th class="num">Mulai</th><th class="num">Selesai</th><th class="num">Durasi (mg)</th>' +
       m.weeks.map(function (w) { return '<th class="num" title="' + esc(w.start) + '">W' + w.w + "</th>"; }).join("") + "</tr></thead><tbody>";
-    var sec = null;
-    m.items.forEach(function (it) {
-      if (it.sec !== sec) { sec = it.sec; h += '<tr class="kl-sec"><td>' + esc(it.sec) + '</td><td colspan="' + (8 + n) + '">' + esc(it.secName || "") + "</td></tr>"; }
+    if (!list.length) h += '<tr><td colspan="' + (9 + n) + '" class="dc-empty">Tidak ada item RAB yang cocok dengan filter ini.</td></tr>';
+    var sec = null, subK = null, grpK = null;
+    list.forEach(function (it) {
+      if (it.sec !== sec) { sec = it.sec; subK = null; grpK = null; h += '<tr class="kl-sec"><td>' + esc(it.sec) + '</td><td colspan="' + (8 + n) + '">' + esc(it.secName || "") + "</td></tr>"; }
+      var sk = (it.sub || "") + "||" + (it.subName || "");
+      if (it.subName && sk !== subK) { subK = sk; grpK = null; h += '<tr class="kl-sub"><td>' + esc(it.sub || "") + '</td><td colspan="' + (8 + n) + '">' + esc(it.subName) + "</td></tr>"; }
+      var gk = String(it.group || "").trim();
+      if (gk !== grpK) { grpK = gk; if (gk) h += '<tr class="kl-grp"><td colspan="' + (9 + n) + '">▸ ' + esc(gk) + "</td></tr>"; }
       var pw = plannedWeeks(it), pl = planOf(it), s = sum(pl), b = it.bobotCalc || 0;
       var pred = (it.ref && it.ref.pred) || it.pred || "";
       h += "<tr><td>" + esc(it.wbs) + "</td><td>" + esc(nm(it)) + (crit[it.wbs] ? " " + badge("bad", "Kritis") : "") + "</td><td>" + (pred ? esc(pred) : '<span class="muted">—</span>') + "</td><td>" + esc(it.unit || "") + '</td><td class="num">' + q(+it.vol || 0) + '</td><td class="num">' + nf(b, 3) + '</td><td class="num">' + (pw.length ? pw[0] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] + 1 : "") + '</td><td class="num">' + (pw.length ? pw[pw.length - 1] - pw[0] + 1 : "") + "</td>";
@@ -571,23 +627,37 @@
     return h + "</tbody></table></div></section>";
   }
 
-  /* ---- jadwal harian (format LEIS + profil pemakaian material per WBS) ---- */
+  /* ---- jadwal harian (format LEIS + 4-Level Kategori RAB + 1-Klik Tandai Kelompok) ---- */
   function viewHarian(m) {
     var n = m.weeks.length; if (!n) return "";
     var today = S.today(), wi = st.week || Math.max(0, weekIdx(m, today)) || 0; if (wi >= n) wi = n - 1; st.week = wi;
     var days = weekDays(m, wi), ed = canEdit(), w = m.weeks[wi];
-    var list = m.items.filter(function (it) { var lb = m.lh.by[it.wbs] || {}; return st.all || planOf(it)[wi] > 0 || marksIn(m, it, wi).length || days.some(function (d) { return lb[d]; }); });
+    var list = filterItems(m, m.items.filter(function (it) { var lb = m.lh.by[it.wbs] || {}; return st.all || planOf(it)[wi] > 0 || marksIn(m, it, wi).length || days.some(function (d) { return lb[d]; }); }));
     var h = delayedBanner(m) + '<section class="panel"><h2>Jadwal harian · minggu ke-' + (wi + 1) + ' <span class="muted small">(' + esc(dShort(w.start)) + " – " + esc(dShort(w.end)) + ")</span></h2>" +
       '<div class="dc-tools"><button type="button" class="btn btn--sm" data-k-act="wk" data-k="-1"' + (wi ? "" : " disabled") + '>← Minggu sebelumnya</button><select class="dc-in" data-k-f="week" aria-label="Pilih minggu">' +
       m.weeks.map(function (x, i) { return '<option value="' + i + '"' + (i === wi ? " selected" : "") + ">W" + x.w + " · " + esc(dShort(x.start)) + "</option>"; }).join("") + '</select><button type="button" class="btn btn--sm" data-k-act="wk" data-k="1"' + (wi < n - 1 ? "" : " disabled") + ">Minggu berikutnya →</button>" +
       '<label class="mi-chk"><input type="checkbox" data-k-f="all"' + (st.all ? " checked" : "") + "> Tampilkan semua item</label></div>" +
-      '<p class="muted small">Ketuk sel: kosong → <strong>x</strong> (rencana) → <strong>✓</strong> (selesai). Atur <strong>Profil pakai</strong> per pekerjaan: <em>Rata</em> (harian seperti bata/plester), <em>Awal</em> (100% hari pertama seperti bekisting/besi), atau <em>Akhir</em> (100% hari terakhir seperti cor beton).</p>';
+      catFilterBar(m) +
+      '<p class="muted small">Ketuk sel: kosong → <strong>x</strong> (rencana) → <strong>✓</strong> (selesai). Gunakan tombol <strong>Tandai kelompok</strong> untuk mengisi hari kerja seluruh item dalam satu Kelompok Pekerjaan sekaligus.</p>';
     if (ed) h += '<div class="dc-tools"><button type="button" class="btn btn--sm btn--primary" data-k-act="auto">Isi otomatis minggu ini (hari kerja)</button><button type="button" class="btn btn--sm" data-k-act="clear">Kosongkan tanda minggu ini</button>' +
       '<span class="muted small">Hari kerja: ' + [1, 2, 3, 4, 5, 6, 0].map(function (k) { return '<label class="kl-wd"><input type="checkbox" data-k-f="wd" value="' + k + '"' + (m.h.workdays.indexOf(k) >= 0 ? " checked" : "") + "> " + DOW[k] + "</label>"; }).join("") + "</span></div>";
     h += '<div class="dc-twrap"><table class="dc-table kl-daily"><thead><tr><th>WBS</th><th>Uraian pekerjaan</th><th>Sat</th><th class="num">Vol minggu</th><th class="num">LH</th><th>Profil pakai</th><th>Cek</th>' +
       days.map(function (d) { return '<th class="ctr' + (d === today ? " is-today" : "") + '">' + DOW[dow(d)] + "<br>" + dt(d).getDate() + "</th>"; }).join("") + "</tr></thead><tbody>";
-    if (!list.length) h += '<tr><td colspan="14" class="dc-empty">Tidak ada pekerjaan yang direncanakan minggu ini.</td></tr>';
+    if (!list.length) h += '<tr><td colspan="14" class="dc-empty">Tidak ada pekerjaan yang direncanakan minggu ini (pada filter ini).</td></tr>';
+    var sec = null, subK = null, grpK = null;
     list.forEach(function (it) {
+      if (it.sec !== sec) { sec = it.sec; subK = null; grpK = null; h += '<tr class="kl-sec"><td>' + esc(it.sec) + '</td><td colspan="13">' + esc(it.secName || "") + "</td></tr>"; }
+      var sk = (it.sub || "") + "||" + (it.subName || "");
+      if (it.subName && sk !== subK) { subK = sk; grpK = null; h += '<tr class="kl-sub"><td>' + esc(it.sub || "") + '</td><td colspan="13">' + esc(it.subName) + "</td></tr>"; }
+      var gk = String(it.group || "").trim();
+      if (gk !== grpK) {
+        grpK = gk;
+        if (gk) {
+          var gKey = it.sec + "||" + (it.sub || "") + "||" + gk;
+          h += '<tr class="kl-grp"><td colspan="14"><div class="kl-grp__row"><span>▸ ' + esc(gk) + '</span>' +
+            (ed ? '<button type="button" class="btn btn--sm" data-k-act="markgrp" data-k="' + esc(gKey) + '">Tandai kelompok minggu ini</button>' : "") + '</div></td></tr>';
+        }
+      }
       var pl = planOf(it), s = sum(pl), wv = s && pl[wi] > 0 ? (+it.vol || 0) * pl[wi] / s : 0, mk = m.h.marks[it.wbs] || {}, lb = m.lh.by[it.wbs] || {}, cnt = days.filter(function (d) { return mk[d] || lb[d]; }).length;
       var lw = 0; days.forEach(function (d) { lw += lb[d] || 0; });
       var prof = (m.h.profile && m.h.profile[it.wbs]) || "rata";
@@ -606,12 +676,19 @@
     return h + "</tbody></table></div></section>";
   }
 
-  /* ---- breakdown material per item AHSP + pengaturan kemasan pasar, MAR, vendor, waste %, dan lead time ---- */
+  /* ---- breakdown material per item AHSP (dikelompokkan 4-level RAB) + konversi kemasan pasar ---- */
   function viewMaterial(m) {
-    var tot = {}, ed = canEdit();
-    var h = delayedBanner(m) + '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB) × (1 + waste lapangan %).</p>';
-    var noA = 0;
-    m.items.forEach(function (it) {
+    var tot = {}, ed = canEdit(), list = filterItems(m, m.items);
+    var h = delayedBanner(m) + '<section class="panel"><h2>Breakdown material per pekerjaan</h2><p class="muted small">Kebutuhan = volume item × koefisien bahan di AHSP proyek (RAP do/ing bila ada, selain itu AHSP RAB) × (1 + waste lapangan %). Saring per Kategori/Sub Kategori untuk fokus per zona pekerjaan.</p>' +
+      catFilterBar(m);
+    var noA = 0, sec = null, subK = null, grpK = null;
+    if (!list.length) h += '<p class="muted">Tidak ada item RAB yang cocok dengan filter ini.</p>';
+    list.forEach(function (it) {
+      if (it.sec !== sec) { sec = it.sec; subK = null; grpK = null; h += '<div class="kl-mat-sec">' + esc(it.sec + ". " + (it.secName || "")) + '</div>'; }
+      var sk = (it.sub || "") + "||" + (it.subName || "");
+      if (it.subName && sk !== subK) { subK = sk; grpK = null; h += '<div class="kl-mat-sub">' + esc((it.sub ? it.sub + ". " : "") + it.subName) + '</div>'; }
+      var gk = String(it.group || "").trim();
+      if (gk !== grpK) { grpK = gk; if (gk) h += '<div class="kl-mat-grp">▸ ' + esc(gk) + '</div>'; }
       var mp = matPerUnit(m, it), vol = +it.vol || 0;
       var rows = mp.list.map(function (x) {
         var wf = 1 + wastePctOf(m, x) / 100;
@@ -897,6 +974,18 @@
       else if (!canEdit()) return;
       else if (a === "cell") { var cur = (H().marks[b.getAttribute("data-w")] || {})[k] || 0; setMark(b.getAttribute("data-w"), k, (cur + 1) % 3); render(); }
       else if (a === "done") { var c2 = (H().marks[b.getAttribute("data-w")] || {})[k] || 0; setMark(b.getAttribute("data-w"), k, c2 === 2 ? 1 : 2); render(); }
+      else if (a === "markgrp") {
+        var m2 = M(), wi2 = st.week, days2 = weekDays(m2, wi2);
+        var parts = String(k || "").split("||");
+        setH(function (h) {
+          m2.items.forEach(function (it) {
+            if (it.sec !== parts[0] || (it.sub || "") !== parts[1] || String(it.group || "").trim() !== parts[2]) return;
+            var mk = h.marks[it.wbs] || {};
+            days2.forEach(function (d) { if (h.workdays.indexOf(dow(d)) >= 0 && !mk[d]) mk[d] = 1; });
+            if (Object.keys(mk).length) h.marks[it.wbs] = mk;
+          });
+        });
+      }
       else if (a === "auto" || a === "clear") {
         var m = M(), wi = st.week, days = weekDays(m, wi);
         setH(function (h) {
@@ -909,9 +998,25 @@
         });
       }
     });
+    var kqTmr = null;
+    root.addEventListener("input", function (e) {
+      var t = e.target;
+      if (t.getAttribute && t.getAttribute("data-k-f") === "q") {
+        st.q = t.value;
+        var pos = t.selectionStart;
+        clearTimeout(kqTmr);
+        kqTmr = setTimeout(function () {
+          render();
+          var inp = root.querySelector('[data-k-f="q"]');
+          if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (err) {} }
+        }, 180);
+      }
+    });
     root.addEventListener("change", function (e) {
       var t = e.target, f = t.getAttribute("data-k-f"); if (!f) return;
-      if (f === "week") { st.week = +t.value; render(); }
+      if (f === "sec") { st.sec = t.value; st.sub = ""; render(); }
+      else if (f === "sub") { st.sub = t.value; render(); }
+      else if (f === "week") { st.week = +t.value; render(); }
       else if (f === "all") { st.all = t.checked; render(); }
       else if (f === "from") { st.from = t.value; render(); }
       else if (f === "groupBy") { var gm = t.value === "vendor" ? "vendor" : "tanggal"; st.groupBy = gm; if (canEdit()) setH(function (h) { h.groupBy = gm; }); else render(); }

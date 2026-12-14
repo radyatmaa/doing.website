@@ -4,26 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
-  <title>D6 Finance &amp; cost control — Portal do/ing architecture</title>
-  <meta name="description" content="Portal internal do/ing architecture: Finance &amp; cost control.">
+  <title>D6 Tagihan & Scan Nota (AI) — Portal do/ing architecture</title>
+  <meta name="description" content="Portal internal do/ing architecture: Tagihan & Scan Nota (AI).">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="../manifest.webmanifest">
   <meta name="theme-color" content="#111111">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="../assets/portal.css?v=202612141703">
-  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612141703">
-  <link rel="stylesheet" href="../assets/css/nav.css?v=202612141703">
-  <link rel="stylesheet" href="../assets/css/security.css?v=202612141703">
-  <link rel="stylesheet" href="../assets/css/cropper.css?v=202612141703">
-  <link rel="stylesheet" href="../assets/css/ops.css?v=202612141703">
-  <script src="../assets/store.js?v=202612141703" defer></script>
-  <script src="../assets/ui.js?v=202612141703" defer></script>
-  <script src="../assets/cropper.js?v=202612141703" defer></script>
-  <script src="../assets/portal.js?v=202612141703" defer></script>
-  <script src="../assets/report.js?v=202612141703" defer></script>
-  <script src="../assets/forms.js?v=202612141703" defer></script>
-  <script src="../assets/topbar.js?v=202612141703" defer></script>
-  <script src="../assets/ops-decks.js?v=202612141703" defer></script>
+  <link rel="stylesheet" href="../assets/portal.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/topbar.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/nav.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/security.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/cropper.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/ops.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/plus.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/scan-nota.css?v=202612141807">
+  <link rel="stylesheet" href="../assets/css/finance-hub.css?v=202612141807">
+  <script src="../assets/store.js?v=202612141807" defer></script>
+  <script src="../assets/ui.js?v=202612141807" defer></script>
+  <script src="../assets/cropper.js?v=202612141807" defer></script>
+  <script src="../assets/portal.js?v=202612141807" defer></script>
+  <script src="../assets/report.js?v=202612141807" defer></script>
+  <script src="../assets/forms.js?v=202612141807" defer></script>
+  <script src="../assets/topbar.js?v=202612141807" defer></script>
+  <script src="../assets/xlsx.js?v=202612141807" defer></script>
+  <script src="../assets/master-import.js?v=202612141807" defer></script>
+  <script src="../assets/ops-decks.js?v=202612141807" defer></script>
+  <script src="../assets/plus-biaya.js?v=202612141807" defer></script>
+  <script src="../assets/scan-nota.js?v=202612141807" defer></script>
+  <script src="../assets/finance-hub.js?v=202612141807" defer></script>
 </head>
 <body data-deck="D6" data-base="../" data-scope="proyek">
   <a class="skip-link" href="#isi">Langsung ke isi</a>
@@ -73,12 +81,34 @@
     <main id="isi" class="content">
       <header>
         <p class="muted small"><span data-active-project>Proyek</span></p>
-        <h1>Finance &amp; cost control</h1>
-        <p>Tagihan termin, pengeluaran, dan panel biaya live per seksi RAB, termin, dan arus kas.</p>
+        <h1>Tagihan &amp; Scan Nota (AI)</h1>
+        <p>Tagihan termin ke pemberi tugas (INV), pelacak piutang klien (AR Aging), serta pemindai nota &amp; invoice AI (satuan maupun batch dengan persetujuan penginput).</p>
       </header>
-      <nav class="subnav" aria-label="Sub-halaman Finance &amp; cost control"><ul><li><a href="../finance/" aria-current="page">Tagihan &amp; cost control</a></li><li><a href="../finance/scan-nota/">Scan Nota &amp; Invoice (AI)</a></li><li><a href="../finance/billing/">Paket tagihan termin</a></li><li><a href="../finance/pajak/">Pajak</a></li><li><a href="../finance/arus-kas/">Arus kas &amp; Earned RAP</a></li><li><a href="../finance/kas-kecil/">Kas kecil</a></li><li><a href="../finance/laporan/">Laporan keuangan proyek</a></li></ul></nav>
-      <section data-ops="fin-cost" aria-live="polite"></section>
-      <div data-forms="INV BYR CC"></div>
+      <nav class="subnav" aria-label="Sub-halaman Tagihan &amp; Scan Nota (AI)"><ul><li><a href="../finance/" aria-current="page">Tagihan &amp; Scan Nota</a></li><li><a href="../finance/pengeluaran/">Pengeluaran &amp; Opname Tukang</a></li><li><a href="../finance/jurnal/">Jurnal Proyek</a></li><li><a href="../finance/cost-control/">Cost Control</a></li><li><a href="../finance/billing/">Paket tagihan termin</a></li><li><a href="../finance/kas-kecil/">Kas kecil</a></li><li><a href="../finance/arus-kas/">Arus kas &amp; Earned RAP</a></li><li><a href="../finance/pajak/">Pajak</a></li><li><a href="../finance/laporan/">Laporan keuangan proyek</a></li></ul></nav>
+      <div class="fin-tabs" data-fin="tagihan-tabs" role="tablist" aria-label="Menu Tagihan &amp; Scan Nota">
+        <div class="fin-tabs__seg">
+          <button type="button" class="fin-tabs__btn is-active" role="tab" aria-selected="true" data-fin-tab="tagihan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
+            <span>Tagihan Termin (INV) &amp; Piutang</span>
+          </button>
+          <button type="button" class="fin-tabs__btn" role="tab" aria-selected="false" data-fin-tab="scan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 12h8M8 9h5M8 15h6"/></svg>
+            <span>Scan Nota &amp; Invoice (AI)</span>
+          </button>
+        </div>
+        <div class="fin-tabs__links">
+          <a href="pengeluaran/">Pengeluaran &amp; Opname Tukang</a>
+          <a href="jurnal/">Jurnal Proyek</a>
+          <a href="cost-control/">Cost Control →</a>
+        </div>
+      </div>
+      <div data-fin-pane="tagihan">
+        <section data-ops="fin-tagihan" aria-live="polite"></section>
+        <div data-forms="INV"></div>
+      </div>
+      <div data-fin-pane="scan" hidden>
+        <div id="scan-nota-app" class="sn-app" aria-live="polite"><p class="muted">Memuat pemindai nota AI…</p></div>
+      </div>
       <p class="portal-footer">Portal internal do/ing architecture · data proyek disinkronkan ke server bila terhubung dan tersimpan sementara di browser ini saat offline.</p>
     </main>
   </div>

@@ -1,12 +1,11 @@
 /* =========================================================
    do/ing architecture — Scan Nota & Invoice (AI)
-   - Upload batch / foto kamera HP (resize warna ~1500px JPEG q=0.85, tanpa 1-bit B&W)
-   - Ekstraksi Vision LLM terstruktur via portal/api/ai.php (action=extract_invoice)
-   - Validasi matematika deterministik real-time (qty × harga == subtotal, Σ subtotal == total)
-   - Review berdampingan (foto zoom/rotate + tabel edit langsung)
-   - Ekspor Excel (.xlsx 2 lembar: Ringkasan_Nota + Rincian_Item) & CSV
-   - 1-Klik dorong ke Pengeluaran (BYR), Kas Kecil (KAS), atau Penerimaan Barang (PNR) + lampirkan foto
-   Tanpa pustaka luar; patuh CSP ketat.
+   - Upload batch / foto kamera HP (resize warna ~1500px JPEG q=0.85)
+   - Zoom mulus (50%–400%, scroll wheel, klik ganda) + Hand Pan (drag mouse & sentuh)
+   - Navigasi Batch cepat: Prev / Next, lompat ke nota #, filter status,
+     dan mempertahankan posisi scroll daftar antrean (.sn-queue) saat pindah nota
+   - Pindai Semua (Batch) dengan gerbang Approval wajib dari penginput sebelum simpan ke portal
+   - Ekspor Excel (.xlsx 2 lembar) & CSV + 1-Klik / Batch simpan ke BYR, KAS, atau PNR
    ========================================================= */
 (function () {
   "use strict";
@@ -22,7 +21,6 @@
   var rp = function (n) { return F.rp ? F.rp(n || 0) : "Rp " + Math.round(+n || 0).toLocaleString("id-ID"); };
   var nf = function (n, d) { return F.num ? F.num(n || 0, d) : String(n || 0); };
   var r2 = function (x) { return Math.round((+x || 0) * 100) / 100; };
-  var r4 = function (x) { return Math.round((+x || 0) * 10000) / 10000; };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function toast(m, t, o) { if (window.DAUI && DAUI.toast) DAUI.toast(m, t || "info", o || {}); }
@@ -34,7 +32,7 @@
   function norm(s) { return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " "); }
 
   var KAS_KAT = ["Material kecil", "Transport & BBM", "Konsumsi lapangan", "Alat kerja kecil", "Upah harian lepas", "Administrasi & fotokopi", "Iuran lingkungan / parkir", "Lain-lain"];
-  var BYR_KAT = ["Material", "Upah", "Alat", "Subkon", "Umum"];
+  var BYR_KAT = ["Material", "Alat", "SMKK (K3)", "Subkon", "Umum"];
 
   /* =========================================================
      1. CLIENT-SIDE COLOR IMAGE PREPROCESSOR (~1500px JPEG q=0.85)
@@ -71,15 +69,8 @@
           var baseName = (file.name || "nota.jpg").replace(/\.[^.]+$/, "") + ".jpg";
           var previewUrl = URL.createObjectURL(blob);
           resolve({
-            blob: blob,
-            base64: b64,
-            mimeType: "image/jpeg",
-            previewUrl: previewUrl,
-            fileName: baseName,
-            origSize: file.size || 0,
-            compSize: blob.size || 0,
-            width: tw,
-            height: th
+            blob: blob, base64: b64, mimeType: "image/jpeg", previewUrl: previewUrl,
+            fileName: baseName, origSize: file.size || 0, compSize: blob.size || 0, width: tw, height: th
           });
         }, "image/jpeg", 0.85);
       };
@@ -88,7 +79,7 @@
   }
 
   /* =========================================================
-     2. DETERMINISTIC LIVE MATH VALIDATOR (CLIENT MIRROR)
+     2. DETERMINISTIC LIVE MATH VALIDATOR
      ========================================================= */
   function validateData(d) {
     if (!d) return { computed: 0, extracted: 0, totalDiff: 0, totalMismatch: false, rowIssues: 0, needsReview: true, warnings: [] };
@@ -126,18 +117,13 @@
     d.needs_review = totalMismatch || rowIssues > 0 || !items.length || !String(d.vendor_name || "").trim();
     d.warnings = warnings;
     return {
-      computed: computed,
-      extracted: extracted,
-      totalDiff: totalDiff,
-      totalMismatch: totalMismatch,
-      rowIssues: rowIssues,
-      needsReview: d.needs_review,
-      warnings: warnings
+      computed: computed, extracted: extracted, totalDiff: totalDiff,
+      totalMismatch: totalMismatch, rowIssues: rowIssues, needsReview: d.needs_review, warnings: warnings
     };
   }
 
   /* =========================================================
-     3. MASTER VENDOR MATCHER & ACTIVE PROJECT HELPERS
+     3. MASTER VENDOR & PROJECT LOOKUPS
      ========================================================= */
   function findMasterVendor(name) {
     var q = norm(name);
@@ -167,7 +153,10 @@
     (S.data("rab", code) || []).forEach(function (s) {
       (s.subs || []).forEach(function (b) {
         (b.items || []).forEach(function (it) {
-          out.push({ wbs: it.wbs, label: it.wbs + " — " + (it.group ? "[" + it.group + "] " : "") + String(it.name || "").replace(/^-\s*/, "") });
+          out.push({
+            wbs: it.wbs,
+            label: it.wbs + " — " + (b.no !== "-" && b.name ? b.name + " › " : "") + (it.group ? "[" + it.group + "] " : "") + String(it.name || "").replace(/^-\s*/, "")
+          });
         });
       });
     });
@@ -184,10 +173,10 @@
   }
 
   /* =========================================================
-     4. EXPORT EXCEL (.XLSX) & CSV (SINGLE OR FULL BATCH)
+     4. EXPORT EXCEL (.XLSX) & CSV
      ========================================================= */
   function buildExportData(entries) {
-    var sumRows = [["No", "Berkas", "Toko / Vendor", "Tanggal", "No. Nota / Invoice", "Pelanggan", "Status Bayar", "Metode Bayar", "Jml Item", "Total Tertera (Rp)", "Total Hitungan (Rp)", "Selisih (Rp)", "Status Audit", "Dokumen Portal"]];
+    var sumRows = [["No", "Berkas", "Toko / Vendor", "Tanggal", "No. Nota / Invoice", "Pelanggan", "Status Bayar", "Metode Bayar", "Jml Item", "Total Tertera (Rp)", "Total Hitungan (Rp)", "Selisih (Rp)", "Approval Penginput", "Dokumen Portal"]];
     var itemRows = [["No Nota", "Berkas", "Toko / Vendor", "Tanggal", "No. Invoice", "No Baris", "Qty", "Satuan", "Nama Barang / Material", "Harga Satuan (Rp)", "Subtotal (Rp)", "Cek Matematika"]];
 
     entries.forEach(function (e, idx) {
@@ -196,34 +185,15 @@
       validateData(d);
       var docRef = e.savedDoc ? (e.savedDoc.type + " " + e.savedDoc.no) : "";
       sumRows.push([
-        idx + 1,
-        e.fileName,
-        d.vendor_name || "",
-        d.date || "",
-        d.invoice_no || "",
-        d.customer || "",
-        d.payment_status || "",
-        d.payment_method || "",
-        (d.items || []).length,
-        +d.extracted_total || 0,
-        +d.computed_total || 0,
-        +d.total_diff || 0,
-        d.needs_review ? "PERLU CEK" : "COCOK",
-        docRef
+        idx + 1, e.fileName, d.vendor_name || "", d.date || "", d.invoice_no || "", d.customer || "",
+        d.payment_status || "", d.payment_method || "", (d.items || []).length,
+        +d.extracted_total || 0, +d.computed_total || 0, +d.total_diff || 0,
+        e.approved ? "DISETUJUI" : "MENUNGGU", docRef
       ]);
       (d.items || []).forEach(function (it, ri) {
         itemRows.push([
-          idx + 1,
-          e.fileName,
-          d.vendor_name || "",
-          d.date || "",
-          d.invoice_no || "",
-          ri + 1,
-          +it.qty || 0,
-          it.unit || "",
-          it.name || "",
-          +it.unit_price || 0,
-          +it.subtotal || 0,
+          idx + 1, e.fileName, d.vendor_name || "", d.date || "", d.invoice_no || "", ri + 1,
+          +it.qty || 0, it.unit || "", it.name || "", +it.unit_price || 0, +it.subtotal || 0,
           it.row_mismatch ? ("SELISIH: " + it.row_note) : "OK"
         ]);
       });
@@ -246,14 +216,14 @@
     }
     if (!window.DAXlsx) { toast("Modul Excel belum termuat. Muat ulang halaman.", "bad"); return; }
     DAXlsx.download(base + ".xlsx", [
-      { name: "Ringkasan_Nota", rows: ex.sumRows, widths: [5, 22, 28, 12, 16, 20, 12, 14, 9, 18, 18, 15, 13, 18] },
+      { name: "Ringkasan_Nota", rows: ex.sumRows, widths: [5, 22, 28, 12, 16, 20, 12, 14, 9, 18, 18, 15, 16, 18] },
       { name: "Rincian_Item", rows: ex.itemRows, widths: [8, 20, 26, 12, 16, 8, 9, 10, 38, 16, 16, 28] }
     ]);
     toast("Excel (.xlsx) " + ready.length + " nota berhasil diunduh.", "ok");
   }
 
   /* =========================================================
-     5. PUSH TO PORTAL (BYR / KAS / PNR + ATTACH RECEIPT PHOTO)
+     5. PUSH TO PORTAL (BYR / KAS / PNR + ATTACH PHOTO)
      ========================================================= */
   function itemizedSummary(d) {
     var head = [];
@@ -291,6 +261,7 @@
   async function pushToPortal(entry, cfg) {
     var d = entry.data;
     if (!d) throw new Error("Nota belum dipindai.");
+    if (!entry.approved) throw new Error("Setujui hasil scan (Approve) terlebih dahulu sebelum menyimpan ke portal.");
     validateData(d);
     var proj = cfg.project || (S.current && S.current()) || "";
     if (!proj || !S.projects.get(proj)) throw new Error("Pilih proyek tujuan terlebih dahulu.");
@@ -298,7 +269,6 @@
     var grand = (+d.computed_total > 0) ? +d.computed_total : (+d.extracted_total || 0);
     if (!(grand > 0) && cfg.mode !== "PNR") throw new Error("Nilai total nota harus lebih dari Rp 0.");
 
-    // Opsional: daftarkan vendor baru ke Master Vendor (VND)
     if (cfg.registerVendor && d.vendor_name && !findMasterVendor(d.vendor_name)) {
       S.docs.create("VND", {
         data: {
@@ -321,15 +291,17 @@
         po: cfg.byrPo || "",
         uph: "",
         seksi: cfg.byrSeksi || "",
+        wbs: cfg.byrWbs || "",
         penerima: d.vendor_name || "Toko Bangunan",
+        noNota: d.invoice_no || "",
         nilai: Math.round(grand),
         ket: itemizedSummary(d),
         bukti: filesArr
       };
-      var byrDoc = S.docs.create("BYR", { data: byrData }, { project: proj, pattern: "BYR-{S}-{nnn}", note: "Dibuat dari Scan Nota AI" });
+      var byrDoc = S.docs.create("BYR", { data: byrData }, { project: proj, pattern: "BYR-{S}-{nnn}", note: "Disetujui penginput dari Scan Nota AI" });
       await flushSafe();
       S.audit("Scan Nota → BYR", byrDoc.no + " · " + byrData.penerima + " · " + rp(byrData.nilai));
-      return { type: "BYR", no: byrDoc.no, id: byrDoc.id, href: S.base() + "finance/#BYR:" + encodeURIComponent(byrDoc.id) };
+      return { type: "BYR", no: byrDoc.no, id: byrDoc.id, href: S.base() + "finance/pengeluaran/#BYR:" + encodeURIComponent(byrDoc.id) };
     }
 
     if (cfg.mode === "KAS") {
@@ -357,9 +329,7 @@
           }];
 
       var kasDoc = null;
-      if (cfg.kasDocId && cfg.kasDocId !== "__new__") {
-        kasDoc = S.docs.get(cfg.kasDocId, proj);
-      }
+      if (cfg.kasDocId && cfg.kasDocId !== "__new__") kasDoc = S.docs.get(cfg.kasDocId, proj);
       if (kasDoc) {
         kasDoc.data.rows = (kasDoc.data.rows || []).concat(newRows);
         if (fileMeta) kasDoc.data.foto = (kasDoc.data.foto || []).concat([fileMeta]);
@@ -367,7 +337,7 @@
         kasDoc.data.keluar = totK;
         kasDoc.data.saldo = (+kasDoc.data.saldoAwal || 0) + (+kasDoc.data.isi || 0) - totK;
         kasDoc.data.minta = Math.max(0, (+kasDoc.data.plafon || 0) - kasDoc.data.saldo);
-        kasDoc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Tambah nota AI", note: (d.vendor_name || "") + " · " + rp(grand) });
+        kasDoc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Tambah nota AI (disetujui)", note: (d.vendor_name || "") + " · " + rp(grand) });
         S.docs.save(kasDoc);
       } else {
         var prev = S.docs.list({ type: "KAS", project: proj }).sort(function (a, b) { return (b.seq || 0) - (a.seq || 0); })[0];
@@ -375,23 +345,16 @@
         var plafon = prev ? (+prev.data.plafon || 5000000) : 5000000;
         var totNew = newRows.reduce(function (a, r) { return a + (+r.nilai || 0); }, 0);
         var endD = new Date(notaDate + "T00:00:00"); endD.setDate(endD.getDate() + 6);
-        var sampai = endD.toISOString().slice(0, 10);
         kasDoc = S.docs.create("KAS", {
           data: {
             pemegang: (S.session() || {}).name || "",
-            dari: notaDate,
-            sampai: sampai,
-            plafon: plafon,
-            saldoAwal: saldoAwal,
-            isi: 0,
-            rows: newRows,
-            foto: filesArr,
-            keluar: totNew,
-            saldo: saldoAwal - totNew,
-            minta: Math.max(0, plafon - (saldoAwal - totNew)),
+            dari: notaDate, sampai: endD.toISOString().slice(0, 10),
+            plafon: plafon, saldoAwal: saldoAwal, isi: 0,
+            rows: newRows, foto: filesArr,
+            keluar: totNew, saldo: saldoAwal - totNew, minta: Math.max(0, plafon - (saldoAwal - totNew)),
             catatan: "Dibuat dari Scan Nota AI (" + (d.vendor_name || "") + ")"
           }
-        }, { project: proj, pattern: "KAS-{S}-{nn}", note: "Dibuat dari Scan Nota AI" });
+        }, { project: proj, pattern: "KAS-{S}-{nn}", note: "Disetujui penginput dari Scan Nota AI" });
       }
       await flushSafe();
       S.audit("Scan Nota → KAS", kasDoc.no + " · " + rp(grand));
@@ -421,14 +384,10 @@
       if (!pnrItems.length) throw new Error("Minimal satu item barang diperlukan untuk PNR.");
       var pnrDoc = S.docs.create("PNR", {
         data: {
-          po: po.id,
-          date: notaDate,
-          items: pnrItems,
-          itemsInit: true,
-          foto: filesArr,
+          po: po.id, date: notaDate, items: pnrItems, itemsInit: true, foto: filesArr,
           catatan: "Dari Scan Nota/Surat Jalan AI — " + (d.vendor_name || po.data.vendor || "") + (d.invoice_no ? " (No. " + d.invoice_no + ")" : "")
         }
-      }, { project: proj, pattern: "PNR-{S}-{nnn}", note: "Dibuat dari Scan Nota AI" });
+      }, { project: proj, pattern: "PNR-{S}-{nnn}", note: "Disetujui penginput dari Scan Nota AI" });
       await flushSafe();
       S.audit("Scan Nota → PNR", pnrDoc.no + " · " + po.no + " · " + pnrItems.length + " item");
       return { type: "PNR", no: pnrDoc.no, id: pnrDoc.id, href: S.base() + "pengadaan/#PNR:" + encodeURIComponent(pnrDoc.id) };
@@ -451,18 +410,76 @@
       selectedModel: "",
       mediaResolution: "high",
       entries: [],
+      filter: "all", // all | ready | wait_appr | approved | saved
       activeId: "",
       batchBusy: false,
+      batchDone: 0,
+      batchTotal: 0,
       zoom: 1,
+      panX: 0,
+      panY: 0,
       rot: 0,
       lightbox: false,
       pushMode: "BYR",
       pushBusy: false,
-      pushProj: ""
+      pushProj: "",
+      queueScrollLeft: 0
     };
 
+    var drag = { active: false, pointerId: null, startX: 0, startY: 0, origX: 0, origY: 0, el: null };
+
+    function filteredEntries() {
+      return st.entries.filter(function (e) {
+        if (st.filter === "ready") return e.status === "ready" || e.status === "error";
+        if (st.filter === "wait_appr") return !!e.data && !e.approved && !e.savedDoc;
+        if (st.filter === "approved") return !!e.data && !!e.approved && !e.savedDoc;
+        if (st.filter === "saved") return !!e.savedDoc;
+        return true;
+      });
+    }
+
     function activeEntry() {
-      return st.entries.filter(function (e) { return e.id === st.activeId; })[0] || st.entries[0] || null;
+      var list = filteredEntries();
+      var hit = list.filter(function (e) { return e.id === st.activeId; })[0];
+      if (hit) return hit;
+      var any = st.entries.filter(function (e) { return e.id === st.activeId; })[0];
+      return any || list[0] || st.entries[0] || null;
+    }
+
+    function resetView() {
+      st.zoom = 1; st.panX = 0; st.panY = 0; st.rot = 0;
+    }
+
+    function applyTransformLive() {
+      var tf = "translate(" + Math.round(st.panX) + "px, " + Math.round(st.panY) + "px) scale(" + st.zoom + ") rotate(" + st.rot + "deg)";
+      var img = $(".sn-viewer img", root);
+      if (img) img.style.transform = tf;
+      var lbImg = $(".sn-lb img", root);
+      if (lbImg) lbImg.style.transform = tf;
+      var zLbl = $("[data-sn-zlbl]", root);
+      if (zLbl) zLbl.textContent = Math.round(st.zoom * 100) + "%";
+    }
+
+    function selectEntry(id, opts) {
+      opts = opts || {};
+      if (!id || id === st.activeId) return;
+      // Simpan scrollLeft daftar antrean sebelum pindah nota!
+      var qEl = $(".sn-queue", root);
+      if (qEl) st.queueScrollLeft = qEl.scrollLeft;
+      st.activeId = id;
+      resetView();
+      render({ keepQueueScroll: true, revealActive: !!opts.reveal });
+    }
+
+    function stepEntry(delta) {
+      var list = filteredEntries();
+      if (list.length < 2) return;
+      var cur = activeEntry();
+      var idx = list.findIndex(function (e) { return cur && e.id === cur.id; });
+      if (idx < 0) idx = 0;
+      var next = idx + delta;
+      if (next < 0 || next >= list.length) return;
+      selectEntry(list[next].id, { reveal: true });
     }
 
     function checkAiConfig() {
@@ -473,14 +490,9 @@
             st.aiReady = !!j.configured;
             st.aiModel = j.model || st.aiModel;
             if (Array.isArray(j.models) && j.models.length) st.aiModels = j.models;
-          } else {
-            st.aiReady = false;
-          }
-          render();
-        }).catch(function () {
-          st.aiReady = false;
-          render();
-        });
+          } else st.aiReady = false;
+          render({ keepQueueScroll: true });
+        }).catch(function () { st.aiReady = false; render({ keepQueueScroll: true }); });
     }
 
     async function addFiles(fileList) {
@@ -490,21 +502,10 @@
         try {
           var prep = await preprocessReceipt(files[i]);
           var ent = {
-            id: uid(),
-            fileName: prep.fileName,
-            blob: prep.blob,
-            base64: prep.base64,
-            mimeType: prep.mimeType,
-            previewUrl: prep.previewUrl,
-            origSize: prep.origSize,
-            compSize: prep.compSize,
-            width: prep.width,
-            height: prep.height,
-            status: "ready", // ready | scanning | done | error
-            error: "",
-            modelUsed: "",
-            data: null,
-            savedDoc: null
+            id: uid(), fileName: prep.fileName, blob: prep.blob, base64: prep.base64,
+            mimeType: prep.mimeType, previewUrl: prep.previewUrl,
+            origSize: prep.origSize, compSize: prep.compSize, width: prep.width, height: prep.height,
+            status: "ready", error: "", modelUsed: "", data: null, approved: false, approvedAt: "", savedDoc: null
           };
           st.entries.push(ent);
           if (!st.activeId) st.activeId = ent.id;
@@ -512,15 +513,12 @@
           toast((err && err.message) || "Gagal memuat gambar.", "bad");
         }
       }
-      render();
-      // Jika hanya 1 berkas baru ditambahkan dan belum ada yang berjalan, langsung pindai otomatis!
+      render({ keepQueueScroll: true });
       if (files.length === 1 && !st.batchBusy && st.aiReady !== false) {
         var last = st.entries[st.entries.length - 1];
-        if (last) {
-          st.activeId = last.id;
-          st.zoom = 1; st.rot = 0;
-          scanOne(last);
-        }
+        if (last) { st.activeId = last.id; resetView(); scanOne(last); }
+      } else if (files.length > 1) {
+        toast(files.length + " foto nota ditambahkan ke antrean. Klik 'Pindai Semua' untuk memulai ekstraksi batch.", "info");
       }
     }
 
@@ -528,38 +526,39 @@
       if (!entry || entry.status === "scanning") return;
       entry.status = "scanning";
       entry.error = "";
-      render();
+      entry.approved = false;
+      render({ keepQueueScroll: true });
       try {
         var csrf = getCsrf();
-        var body = {
-          action: "extract_invoice",
-          csrf: csrf,
-          imageBase64: entry.base64,
-          mimeType: entry.mimeType,
-          mediaResolution: st.mediaResolution,
-          model: st.selectedModel || ""
-        };
         var res = await fetch(S.apiUrl("ai.php"), {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf, Accept: "application/json" },
-          body: JSON.stringify(body)
+          body: JSON.stringify({
+            action: "extract_invoice",
+            csrf: csrf,
+            imageBase64: entry.base64,
+            mimeType: entry.mimeType,
+            mediaResolution: st.mediaResolution,
+            model: st.selectedModel || ""
+          })
         });
         var j = await res.json().catch(function () { return null; });
-        if (!res.ok || !j || !j.ok) {
-          throw new Error((j && j.message) || ("Gagal memindai nota (HTTP " + res.status + ")."));
-        }
+        if (!res.ok || !j || !j.ok) throw new Error((j && j.message) || ("Gagal memindai nota (HTTP " + res.status + ")."));
         entry.data = j.result;
         validateData(entry.data);
         entry.modelUsed = j.model || st.aiModel;
         entry.status = "done";
-        toast("Nota " + (entry.data.vendor_name || entry.fileName) + " selesai diekstrak (" + (entry.data.items || []).length + " item).", entry.data.needs_review ? "warn" : "ok");
+        entry.approved = false; // WAJIB menunggu approval penginput data!
+        if (!st.batchBusy) {
+          toast("Nota " + (entry.data.vendor_name || entry.fileName) + " selesai dipindai — silakan tinjau & klik Setujui (Approve).", entry.data.needs_review ? "warn" : "info");
+        }
       } catch (err) {
         entry.status = "error";
         entry.error = (err && err.message) || "Gagal menghubungi layanan AI.";
-        toast(entry.error, "bad");
+        if (!st.batchBusy) toast(entry.error, "bad");
       }
-      render();
+      render({ keepQueueScroll: true });
     }
 
     async function scanBatch() {
@@ -567,24 +566,87 @@
       var todo = st.entries.filter(function (e) { return e.status === "ready" || e.status === "error"; });
       if (!todo.length) { toast("Semua nota di antrean sudah dipindai.", "info"); return; }
       st.batchBusy = true;
-      render();
+      st.batchDone = 0;
+      st.batchTotal = todo.length;
+      render({ keepQueueScroll: true });
       for (var i = 0; i < todo.length; i++) {
-        st.activeId = todo[i].id;
         await scanOne(todo[i]);
+        st.batchDone = i + 1;
+        render({ keepQueueScroll: true });
       }
       st.batchBusy = false;
-      render();
-      toast("Pemindaian batch selesai (" + todo.length + " nota).", "ok");
+      // Buka nota pertama yang menunggu approval tanpa mereset posisi scroll bila sudah melihat salah satunya
+      var firstWait = st.entries.filter(function (e) { return e.data && !e.approved && !e.savedDoc; })[0];
+      if (firstWait && !activeEntry().data) st.activeId = firstWait.id;
+      render({ keepQueueScroll: true });
+      toast("Pindai Semua selesai (" + todo.length + " nota). Tinjau tiap nota & klik Setujui (Approve) sebelum menyimpan ke portal.", "ok", { ms: 5000 });
     }
 
-    function render() {
+    function currentPushCfg() {
+      return {
+        mode: st.pushMode,
+        project: ($("#sn-proj", root) || {}).value || st.pushProj,
+        attachPhoto: !($("#sn-attach", root)) || !!$("#sn-attach", root).checked,
+        registerVendor: !!($("#sn-reg-vnd", root) && $("#sn-reg-vnd", root).checked),
+        byrKategori: ($("#sn-byr-kat", root) || {}).value || "Material",
+        byrSeksi: ($("#sn-byr-sec", root) || {}).value || "",
+        byrWbs: ($("#sn-byr-wbs", root) || {}).value || "",
+        byrPo: ($("#sn-byr-po", root) || {}).value || "",
+        kasKategori: ($("#sn-kas-kat", root) || {}).value || "Material kecil",
+        kasDocId: ($("#sn-kas-doc", root) || {}).value || "__new__",
+        kasWbs: ($("#sn-kas-wbs", root) || {}).value || "",
+        kasSplitItems: !!($("#sn-kas-split", root) && $("#sn-kas-split", root).checked),
+        pnrPo: ($("#sn-pnr-po", root) || {}).value || ""
+      };
+    }
+
+    async function pushAllApproved() {
+      var list = st.entries.filter(function (e) { return e.data && e.approved && !e.savedDoc; });
+      if (!list.length) { toast("Belum ada nota yang disetujui (Approve) untuk disimpan massal.", "warn"); return; }
+      var cfg = currentPushCfg();
+      if (cfg.mode === "PNR") { toast("Simpan massal batch mendukung Pengeluaran (BYR) atau Kas Kecil (KAS). Untuk PNR, simpan per nota sesuai PO.", "warn"); return; }
+      st.pushBusy = true;
+      render({ keepQueueScroll: true });
+      var okN = 0, failN = 0;
+      for (var i = 0; i < list.length; i++) {
+        try {
+          var saved = await pushToPortal(list[i], cfg);
+          list[i].savedDoc = saved;
+          okN++;
+          // Jika KAS dibuat baru pada nota pertama, nota berikutnya otomatis gabung ke KAS yang sama!
+          if (cfg.mode === "KAS" && cfg.kasDocId === "__new__" && saved.id) cfg.kasDocId = saved.id;
+        } catch (err) {
+          failN++;
+        }
+      }
+      st.pushBusy = false;
+      render({ keepQueueScroll: true });
+      toast("Simpan batch selesai: " + okN + " nota tersimpan ke " + cfg.mode + (failN ? ", " + failN + " gagal." : "."), failN ? "warn" : "ok", { ms: 4500 });
+    }
+
+    function render(opts) {
+      opts = opts || {};
+      // 1. Capture queue horizontal scroll BEFORE replacing innerHTML!
+      var prevQueue = $(".sn-queue", root);
+      if (prevQueue) st.queueScrollLeft = prevQueue.scrollLeft;
+
       var projs = S.projects.list();
       if (!st.pushProj || !S.projects.get(st.pushProj)) {
         st.pushProj = (S.current && S.current()) || (projs[0] && projs[0].code) || "";
       }
+
+      var all = st.entries;
+      var readyN = all.filter(function (e) { return e.status === "ready" || e.status === "error"; }).length;
+      var scannedN = all.filter(function (e) { return !!e.data; }).length;
+      var waitApprN = all.filter(function (e) { return !!e.data && !e.approved && !e.savedDoc; }).length;
+      var apprN = all.filter(function (e) { return !!e.data && !!e.approved && !e.savedDoc; }).length;
+      var savedN = all.filter(function (e) { return !!e.savedDoc; }).length;
+
+      var visList = filteredEntries();
       var cur = activeEntry();
-      var readyToScan = st.entries.filter(function (e) { return e.status === "ready" || e.status === "error"; }).length;
-      var doneCount = st.entries.filter(function (e) { return !!e.data; }).length;
+      var curIdx = cur ? visList.findIndex(function (e) { return e.id === cur.id; }) : -1;
+      var hasPrev = curIdx > 0;
+      var hasNext = curIdx >= 0 && curIdx < visList.length - 1;
 
       var h = "";
 
@@ -592,13 +654,13 @@
       h += '<div class="sn-bar">' +
         '<div class="sn-bar__grp">' +
           (st.aiReady === null
-            ? '<span class="sn-status-pill">Memeriksa koneksi Gemini AI…</span>'
+            ? '<span class="sn-status-pill">Memeriksa Gemini AI…</span>'
             : st.aiReady
               ? '<span class="sn-status-pill sn-status-pill--ok">● Gemini Vision Siap (' + esc(st.selectedModel || st.aiModel) + ")</span>"
               : '<span class="sn-status-pill sn-status-pill--bad">● Gemini API Key belum diatur CEO (D10 › Jurnal &amp; Situs)</span>') +
           '<select class="sn-sel" id="sn-res" aria-label="Mode resolusi gambar">' +
             '<option value="high"' + (st.mediaResolution === "high" ? " selected" : "") + '>Resolusi Tinggi (Nota Tulisan Tangan)</option>' +
-            '<option value="medium"' + (st.mediaResolution === "medium" ? " selected" : "") + '>Resolusi Sedang (Struk Kasir Thermal — hemat)</option>' +
+            '<option value="medium"' + (st.mediaResolution === "medium" ? " selected" : "") + '>Resolusi Sedang (Struk Thermal — hemat)</option>' +
           "</select>" +
           '<select class="sn-sel" id="sn-model" aria-label="Model Gemini">' +
             '<option value="">Model Default (' + esc(st.aiModel) + ")</option>" +
@@ -608,105 +670,168 @@
           "</select>" +
         "</div>" +
         '<div class="sn-bar__grp">' +
-          (readyToScan ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="batch"' + (st.batchBusy ? " disabled" : "") + '>' + (st.batchBusy ? "Memindai batch…" : "Pindai Semua (" + readyToScan + ")") + "</button>" : "") +
-          (doneCount ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-all">Ekspor Excel Semua (' + doneCount + ")</button>" : "") +
-          (doneCount ? '<button type="button" class="btn btn--sm" data-sn-act="csv-all">Ekspor CSV</button>' : "") +
+          (readyN ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="batch"' + (st.batchBusy ? " disabled" : "") + '>' + (st.batchBusy ? ("Memindai " + st.batchDone + "/" + st.batchTotal + "…") : ("Pindai Semua (" + readyN + ")")) + "</button>" : "") +
+          (apprN > 1 ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-batch"' + (st.pushBusy ? " disabled" : "") + '>Simpan Semua Disetujui (' + apprN + ")</button>" : "") +
+          (scannedN ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-all">Ekspor Excel (' + scannedN + ")</button>" : "") +
+          (scannedN ? '<button type="button" class="btn btn--sm" data-sn-act="csv-all">CSV</button>' : "") +
         "</div>" +
       "</div>";
 
-      // --- DROPZONE ---
-      h += '<div class="sn-drop" id="sn-drop">' +
-        '<p class="sn-drop__title">Unggah Foto Nota Tulisan Tangan atau Struk Toko Bangunan</p>' +
-        '<p class="sn-drop__sub">Mendukung upload banyak nota sekaligus (batch). Gambar otomatis diperkecil ke ~1500px berwarna (bukan hitam-putih) agar tulisan pena &amp; cap LUNAS tetap terbaca tajam.</p>' +
+      // --- DROPZONE (compact once files exist so review stays immediately visible) ---
+      h += '<div class="sn-drop' + (all.length ? " is-compact" : "") + '" id="sn-drop">' +
+        '<div><p class="sn-drop__title">' + (all.length ? "Tambah Foto Nota Lagi ke Batch" : "Unggah Foto Nota Tulisan Tangan atau Struk Toko Bangunan") + "</p>" +
+        '<p class="sn-drop__sub">' + (all.length ? "Semua hasil Pindai Semua wajib ditinjau &amp; disetujui penginput sebelum disimpan." : "Mendukung upload banyak nota sekaligus (batch). Gambar diperkecil ke ~1500px berwarna agar tinta pena &amp; cap LUNAS tetap tajam.") + "</p></div>" +
         '<div class="sn-drop__btns">' +
-          '<label class="btn btn--primary" style="cursor:pointer">Pilih Foto Nota / Batch (.jpg, .png, .webp)<input type="file" id="sn-pick" accept="image/*" multiple hidden></label>' +
-          '<label class="btn" style="cursor:pointer">Ambil Foto Kamera HP<input type="file" id="sn-cam" accept="image/*" capture="environment" hidden></label>' +
+          '<label class="btn btn--sm btn--primary" style="cursor:pointer">' + (all.length ? "+ Tambah Foto / Batch" : "Pilih Foto Nota / Batch (.jpg, .png, .webp)") + '<input type="file" id="sn-pick" accept="image/*" multiple hidden></label>' +
+          '<label class="btn btn--sm" style="cursor:pointer">Kamera HP<input type="file" id="sn-cam" accept="image/*" capture="environment" hidden></label>' +
         "</div>" +
       "</div>";
 
-      // --- QUEUE STRIP ---
-      if (st.entries.length) {
-        h += '<div class="sn-queue">';
-        st.entries.forEach(function (e) {
-          var isAct = cur && cur.id === e.id;
-          var stTag = e.savedDoc ? '<span class="badge badge--ok">Tersimpan · ' + esc(e.savedDoc.no) + "</span>"
-            : e.status === "scanning" ? '<span class="badge badge--info">Memindai…</span>'
-            : e.status === "error" ? '<span class="badge badge--bad">Galat</span>'
-            : e.data ? (e.data.needs_review ? '<span class="badge badge--warn">Perlu Cek</span>' : '<span class="badge badge--ok">Cocok ✓</span>')
-            : '<span class="badge badge--neutral">Siap Pindai</span>';
-          var label = (e.data && e.data.vendor_name) || e.fileName;
-          var sub = e.data ? rp(e.data.computed_total || e.data.extracted_total) : (Math.max(1, Math.round(e.compSize / 1024)) + " KB");
-          h += '<div class="sn-qitem' + (isAct ? " is-active" : "") + '" data-sn-sel="' + esc(e.id) + '" role="button" tabindex="0">' +
-            '<img class="sn-qitem__thumb" src="' + esc(e.previewUrl) + '" alt="">' +
-            '<div class="sn-qitem__info">' +
-              '<div class="sn-qitem__name" title="' + esc(label) + '">' + esc(label) + "</div>" +
-              '<div class="sn-qitem__meta">' + esc(sub) + "</div>" +
-              "<div>" + stTag + "</div>" +
+      // --- BATCH QUEUE PANEL (Filters + Progress + Scroll-Preserving Strip) ---
+      if (all.length) {
+        var progPct = Math.round(((scannedN + savedN) / Math.max(1, all.length * 2)) * 100);
+        h += '<div class="sn-batch-panel">' +
+          '<div class="sn-batch-top">' +
+            '<div class="sn-pills" role="tablist" aria-label="Filter antrean nota">' +
+              pill("all", "Semua (" + all.length + ")") +
+              pill("ready", "Siap Pindai (" + readyN + ")") +
+              pill("wait_appr", "Menunggu Approval (" + waitApprN + ")") +
+              pill("approved", "Disetujui ✓ (" + apprN + ")") +
+              pill("saved", "Tersimpan (" + savedN + ")") +
             "</div>" +
-            '<button type="button" class="sn-qitem__del" data-sn-del="' + esc(e.id) + '" title="Hapus dari antrean" aria-label="Hapus nota">×</button>' +
-          "</div>";
-        });
+            '<span class="small muted">' + scannedN + "/" + all.length + " dipindai · " + (apprN + savedN) + " disetujui · " + savedN + " tersimpan</span>" +
+          "</div>" +
+          '<div class="sn-bprog"><div class="sn-bprog__track"><div class="sn-bprog__fill" style="width:' + progPct + '%"></div></div></div>';
+
+        if (!visList.length) {
+          h += '<p class="muted small" style="margin:4px 0">Tidak ada nota pada filter ini. Pilih filter <strong>Semua</strong>.</p>';
+        } else {
+          h += '<div class="sn-queue">';
+          visList.forEach(function (e, i) {
+            var isAct = cur && cur.id === e.id;
+            var stTag = e.savedDoc ? '<span class="badge badge--ok">Tersimpan · ' + esc(e.savedDoc.no) + "</span>"
+              : e.status === "scanning" ? '<span class="badge badge--info">Memindai…</span>'
+              : e.status === "error" ? '<span class="badge badge--bad">Galat</span>'
+              : e.data
+                ? (e.approved ? '<span class="badge badge--ok">Disetujui ✓</span>' : (e.data.needs_review ? '<span class="badge badge--warn">Perlu Cek · Tunggu Approve</span>' : '<span class="badge badge--info">Tunggu Approve</span>'))
+                : '<span class="badge badge--neutral">Siap Pindai</span>';
+            var label = (e.data && e.data.vendor_name) || e.fileName;
+            var sub = e.data ? rp(e.data.computed_total || e.data.extracted_total) : (Math.max(1, Math.round(e.compSize / 1024)) + " KB");
+            h += '<div class="sn-qitem' + (isAct ? " is-active" : "") + '" data-sn-sel="' + esc(e.id) + '" role="button" tabindex="0">' +
+              '<span class="sn-qitem__idx">#' + (i + 1) + "</span>" +
+              '<img class="sn-qitem__thumb" src="' + esc(e.previewUrl) + '" alt="">' +
+              '<div class="sn-qitem__info">' +
+                '<div class="sn-qitem__name" title="' + esc(label) + '">' + esc(label) + "</div>" +
+                '<div class="sn-qitem__meta">' + esc(sub) + "</div>" +
+                "<div>" + stTag + "</div>" +
+              "</div>" +
+              '<button type="button" class="sn-qitem__del" data-sn-del="' + esc(e.id) + '" title="Hapus dari antrean" aria-label="Hapus nota">×</button>' +
+            "</div>";
+          });
+          h += "</div>";
+        }
         h += "</div>";
+      }
+
+      // --- STICKY PREV / NEXT NAVIGATION STRIP ---
+      if (cur && visList.length) {
+        h += '<div class="sn-navstrip">' +
+          '<div class="sn-navstrip__pager">' +
+            '<button type="button" class="btn btn--sm" data-sn-act="prev"' + (hasPrev ? "" : " disabled") + ' title="Nota sebelumnya (Alt+←)">← Sebelumnya</button>' +
+            '<span class="sn-navstrip__pos">Nota ' + (curIdx >= 0 ? curIdx + 1 : 1) + " / " + visList.length + "</span>" +
+            '<button type="button" class="btn btn--sm" data-sn-act="next"' + (hasNext ? "" : " disabled") + ' title="Nota berikutnya (Alt+→)">Berikutnya →</button>' +
+            '<select class="sn-sel sn-jump" id="sn-jump" aria-label="Lompat ke nota">' +
+              visList.map(function (e, i) {
+                var nm = (e.data && e.data.vendor_name) || e.fileName;
+                var mk = e.savedDoc ? " ✓✓" : e.approved ? " ✓" : e.data ? " •" : "";
+                return '<option value="' + esc(e.id) + '"' + (e.id === cur.id ? " selected" : "") + ">" + esc("#" + (i + 1) + " " + nm.slice(0, 26) + mk) + "</option>";
+              }).join("") +
+            "</select>" +
+          "</div>" +
+          '<div class="sn-bar__grp">' +
+            (cur.data && !cur.savedDoc
+              ? '<button type="button" class="btn btn--sm' + (cur.approved ? "" : " btn--primary") + '" data-sn-act="toggle-approve">' + (cur.approved ? "✓ Sudah Disetujui (Batalkan)" : "✓ Setujui Hasil Scan (Approve)") + "</button>"
+              : "") +
+            (cur.data && cur.approved && !cur.savedDoc && hasNext
+              ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-next"' + (st.pushBusy ? " disabled" : "") + ">Simpan &amp; Lanjut →</button>"
+              : "") +
+          "</div>" +
+        "</div>";
       }
 
       // --- SIDE-BY-SIDE REVIEW WORKSPACE ---
       if (cur) {
         var d = cur.data;
         var vMatch = d && d.vendor_name ? findMasterVendor(d.vendor_name) : null;
+        var imgTf = "translate(" + Math.round(st.panX) + "px, " + Math.round(st.panY) + "px) scale(" + st.zoom + ") rotate(" + st.rot + "deg)";
+
         h += '<div class="sn-work">';
 
-        // LEFT PANE: RECEIPT IMAGE VIEWER
+        // LEFT PANE: RECEIPT VIEWER WITH SMOOTH ZOOM & HAND PAN
         h += '<section class="sn-pane">' +
           '<div class="sn-pane__head">' +
             '<h3>Foto Nota Asli</h3>' +
             '<div class="sn-bar__grp">' +
               '<button type="button" class="btn btn--sm" data-sn-act="zout" title="Perkecil">−</button>' +
-              '<span class="small muted">' + Math.round(st.zoom * 100) + '%</span>' +
+              '<span class="small muted" data-sn-zlbl>' + Math.round(st.zoom * 100) + '%</span>' +
               '<button type="button" class="btn btn--sm" data-sn-act="zin" title="Perbesar">+</button>' +
               '<button type="button" class="btn btn--sm" data-sn-act="rot" title="Putar 90°">↻ 90°</button>' +
               '<button type="button" class="btn btn--sm" data-sn-act="zreset">Reset</button>' +
               '<button type="button" class="btn btn--sm" data-sn-act="lb" title="Layar penuh">⤢</button>' +
             "</div>" +
           "</div>" +
-          '<div class="sn-viewer">' +
-            '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:scale(' + st.zoom + ") rotate(" + st.rot + 'deg)">' +
+          '<div class="sn-viewer" data-sn-pan="1">' +
+            '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:' + imgTf + '" draggable="false">' +
+            '<span class="sn-viewer__hint">Seret (Hand Pan) · Scroll/Klik 2× untuk Zoom</span>' +
           "</div>" +
           '<div class="sn-viewer__bar">' +
-            '<span>' + esc(cur.fileName) + " · " + cur.width + "×" + cur.height + "px · " + Math.max(1, Math.round(cur.origSize / 1024)) + " KB → " + Math.max(1, Math.round(cur.compSize / 1024)) + " KB</span>" +
-            '<button type="button" class="btn btn--sm btn--primary" data-sn-act="scan-cur"' + (cur.status === "scanning" ? " disabled" : "") + '>' + (cur.status === "scanning" ? "Memindai dengan Gemini…" : (cur.data ? "Pindai Ulang AI" : "Pindai Nota Ini")) + "</button>" +
+            '<span>' + esc(cur.fileName) + " · " + cur.width + "×" + cur.height + "px · " + Math.max(1, Math.round(cur.compSize / 1024)) + " KB</span>" +
+            '<button type="button" class="btn btn--sm btn--primary" data-sn-act="scan-cur"' + (cur.status === "scanning" ? " disabled" : "") + '>' + (cur.status === "scanning" ? "Memindai Gemini…" : (cur.data ? "Pindai Ulang AI" : "Pindai Nota Ini")) + "</button>" +
           "</div>" +
         "</section>";
 
-        // RIGHT PANE: STRUCTURED REVIEW + MATH AUDIT + PUSH TO PORTAL
+        // RIGHT PANE: APPROVAL GATE + MATH AUDIT + FORM + PUSH
         h += '<section class="sn-pane">' +
           '<div class="sn-pane__head">' +
-            '<h3>Hasil Ekstraksi &amp; Audit Matematika</h3>' +
+            '<h3>Hasil Ekstraksi &amp; Approval Penginput</h3>' +
             '<div class="sn-bar__grp">' +
               (cur.modelUsed ? '<span class="badge badge--neutral">' + esc(cur.modelUsed) + "</span>" : "") +
-              (d ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-one">Unduh Excel</button>' : "") +
+              (d ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-one">Excel</button>' : "") +
             "</div>" +
           "</div>" +
           '<div class="sn-pane__body">';
 
         if (cur.status === "scanning") {
-          h += '<p class="muted" style="padding:24px 0;text-align:center">Sedang membaca foto nota &amp; mengaudit angka dengan Gemini Vision…</p>';
+          h += '<p class="muted" style="padding:28px 0;text-align:center">Sedang membaca foto nota &amp; mengaudit angka dengan Gemini Vision…</p>';
         } else if (cur.status === "error") {
           h += '<div class="sn-audit sn-audit--bad"><strong>Pemindaian gagal</strong><p class="small" style="margin:0">' + esc(cur.error) + '</p><div><button type="button" class="btn btn--sm btn--primary" data-sn-act="scan-cur">Coba Pindai Ulang</button></div></div>';
         } else if (!d) {
-          h += '<p class="muted" style="padding:20px 0;text-align:center">Klik <strong>Pindai Nota Ini</strong> untuk mengekstrak data toko, tanggal, dan rincian item secara otomatis.</p>';
+          h += '<p class="muted" style="padding:24px 0;text-align:center">Klik <strong>Pindai Nota Ini</strong> atau <strong>Pindai Semua</strong> di atas untuk mengekstrak data secara otomatis.</p>';
         } else {
           var v = validateData(d);
+
+          // INPUTTER APPROVAL GATE
+          if (!cur.savedDoc) {
+            h += '<div class="sn-appr' + (cur.approved ? " is-approved" : "") + '">' +
+              '<div class="sn-appr__text">' +
+                '<strong>' + (cur.approved ? "✓ Hasil Scan Disetujui Penginput" : "Menunggu Approval Penginput Data") + "</strong>" +
+                '<span>' + (cur.approved ? "Nota ini sudah diverifikasi dan siap disimpan ke Pengeluaran / Kas Kecil / PNR." : "Periksa kecocokan foto di kiri dengan tabel di bawah, koreksi bila perlu, lalu klik Setujui sebelum menyimpan ke portal.") + "</span>" +
+              "</div>" +
+              '<button type="button" class="btn btn--sm' + (cur.approved ? "" : " btn--primary") + '" data-sn-act="toggle-approve">' + (cur.approved ? "Batalkan Approval" : "✓ Setujui Hasil Scan") + "</button>" +
+            "</div>";
+          }
+
           var audCls = v.totalMismatch || v.rowIssues > 0 ? "sn-audit--bad" : v.needsReview ? "sn-audit--warn" : "sn-audit--ok";
           h += '<div class="sn-audit ' + audCls + '">' +
             '<div class="sn-audit__top">' +
-              '<strong>' + (v.needsReview ? "⚠ Perlu Tinjau Sebelum Simpan" : "✓ Validasi Matematika Cocok 100%") + "</strong>" +
+              '<strong>' + (v.needsReview ? "⚠ Perlu Tinjau Angka" : "✓ Validasi Matematika Cocok 100%") + "</strong>" +
               (v.totalMismatch || (v.extracted <= 0 && v.computed > 0)
                 ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="use-computed">Pakai Total Hitungan (' + esc(rp(v.computed)) + ")</button>"
                 : "") +
             "</div>" +
             '<div class="sn-audit__nums">' +
-              '<span>Total Tertera di Nota: <strong>' + esc(rp(v.extracted)) + "</strong></span>" +
-              '<span>Total Hitungan Rincian: <strong>' + esc(rp(v.computed)) + "</strong></span>" +
+              '<span>Total Tertera: <strong>' + esc(rp(v.extracted)) + "</strong></span>" +
+              '<span>Total Rincian: <strong>' + esc(rp(v.computed)) + "</strong></span>" +
               (v.totalDiff !== 0 ? '<span>Selisih: <strong>' + esc(rp(Math.abs(v.totalDiff))) + "</strong></span>" : "") +
             "</div>" +
             (v.warnings.length ? '<ul class="sn-audit__list">' + v.warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" : "") +
@@ -714,7 +839,7 @@
 
           // HEADER FIELDS
           h += '<div class="sn-hgrid">' +
-            '<label class="sn-field sn-field--2"><span>Nama Toko / Vendor ' + (vMatch ? '<em class="badge badge--ok">Cocok Master: ' + esc(vMatch.data.nama) + "</em>" : '<em class="badge badge--neutral">Vendor Baru</em>') + '</span><input class="sn-in" data-h="vendor_name" value="' + esc(d.vendor_name || "") + '" placeholder="mis. TB Berkah Mandiri"></label>' +
+            '<label class="sn-field sn-field--2"><span>Nama Toko / Vendor ' + (vMatch ? '<em class="badge badge--ok">Master: ' + esc(vMatch.data.nama) + "</em>" : '<em class="badge badge--neutral">Vendor Baru</em>') + '</span><input class="sn-in" data-h="vendor_name" value="' + esc(d.vendor_name || "") + '" placeholder="mis. TB Berkah Mandiri"></label>' +
             '<label class="sn-field"><span>Tanggal Nota</span><input class="sn-in" type="date" data-h="date" value="' + esc(d.date || "") + '"></label>' +
             '<label class="sn-field"><span>No. Nota / Invoice</span><input class="sn-in" data-h="invoice_no" value="' + esc(d.invoice_no || "") + '" placeholder="mis. BCWO8"></label>' +
             '<label class="sn-field"><span>Status Bayar</span><input class="sn-in" data-h="payment_status" value="' + esc(d.payment_status || "") + '" placeholder="LUNAS / TEMPO / DP"></label>' +
@@ -725,14 +850,14 @@
 
           // EDITABLE LINE ITEMS TABLE
           h += '<div class="sn-twrap"><table class="sn-table"><thead><tr>' +
-            '<th class="ctr" style="width:34px">#</th>' +
-            '<th style="width:74px" class="num">Qty</th>' +
-            '<th style="width:74px">Satuan</th>' +
+            '<th class="ctr" style="width:32px">#</th>' +
+            '<th style="width:72px" class="num">Qty</th>' +
+            '<th style="width:72px">Satuan</th>' +
             '<th>Nama Barang / Material</th>' +
-            '<th style="width:118px" class="num">Harga Satuan</th>' +
-            '<th style="width:124px" class="num">Subtotal</th>' +
-            '<th class="ctr" style="width:44px">Cek</th>' +
-            '<th class="ctr" style="width:32px"></th>' +
+            '<th style="width:112px" class="num">Harga Satuan</th>' +
+            '<th style="width:118px" class="num">Subtotal</th>' +
+            '<th class="ctr" style="width:40px">Cek</th>' +
+            '<th class="ctr" style="width:30px"></th>' +
           "</tr></thead><tbody>";
 
           (d.items || []).forEach(function (it, idx) {
@@ -752,7 +877,7 @@
             '<td class="num">' + esc(rp(v.computed)) + '</td><td colspan="2"></td>' +
           "</tr></tfoot></table></div>";
 
-          // 1-CLICK PUSH TO PORTAL PANEL
+          // PUSH TO PORTAL PANEL
           var secs = st.pushProj ? rabSections(st.pushProj) : [];
           var pos = st.pushProj ? approvedPOs(st.pushProj) : [];
           var kasDrafts = st.pushProj ? draftKasDocs(st.pushProj) : [];
@@ -761,15 +886,16 @@
           if (cur.savedDoc) {
             h += '<div class="sn-saved-box">' +
               '<p><strong>Tersimpan ke Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + "</strong> sudah dibuat beserta lampiran foto notanya.</p>" +
-              '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '">Buka ' + esc(cur.savedDoc.no) + " ↗</a>" +
+              '<div class="sn-bar__grp"><a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '">Buka ' + esc(cur.savedDoc.no) + " ↗</a>" +
+              (hasNext ? '<button type="button" class="btn btn--sm" data-sn-act="next">Lanjut Nota Berikutnya →</button>' : "") + "</div>" +
             "</div>";
           }
 
           h += '<div class="sn-push">' +
             '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
-              '<strong style="font-size:13.5px">Dorong 1-Klik ke Portal Internal</strong>' +
+              '<strong style="font-size:13.5px">Simpan ke Portal Internal</strong>' +
               '<div class="sn-tabs">' +
-                '<button type="button" class="sn-tab' + (st.pushMode === "BYR" ? " is-on" : "") + '" data-sn-mode="BYR">Pengeluaran (BYR)</button>' +
+                '<button type="button" class="sn-tab' + (st.pushMode === "BYR" ? " is-on" : "") + '" data-sn-mode="BYR">Pengeluaran Material/SMKK (BYR)</button>' +
                 '<button type="button" class="sn-tab' + (st.pushMode === "KAS" ? " is-on" : "") + '" data-sn-mode="KAS">Kas Kecil (KAS)</button>' +
                 '<button type="button" class="sn-tab' + (st.pushMode === "PNR" ? " is-on" : "") + '" data-sn-mode="PNR">Penerimaan Barang (PNR)</button>' +
               "</div>" +
@@ -786,8 +912,8 @@
             h += '<label class="sn-field"><span>Kategori Pengeluaran</span><select class="sn-in" id="sn-byr-kat">' +
                 BYR_KAT.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("") +
               "</select></label>" +
-              '<label class="sn-field"><span>Kategori / Seksi RAB (Cost Control)</span><select class="sn-in" id="sn-byr-sec">' +
-                '<option value="">— Opsional / belum dialokasikan —</option>' +
+              '<label class="sn-field"><span>Kategori RAB (Cost Control · opsional)</span><select class="sn-in" id="sn-byr-sec">' +
+                '<option value="">— Belum dialokasikan (tetap masuk total) —</option>' +
                 secs.map(function (s) { return '<option value="' + esc(s.value) + '">' + esc(s.label) + "</option>"; }).join("") +
               "</select></label>" +
               '<label class="sn-field"><span>Ref. PO Disetujui (opsional)</span><select class="sn-in" id="sn-byr-po">' +
@@ -815,52 +941,140 @@
           }
           h += "</div>";
 
+          var pushDis = st.pushBusy || !projs.length || !cur.approved;
           h += '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
             '<div style="display:flex;flex-direction:column;gap:6px">' +
               '<label class="sn-chk"><input type="checkbox" id="sn-attach" checked> Lampirkan foto nota terkompresi secara otomatis</label>' +
               (!vMatch && d.vendor_name ? '<label class="sn-chk"><input type="checkbox" id="sn-reg-vnd" checked> Daftarkan <strong>' + esc(d.vendor_name) + '</strong> ke Master Vendor (VND)</label>' : "") +
-              (st.pushMode === "KAS" && (d.items || []).length > 1 ? '<label class="sn-chk"><input type="checkbox" id="sn-kas-split"> Pecah setiap baris item menjadi baris pengeluaran terpisah di Kas Kecil</label>' : "") +
+              (st.pushMode === "KAS" && (d.items || []).length > 1 ? '<label class="sn-chk"><input type="checkbox" id="sn-kas-split"> Pecah setiap item menjadi baris terpisah di Kas Kecil</label>' : "") +
             "</div>" +
-            '<button type="button" class="btn btn--primary" data-sn-act="push"' + (st.pushBusy || !projs.length ? " disabled" : "") + '>' +
-              (st.pushBusy ? "Menyimpan &amp; mengunggah foto…" : ("Simpan ke " + (st.pushMode === "BYR" ? "Pengeluaran (BYR)" : st.pushMode === "KAS" ? "Kas Kecil (KAS)" : "Penerimaan Barang (PNR)"))) +
-            "</button>" +
+            '<div class="sn-bar__grp">' +
+              '<button type="button" class="btn btn--primary" data-sn-act="push"' + (pushDis ? " disabled" : "") + ' title="' + (cur.approved ? "" : "Klik Setujui Hasil Scan di atas terlebih dahulu") + '">' +
+                (st.pushBusy ? "Menyimpan…" : (!cur.approved ? "Tunggu Approval Penginput" : ("Simpan ke " + (st.pushMode === "BYR" ? "Pengeluaran (BYR)" : st.pushMode === "KAS" ? "Kas Kecil (KAS)" : "Penerimaan (PNR)")))) +
+              "</button>" +
+              (hasNext && cur.approved && !cur.savedDoc ? '<button type="button" class="btn" data-sn-act="push-next"' + (pushDis ? " disabled" : "") + ">Simpan &amp; Lanjut →</button>" : "") +
+            "</div>" +
           "</div>";
 
-          h += "</div>"; // end .sn-push
+          h += "</div>";
         }
 
-        h += "</div></section></div>"; // end right pane & .sn-work
+        h += "</div></section></div>";
       }
 
       if (st.lightbox && cur) {
-        h += '<div class="sn-lb" data-sn-act="lb-close">' +
-          '<button type="button" class="sn-lb__close" data-sn-act="lb-close" aria-label="Tutup">×</button>' +
-          '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:rotate(' + st.rot + 'deg)">' +
+        var lbTf = "translate(" + Math.round(st.panX) + "px, " + Math.round(st.panY) + "px) scale(" + st.zoom + ") rotate(" + st.rot + "deg)";
+        h += '<div class="sn-lb" data-sn-pan="1">' +
+          '<div class="sn-lb__bar">' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="zout" title="Perkecil">−</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="zin" title="Perbesar">+</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="rot" title="Putar 90°">↻</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="zreset">100%</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="lb-close" aria-label="Tutup">×</button>' +
+          "</div>" +
+          '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:' + lbTf + '" draggable="false">' +
         "</div>";
       }
 
       root.innerHTML = h;
+
+      // 2. RESTORE queue horizontal scroll EXACTLY where user left it!
+      var nextQueue = $(".sn-queue", root);
+      if (nextQueue) {
+        nextQueue.scrollLeft = st.queueScrollLeft || 0;
+        if (opts.revealActive && cur) {
+          var actEl = nextQueue.querySelector('.sn-qitem[data-sn-sel="' + cur.id + '"]');
+          if (actEl) {
+            var qRect = nextQueue.getBoundingClientRect();
+            var aRect = actEl.getBoundingClientRect();
+            if (aRect.left < qRect.left) nextQueue.scrollLeft -= (qRect.left - aRect.left + 12);
+            else if (aRect.right > qRect.right) nextQueue.scrollLeft += (aRect.right - qRect.right + 12);
+            st.queueScrollLeft = nextQueue.scrollLeft;
+          }
+        }
+      }
     }
 
-    // --- EVENT DELEGATION (STRICT CSP) ---
+    function pill(key, label) {
+      return '<button type="button" class="sn-pill' + (st.filter === key ? " is-on" : "") + '" data-sn-filter="' + key + '">' + esc(label) + "</button>";
+    }
+
+    // --- HAND PAN + WHEEL ZOOM + DOUBLE-CLICK ZOOM ---
+    root.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button, a, input, select")) return;
+      var pane = e.target.closest("[data-sn-pan]");
+      if (!pane) return;
+      e.preventDefault();
+      drag.active = true;
+      drag.pointerId = e.pointerId;
+      drag.startX = e.clientX;
+      drag.startY = e.clientY;
+      drag.origX = st.panX;
+      drag.origY = st.panY;
+      drag.el = pane;
+      pane.classList.add("is-panning");
+      try { pane.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    root.addEventListener("pointermove", function (e) {
+      if (!drag.active || e.pointerId !== drag.pointerId) return;
+      st.panX = drag.origX + (e.clientX - drag.startX);
+      st.panY = drag.origY + (e.clientY - drag.startY);
+      applyTransformLive();
+    });
+    function endPan(e) {
+      if (!drag.active) return;
+      if (drag.el) {
+        drag.el.classList.remove("is-panning");
+        try { if (drag.pointerId != null) drag.el.releasePointerCapture(drag.pointerId); } catch (er) {}
+      }
+      drag.active = false;
+      drag.el = null;
+      drag.pointerId = null;
+    }
+    root.addEventListener("pointerup", endPan);
+    root.addEventListener("pointercancel", endPan);
+
+    root.addEventListener("wheel", function (e) {
+      var pane = e.target.closest("[data-sn-pan]");
+      if (!pane) return;
+      e.preventDefault();
+      var step = e.deltaY < 0 ? 0.2 : -0.2;
+      st.zoom = Math.max(0.5, Math.min(4, r2(st.zoom + step)));
+      applyTransformLive();
+    }, { passive: false });
+
+    root.addEventListener("dblclick", function (e) {
+      var pane = e.target.closest("[data-sn-pan]");
+      if (!pane || e.target.closest("button")) return;
+      if (st.zoom > 1.2) { st.zoom = 1; st.panX = 0; st.panY = 0; }
+      else { st.zoom = 2.2; }
+      applyTransformLive();
+    });
+
+    // Keyboard shortcuts: Alt+ArrowLeft / Alt+ArrowRight for Prev / Next, Esc closes lightbox
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && st.lightbox) { st.lightbox = false; render({ keepQueueScroll: true }); return; }
+      if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); stepEntry(-1); }
+      else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); stepEntry(1); }
+    });
+
+    // --- EVENT DELEGATION ---
     root.addEventListener("change", function (e) {
       var t = e.target;
-      if (t.id === "sn-pick" || t.id === "sn-cam") {
-        addFiles(t.files);
-        t.value = "";
-        return;
-      }
+      if (t.id === "sn-pick" || t.id === "sn-cam") { addFiles(t.files); t.value = ""; return; }
       if (t.id === "sn-res") { st.mediaResolution = t.value; return; }
-      if (t.id === "sn-model") { st.selectedModel = t.value; render(); return; }
-      if (t.id === "sn-proj") { st.pushProj = t.value; render(); return; }
+      if (t.id === "sn-model") { st.selectedModel = t.value; render({ keepQueueScroll: true }); return; }
+      if (t.id === "sn-proj") { st.pushProj = t.value; render({ keepQueueScroll: true }); return; }
+      if (t.id === "sn-jump") { selectEntry(t.value, { reveal: true }); return; }
 
       var cur = activeEntry();
       if (!cur || !cur.data) return;
       var hf = t.getAttribute("data-h");
       if (hf) {
         cur.data[hf] = hf === "extracted_total" ? (+t.value || 0) : t.value;
+        cur.approved = false;
         validateData(cur.data);
-        render();
+        render({ keepQueueScroll: true });
         return;
       }
       var itf = t.getAttribute("data-if");
@@ -871,18 +1085,28 @@
         if (!row) return;
         if (itf === "qty" || itf === "unit_price" || itf === "subtotal") {
           row[itf] = +t.value || 0;
-          if (itf === "qty" || itf === "unit_price") {
-            row.subtotal = r2((+row.qty || 0) * (+row.unit_price || 0));
-          }
+          if (itf === "qty" || itf === "unit_price") row.subtotal = r2((+row.qty || 0) * (+row.unit_price || 0));
         } else {
           row[itf] = t.value;
         }
+        cur.approved = false;
         validateData(cur.data);
-        render();
+        render({ keepQueueScroll: true });
       }
     });
 
     root.addEventListener("click", function (e) {
+      var filBtn = e.target.closest("[data-sn-filter]");
+      if (filBtn) {
+        st.filter = filBtn.getAttribute("data-sn-filter");
+        var list = filteredEntries();
+        if (list.length && !list.some(function (x) { return x.id === st.activeId; })) {
+          st.activeId = list[0].id;
+          resetView();
+        }
+        render({ keepQueueScroll: true });
+        return;
+      }
       var delBtn = e.target.closest("[data-sn-del]");
       if (delBtn) {
         e.stopPropagation();
@@ -891,31 +1115,22 @@
           if (x.id === id && x.previewUrl) { try { URL.revokeObjectURL(x.previewUrl); } catch (er) {} }
           return x.id !== id;
         });
-        if (st.activeId === id) st.activeId = (st.entries[0] && st.entries[0].id) || "";
-        st.zoom = 1; st.rot = 0;
-        render();
+        if (st.activeId === id) { st.activeId = (st.entries[0] && st.entries[0].id) || ""; resetView(); }
+        render({ keepQueueScroll: true });
         return;
       }
       var selItem = e.target.closest("[data-sn-sel]");
-      if (selItem) {
-        st.activeId = selItem.getAttribute("data-sn-sel");
-        st.zoom = 1; st.rot = 0;
-        render();
-        return;
-      }
+      if (selItem) { selectEntry(selItem.getAttribute("data-sn-sel")); return; }
       var modeBtn = e.target.closest("[data-sn-mode]");
-      if (modeBtn) {
-        st.pushMode = modeBtn.getAttribute("data-sn-mode");
-        render();
-        return;
-      }
+      if (modeBtn) { st.pushMode = modeBtn.getAttribute("data-sn-mode"); render({ keepQueueScroll: true }); return; }
       var delRow = e.target.closest("[data-sn-delrow]");
       if (delRow) {
         var cur0 = activeEntry();
         if (cur0 && cur0.data) {
           cur0.data.items.splice(+delRow.getAttribute("data-sn-delrow"), 1);
+          cur0.approved = false;
           validateData(cur0.data);
-          render();
+          render({ keepQueueScroll: true });
         }
         return;
       }
@@ -924,61 +1139,76 @@
       var act = actBtn.getAttribute("data-sn-act");
       var cur = activeEntry();
 
-      if (act === "zin") { st.zoom = Math.min(3, r2(st.zoom + 0.25)); render(); return; }
-      if (act === "zout") { st.zoom = Math.max(0.5, r2(st.zoom - 0.25)); render(); return; }
-      if (act === "zreset") { st.zoom = 1; st.rot = 0; render(); return; }
-      if (act === "rot") { st.rot = (st.rot + 90) % 360; render(); return; }
-      if (act === "lb") { st.lightbox = true; render(); return; }
-      if (act === "lb-close") { if (e.target.tagName !== "IMG") { st.lightbox = false; render(); } return; }
+      if (act === "prev") { stepEntry(-1); return; }
+      if (act === "next") { stepEntry(1); return; }
+      if (act === "zin") { st.zoom = Math.min(4, r2(st.zoom + 0.3)); applyTransformLive(); return; }
+      if (act === "zout") { st.zoom = Math.max(0.5, r2(st.zoom - 0.3)); applyTransformLive(); return; }
+      if (act === "zreset") { resetView(); applyTransformLive(); return; }
+      if (act === "rot") { st.rot = (st.rot + 90) % 360; applyTransformLive(); return; }
+      if (act === "lb") { st.lightbox = true; render({ keepQueueScroll: true }); return; }
+      if (act === "lb-close") { st.lightbox = false; render({ keepQueueScroll: true }); return; }
       if (act === "scan-cur" && cur) { scanOne(cur); return; }
       if (act === "batch") { scanBatch(); return; }
+      if (act === "push-batch") { pushAllApproved(); return; }
       if (act === "xlsx-all") { exportEntries(st.entries, "xlsx"); return; }
       if (act === "csv-all") { exportEntries(st.entries, "csv"); return; }
       if (act === "xlsx-one" && cur) { exportEntries([cur], "xlsx"); return; }
+      if (act === "toggle-approve" && cur && cur.data) {
+        var val = validateData(cur.data);
+        if (!cur.approved && (!cur.data.items.length || !(val.computed > 0 || val.extracted > 0))) {
+          toast("Pastikan minimal ada 1 item dengan nominal > Rp 0 sebelum menyetujui.", "warn");
+          return;
+        }
+        cur.approved = !cur.approved;
+        cur.approvedAt = cur.approved ? S.now() : "";
+        toast(cur.approved ? "Hasil scan disetujui — siap disimpan ke portal." : "Approval dibatalkan untuk revisi.", cur.approved ? "ok" : "info");
+        render({ keepQueueScroll: true });
+        return;
+      }
       if (act === "use-computed" && cur && cur.data) {
         cur.data.extracted_total = cur.data.computed_total;
+        cur.approved = false;
         validateData(cur.data);
         toast("Total nota disesuaikan ke total hitungan rincian (" + rp(cur.data.computed_total) + ").", "ok");
-        render();
+        render({ keepQueueScroll: true });
         return;
       }
       if (act === "add-row" && cur && cur.data) {
         cur.data.items.push({ qty: 1, unit: "Pcs", name: "", unit_price: 0, subtotal: 0 });
+        cur.approved = false;
         validateData(cur.data);
-        render();
+        render({ keepQueueScroll: true });
         return;
       }
-      if (act === "push" && cur && cur.data && !st.pushBusy) {
-        var cfg = {
-          mode: st.pushMode,
-          project: ($("#sn-proj", root) || {}).value || st.pushProj,
-          attachPhoto: !!($("#sn-attach", root) && $("#sn-attach", root).checked),
-          registerVendor: !!($("#sn-reg-vnd", root) && $("#sn-reg-vnd", root).checked),
-          byrKategori: ($("#sn-byr-kat", root) || {}).value || "Material",
-          byrSeksi: ($("#sn-byr-sec", root) || {}).value || "",
-          byrPo: ($("#sn-byr-po", root) || {}).value || "",
-          kasKategori: ($("#sn-kas-kat", root) || {}).value || "Material kecil",
-          kasDocId: ($("#sn-kas-doc", root) || {}).value || "__new__",
-          kasWbs: ($("#sn-kas-wbs", root) || {}).value || "",
-          kasSplitItems: !!($("#sn-kas-split", root) && $("#sn-kas-split", root).checked),
-          pnrPo: ($("#sn-pnr-po", root) || {}).value || ""
-        };
+      if ((act === "push" || act === "push-next") && cur && cur.data && !st.pushBusy) {
+        if (!cur.approved) { toast("Setujui hasil scan (Approve) terlebih dahulu.", "warn"); return; }
+        var cfg = currentPushCfg();
         st.pushBusy = true;
-        render();
+        render({ keepQueueScroll: true });
         pushToPortal(cur, cfg).then(function (saved) {
           st.pushBusy = false;
           cur.savedDoc = saved;
-          toast("Berhasil disimpan ke " + saved.no + "!", "ok", { ms: 4000 });
-          render();
+          toast("Berhasil disimpan ke " + saved.no + "!", "ok", { ms: 3500 });
+          if (act === "push-next") {
+            var list = filteredEntries();
+            var idx = list.findIndex(function (x) { return x.id === cur.id; });
+            if (idx >= 0 && idx + 1 < list.length) {
+              st.activeId = list[idx + 1].id;
+              resetView();
+              render({ keepQueueScroll: true, revealActive: true });
+              return;
+            }
+          }
+          render({ keepQueueScroll: true });
         }, function (err) {
           st.pushBusy = false;
           toast((err && err.message) || "Gagal menyimpan ke portal.", "bad");
-          render();
+          render({ keepQueueScroll: true });
         });
       }
     });
 
-    // Drag & Drop handlers
+    // Drag & Drop upload
     root.addEventListener("dragover", function (e) {
       var dz = e.target.closest("#sn-drop");
       if (!dz) return;

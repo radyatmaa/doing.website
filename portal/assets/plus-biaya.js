@@ -360,7 +360,7 @@
      ========================================================= */
   var RPL_KAT = { bahan: "Bahan", upah: "Upah", alat: "Alat", subkon: "Subkon", btl: "BTL", lain: "Lain-lain" };
   var KAS_MAP = { "Material kecil": "bahan", "Alat kerja kecil": "alat", "Upah harian lepas": "upah" };
-  var BYR_MAP = { Material: "bahan", Upah: "upah", Alat: "alat", Subkon: "subkon", Umum: "btl" };
+  var BYR_MAP = { Material: "bahan", Upah: "upah", Alat: "alat", "SMKK (K3)": "btl", Subkon: "subkon", Umum: "btl" };
   function rapl(upTo) {
     var items = window.DACalc ? DACalc.rabItems() : [], byW = {}, secs = {};
     items.forEach(function (it) { byW[it.wbs] = it; secs[it.sec] = 1; });
@@ -372,6 +372,7 @@
       rows.push({ src: src, id: d ? d.id : "", no: d ? d.no : "", type: d ? d.type : "", date: dt || "", wbs: wbs || "", sec: sec || "", kat: RPL_KAT[kat] ? kat : "lain", uraian: ur || "", nilai: v });
     }
     var byrs = S.docs.list({ type: "BYR", where: ok });
+    var byts = S.docs.list({ type: "BYT", where: ok });
     /* material: PO */
     S.docs.list({ type: "PO", where: ok }).forEach(function (po) {
       var x = po.data || {}, its = x.items || [], sub = sum(its, function (r) { return r.jumlah; }), fac = sub ? num(x.total) / sub : 1, price = {};
@@ -387,19 +388,37 @@
       if (!wsum) { add("PO", po, dt, "", "", "bahan", (x.vendor || "") + " (PO " + po.no + ")", v); return; }
       its.forEach(function (r) { var w = useRec ? (rec[norm(r.nama)] || 0) : num(r.jumlah); if (w) add("PO", po, dt, r.wbs, "", "bahan", r.nama + " — " + (x.vendor || ""), v * w / wsum); });
     });
-    /* upah: UPH (+ BYR ber-ref UPH), ABS tanpa UPH */
+    /* upah: UPH (+ BYR/BYT ber-ref UPH), ABS tanpa UPH */
     var uphs = S.docs.list({ type: "UPH", where: ok }), absUsed = {};
     uphs.forEach(function (u) {
       if (u.data.abs) absUsed[u.data.abs] = 1;
-      var paid = 0; byrs.forEach(function (b) { if (b.data.uph === u.id && inT(b.data.date)) paid += num(b.data.nilai); });
+      var paid = 0;
+      byrs.forEach(function (b) { if (b.data.uph === u.id && inT(b.data.date)) paid += num(b.data.nilai); });
+      byts.forEach(function (b) { if (b.data.uph === u.id && inT(b.data.date)) paid += num(b.data.nilai); });
       add("UPH", u, u.data.date, "", u.data.seksi, "upah", "Upah minggu " + (u.data.week || ""), Math.max(num(u.data.total), paid));
     });
     S.docs.list({ type: "UPH", where: function (u) { return !ok(u); } }).forEach(function (u) { if (u.data.abs) absUsed[u.data.abs] = 1; });
     S.docs.list({ type: "ABS", where: ok }).forEach(function (a) { if (!absUsed[a.id]) add("ABS", a, a.data.date, "", "", "upah", "Absensi minggu " + (a.data.week || "") + " (belum dibuat UPH)", a.data.totalUpah); });
-    /* BYR lain */
+    /* BYR lain (material, alat, SMKK, subkon, umum) */
     byrs.forEach(function (b) {
       var x = b.data || {}; if (x.po || x.uph) return;
-      add("BYR", b, x.date, "", x.seksi, BYR_MAP[x.kategori] || "lain", (x.penerima ? x.penerima + " — " : "") + (x.ket || x.kategori || ""), x.nilai);
+      add("BYR", b, x.date, x.wbs || "", x.seksi, BYR_MAP[x.kategori] || "lain", (x.penerima ? x.penerima + " — " : "") + (x.ket || x.kategori || ""), x.nilai);
+    });
+    /* BYT opname tukang (tanpa ref UPH) */
+    byts.forEach(function (b) {
+      var x = b.data || {}; if (x.uph) return;
+      if (x.skema === "Borongan (Progres %)" && (x.boronganRows || []).length) {
+        var bRows = x.boronganRows || [];
+        var bSum = sum(bRows, function (r) { return round(num(r.vol) * num(r.harga) * Math.max(0, num(r.progKini)) / 100); });
+        if (bSum > 0) {
+          bRows.forEach(function (r) {
+            var nk = round(num(r.vol) * num(r.harga) * Math.max(0, num(r.progKini)) / 100);
+            if (nk > 0) add("BYT", b, x.date, r.wbs || "", x.seksi, "upah", (x.penerima || "Opname tukang") + ": " + (r.uraian || ""), num(x.nilai) * nk / bSum);
+          });
+          return;
+        }
+      }
+      add("BYT", b, x.date, "", x.seksi, "upah", "Opname tukang (" + (x.skema || "Harian") + ") — " + (x.penerima || ""), x.nilai);
     });
     /* kas kecil */
     S.docs.list({ type: "KAS", where: ok }).forEach(function (k) {
@@ -870,10 +889,11 @@
   function actualCost(upTo) {
     var ok = function (d) { return d.status === "disetujui" && (!upTo || String(d.data.date || d.data.sampai || "") <= upTo); };
     var byr = sum(S.docs.list({ type: "BYR", where: ok }), function (d) { return d.data.nilai; });
+    var byt = sum(S.docs.list({ type: "BYT", where: ok }), function (d) { return d.data.nilai; });
     var kas = sum(S.docs.list({ type: "KAS", where: ok }), function (d) { return d.data.keluar; });
     var mdr = sum(S.docs.list({ type: "MDR", where: ok }), function (d) { return num(d.data.bruto); });
     var lbr = sum(S.docs.list({ type: "LBR", where: ok }), function (d) { return d.data.total; });
-    return { byr: byr, kas: kas, mdr: mdr, lbr: lbr, total: byr + kas + mdr + lbr };
+    return { byr: byr, byt: byt, kas: kas, mdr: mdr, lbr: lbr, total: byr + byt + kas + mdr + lbr };
   }
   function cashPlan() {
     var ks = window.DACalc ? DACalc.kurvaS() : [], wk = weeks(), K = kontrakNilai() || rapDirect().rab, bc = btlCalc();
@@ -935,10 +955,10 @@
       '<p class="muted small">Kas keluar rencana = BAC × bobot rencana Kurva S (bayar +1 minggu). Kas masuk rencana = termin kontrak saat progres rencana mencapai syarat (cair +2 minggu). Aktual: tagihan dibayar (BIL/INV) & biaya disetujui (BYR, kas kecil, mandor, lembur).</p></div>';
     var rows = plan.rows.map(function (r, i) { var a = act[i] || {}; return ["M" + r.w, F.pct(r.plan, 1), F.rp(r.inn), F.rp(r.out), F.rp(r.net), a.cin != null ? F.rp(a.cin) : "", a.cout != null ? F.rp(a.cout) : ""]; });
     h += '<details class="panel"><summary><strong>Tabel arus kas mingguan</strong></summary>' + ptable(["Minggu", "Rencana kum.", "Masuk", "Keluar", "Kas bersih kum.", "Masuk aktual kum.", "Keluar aktual kum."], rows, null, [1, 2, 3, 4, 5, 6]) + "</details>";
-    var SRC = { PO: "Material (PO/PNR)", UPH: "Upah mingguan (UPH)", ABS: "Absensi tanpa UPH", BYR: "Pengeluaran lain (BYR)", KAS: "Kas kecil (KAS)", MDR: "Opname mandor (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
+    var SRC = { PO: "Material (PO/PNR)", UPH: "Upah mingguan (UPH)", ABS: "Absensi tanpa UPH", BYR: "Material, Alat & SMKK (BYR)", BYT: "Opname Tukang (BYT)", KAS: "Kas kecil (KAS)", MDR: "Opname mandor (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
     h += '<div class="panel"><div class="panel__head"><h2>RAPL — realisasi biaya per sumber</h2><a class="btn btn--sm" href="' + "../../konstruksi/rapl/" + '">Buka RAPL per item</a></div>' +
       ptable(["Sumber", "Nilai"], Object.keys(SRC).filter(function (k) { return rl.bySrc[k]; }).map(function (k) { return [SRC[k], F.rp(rl.bySrc[k])]; }), ["Total RAPL", F.rp(rl.total)], [1]) +
-      '<p class="muted small">Kas keluar aktual (grafik) memakai pembayaran: BYR ' + F.rp(ac.byr) + ", kas kecil " + F.rp(ac.kas) + ", mandor " + F.rp(ac.mdr) + ", lembur " + F.rp(ac.lbr) + '. Jangan mencatat biaya yang sama dua kali (mis. pembayaran mandor juga sebagai BYR tanpa ref).</p></div>';
+      '<p class="muted small">Kas keluar aktual (grafik) memakai pembayaran: BYR ' + F.rp(ac.byr) + ", opname tukang (BYT) " + F.rp(ac.byt) + ", kas kecil " + F.rp(ac.kas) + ", mandor " + F.rp(ac.mdr) + ", lembur " + F.rp(ac.lbr) + '. Jangan mencatat biaya yang sama dua kali (mis. pembayaran mandor juga sebagai BYR/BYT tanpa ref).</p></div>';
     return h;
   };
 

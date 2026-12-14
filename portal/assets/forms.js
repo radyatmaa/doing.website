@@ -89,8 +89,15 @@
     if (wbsCache) return wbsCache;
     var out = '<option value="">— pilih item RAB —</option>', cur = null;
     c.items.forEach(function (it) {
-      if (it.sec !== cur) { if (cur) out += "</optgroup>"; out += '<optgroup label="' + esc(it.sec + ". " + it.secName) + '">'; cur = it.sec; }
-      out += '<option value="' + esc(it.wbs) + '">' + esc(it.wbs + " · " + it.name.replace(/^-\s*/, "") + (it.group ? " (" + it.group.slice(0, 28) + ")" : "")) + "</option>";
+      var grpKey = it.sec + "||" + (it.sub || "") + "||" + (it.subName || "");
+      if (grpKey !== cur) {
+        if (cur) out += "</optgroup>";
+        var lbl = it.sec + ". " + (it.secName || "") + (it.subName ? " › " + (it.sub ? it.sub + ". " : "") + it.subName : "");
+        out += '<optgroup label="' + esc(lbl) + '">';
+        cur = grpKey;
+      }
+      var gPrefix = it.group ? "[" + String(it.group).trim() + "] " : "";
+      out += '<option value="' + esc(it.wbs) + '">' + esc(it.wbs + " · " + gPrefix + it.name.replace(/^-\s*/, "")) + "</option>";
     });
     return (wbsCache = out + (cur ? "</optgroup>" : ""));
   }
