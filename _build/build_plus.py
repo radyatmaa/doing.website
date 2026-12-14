@@ -26,6 +26,15 @@ page("D6", "finance/billing", "Paket tagihan termin", "Uang muka, tagihan progre
 page("D6", "finance/pajak", "Pajak jasa konstruksi", "Profil pajak proyek (PPh Final 4(2) PP 9/2022, PPN 12% DPP nilai lain 11/12 PMK 131/2024), kalkulator cepat, dan rekap setor/lapor per masa.", "pajak")
 page("D6", "finance/arus-kas", "Arus kas &amp; Earned RAP", "Kinerja biaya: RAP (anggaran) terhadap RAPL (realisasi) — CPI, SPI, EAC, proyeksi margin, dan Kurva S arus kas rencana vs aktual dengan kebutuhan modal kerja puncak.", "arus-kas")
 page("D6", "finance/kas-kecil", "Kas kecil proyek", "Imprest kas lapangan per periode: pengeluaran berbukti per kategori dan item RAB, saldo, serta permintaan pengisian kembali.", None, "KAS")
+bp.shell(
+    "D6", "finance/scan-nota", "Scan Nota &amp; Invoice (AI)",
+    "Pindai foto nota tulisan tangan maupun struk kasir toko bangunan (satuan atau batch), audit matematika otomatis, ekspor Excel/CSV, lalu simpan 1-klik ke Pengeluaran (BYR), Kas Kecil (KAS), atau Penerimaan Barang (PNR).",
+    '      <div id="scan-nota-app" class="sn-app" aria-live="polite"><p class="muted">Memuat pemindai nota AI…</p></div>',
+    scripts=["assets/xlsx.js", "assets/master-import.js", "assets/ops-decks.js", "assets/plus-biaya.js", "assets/scan-nota.js"],
+    styles=["assets/css/ops.css", "assets/css/plus.css", "assets/css/scan-nota.css"],
+    subnav=bp.SUBNAV.get("D6"),
+    doc_title="Scan Nota & Invoice (AI)",
+)
 # D7 HR
 page("D7", "hr/mandor", "Mandor, kasbon &amp; lembur", "Opname mandor borongan dengan potongan kasbon otomatis dan retensi mandor, catatan kasbon, serta rekap lembur sesuai Kepmenaker 102/2004.", "mandor", "MDR KSB LBR")
 # D8 Administrasi
