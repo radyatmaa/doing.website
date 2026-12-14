@@ -14,9 +14,10 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/crypto.php';
 
 const DA_GEMINI_MODELS = [
-    'gemini-2.5-flash',
+    'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
-    'gemini-2.5-flash-lite',
+    'gemini-4-hydrogen',
+    'gemini-2.5-flash',
     'gemini-2.5-pro',
 ];
 
@@ -45,7 +46,7 @@ function da_gemini_api_key(PDO $db): string {
 function da_gemini_model(PDO $db): string {
     $m = da_gemini_norm_model((string)(da_setting($db, 'gemini_model') ?? ''));
     if ($m === '' || strcasecmp($m, 'gemini-2.0-flash') === 0) {
-        return 'gemini-2.5-flash';
+        return 'gemini-3.5-flash-lite';
     }
     return $m;
 }
@@ -256,21 +257,39 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
     $maxTokens = isset($opts['maxOutputTokens']) ? (int)$opts['maxOutputTokens'] : 4096;
     $allowFallback = !isset($opts['noFallback']) || !$opts['noFallback'];
 
-    $payload = [
-        'systemInstruction' => [
-            'parts' => [['text' => $systemPrompt]],
-        ],
-        'contents' => $contents,
-        'generationConfig' => [
-            'temperature'     => $temp,
-            'maxOutputTokens' => $maxTokens,
-        ],
+    $timeout = isset($opts['timeout']) ? max(15, min(90, (int)$opts['timeout'])) : 45;
+
+    $genCfg = [
+        'temperature'     => $temp,
+        'maxOutputTokens' => $maxTokens,
     ];
     if ($wantJson) {
-        $payload['generationConfig']['responseMimeType'] = 'application/json';
+        $genCfg['responseMimeType'] = 'application/json';
+        if (!empty($opts['responseSchema']) && is_array($opts['responseSchema'])) {
+            $genCfg['responseSchema'] = $opts['responseSchema'];
+        }
+    }
+    $mediaRes = '';
+    if (!empty($opts['mediaResolution']) && is_string($opts['mediaResolution'])) {
+        $mr = strtoupper(trim($opts['mediaResolution']));
+        if (in_array($mr, ['LOW', 'MEDIUM', 'HIGH'], true)) {
+            $mediaRes = 'MEDIA_RESOLUTION_' . $mr;
+            $genCfg['mediaResolution'] = $mediaRes;
+        }
     }
 
-    $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $buildBody = function (array $cfg) use ($systemPrompt, $contents) {
+        $payload = [
+            'systemInstruction' => [
+                'parts' => [['text' => $systemPrompt]],
+            ],
+            'contents'         => $contents,
+            'generationConfig' => $cfg,
+        ];
+        return json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    };
+
+    $body = $buildBody($genCfg);
     if (!is_string($body)) {
         return ['ok' => false, 'text' => '', 'json' => null, 'error' => 'Gagal menyusun payload Gemini.', 'model' => $model];
     }
@@ -278,6 +297,7 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
     $tryModels = [$model];
     $tried = [];
     $lastError = 'Gagal menghubungi Gemini.';
+    $droppedMediaRes = false;
 
     while ($tryModels) {
         $curModel = array_shift($tryModels);
@@ -287,7 +307,7 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
         $tried[$curModel] = true;
 
         $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($curModel) . ':generateContent?key=' . rawurlencode($apiKey);
-        $http = da_gemini_http($url, $body, 35);
+        $http = da_gemini_http($url, $body, $timeout);
         $respRaw = $http['raw'];
         $httpCode = $http['code'];
         $errMsg = $http['err'];
@@ -304,6 +324,15 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
         if ($httpCode >= 400 || isset($dec['error'])) {
             $gMsg = (string)($dec['error']['message'] ?? ('HTTP ' . $httpCode));
             $lastError = 'Gemini API error: ' . $gMsg;
+            // If model rejects mediaResolution or responseSchema field name, retry cleanly without mediaResolution
+            if ($httpCode === 400 && !$droppedMediaRes && isset($genCfg['mediaResolution']) && stripos($gMsg, 'mediaResolution') !== false) {
+                $droppedMediaRes = true;
+                unset($genCfg['mediaResolution']);
+                $body = (string)$buildBody($genCfg);
+                unset($tried[$curModel]);
+                array_unshift($tryModels, $curModel);
+                continue;
+            }
             $isRetired = $httpCode === 404 || stripos($gMsg, 'no longer available') !== false || stripos($gMsg, 'not found') !== false || stripos($gMsg, 'deprecated') !== false;
             if ($allowFallback && $isRetired) {
                 if (preg_match('/use\s+models\/([a-z0-9._-]+)/i', $gMsg, $sm)) {
@@ -312,7 +341,7 @@ function da_gemini_call(PDO $db, string $systemPrompt, array $contents, array $o
                         array_unshift($tryModels, $suggested);
                     }
                 }
-                foreach (['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-2.5-flash-lite'] as $fb) {
+                foreach (['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-4-hydrogen'] as $fb) {
                     if (!isset($tried[$fb])) {
                         $tryModels[] = $fb;
                     }
@@ -710,6 +739,277 @@ if ($action === 'team_ai') {
     }
     da_audit($db, (string)$user['username'], 'AI Tim Studio (' . $task . ')', (string)($profile['name'] ?? ''));
     da_json(['ok' => true, 'task' => $task, 'result' => $res['json'], 'model' => $res['model']]);
+}
+
+/* ---------------- Ekstraksi Nota & Invoice (Vision AI + Validasi Matematika) ---------------- */
+function da_parse_idr_num($v, bool $allowDec = false): float {
+    if (is_int($v) || is_float($v)) {
+        return is_finite((float)$v) ? (float)$v : 0.0;
+    }
+    $s = trim((string)$v);
+    if ($s === '') {
+        return 0.0;
+    }
+    $s = preg_replace('/^rp\.?\s*/i', '', $s) ?? $s;
+    $s = str_replace([' ', "\xc2\xa0"], '', $s);
+    if ($s === '' || !preg_match('/^-?[0-9.,]+$/', $s)) {
+        return 0.0;
+    }
+    $neg = str_starts_with($s, '-');
+    $s = ltrim($s, '-');
+    $lc = strrpos($s, ',');
+    $ld = strrpos($s, '.');
+    if ($allowDec) {
+        if ($lc !== false && $ld !== false) {
+            $dec = $lc > $ld ? ',' : '.';
+            $th = $dec === ',' ? '.' : ',';
+            $s = str_replace($th, '', $s);
+            $s = str_replace($dec, '.', $s);
+        } elseif ($lc !== false) {
+            $s = substr_count($s, ',') > 1 ? str_replace(',', '', $s) : str_replace(',', '.', $s);
+        } elseif ($ld !== false && (substr_count($s, '.') > 1 || preg_match('/^[1-9]\d{0,2}\.\d{3}$/', $s))) {
+            $s = str_replace('.', '', $s);
+        }
+    } else {
+        // Rupiah integer-like amount: strip thousand dots/commas (e.g. "20.000", "1.020.000")
+        if ($lc !== false && $ld !== false) {
+            $dec = $lc > $ld ? ',' : '.';
+            $th = $dec === ',' ? '.' : ',';
+            $s = str_replace($th, '', $s);
+            $s = str_replace($dec, '.', $s);
+        } elseif ($ld !== false) {
+            if (substr_count($s, '.') > 1 || preg_match('/^\d+\.\d{3}$/', $s)) {
+                $s = str_replace('.', '', $s);
+            }
+        } elseif ($lc !== false) {
+            if (substr_count($s, ',') > 1 || preg_match('/^\d+,\d{3}$/', $s)) {
+                $s = str_replace(',', '', $s);
+            } else {
+                $s = str_replace(',', '.', $s);
+            }
+        }
+    }
+    $n = (float)$s;
+    return $neg ? -$n : $n;
+}
+
+function da_validate_invoice_extraction(array $raw): array {
+    $cleanStr = function ($v): ?string {
+        if ($v === null) return null;
+        $s = trim(preg_replace('/\s+/', ' ', (string)$v) ?? '');
+        return $s === '' ? null : $s;
+    };
+
+    $date = $cleanStr($raw['date'] ?? null);
+    if ($date !== null) {
+        if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})/', $date, $m)) {
+            $date = sprintf('%04d-%02d-%02d', (int)$m[1], (int)$m[2], (int)$m[3]);
+        } elseif (preg_match('/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/', $date, $m)) {
+            $yr = (int)$m[3];
+            if ($yr < 100) $yr += 2000;
+            $date = sprintf('%04d-%02d-%02d', $yr, (int)$m[2], (int)$m[1]);
+        }
+    }
+
+    $itemsIn = is_array($raw['items'] ?? null) ? $raw['items'] : [];
+    $itemsOut = [];
+    $warnings = [];
+    $rowIssues = 0;
+    $computedTotal = 0.0;
+
+    foreach ($itemsIn as $idx => $it) {
+        if (!is_array($it)) continue;
+        $name = $cleanStr($it['name'] ?? null);
+        $qty = round(da_parse_idr_num($it['qty'] ?? 0, true), 4);
+        $unit = $cleanStr($it['unit'] ?? null);
+        $unitPrice = round(da_parse_idr_num($it['unit_price'] ?? 0, false), 2);
+        $subtotal = round(da_parse_idr_num($it['subtotal'] ?? 0, false), 2);
+
+        if ($name === null && $qty <= 0 && $subtotal <= 0) {
+            continue;
+        }
+        $rowNo = count($itemsOut) + 1;
+        $rowMismatch = false;
+        $rowNote = '';
+
+        if ($qty <= 0 && $unitPrice > 0 && $subtotal > 0) {
+            $qty = round($subtotal / $unitPrice, 4);
+            $rowNote = 'Qty dihitung dari subtotal ÷ harga';
+        } elseif ($qty > 0 && $unitPrice <= 0 && $subtotal > 0) {
+            $unitPrice = round($subtotal / $qty, 2);
+            $rowNote = 'Harga satuan dihitung dari subtotal ÷ qty';
+        } elseif ($qty > 0 && $unitPrice > 0 && $subtotal <= 0) {
+            $subtotal = round($qty * $unitPrice, 2);
+            $rowNote = 'Subtotal dihitung otomatis (qty × harga)';
+        }
+
+        $expected = round($qty * $unitPrice, 2);
+        $diff = round($subtotal - $expected, 2);
+        if ($qty > 0 && $unitPrice > 0 && abs($diff) > max(100.0, 0.01 * $expected)) {
+            $rowMismatch = true;
+            $rowIssues++;
+            $rowNote = 'Qty × Harga = Rp ' . number_format($expected, 0, ',', '.') . ' ≠ Subtotal Rp ' . number_format($subtotal, 0, ',', '.');
+            $warnings[] = "Baris #{$rowNo} (" . ($name ?? 'Item') . "): {$rowNote}";
+        }
+
+        $computedTotal += $subtotal;
+        $itemsOut[] = [
+            'qty'          => $qty,
+            'unit'         => $unit,
+            'name'         => $name ?? ('Item #' . $rowNo),
+            'unit_price'   => $unitPrice,
+            'subtotal'     => $subtotal,
+            'expected'     => $expected,
+            'row_mismatch' => $rowMismatch,
+            'row_note'     => $rowNote,
+        ];
+    }
+
+    $computedTotal = round($computedTotal, 2);
+    $extractedTotal = round(da_parse_idr_num($raw['extracted_total'] ?? 0, false), 2);
+    $totalDiff = round($extractedTotal - $computedTotal, 2);
+    $totalMismatch = false;
+
+    if ($extractedTotal > 0 && $computedTotal > 0 && abs($totalDiff) > max(100.0, 0.005 * $computedTotal)) {
+        $totalMismatch = true;
+        $warnings[] = 'Total tertera di nota (Rp ' . number_format($extractedTotal, 0, ',', '.')
+            . ') berbeda dengan jumlah rincian (Rp ' . number_format($computedTotal, 0, ',', '.')
+            . ') — selisih Rp ' . number_format(abs($totalDiff), 0, ',', '.') . '. Periksa angka total yang mungkin terpotong/kabur.';
+    } elseif ($extractedTotal <= 0 && $computedTotal > 0) {
+        $warnings[] = 'Total grand total tidak terbaca jelas di nota; sistem memakai jumlah rincian Rp ' . number_format($computedTotal, 0, ',', '.') . '.';
+    }
+
+    if (count($itemsOut) === 0) {
+        $warnings[] = 'Tidak ada baris item yang terbaca dari gambar. Pastikan foto nota terang & jelas.';
+    }
+
+    $vendorName = $cleanStr($raw['vendor_name'] ?? null);
+    if ($vendorName === null) {
+        $warnings[] = 'Nama toko/vendor belum terbaca — silakan isi manual sebelum simpan.';
+    }
+
+    $needsReview = $totalMismatch || $rowIssues > 0 || count($itemsOut) === 0 || $extractedTotal <= 0 || $vendorName === null;
+
+    return [
+        'vendor_name'     => $vendorName,
+        'date'            => $date,
+        'invoice_no'      => $cleanStr($raw['invoice_no'] ?? null),
+        'customer'        => $cleanStr($raw['customer'] ?? null),
+        'payment_status'  => $cleanStr($raw['payment_status'] ?? null),
+        'payment_method'  => $cleanStr($raw['payment_method'] ?? null),
+        'items'           => $itemsOut,
+        'extracted_total' => $extractedTotal,
+        'computed_total'  => $computedTotal,
+        'total_diff'      => $totalDiff,
+        'total_mismatch'  => $totalMismatch,
+        'row_issues'      => $rowIssues,
+        'needs_review'    => $needsReview,
+        'warnings'        => $warnings,
+        'notes'           => $cleanStr($raw['notes'] ?? null),
+    ];
+}
+
+if ($action === 'extract_invoice') {
+    $b64 = trim((string)($in['imageBase64'] ?? ''));
+    $mime = strtolower(trim((string)($in['mimeType'] ?? 'image/jpeg')));
+    if (preg_match('/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i', $b64, $dm)) {
+        $mime = strtolower($dm[1]);
+        $b64 = $dm[2];
+    }
+    if (!in_array($mime, ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'], true)) {
+        da_json(['ok' => false, 'message' => 'Format gambar didukung: JPEG, PNG, atau WebP.'], 400);
+    }
+    if ($mime === 'image/jpg') {
+        $mime = 'image/jpeg';
+    }
+    $b64 = preg_replace('/\s+/', '', $b64) ?? '';
+    if ($b64 === '' || strlen($b64) > 8 * 1024 * 1024) {
+        da_json(['ok' => false, 'message' => 'Gambar nota kosong atau terlalu besar (maks. 6 MB setelah kompresi).'], 400);
+    }
+    $bin = base64_decode($b64, true);
+    if (!is_string($bin) || strlen($bin) < 200 || strlen($bin) > 6 * 1024 * 1024) {
+        da_json(['ok' => false, 'message' => 'Data gambar base64 tidak valid.'], 400);
+    }
+
+    $resMode = strtolower(trim((string)($in['mediaResolution'] ?? 'high')));
+    $mediaRes = $resMode === 'medium' ? 'MEDIUM' : 'HIGH';
+    $reqModel = da_gemini_norm_model((string)($in['model'] ?? ''));
+
+    $schema = [
+        'type'       => 'OBJECT',
+        'properties' => [
+            'vendor_name'     => ['type' => 'STRING', 'nullable' => true],
+            'date'            => ['type' => 'STRING', 'nullable' => true, 'description' => 'ISO date YYYY-MM-DD'],
+            'invoice_no'      => ['type' => 'STRING', 'nullable' => true],
+            'customer'        => ['type' => 'STRING', 'nullable' => true],
+            'payment_status'  => ['type' => 'STRING', 'nullable' => true, 'description' => 'e.g. LUNAS, TEMPO, DP, BELUM'],
+            'payment_method'  => ['type' => 'STRING', 'nullable' => true, 'description' => 'e.g. Tunai, Transfer, QRIS, Giro'],
+            'items'           => [
+                'type'  => 'ARRAY',
+                'items' => [
+                    'type'       => 'OBJECT',
+                    'properties' => [
+                        'qty'        => ['type' => 'NUMBER'],
+                        'unit'       => ['type' => 'STRING', 'nullable' => true],
+                        'name'       => ['type' => 'STRING'],
+                        'unit_price' => ['type' => 'NUMBER'],
+                        'subtotal'   => ['type' => 'NUMBER'],
+                    ],
+                    'required' => ['qty', 'name', 'unit_price', 'subtotal'],
+                ],
+            ],
+            'extracted_total' => ['type' => 'NUMBER'],
+            'notes'           => ['type' => 'STRING', 'nullable' => true],
+        ],
+        'required' => ['items', 'extracted_total'],
+    ];
+
+    $sys = 'You are an expert Indonesian construction procurement & accounting data extractor for "do/ing architecture". '
+         . 'Read this photo of an Indonesian hardware/building-supply receipt (handwritten nota toko bangunan OR printed thermal POS receipt). '
+         . 'CRITICAL RULES: '
+         . '1. Indonesian Rupiah uses dots as thousand separators: "20.000" = 20000, "900.000" = 900000, "1.020.000" = 1020000. Output plain numeric values without dots/commas/Rp. '
+         . '2. Handle handwritten Indonesian abbreviations accurately (e.g. btg=Btg, kg=Kg, zak/sak=Zak, lbr=Lbr, pcs=Pcs, bh=Bh, bks=Bks, klg=Klg, dus=Dus, m=m¹, m2=m²). '
+         . '3. Read through colored stamps (like blue/red "LUNAS" stamp) and record payment_status="LUNAS" if stamped. '
+         . '4. For printed thermal receipts, merge wrapped multi-line item descriptions into a single clean item name. '
+         . '5. Extract the grand total LITERALLY as written on the receipt into extracted_total (even if partially cut off); do NOT silently fabricate a different extracted_total, and mention any ambiguity in notes. '
+         . '6. Format date as YYYY-MM-DD (Indonesian dates are usually DD/MM/YYYY or DD-MM-YY). Return ONLY valid JSON matching the schema.';
+
+    $contents = [[
+        'role'  => 'user',
+        'parts' => [
+            ['text' => 'Ekstrak seluruh informasi header dan daftar item dari foto nota/invoice ini dalam JSON sesuai skema.'],
+            ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
+        ],
+    ]];
+
+    $callOpts = [
+        'json'            => true,
+        'responseSchema'  => $schema,
+        'mediaResolution' => $mediaRes,
+        'temperature'     => 0.1,
+        'maxOutputTokens' => 4096,
+        'timeout'         => 55,
+    ];
+    if ($reqModel !== '') {
+        $callOpts['model'] = $reqModel;
+    }
+
+    $res = da_gemini_call($db, $sys, $contents, $callOpts);
+    if (!$res['ok']) {
+        da_json(['ok' => false, 'message' => $res['error']], 502);
+    }
+    if (!is_array($res['json'])) {
+        da_json(['ok' => false, 'message' => 'Respons ekstraksi Gemini tidak berbentuk JSON valid. Coba ulangi atau gunakan resolusi tinggi.'], 502);
+    }
+
+    $validated = da_validate_invoice_extraction($res['json']);
+    $validated['media_resolution'] = strtolower($mediaRes);
+    da_audit($db, (string)$user['username'], 'AI Scan Nota/Invoice', ($validated['vendor_name'] ?? 'Tanpa toko') . ' · ' . count($validated['items']) . ' item · Rp ' . number_format($validated['computed_total'], 0, ',', '.'));
+    da_json([
+        'ok'     => true,
+        'result' => $validated,
+        'model'  => $res['model'],
+    ]);
 }
 
 da_json(['ok' => false, 'message' => 'Aksi AI tidak dikenal.'], 400);

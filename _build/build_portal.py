@@ -32,8 +32,8 @@ SUBNAV = {
         ("Absensi", "konstruksi/absensi"), ("Mingguan", "konstruksi/mingguan"), ("Bulanan", "konstruksi/bulanan"),
         ("Opname", "konstruksi/opname"), ("RAPL (realisasi biaya)", "konstruksi/rapl", "D3"), ("Material", "konstruksi/material"),
         ("Inspeksi &amp; K3", "konstruksi/inspeksi"), ("NCR", "konstruksi/ncr"), ("Perubahan", "konstruksi/perubahan"), ("Berita acara", "konstruksi/berita-acara")],
- "D5": _esc_nav([("RFQ, PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok")]),
- "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
+ "D5": _esc_nav([("RFQ, PO & penerimaan", "pengadaan"), ("Stok, waste & MOS", "pengadaan/stok"), ("Scan Nota & Invoice (AI)", "finance/scan-nota")]),
+ "D6": _esc_nav([("Tagihan & cost control", "finance"), ("Scan Nota & Invoice (AI)", "finance/scan-nota"), ("Paket tagihan termin", "finance/billing"), ("Pajak", "finance/pajak"),
        ("Arus kas & Earned RAP", "finance/arus-kas"), ("Kas kecil", "finance/kas-kecil"), ("Laporan keuangan proyek", "finance/laporan")]),
  "D7": _esc_nav([("Pekerja proyek & upah", "hr"), ("Mandor, kasbon & lembur", "hr/mandor")]),
  # tingkat perusahaan (bukan per proyek)
