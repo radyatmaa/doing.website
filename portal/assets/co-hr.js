@@ -44,11 +44,14 @@
   }
   function monthRange(k) { var p = k.split("-"), y = +p[0], m = +p[1]; return [k + "-01", k + "-" + pad(new Date(y, m, 0).getDate())]; }
   function overlapDays(a, b, ra, rb) { var s = a > ra ? a : ra, e = b < rb ? b : rb; return s <= e ? weekdays(s, e) : 0; }
-  /* Sama persis dengan da_user_can_payroll (api/db.php): tingkat Head ke atas (termasuk alias da_tier_level) atau divisi HR / Finance. */
+  /* Sama persis dengan da_user_can_payroll (api/db.php): CEO, divisi HR / Finance, atau peran kustom berwewenang payroll_view. */
   function canSens() {
-    var s = S.session() || {}, t = String(s.tier || "").trim().toLowerCase();
-    var lv = /^(ceo|direktur|director)$/.test(t) ? 5 : /^(head|kepala divisi)$/.test(t) ? 4 : 0;
-    return lv >= 4 || /^(hr|finance)$/i.test(String(s.division || "").trim());
+    var s = S.session() || {};
+    if (S.atLeast && S.atLeast("CEO")) return true;
+    var t = String(s.tier || "").trim().toLowerCase();
+    if (/^(ceo|direktur|director)$/.test(t)) return true;
+    if (Array.isArray(s.authorities) && s.authorities.indexOf("payroll_view") >= 0 && s.isCustomRole) return true;
+    return /^(hr|finance)$/i.test(String(s.division || "").trim());
   }
   function kv(rows) {
     rows = rows.filter(function (r) { return r[1] !== "" && r[1] != null; });

@@ -445,7 +445,18 @@
       set: ["setahsp", "setahsprab", "set"],
       ahsp: ["kodeahsp", "kodeahsprab", "ahsp"]
     },
-    SETS: { pupr: "PUPR", dki: "DKI", rabsendiri: "RABSENDIRI", sendiri: "PROYEK", proyek: "PROYEK", analisissendiri: "PROYEK", "": "" },
+    SETS: { pupr: "PUPR", dki: "DKI", rabsendiri: "RABSENDIRI", doing: "DOING", sendiri: "PROYEK", proyek: "PROYEK", analisissendiri: "PROYEK", "": "" },
+    resolveSet: function (raw) {
+      var k = I.norm(raw);
+      if (RB.SETS[k] !== undefined) return RB.SETS[k];
+      var S = window.DAStore;
+      if (S && S.refreshAhspSets) S.refreshAhspSets();
+      var psets = (S && S.PSETS) || [];
+      for (var i = 0; i < psets.length; i++) {
+        if (I.norm(psets[i]) === k) return psets[i];
+      }
+      return undefined;
+    },
     WIDTHS: [13, 30, 32, 32, 42, 26, 8, 11, 16, 11, 12, 18, 10],
     rows: function (rab) {
       var out = [RB.HDR], tot = 0;
@@ -459,11 +470,11 @@
     template: function (name) {
       I.template(name || "template-rab.xlsx", { sheet: "RAB", header: RB.HDR, widths: RB.WIDTHS,
         examples: [
-          ["1.00.00.01", "PEKERJAAN PERSIAPAN", "", "PEK. BONGKARAN", "Pembersihan & bongkar dinding eksisting", "Manual, puing dibuang keluar lokasi", "m²", 20, 45000, "PUPR", "", "", ""],
-          ["3.03.00.01", "PEKERJAAN STRUKTUR", "PEKERJAAN KOLOM & BALOK PRAKTIS", "PEK. KOLOM PRAKTIS 15 x 15 CM", "Pasang bekisting kolom praktis", "Plywood 9mm + kaso 5/7", "m²", 21.3, 90000, "PUPR", "", "", ""]
+          ["1.00.01.01", "PEKERJAAN PERSIAPAN", "", "PEK. BONGKARAN", "Pembersihan & bongkar dinding eksisting", "Manual, puing dibuang keluar lokasi", "m²", 20, 45000, "PUPR", "", "", ""],
+          ["3.03.01.01", "PEKERJAAN STRUKTUR", "PEKERJAAN KOLOM & BALOK PRAKTIS", "PEK. KOLOM PRAKTIS 15 x 15 CM", "Pasang bekisting kolom praktis", "Plywood 9mm + kaso 5/7", "m²", 21.3, 90000, "PUPR", "", "", ""]
         ],
         notes: [
-          ["kode_wbs", "disarankan", "Kode item berurutan (mis. 3.03.00.01). Kosong = dibuat otomatis."],
+          ["kode_wbs", "disarankan", "Kode item berurutan (mis. 3.03.01.01). Kosong = dibuat otomatis."],
           ["kategori_pekerjaan", "ya", "Tingkat 1 (Romawi I, II, III...): mis. PEKERJAAN PERSIAPAN, PEKERJAAN STRUKTUR, PEKERJAAN ARSITEKTUR."],
           ["sub_kategori", "tidak", "Tingkat 2 (Huruf A, B, C...): mis. PEKERJAAN KOLOM & BALOK PRAKTIS, PEKERJAAN DINDING LANTAI 1. Kosong = langsung di bawah Kategori."],
           ["kelompok_pekerjaan", "tidak", "Tingkat 3 (Sub Kategori Detail / Kelompok): mis. PEK. KOLOM PRAKTIS 15 x 15 CM, PEK. STRUKTUR PLAT LANTAI FASAD. Membuat posisi pekerjaan seperti Bekisting/Besi/Beton selalu jelas."],
@@ -472,7 +483,7 @@
           ["satuan", "ya", "Satuan pekerjaan (m², m³, m¹, Kg, Bh, Ls, dll.)."],
           ["volume", "ya", "Volume pekerjaan."],
           ["harga_satuan", "tidak", "Harga satuan RAB (Rp). Kosong = 0."],
-          ["set_ahsp", "tidak", "PUPR, DKI, RABSENDIRI, atau PROYEK. Kosong = PUPR."],
+          ["set_ahsp", "tidak", "PUPR, DKI, RABSENDIRI, DOING, PROYEK, atau set kustom dari Master Data. Kosong = PUPR."],
           ["kode_ahsp", "tidak", "Kode analisa AHSP acuan item."],
           ["jumlah, bobot_pct", "—", "Keluaran ekspor; dihitung ulang otomatis saat impor."]
         ],
@@ -490,8 +501,8 @@
       P.rows.slice(1).forEach(function (row, ix) {
         var c = function (k) { return I.cell(row, m[k]); };
         var it = { line: P.lines[ix + 1], errs: [], wbs: c("wbs"), sec: c("sec").toUpperCase(), sub: c("sub").toUpperCase(), group: c("grp"), name: c("name"), spec: c("spec"), unit: c("unit"),
-          rawVol: c("vol"), rawHs: c("hs"), set: RB.SETS[I.norm(c("set"))], ahsp: c("ahsp"), st: "" };
-        if (it.set === undefined) { it.errs.push("set_ahsp harus PUPR, DKI, RABSENDIRI, atau PROYEK"); it.set = ""; }
+          rawVol: c("vol"), rawHs: c("hs"), set: RB.resolveSet(c("set")), ahsp: c("ahsp"), st: "" };
+        if (it.set === undefined) { it.errs.push("set_ahsp tidak dikenal (gunakan PUPR, DKI, RABSENDIRI, DOING, PROYEK, atau set kustom)"); it.set = ""; }
         if (!it.sec) it.errs.push("seksi kosong");
         if (!it.name) it.errs.push("uraian kosong");
         if (!it.unit) it.errs.push("satuan kosong");
@@ -531,11 +542,24 @@
       }
       var used = Object.create(null); rab.forEach(function (s) { s.subs.forEach(function (b) { b.items.forEach(function (it) { used[it.wbs] = 1; }); }); });
       good.forEach(function (it) { if (it.wbs) used[it.wbs] = 1; });
-      function genWbs(si, bi) { var n = 0, w; do { n++; w = (si + 1) + "." + ("0" + bi).slice(-2) + ".00." + ("0" + n).slice(-2); } while (used[w]); used[w] = 1; return w; }
+      var subGrpMap = Object.create(null);
+      function genWbs(si, bi, group) {
+        var gNum = 0, gName = String(group || "").trim();
+        if (gName) {
+          var sbk = si + ":" + bi, gm = subGrpMap[sbk] || (subGrpMap[sbk] = { seq: 0, by: Object.create(null) });
+          var gk = gName.toLowerCase();
+          if (gm.by[gk] == null) { gm.seq++; gm.by[gk] = gm.seq; }
+          gNum = gm.by[gk];
+        }
+        var n = 0, w;
+        do { n++; w = (si + 1) + "." + ("0" + bi).slice(-2) + "." + ("0" + gNum).slice(-2) + "." + ("0" + n).slice(-2); } while (used[w]);
+        used[w] = 1;
+        return w;
+      }
       good.forEach(function (it) {
         var s = secOf(it.sec), b = subOf(s, it.sub), o = it.wbs && old[it.wbs] ? old[it.wbs] : { hsMaterial: 0, hsJasa: 0, hsRAP: 0, jmlRAP: 0, margin: 0, jml: 0, bobot: 0, plan: [] };
         var unchangedHs = ((+o.hsMaterial || 0) + (+o.hsJasa || 0)) === 0 && (+o.hsRAP || 0) === (+o.hs || 0);
-        o.wbs = it.wbs || genWbs(rab.indexOf(s), b.no === "-" ? 0 : s.subs.filter(function (x) { return x.no !== "-"; }).indexOf(b) + 1); o.name = it.name; o.group = it.group || ""; o.spec = it.spec || null; o.unit = it.unit; o.vol = it.vol;
+        o.wbs = it.wbs || genWbs(rab.indexOf(s), b.no === "-" ? 0 : s.subs.filter(function (x) { return x.no !== "-"; }).indexOf(b) + 1, it.group); o.name = it.name; o.group = it.group || ""; o.spec = it.spec || null; o.unit = it.unit; o.vol = it.vol;
         if (unchangedHs) o.hsRAP = it.hs;   // RAP ikut harga RAB selama belum disusun di RAP
         o.hs = it.hs; o.ahsp = it.ahsp || ""; o.ahspSet = it.set || o.ahspSet || "PUPR";
         b.items.push(o);

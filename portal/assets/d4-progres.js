@@ -11,9 +11,9 @@
   var F = S.fmt, esc = F.esc;
 
   var SUBM = ["diajukan", "diperiksa", "disetujui"];
-  var D4TYPES = ["LH", "ABS", "LM", "LB", "OPN", "MR", "LPI", "NCR", "CCO", "BA"];
+  var D4TYPES = ["LH", "ABS", "LM", "LB", "OPN", "MR", "LPI", "K3", "NCR", "CCO", "BA"];
   var D4NAMES = { LH: "Laporan harian", ABS: "Absensi mingguan", LM: "Laporan mingguan", LB: "Laporan bulanan", OPN: "Opname / BAKP",
-    MR: "Permintaan material", LPI: "Inspeksi", NCR: "NCR", CCO: "Perubahan (CCO)", BA: "Berita acara" };
+    MR: "Permintaan material", LPI: "Inspeksi", K3: "Keselamatan (K3 / SMKK)", NCR: "NCR", CCO: "Perubahan (CCO)", BA: "Berita acara" };
   var HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   var BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   var CUACA = ["Cerah", "Berawan", "Mendung", "Hujan ringan", "Hujan deras"];
@@ -362,7 +362,7 @@
       { key: "rows", label: "Absensi pekerja", type: "table", seedLabel: "Isi otomatis (KRY aktif + kehadiran LH)", addLabel: "Tambah pekerja", printLabel: "A. Absensi per pekerja",
         totals: ["h0", "h1", "h2", "h3", "h4", "h5", "h6", "oh", "jumlah"],
         newRow: function () { return { nama: "", jenis: "", kodeUpah: "", upah: 0, h0: 0, h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0 }; },
-        seed: function (doc) { if (!doc.data.week) { alert("Pilih minggu dulu."); return []; } return absBuild(+doc.data.week); },
+        seed: function (doc) { if (!doc.data.week) { if (window.DAUI && DAUI.toast) DAUI.toast("Pilih minggu dulu.", "warn"); return null; } return absBuild(+doc.data.week); },
         columns: [
           { key: "nama", label: "Nama", type: "text", width: "17%", list: function () { return kryList().map(function (k) { return k.nama; }); } },
           { key: "jenis", label: "Jenis tenaga", type: "text", width: "12%", list: function () { return tenagaJenis(); } },
@@ -417,7 +417,14 @@
     actions: [{
       label: "Buat upah mingguan", show: function (d) { return d.status === "disetujui"; },
       run: function (d) {
-        var ex = S.docs.list({ type: "UPH", where: function (x) { return x.data && x.data.abs === d.id; } })[0];
+        var exByt = S.docs.list({ type: "BYT", where: function (x) { return x.data && x.data.abs === d.id && x.status !== "dikembalikan" && x.status !== "ditolak"; } })[0];
+        if (exByt) {
+          if (window.DAUI && DAUI.toast) DAUI.toast("Absensi ini sudah dibayarkan lewat Opname Tukang " + exByt.no + ".", "info");
+          var canD6 = true;
+          try { if (window.DAPortal && DAPortal.allowedDecks) canD6 = DAPortal.allowedDecks(S.session()).indexOf("D6") >= 0; } catch (e) {}
+          return canD6 ? S.href("BYT", exByt.id) : "";
+        }
+        var ex = S.docs.list({ type: "UPH", where: function (x) { return x.data && x.data.abs === d.id && x.status !== "dikembalikan"; } })[0];
         if (ex) { return S.href("UPH", ex.id); }
         return DF.createFrom("UPH", { data: { week: d.data.week, abs: d.id, rows: (d.data.rows || []).map(function (r) { return { nama: r.nama, oh: r.oh, upah: r.upah, jumlah: r.jumlah }; }), total: d.data.totalUpah }, links: [d.id] }, "Dari " + d.no);
       }
@@ -640,24 +647,48 @@
     return out;
   }
   function lbFinance(doc) {
-    var d = doc.data || {}, total = CA.rabTotal(), items = CA.rabItems(), rapTotal = sum(items.map(function (it) { return numv(it.jmlRAP); }));
+    var d = doc.data || {}, total = CA.rabTotal(), items = CA.rabItems(), rapDirect = sum(items.map(function (it) { return numv(it.jmlRAP); }));
+    var rapTotal = (window.DAPlus && DAPlus.btlCalc) ? (DAPlus.btlCalc().rapTotal || rapDirect) : rapDirect;
     var p = +d.bulan, pw = p ? periodWeeks(p) : null, ew = pw && weekInfo(pw.b);
     var cutoff = (ew && ew.end) || d.date || "";
     var isDocOk = function (x) { return /^(disetujui|terbayar|lunas)$/i.test(String((x && x.status) || "").trim()); };
     var inCut = function (dt) { return !cutoff || !dt || String(dt) <= String(cutoff); };
     var inv = S.docs.list({ type: "INV" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
-    var byr = S.docs.list({ type: "BYR" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+    var invOpns = {};
+    inv.forEach(function (x) { if (x.data && x.data.opn) invOpns[x.data.opn] = 1; });
+    var bil = S.docs.list({ type: "BIL" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date) && !(x.data && x.data.opn && invOpns[x.data.opn]); });
     var cco = S.docs.list({ type: "CCO" }).filter(function (x) { return inCut(x.data && x.data.date); });
-    var tertagih = sum(inv.map(function (x) { var dx = x.data || {}; return numv(dx.tagihan || dx.nilai); }));
-    var terbayar = sum(inv.map(function (x) {
+    var payOf = function (x) {
       var dx = x.data || {}, sb = String(dx.statusBayar || "").trim().toLowerCase();
       if (!sb || sb === "belum") return 0;
       if (dx.tglBayar && !inCut(dx.tglBayar)) return 0;
       var fullAmt = numv(dx.neto || dx.tagihan || dx.nilai);
       if (sb === "sebagian") return Math.min(numv(dx.diterima), fullAmt || numv(dx.diterima));
       return /lunas|bayar|terbayar/i.test(sb) ? fullAmt : 0;
-    }));
-    var biaya = sum(byr.map(function (x) { return numv(x.data && x.data.nilai); }));
+    };
+    var tagCount = inv.length + bil.length;
+    var tertagih = sum(inv.map(function (x) { var dx = x.data || {}; return numv(dx.tagihan || dx.nilai); })) +
+      sum(bil.map(function (x) { var dx = x.data || {}; return numv(dx.tagihan || dx.neto); }));
+    var terbayar = sum(inv.map(payOf)) + sum(bil.map(payOf));
+
+    var biaya = 0, costCount = 0;
+    if (window.DAPlus && DAPlus.rapl) {
+      var rl = DAPlus.rapl(cutoff);
+      biaya = numv(rl.total);
+      costCount = (rl.rows || []).length;
+    } else {
+      var byr = S.docs.list({ type: "BYR" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+      var byt = S.docs.list({ type: "BYT" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+      var kas = S.docs.list({ type: "KAS" }).filter(function (x) { return isDocOk(x) && inCut(x.data && (x.data.sampai || x.data.dari || x.data.date)); });
+      var mdr = S.docs.list({ type: "MDR" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+      var lbr = S.docs.list({ type: "LBR" }).filter(function (x) { return isDocOk(x) && inCut(x.data && x.data.date); });
+      biaya = sum(byr.map(function (x) { return numv(x.data && x.data.nilai); })) +
+        sum(byt.map(function (x) { return numv(x.data && (x.data.bruto || x.data.nilai)); })) +
+        sum(kas.map(function (x) { return numv(x.data && x.data.keluar); })) +
+        sum(mdr.map(function (x) { return numv(x.data && x.data.bruto); })) +
+        sum(lbr.map(function (x) { return numv(x.data && x.data.total); }));
+      costCount = byr.length + byt.length + kas.length + mdr.length + lbr.length;
+    }
     var prest = numv(d.realisasiKum) / 100 * total;
     var volMap = cutoff ? lhVolMap(null, cutoff) : lhVolMap(null, null), earnedRap = 0;
     items.forEach(function (it) {
@@ -666,20 +697,21 @@
       var pct = Math.min(1, Math.max(0, numv(volMap[it.wbs]) / vr));
       earnedRap += pct * numv(it.jmlRAP);
     });
-    var bcwp = earnedRap > 0 ? Math.round(earnedRap) : Math.round(numv(d.realisasiKum) / 100 * (rapTotal || total));
+    var btlShare = (rapTotal > rapDirect && rapDirect > 0) ? (rapTotal - rapDirect) * (numv(d.realisasiKum) / 100) : 0;
+    var bcwp = earnedRap > 0 ? Math.round(earnedRap + btlShare) : Math.round(numv(d.realisasiKum) / 100 * (rapTotal || total));
     var spi = numv(d.rencanaKum) ? numv(d.realisasiKum) / numv(d.rencanaKum) : null;
     var cpi = biaya > 0 ? bcwp / biaya : null;
     var rows = [
       ["Nilai prestasi RAB s.d. periode (Rp)", F.num(prest)],
       ["Earned Value RAP / BCWP s.d. periode (Rp)", F.num(bcwp)],
-      ["Termin tertagih (Rp) — " + inv.length + " tagihan disetujui", inv.length ? F.num(tertagih) : "Belum ada tagihan disetujui"],
-      ["Termin terbayar (Rp) s.d. periode", inv.length ? F.num(terbayar) : "—"],
-      ["Biaya realisasi (BYR, Rp) — " + byr.length + " catatan disetujui", byr.length ? F.num(biaya) : "Belum ada catatan pengeluaran disetujui"],
+      ["Termin tertagih (INV/BIL, Rp) — " + tagCount + " tagihan disetujui", tagCount ? F.num(tertagih) : "Belum ada tagihan disetujui"],
+      ["Termin terbayar (Rp) s.d. periode", tagCount ? F.num(terbayar) : "—"],
+      ["Biaya realisasi (BYR/BYT/KAS/MDR/LBR, Rp) — " + costCount + " pos disetujui", costCount ? F.num(biaya) : "Belum ada catatan pengeluaran disetujui"],
       ["SPI = realisasi ÷ rencana", spi == null ? "—" : F.num(spi, 2)],
       ["CPI = Earned Value RAP ÷ biaya realisasi", cpi == null ? "—" : F.num(cpi, 2)],
       ["CCO disetujui / menunggu", cco.filter(function (x) { return x.status === "disetujui"; }).length + " / " + cco.filter(function (x) { return x.status !== "disetujui"; }).length]
     ];
-    return '<h3>B. Keuangan (dibaca dari tagihan, pengeluaran, dan CCO s.d. periode)</h3><table class="report__kv rtable--kv">' + rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>:</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>";
+    return '<h3>B. Keuangan (dibaca dari tagihan, seluruh pengeluaran disetujui, dan CCO s.d. periode)</h3><table class="report__kv rtable--kv">' + rows.map(function (r) { return "<tr><th>" + esc(r[0]) + "</th><td>:</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>";
   }
   function lbPhotoPicker(doc, ro) {
     var all = lbPhotos(doc), sel = (doc.data.fotoPilihan || []).map(function (f) { return f.ref; });
@@ -717,7 +749,7 @@
       { key: "statusJadwal", label: "Status jadwal", type: "computed" },
       { key: "rows", label: "A. Progres per seksi", type: "table", seedLabel: "Isi per seksi dari RAB", addLabel: "Tambah seksi",
         totals: ["nilai", "bobot", "renLalu", "renIni", "renKum", "realLalu", "realIni", "realKum", "dev", "prestasi"],
-        seed: function (doc) { if (!doc.data.bulan) { alert("Pilih bulan dulu."); return []; } var b = lbBuild(+doc.data.bulan); return b ? b.rows : []; },
+        seed: function (doc) { if (!doc.data.bulan) { if (window.DAUI && DAUI.toast) DAUI.toast("Pilih bulan dulu.", "warn"); return null; } var b = lbBuild(+doc.data.bulan); return b ? b.rows : []; },
         newRow: function () { return { no: "", name: "", nilai: 0, bobot: 0, renLalu: 0, renIni: 0, realLalu: 0, realIni: 0 }; },
         columns: [
           { key: "name", label: "Uraian seksi", type: "text", width: "17%" },
@@ -769,7 +801,7 @@
           var all = lbPhotos(doc), old = doc.data.fotoPilihan || [], ref = cb.getAttribute("data-d4-pick");
           var sel = old.filter(function (x) { return x.ref !== ref; });   // idempoten: buang dulu, tambah bila tercentang
           if (cb.checked) {
-            if (sel.length >= 6) { cb.checked = false; alert("Maksimal 6 foto."); return; }
+            if (sel.length >= 6) { cb.checked = false; if (window.DAUI && DAUI.toast) DAUI.toast("Maksimal 6 foto pilihan untuk Laporan Bulanan.", "warn"); return; }
             var meta = all.filter(function (x) { return x.ref === ref; })[0];
             sel.push({ ref: ref, caption: meta ? meta.caption : "", lh: meta ? meta.lh : "" });
           }
@@ -803,10 +835,11 @@
   function terminInfo(doc) {
     var ts = CA.termin(), prog = numv(doc.data.progress);
     if (!ts.length) return { none: true };
-    var inv = S.docs.list({ type: "INV" }).filter(function (x) {
+    var liveBill = function (x) {
       return ["draf", "dikembalikan", "ditolak"].indexOf(String(x.status || "").toLowerCase()) < 0;
-    });
-    var has = function (i) { return inv.some(function (x) { return +x.data.termin === i; }); };
+    };
+    var bills = S.docs.list({ type: "INV" }).filter(liveBill).concat(S.docs.list({ type: "BIL" }).filter(liveBill));
+    var has = function (i) { return bills.some(function (x) { return x.data && x.data.termin !== "" && x.data.termin != null && +x.data.termin === i; }); };
     var bast2Ok = S.docs.list({ type: "BA", status: ["disetujui"] }).some(function (b) {
       var x = b.data || {};
       return x.jenis === "ST2" || /bast\s*-?\s*2|serah terima kedua/i.test(String(x.jenis || "") + " " + String(x.judul || ""));
@@ -940,7 +973,14 @@
           return;
         }
         var ktr = S.docs.list({ type: "KTR", status: ["disetujui"] })[0] || S.docs.list({ type: "KTR" })[0];
-        return DF.createFrom("INV", { data: { termin: ti.ok.i, kontrak: ktr ? ktr.id : "", opn: d.id, date: S.today(), nilai: ti.ok.t.value, ppnPct: 11, pphPct: 1.75 }, links: [d.id] }, "Dari " + d.no + " · termin " + ti.ok.t.no);
+        var invUrl = DF.createFrom("INV", { data: { termin: ti.ok.i, kontrak: ktr ? ktr.id : "", opn: d.id, date: S.today(), nilai: ti.ok.t.value, ppnPct: 11, pphPct: 1.75 }, links: [d.id] }, "Dari " + d.no + " · termin " + ti.ok.t.no);
+        var canD6 = true;
+        try { if (window.DAPortal && DAPortal.allowedDecks) canD6 = DAPortal.allowedDecks(S.session()).indexOf("D6") >= 0; } catch (e) {}
+        if (!canD6) {
+          if (window.DAUI && DAUI.toast) DAUI.toast("Draf tagihan Termin " + ti.ok.t.no + " berhasil dibuat dan siap ditinjau tim Finance.", "ok");
+          return "";
+        }
+        return invUrl;
       }
     }],
     afterRender: function (el, doc, c, mount) { bindFill(el, "opn-fill", doc, mount, function (dd) { var r = opnBuild(dd); if (!r || !r.length) return false; dd.data.rows = r; return true; }); }
@@ -1096,7 +1136,7 @@
         '<span class="d4l-more">' + more + "</span></div>";
       root.innerHTML = h + "</section>";
       if (openState.length) root.querySelectorAll("details.d4l-sec").forEach(function (x, i) { if (openState[i] !== undefined) x.open = openState[i]; });
-      if (PH.matches) { var op = root.querySelectorAll("details.d4l-sec[open]"); for (var oi = (openState.length ? 1 : 1); oi < op.length; oi++) op[oi].open = false; if (!op.length && !openState.length) root.querySelector("details.d4l-sec").open = true; }
+      if (PH.matches && !openState.length) { var op = root.querySelectorAll("details.d4l-sec[open]"); for (var oi = 1; oi < op.length; oi++) op[oi].open = false; if (!op.length) root.querySelector("details.d4l-sec").open = true; }
       metaLine(); live(); DF.loadImages(root); netState();
       if (st.q) searchRes();
     }
@@ -1306,7 +1346,7 @@
     });
     h += "</tbody></table></div></details></section>";
 
-    var ts = CA.termin(), inv = S.docs.list({ type: "INV" });
+    var ts = CA.termin(), inv = S.docs.list({ type: "INV" }).concat(S.docs.list({ type: "BIL" }));
     var flow = [["RAB", items.length + " item", hasRab ? F.rp(CA.rabTotal()) : "belum ada", S.href("RAB")], ["LH", cnt.LH.length + " laporan", cnt.LH.filter(function (d) { return d.status === "disetujui"; }).length + " disetujui", S.href("LH")],
       ["LM", cnt.LM.length + " laporan", "rencana vs realisasi", S.href("LM")], ["OPN", cnt.OPN.length + " opname", cnt.OPN.filter(function (d) { return d.status === "disetujui"; }).length + " disetujui", S.href("OPN")], ["Termin", inv.length + " tagihan", ts.length ? "dari " + ts.length + " termin" : "kontrak belum ada", S.href("INV")]];
     h += '<section class="panel d4-wide"><h2>Alur progres ke penagihan</h2><ol class="d4-flow">' + flow.map(function (f) { return '<li><a href="' + esc(f[3]) + '"><strong>' + esc(f[0]) + "</strong><span>" + esc(f[1]) + "</span><small>" + esc(f[2]) + "</small></a></li>"; }).join("") + "</ol>" +

@@ -18,6 +18,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
 }
 
 $kind = strtolower(trim((string)($_GET['kind'] ?? 'portofolio')));
+if ($kind === 'portfolio') {
+    $kind = 'portofolio';
+}
 if (!in_array($kind, ['portofolio', 'jurnal', 'tim', 'site_content', 'site_files'], true)) {
     da_json(['ok' => false, 'message' => 'Jenis data publik tidak dikenal.'], 400);
 }

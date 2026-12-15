@@ -897,13 +897,18 @@
       var rap = +it.jmlRAP || (+it.hsRAP || 0) * (+it.vol || 0), bh = (+it.hsMaterial || 0) * (+it.vol || 0);
       for (var w = 0; w < n; w++) if (pl[w] > 0) { plan[w] += rap * pl[w] / s; planB[w] += bh * pl[w] / s; }
     });
+    var btlTotal = (P && P.btlCalc) ? (+P.btlCalc().btl || 0) : 0;
+    var planSum = sum(plan);
+    if (btlTotal > 0 && planSum > 0) {
+      for (i = 0; i < n; i++) plan[i] += btlTotal * (plan[i] / planSum);
+    }
     rows.forEach(function (r) {
       var w = r.date ? weekIdx(m, String(r.date).slice(0, 10)) : -1, v = +r.nilai || 0;
       if (w < 0) { undated += v; return; }
       act[w] += v; if (r.kat === "bahan") actB[w] += v;
     });
     var wNow = weekIdx(m, m.today), h = delayedBanner(m) + '<section class="panel"><h2>Biaya mingguan: RAP rencana vs RAPL nyata</h2>' +
-      '<p class="muted small">RAP rencana = nilai RAP tiap item RAB dibagi menurut bobot rencana mingguannya. RAPL nyata = biaya dari PO/penerimaan, upah, kas kecil, dan pembayaran lain yang disetujui. Selisih positif = lebih hemat dari rencana.</p>';
+      '<p class="muted small">RAP rencana = nilai RAP tiap item RAB' + (btlTotal > 0 ? " (termasuk BTL proporsional)" : "") + ' dibagi menurut bobot rencana mingguannya. RAPL nyata = biaya dari PO/penerimaan, opname tukang (BYT), mandor, lembur, kas kecil, dan pembayaran lain yang disetujui. Selisih positif = lebih hemat dari rencana.</p>';
     if (!P || !P.rapl) return h + '<p class="muted">Modul RAPL belum termuat.</p></section>';
     h += '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Minggu</th><th>Tanggal</th><th class="num">RAP rencana</th><th class="num">RAPL nyata</th><th class="num">Selisih</th><th class="num">Bahan rencana</th><th class="num">Bahan nyata</th><th class="num">RAP kumulatif</th><th class="num">RAPL kumulatif</th><th class="num">Selisih kumulatif</th></tr></thead><tbody>';
     var cp = 0, ca = 0;
@@ -939,6 +944,13 @@
     var note = "Dari Kalender & material (" + from + " – " + to + (vendorFilter ? " · " + vendorFilter : "") + ")";
     var d = S.docs.create("MR", { data: { date: today, periode: String(per), perlu: earliestNeed, prioritas: earliestNeed < addDays(today, 3) ? "Mendesak" : "Normal", items: items, vendor: vendorFilter || "", sumber: "Kalender " + from + " s.d. " + to + (vendorFilter ? " · Vendor: " + vendorFilter : ""), catatan: vendorFilter ? "Dikelompokkan untuk vendor/toko: " + vendorFilter : "" } },
       { pattern: "MR-{S}-{nnn}", note: note });
+    var canD4 = true;
+    try { if (window.DAPortal && DAPortal.allowedDecks) canD4 = DAPortal.allowedDecks(S.session()).indexOf("D4") >= 0; } catch (e) {}
+    if (!canD4) {
+      if (window.DAUI && DAUI.toast) DAUI.toast("Draf MR " + d.no + " berhasil dibuat dan siap ditinjau tim Konstruksi.", "ok");
+      if (S.flushPending) S.flushPending().catch(function () {});
+      return;
+    }
     var go = function () { location.href = S.href("MR", d.id) || link("konstruksi/material/") + "#MR:" + d.id; };
     if (window.DAUI && DAUI.toast) DAUI.toast("MR " + d.no + (vendorFilter ? " (" + vendorFilter + ")" : "") + " dibuat. Membuka halaman Permintaan material…", "ok");
     Promise.race([S.flushPending ? S.flushPending() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 4000); })]).then(go, go);
@@ -1049,7 +1061,7 @@
     var buy = buyPlan(m, buyN, null, m.h.pola || "minggu").filter(function (g) { return g.date <= addDays(today, 6); });
     var h = '<section class="panel kl-dash"><h2>Kalender proyek · minggu ini</h2>' + delayedBanner(m) + '<div class="kl-strip">' + N.map(function (d) {
       var n = d.works.length, done = d.works.filter(function (w) { return w.st === 2; }).length;
-      return '<a class="kl-sday' + (d.date === today ? " is-today" : "") + '" href="' + link("perencanaan/kalender/") + '#hari=' + d.date + '"><span class="kl-num">' + esc(dShort(d)) + "</span><span>" + (n ? n + " pekerjaan" : "—") + "</span>" + (n ? '<span class="muted small">' + done + " selesai</span>" : "") + "</a>";
+      return '<a class="kl-sday' + (d.date === today ? " is-today" : "") + '" href="' + link("perencanaan/kalender/") + '#hari=' + d.date + '"><span class="kl-num">' + esc(dShort(d.date)) + "</span><span>" + (n ? n + " pekerjaan" : "—") + "</span>" + (n ? '<span class="muted small">' + done + " selesai</span>" : "") + "</a>";
     }).join("") + "</div>" +
       '<p class="small">' + (buy.length ? "Belanja 7 hari ke depan: " + buy.map(function (g) { return "<strong>" + esc(dShort(g.date)) + "</strong> " + g.mats.length + " material"; }).join(" · ") : "Tidak ada belanja material 7 hari ke depan.") + "</p>" +
       '<p><a class="btn btn--sm" href="' + link("perencanaan/kalender/") + '">Buka kalender</a> <a class="btn btn--sm" href="' + link("perencanaan/kalender/") + '#belanja">Ringkasan belanja</a></p></section>';
@@ -1063,7 +1075,7 @@
     render(); renderDash();
   }
   var later = (function () { var t; return function () { clearTimeout(t); t = setTimeout(function () { render(); renderDash(); }, 120); }; })();
-  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "STK", "BYR", "UPH", "ABS", "KAS", "RPL", "MAR", "VND"].indexOf(d.type) >= 0) later(); });
+  S.on("data", later); S.on("lib", later); S.on("docs", function (d) { if (!d || !d.type || ["LH", "PO", "MR", "PNR", "STK", "BYR", "BYT", "MDR", "LBR", "UPH", "ABS", "KAS", "RPL", "MAR", "VND"].indexOf(d.type) >= 0) later(); });
   if (S.ready) S.ready().then(start, start); else start();
 
   /* Kebutuhan material satu rentang (dipakai MR auto-fill & 1-klik Buat MR):

@@ -14,7 +14,7 @@
   var GK = ["upah", "bahan", "sewa"];
   var GNAME = { upah: "Jasa (tenaga)", bahan: "Bahan", sewa: "Sewa alat" };
   var GAHSP = { upah: "TENAGA KERJA", bahan: "BAHAN", sewa: "PERALATAN" };
-  var CHK = ["LH", "OPN", "MR", "LPI", "NCR", "CCO"];
+  var CHK = ["LH", "OPN", "MR", "PO", "LPI", "NCR", "CCO", "BYR", "BYT", "KAS", "MDR", "RPL", "HP", "MAR", "RFI"];
   if (S.registerPage) { S.registerPage("RPL", "konstruksi/rapl/"); S.registerPage("RAPL", "konstruksi/rapl/"); }
 
   /* ---------------- ekspor / impor Excel ---------------- */
@@ -278,9 +278,11 @@
   Saver.prototype.paint = function () {
     if (!this.el) return;
     var ed = this.edited(), canReset = this.o.canReset ? this.o.canReset(this.projectCode) : S.hasBase(this.projectCode);
+    var hasDanger = (isHead() && canReset && ed) || this.canDel();
     this.el.innerHTML = '<div class="dc-bar"><span class="badge badge--' + (ed ? "info" : "neutral") + '">' + (ed ? "Disunting di web" : (this.o.baseLabel || (S.hasBase(this.projectCode) ? "Sesuai data Excel" : "Belum ada data tersimpan"))) + "</span>" +
       '<span class="dc-saved" aria-live="polite">' + esc(this.msg) + '</span><span class="dc-spacer"></span>' +
       (canEdit() ? '<button type="button" class="btn btn--sm" data-act="save">Simpan</button>' : '<span class="muted small">Hanya baca untuk peran Anda</span>') +
+      (hasDanger ? '<span class="fx-act-sep" aria-hidden="true"></span>' : "") +
       (isHead() && canReset && ed ? '<button type="button" class="btn btn--sm btn--danger" data-act="reset">' + (this.o.resetLabel || "Kembalikan ke data Excel") + "</button>" : "") +
       (this.canDel() ? '<button type="button" class="btn btn--sm btn--danger" data-act="del">' + esc(this.o.del.label) + "</button>" : "") + "</div>";
   };
@@ -300,7 +302,7 @@
   };
   Saver.prototype.flush = function () { if (this.dirty) this.save(); };
   /* Hapus seluruh data bagian ini (mis. RAB) — hanya CEO; server juga menolak peran lain. */
-  Saver.prototype.canDel = function () { return !!(this.o.del && (S.session() || {}).tier === "CEO" && this.o.del.has()); };
+  Saver.prototype.canDel = function () { return !!(this.o.del && S.atLeast("CEO") && this.o.del.has()); };
   Saver.prototype.remove = function (after) {
     var me = this;
     if (!this.canDel()) return;
@@ -1658,8 +1660,27 @@
       var w; do { n++; w = c + "." + pad2(s) + "." + pad2(g) + "." + pad2(n); } while (allItems(rab).some(function (it) { return it.wbs === w; }));
       return w;
     }
-    function renumber() {
+    function downstreamWbsCount() {
+      var wbsSet = {};
+      allItems(rab).forEach(function (it) { if (it.wbs) wbsSet[it.wbs] = 1; });
+      var keys = Object.keys(wbsSet);
+      if (!keys.length) return 0;
+      var cnt = 0;
+      var bl = S.data("baseline", sv.projectCode);
+      if (bl && typeof bl === "object" && Object.keys(bl).length) cnt++;
+      CHK.forEach(function (t) {
+        S.docs.list({ type: t }).forEach(function (d) {
+          var js = JSON.stringify(d.data || {});
+          for (var k = 0; k < keys.length; k++) {
+            if (js.indexOf('"' + keys[k] + '"') >= 0) { cnt++; break; }
+          }
+        });
+      });
+      return cnt;
+    }
+    function renumber(force) {
       var wbsMap = {}, changed = 0;
+      var locked = !force && downstreamWbsCount() > 0;
       rab.forEach(function (s, si) {
         var c = si + 1;
         s.no = roman(c);
@@ -1673,9 +1694,24 @@
             b.no = letter(k - 1);
           }
           b.ss = ss;
-          (b.items || []).forEach(function (it, ii) {
+          if (locked) {
+            (b.items || []).forEach(function (it) {
+              if (!it.wbs) { it.wbs = nextWbs(s, b, it.group || ""); changed++; }
+            });
+            return;
+          }
+          var grpIdx = {}, grpSeq = 0, grpCount = {};
+          (b.items || []).forEach(function (it) {
+            var gName = String(it.group || "").trim();
+            var g = 0;
+            if (gName) {
+              var gk = gName.toLowerCase();
+              if (grpIdx[gk] == null) { grpSeq++; grpIdx[gk] = grpSeq; }
+              g = grpIdx[gk];
+            }
+            grpCount[g] = (grpCount[g] || 0) + 1;
             var oldW = String(it.wbs || "");
-            var newW = c + "." + pad2(ss) + ".00." + pad2(ii + 1);
+            var newW = c + "." + pad2(ss) + "." + pad2(g) + "." + pad2(grpCount[g]);
             if (oldW !== newW) {
               if (oldW) wbsMap[oldW] = newW;
               it.wbs = newW;
@@ -1706,6 +1742,25 @@
             sp.items = nextItems;
             S.setData("spektek", sp, sv.projectCode);
           }
+        }
+        // Sinkronkan kunci WBS di baseline jadwal bila ada
+        var bl = S.data("baseline", sv.projectCode);
+        if (bl && typeof bl === "object") {
+          var blChanged = false;
+          if (Array.isArray(bl.items)) {
+            bl.items.forEach(function (bi) {
+              if (bi && bi.wbs && wbsMap[bi.wbs]) { bi.wbs = wbsMap[bi.wbs]; blChanged = true; }
+            });
+          } else if (bl.byWbs && typeof bl.byWbs === "object") {
+            var nextBl = {};
+            Object.keys(bl.byWbs).forEach(function (ok) {
+              var nk = wbsMap[ok] || ok;
+              if (nk !== ok) blChanged = true;
+              nextBl[nk] = bl.byWbs[ok];
+            });
+            bl.byWbs = nextBl;
+          }
+          if (blChanged) S.setData("baseline", bl, sv.projectCode);
         }
       }
       return changed;
@@ -2160,9 +2215,15 @@
         case "openall": open = rab.slice(); render(); break;
         case "closeall": open = []; render(); break;
         case "renumwbs": {
-          var chN = renumber();
-          if (chN) { touched = true; sv.mark(); render(); toast(chN + " kode WBS diurutkan dari atas (kecil) ke bawah (besar).", "ok"); }
-          else toast("Semua kode WBS sudah urut dari atas ke bawah.", "info");
+          var runRenum = function () {
+            var chN = renumber(true);
+            if (chN) { touched = true; sv.mark(); render(); toast(chN + " kode WBS diurutkan dari atas ke bawah (4 tingkat kelompok dipertahankan).", "ok"); }
+            else toast("Semua kode WBS sudah urut dari atas ke bawah.", "info");
+          };
+          var refs = downstreamWbsCount();
+          if (refs) {
+            conf("Kode WBS sudah dirujuk di " + refs + " dokumen lapangan/baseline. Pengurutan ulang memperbarui prasyarat jadwal, spesifikasi teknik, dan baseline (dokumen transaksi lama tetap memakai kode lama). Lanjutkan?", { title: "Urutkan kode WBS", okLabel: "Tetap urutkan", danger: true }, runRenum);
+          } else runRenum();
           break;
         }
         case "secadd": {
@@ -2208,7 +2269,7 @@
             var pos = L.sub.items.length; if (it.group) { for (var k = L.sub.items.length - 1; k >= 0; k--) if (L.sub.items[k].group === it.group) { pos = k + 1; break; } }
             L.sub.items.splice(pos, 0, it); if (open.indexOf(L.sec) < 0) open.push(L.sec);
             renumber();
-            msg = "Item " + it.wbs + " ditambahkan."; sv.mark(); render();
+            msg = "Item " + it.wbs + " ditambahkan."; sv.mark(); render(); toast("Item " + it.wbs + " ditambahkan.", "ok");
           };
           if (code && !AS[ast][code]) conf("Kode AHSP " + code + " belum ada di " + SETTAB[ast] + ". Tetap dipakai?", { okLabel: "Tetap pakai" }, insert); else insert();
           break;
@@ -2522,7 +2583,7 @@
   /* =====================================================
      RAPL — realisasi biaya lapangan per item / seksi WBS (hanya baca; dihitung DAPlus.rapl)
      ===================================================== */
-  var SRCNAME = { PO: "Pembelian (PO/PNR)", UPH: "Upah (UPH)", ABS: "Absensi tanpa UPH", BYR: "Pembayaran lain (BYR)", KAS: "Kas kecil (KAS)", MDR: "Mandor borongan (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
+  var SRCNAME = { PO: "Pembelian (PO/PNR)", UPH: "Upah (UPH)", ABS: "Absensi tanpa UPH/BYT", BYT: "Opname tukang (BYT)", BYR: "Pembayaran lain (BYR)", KAS: "Kas kecil (KAS)", MDR: "Mandor borongan (MDR)", LBR: "Lembur (LBR)", RPL: "Realisasi manual (RPL)" };
   function startRapl(root, ed) {
     var q = "", only = false;
     function pct(a, b) { return b ? a / b * 100 : 0; }
@@ -2541,7 +2602,7 @@
       var rab = S.data("rab") || [], R = Pl.rapl(), bc = Pl.btlCalc(), rabT = 0, rapL = 0;
       allItems(rab).forEach(function (it) { rabT += +it.jml || 0; rapL += +it.jmlRAP || 0; });
       var unBtl = R.un.kat.btl || 0, unOther = R.un.total - unBtl, s0 = q.trim().toLowerCase();
-      var h = '<div class="dc-card dc-role"><p class="small"><strong>RAPL = biaya nyata di lapangan.</strong> Dihitung otomatis dari dokumen yang sudah disetujui: pembelian (PO/PNR), upah (UPH/ABS), mandor (MDR), lembur (LBR), kas kecil (KAS), pembayaran lain (BYR), ditambah realisasi manual (RPL). Dibandingkan dengan <a href="../../perencanaan/rab/">RAB</a> (kontrak) dan <a href="../../perencanaan/rap/">RAP</a> (anggaran pelaksanaan).</p></div>';
+      var h = '<div class="dc-card dc-role"><p class="small"><strong>RAPL = biaya nyata di lapangan.</strong> Dihitung otomatis dari dokumen yang sudah disetujui: pembelian (PO/PNR), upah (UPH/ABS), opname tukang (BYT), mandor (MDR), lembur (LBR), kas kecil (KAS), pembayaran lain (BYR), ditambah realisasi manual (RPL). Dibandingkan dengan <a href="../../perencanaan/rab/">RAB</a> (kontrak) dan <a href="../../perencanaan/rap/">RAP</a> (anggaran pelaksanaan).</p></div>';
       h += '<div class="dc-kpis">' + [["Nilai kontrak", rp(bc.K)], ["RAB", rp(rabT)], ["RAP total", rp(bc.rapTotal)], ["RAPL (realisasi)", rp(R.total)], ["Sisa RAP (RAP − RAPL)", rp(bc.rapTotal - R.total)],
         ["% RAP terserap", bc.rapTotal ? nf(pct(R.total, bc.rapTotal), 1) + "%" : "—"], ["Margin saat ini (kontrak − RAPL)", rp(bc.K - R.total)]].map(function (k) { return '<div class="dc-kpi"><span>' + k[0] + "</span><strong>" + k[1] + "</strong></div>"; }).join("") + "</div>";
       h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS atau uraian…" aria-label="Cari item" value="' + esc(q) + '"><label class="mi-chk"><input type="checkbox" data-only' + (only ? " checked" : "") + "> Hanya yang ada realisasi</label>" +
@@ -2619,7 +2680,7 @@
   FM.define({
     type: "RPL", title: "Realisasi manual", tabLabel: "Realisasi manual (RPL)", reportTitle: "BUKTI REALISASI BIAYA LAPANGAN", page: "konstruksi/rapl/", no: "RPL-{S}-{nnn}",
     scope: "project", workflow: false, sign: "none", titleField: false, create: "Team Leader", newLabel: "Tambah realisasi manual",
-    intro: "Biaya lapangan yang tidak tercatat di PO, UPH, MDR, LBR, KAS, atau BYR. Langsung masuk RAPL; lampirkan bukti.",
+    intro: "Biaya lapangan yang tidak tercatat di PO, UPH, BYT, MDR, LBR, KAS, atau BYR. Langsung masuk RAPL; lampirkan bukti.",
     list: [{ label: "Tanggal", get: function (d) { return F.dateShort(d.data.tanggal); } }, { label: "WBS / seksi", get: function (d) { return d.data.wbs || (d.data.seksi ? "Seksi " + d.data.seksi : "—"); } },
       { label: "Kategori", get: function (d) { return (P() && P().RPL_KAT[d.data.kategori]) || d.data.kategori || ""; } }, { label: "Uraian", get: function (d) { return d.data.uraian || ""; } },
       { label: "Nilai (Rp)", num: true, get: function (d) { return nf(d.data.nilai); } }],
@@ -2860,7 +2921,7 @@
     sc.summary = function (d) { return nf(d.data.total) + " analisa"; };
     sc.meta = function (d) { return [["SET AHSP", SETLONG[d.data.set] || "AHSP PUPR"], ["JUMLAH ANALISA", String(d.data.total || 0)]]; };
     sc.onChange = function (d, path) { if (path === "cakupan" || path === "kode" || path === "set") { d.data.snapshot = snapAhsp(d.data.set, d.data.cakupan, d.data.kode); d.data.total = d.data.snapshot.items.length; } };
-    addFields(sc, [{ key: "set", label: "Set AHSP", type: "select", default: function () { return AH.set; }, options: ASETS.map(function (k) { return { value: k, label: SETLONG[k] }; }) },
+    addFields(sc, [{ key: "set", label: "Set AHSP", type: "select", default: function () { return AH.set; }, options: function () { syncSets(); return ASETS.map(function (k) { return { value: k, label: SETLONG[k] || k }; }); } },
       { key: "cakupan", label: "Analisa yang dicetak", type: "select", default: "dipakai", options: [{ value: "dipakai", label: "Semua yang dipakai (RAB/RAP)" }, { value: "terisi", label: "Semua analisa terisi" }, { value: "semua", label: "Semua analisa (termasuk kosong)" }, { value: "terpilih", label: "Kode terpilih saja" }] },
       { key: "kode", label: "Kode terpilih", type: "text", placeholder: "mis. 2.3.1, 2.1.1", help: "Pisahkan dengan koma; satu atau beberapa analisa. Dicentang juga bisa dari daftar di halaman AHSP.", show: function (d) { return d.data.cakupan === "terpilih"; } },
       { key: "jumlah", label: "Jumlah analisa pada snapshot", type: "computed", format: "number", calc: function (d) { return d.data.snapshot ? d.data.snapshot.items.length : 0; } },
@@ -2876,7 +2937,7 @@
     sc.meta = function (d) { return [["ISI", ISI[d.data.isi] || "Daftar harga dasar (lama)"], ["JUMLAH BARIS", String(d.data.total || 0)]]; };
     sc.onChange = function (d, path) { if (path === "isi" || path === "rinci") { d.data.snapshot = snapDhsp(d.data.isi, d.data.rinci); d.data.total = snapCount(d.data.snapshot); } };
     addFields(sc, [{ key: "isi", label: "Isi rekap", type: "select", default: function () { return DR.mode; }, options: [{ value: "item", label: ISI.item }, { value: "analisa", label: ISI.analisa }] },
-      { key: "rinci", label: "Subtotal Bahan, Jasa, Sewa dari set", type: "select", default: function () { return DR.st; }, options: ASETS.map(function (k) { return { value: k, label: SETLONG[k] }; }), show: function (d) { return d.data.isi === "analisa"; } },
+      { key: "rinci", label: "Subtotal Bahan, Jasa, Sewa dari set", type: "select", default: function () { return DR.st; }, options: function () { syncSets(); return ASETS.map(function (k) { return { value: k, label: SETLONG[k] || k }; }); }, show: function (d) { return d.data.isi === "analisa"; } },
       { key: "jumlah", label: "Jumlah baris pada snapshot", type: "computed", format: "number", calc: function (d) { return snapCount(d.data.snapshot); } },
       { key: "diambil", label: "Snapshot diambil", type: "computed", calc: function (d) { return d.data.snapshot ? F.time(d.data.snapshot.at) : ""; } }, noteField]);
     sc.report = dhspReport; FM.define(sc);

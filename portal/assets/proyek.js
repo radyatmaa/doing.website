@@ -160,7 +160,12 @@
           });
         }
         after.then(function () {
-          if (isNew) { location.href = S.base() + "perencanaan/?baru=1"; return; }
+          if (isNew) {
+            var canD3 = true;
+            try { if (window.DAPortal && DAPortal.allowedDecks) canD3 = DAPortal.allowedDecks(S.session()).indexOf("D3") >= 0; } catch (e) {}
+            location.href = S.base() + (canD3 ? "perencanaan/?baru=1" : "proyek/dashboard/");
+            return;
+          }
           msg.hidden = false; msg.className = "form-msg form-msg--ok"; msg.textContent = "Tersimpan.";
           location.hash = ""; if (kc) reloadKl(); render();
         });

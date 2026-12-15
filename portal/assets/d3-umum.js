@@ -543,7 +543,7 @@
           add++;
         });
         d.data.rows = rows;
-        if (!add) { alert("Semua butir Cek kesesuaian yang perlu tindak lanjut/konfirmasi sudah ada di tabel."); return; }
+        if (!add) { if (window.DAUI && DAUI.toast) DAUI.toast("Semua butir Cek kesesuaian yang perlu tindak lanjut/konfirmasi sudah ada di tabel.", "info"); return; }
         if (m) { m.save(true); m.edit(d); }
       } }],
     validate: function (d) { return (d.data.rows || []).some(function (r) { return !r.titik; }) ? ["kolom Titik periksa pada tabel tidak boleh kosong"] : []; }
@@ -600,11 +600,17 @@
     },
     actions: [{ label: "Buat NCR dari baris Tidak sesuai", show: function (d) { return d.status === "draf" || d.status === "dikembalikan"; },
       run: function (d, c, m) {
+        var canD4 = !(window.DAPortal && DAPortal.allowedDecks) || DAPortal.allowedDecks(S.session()).indexOf("D4") >= 0;
         var rows = d.data.rows || [], todo = rows.filter(function (r) { return r.status === "Tidak sesuai" && !r.ncrId; });
         if (!todo.length) {
           var ex = rows.filter(function (r) { return r.ncrId && S.docs.get(r.ncrId); })[0];
-          if (ex) return S.href("NCR", ex.ncrId);
-          alert("Tidak ada baris berstatus “Tidak sesuai” yang belum punya NCR."); return;
+          if (ex) {
+            if (canD4) return S.href("NCR", ex.ncrId);
+            if (window.DAUI && DAUI.toast) DAUI.toast("NCR " + (ex.ncr || "") + " sudah dibuat di dek Konstruksi (D4).", "info");
+            return;
+          }
+          if (window.DAUI && DAUI.toast) DAUI.toast("Tidak ada baris berstatus “Tidak sesuai” yang belum punya NCR.", "warn");
+          return;
         }
         var first = null;
         todo.forEach(function (r) {
@@ -613,9 +619,9 @@
           r.ncrId = id; r.ncr = nd ? nd.no : "";
           if (!first) first = url;
         });
-        if (m) m.save(true);
-        alert(todo.length + " NCR dibuat (status Terbuka). Anda akan dibawa ke NCR pertama; nomor NCR tercatat pada baris laporan.");
-        return first;
+        if (m) { m.save(true); if (!canD4) m.edit(d); }
+        if (window.DAUI && DAUI.toast) DAUI.toast(todo.length + " NCR dibuat (status Terbuka)" + (canD4 ? "." : " di dek Konstruksi (D4); nomor NCR tercatat pada baris laporan."), "ok");
+        return canD4 ? first : null;
       } }]
   });
 
@@ -696,8 +702,24 @@
     if (t === "KTR") { var k = S.docs.list({ type: "KTR" })[0]; return k ? F.rp(k.data.nilai) + (k.data.asumsi ? " · asumsi" : "") : ""; }
     if (t === "RAB") return items.length ? items.length + " item · " + F.rp(C.rabTotal()) : "";
     if (t === "SPK") { var sp = S.data("spektek") || {}; var cnt = Object.keys(sp.items || {}).length; return cnt ? cnt + " pekerjaan terspesifikasi" : (items.length ? items.length + " item siap diisi" : ""); }
-    if (t === "AHSP") { var a = S.data("ahsp") || {}; return Object.keys(a).length ? Object.keys(a).length + " kode analisa" : ""; }
-    if (t === "DHSP") { var h = S.data("dhsp") || {}; var c = (h.upah || []).length + (h.bahan || []).length + (h.sewa || []).length; return c ? c + " harga satuan dasar" : ""; }
+    if (t === "AHSP") {
+      if (S.refreshAhspSets) S.refreshAhspSets();
+      var sets = (S.PSETS && S.PSETS.length) ? S.PSETS : ["PUPR", "DKI", "RABSENDIRI", "DOING", "PROYEK"];
+      var codes = {};
+      sets.forEach(function (k) { Object.keys((S.ahsp && S.ahsp(k)) || {}).forEach(function (cd) { codes[cd] = 1; }); });
+      var ac = Object.keys(codes).length || Object.keys(S.data("ahsp") || {}).length;
+      return ac ? ac + " kode analisa" : "";
+    }
+    if (t === "DHSP") {
+      var hd = S.data("dhsp") || S.harga() || {};
+      var cd = (hd.jasa || hd.upah || []).length + (hd.bahan || []).length + (hd.sewa || []).length;
+      return items.length ? items.length + " item rekap" : (cd ? cd + " harga satuan dasar" : "");
+    }
+    if (t === "HARGA") {
+      var hg = (S.harga && S.harga()) || S.data("dhsp") || {};
+      var ch = (hg.jasa || hg.upah || []).length + (hg.bahan || []).length + (hg.sewa || []).length;
+      return ch ? ch + " item harga dasar" : "";
+    }
     if (t === "RAP") return items.length ? items.length + " item · biaya langsung + BTL" : "";
     if (t === "RAPL") { var rl = window.DAPlus && DAPlus.rapl ? (function () { try { return DAPlus.rapl(); } catch (e) { return null; } })() : null; return rl && rl.total ? F.rp(rl.total) + " terealisasi" : ""; }
     if (t === "JDW") { var sc = items.filter(function (i) { return sum(i.plan) > 0; }).length; return items.length ? sc + " / " + items.length + " item terjadwal" : ""; }
@@ -739,13 +761,10 @@
     var labor = (function () {
       var rab = S.data("rab") || [];
       var H = S.harga() || {};
-      var AS = {
-        PUPR: S.ahsp("PUPR") || {},
-        DKI: S.ahsp("DKI") || {},
-        RABSENDIRI: S.ahsp("RABSENDIRI") || {},
-        PROYEK: S.ahsp("PROYEK") || {},
-        DOING: S.ahsp("DOING") || {}
-      };
+      if (S.refreshAhspSets) S.refreshAhspSets();
+      var psets = (S.PSETS && S.PSETS.length) ? S.PSETS : ["PUPR", "DKI", "RABSENDIRI", "PROYEK", "DOING"];
+      var AS = {};
+      psets.forEach(function (k) { AS[k] = (S.ahsp && S.ahsp(k)) || {}; });
       var byRole = {}, order = [], totalOh = 0, totalCost = 0, matchedItems = 0;
       var weeklyOh = zeros(n);
       (rab || []).forEach(function (sec) {
@@ -1373,7 +1392,7 @@
       var b = e.target.closest("[data-d3act]"); if (!b) return;
       var act = b.getAttribute("data-d3act");
       if (act === "cat") { D.cat = b.getAttribute("data-cat") || ""; renderDok(root); }
-      else if (act === "dl") DAFiles.download(b.getAttribute("data-id"), b.getAttribute("data-name")).catch(function (err) { alert(err.message); });
+      else if (act === "dl") DAFiles.download(b.getAttribute("data-id"), b.getAttribute("data-name")).catch(function (err) { if (window.DAUI && DAUI.toast) DAUI.toast((err && err.message) || "Gagal mengunduh berkas.", "err"); });
       else if (act === "pdf") printDokList();
       else if (act === "newdok") {
         if (!S.atLeast("Staff")) return;

@@ -163,7 +163,7 @@
   function textBody(msg) { return '<p class="ui-modal__msg">' + esc(msg).replace(/\n/g, "<br>") + "</p>"; }
   function uiAlert(msg, o) {
     o = o || {};
-    return modal({ title: o.title || "Pemberitahuan", body: textBody(msg), buttons: [{ label: o.okLabel || "OK", value: true, primary: true }], dismiss: true });
+    return modal({ title: o.title || "Pemberitahuan", body: textBody(msg), buttons: [{ label: o.okLabel || "Mengerti", value: true, primary: true }], dismiss: true });
   }
   function uiConfirm(msg, o) {
     o = o || {};
@@ -177,7 +177,7 @@
       (multi ? '<textarea id="ui-prompt-in" rows="3" autofocus>' + esc(o.value || "") + "</textarea>" : '<input id="ui-prompt-in" autofocus value="' + esc(o.value || "") + '">') +
       (o.required ? '<p class="ui-modal__err" hidden>Wajib diisi.</p>' : "");
     return modal({ title: o.title || "Isian", body: body, dismiss: null,
-      buttons: [{ label: "Batal", value: null }, { label: o.okLabel || "OK", primary: true, value: function (w) {
+      buttons: [{ label: "Batal", value: null }, { label: o.okLabel || "Simpan", primary: true, value: function (w) {
         var v = w.querySelector("#ui-prompt-in").value;
         if (o.required && !v.trim()) { w.querySelector(".ui-modal__err").hidden = false; w.querySelector("#ui-prompt-in").focus(); return undefined; }
         return v;
@@ -191,17 +191,17 @@
     if (!host) { host = document.createElement("div"); host.id = "ui-toasts"; host.className = "ui-toasts"; host.setAttribute("role", "status"); host.setAttribute("aria-live", "polite"); document.body.appendChild(host); }
     var t = document.createElement("div");
     t.className = "ui-toast ui-toast--" + (kind || "info");
-    t.innerHTML = '<span class="ui-toast__msg">' + esc(msg) + "</span>" + (o.action ? '<button type="button" class="ui-toast__act">' + esc(o.action.label) + "</button>" : "") + '<button type="button" class="ui-toast__x" aria-label="Tutup">×</button>';
+    var safeTarget = o.href ? safeHref(o.href) : "";
+    var msgHtml = (safeTarget && safeTarget !== "#")
+      ? '<a class="ui-toast__msg" href="' + esc(safeTarget) + '">' + esc(msg) + "</a>"
+      : '<span class="ui-toast__msg">' + esc(msg) + "</span>";
+    t.innerHTML = msgHtml + (o.action ? '<button type="button" class="ui-toast__act">' + esc(o.action.label) + "</button>" : "") + '<button type="button" class="ui-toast__x" aria-label="Tutup">×</button>';
     host.appendChild(t);
     var timer = setTimeout(rm, o.ms || 4500);
     function rm() { clearTimeout(timer); t.classList.add("is-out"); setTimeout(function () { t.remove(); }, 200); }
     t.querySelector(".ui-toast__x").addEventListener("click", rm);
     if (o.action) t.querySelector(".ui-toast__act").addEventListener("click", function () { rm(); o.action.run(); });
-    var safeTarget = o.href ? safeHref(o.href) : "";
-    if (safeTarget && safeTarget !== "#") {
-      t.classList.add("is-link");
-      t.querySelector(".ui-toast__msg").addEventListener("click", function () { location.href = safeTarget; });
-    }
+    if (safeTarget && safeTarget !== "#") t.classList.add("is-link");
     return rm;
   }
 
@@ -427,7 +427,7 @@
           onOpen: function (w) {
             tick = setInterval(function () { var c = w.querySelector("[data-esign-clock]"); if (c) c.textContent = stamp(); else clearInterval(tick); }, 1000);
             w.querySelector("[data-esign-redo]").addEventListener("click", function () {
-              DASign.pad({}).then(function (img) { if (!img) return; DASign.set(u, img); w.querySelector(".esign__img img").src = img; var p = w.querySelector("[data-esign-redo]").parentNode; p.innerHTML = '<span class="muted small">Tanda tangan diperbarui.</span>'; });
+              DASign.pad({}).then(function (img) { if (!img) return; DASign.set(u, img); var box = w.querySelector(".esign__img"); if (box) box.innerHTML = '<img src="' + esc(img) + '" alt="Tanda tangan ' + esc(s.name) + '">'; var p = w.querySelector("[data-esign-redo]").parentNode; p.innerHTML = '<span class="muted small">Tanda tangan diperbarui.</span>'; });
             });
           } }).then(function (v) { clearInterval(tick); return v; });
       });
@@ -620,7 +620,7 @@
       '<div class="ui-acct__menu" id="ui-acct-menu" role="menu" hidden>' +
       '<div class="ui-acct__head"><div class="ui-acct__head-row"><span class="ui-acct__ava ui-acct__head-ava" aria-hidden="true">' + esc(initialsOf(s.name, s.username)) + '</span><div class="ui-acct__head-txt"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div></div></div>" +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Profil &amp; Tanda Tangan</span></button>' +
-      '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Password</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Kata Sandi</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="security"><span class="ui-acct__lbl">' + ico('<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>') + 'Keamanan Akun (2FA)</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="sync"><span class="ui-acct__lbl">' + ico('<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>') + 'Sinkronkan Sekarang</span><span class="ui-acct__badge" data-acct-pending hidden>0</span></button>' +
       '<hr class="ui-acct__sep">' +
@@ -657,7 +657,7 @@
         ["+ Catat Kas Kecil Proyek (KAS)", "Belanja operasional kecil / petty cash lapangan", "finance/kas-kecil/#KAS:new", "D6", "create", "Staff", "kas kecil petty cash bon nota"],
         ["+ Ajukan Persetujuan Material (MAR)", "Approval sampel & merek material ke klien", "perencanaan/teknik/#MAR:new", "D3", "create", "Staff", "mar material approval merek sampel"],
         ["+ Ajukan Perpanjangan Waktu (EOT)", "Klaim tambah durasi kontrak & terapkan ke jadwal", "perencanaan/teknik/#EOT:new", "D3", "create", "Team Leader", "eot perpanjangan waktu tambah durasi keterlambatan"],
-        ["+ Buat Inspeksi Lapangan (LPI)", "Cek mutu pekerjaan & buka hold point", "konstruksi/inspeksi/#LPI:new", "D4", "create", "Staff", "lpi inspeksi mutu qc checklist"],
+        ["+ Buat Inspeksi Lapangan (LPI)", "Cek mutu pekerjaan & buka hold point", "konstruksi/inspeksi/#LPI:new", "D4", "create", "Team Leader", "lpi inspeksi mutu qc checklist"],
         ["+ Catat K3 / SMKK & Toolbox Meeting (K3)", "Checklist APD, briefing keselamatan & Zero Accident", "konstruksi/inspeksi/#K3:new", "D4", "create", "Staff", "k3 hse smkk apd helm toolbox meeting safety kecelakaan"],
         ["+ Buat Laporan Cacat / NCR", "Catat pekerjaan tidak sesuai spesifikasi", "konstruksi/ncr/#NCR:new", "D4", "create", "Staff", "ncr cacat rusak ketidaksesuaian temuan"],
         ["+ Buat Perubahan Pekerjaan (CCO)", "Usulan kerja tambah / kurang adendum", "konstruksi/perubahan/#CCO:new", "D4", "create", "Team Leader", "cco vo variation order tambah kurang adendum"],
@@ -672,6 +672,7 @@
 
         // ---- Halaman Ruang Proyek ----
         ["Dashboard Proyek", "Ringkasan Kurva S, SPI, CPI/EAC, peta tahapan & fokus hari ini", "proyek/dashboard/", "D0", "proyek", "", "dashboard proyek evm spi cpi eac ringkasan"],
+        ["Perencanaan — Ringkasan & Perkiraan Tenaga Kerja", "Ikhtisar kontrak, RAB, jadwal, kelengkapan & estimasi tukang", "perencanaan/", "D3", "proyek", "", "perencanaan ringkasan tenaga kerja estimasi tukang"],
         ["Kontrak & Termin (KTR)", "Nilai kontrak, pasal, retensi & jadwal termin", "perencanaan/kontrak/", "D3", "proyek", "", "ktr kontrak spk termin retensi pemeliharaan"],
         ["RAB (Rencana Anggaran Biaya)", "WBS pekerjaan, volume, AHSP, harga kontrak & pembanding baseline", "perencanaan/rab/", "D3", "proyek", "", "rab boq anggaran biaya kontrak wbs baseline"],
         ["RAP (Rencana Anggaran Pelaksanaan)", "Target biaya pelaksanaan, BTL & margin", "perencanaan/rap/", "D3", "proyek", "", "rap margin biaya pelaksanaan btl overhead"],
@@ -681,7 +682,8 @@
         ["Breakdown Material & Kemasan Pasar", "Konversi AHSP ke item pasar, waste %, lead time & vendor", "perencanaan/kalender/#material", "D3", "proyek", "", "breakdown material kemasan pasar waste lead time"],
         ["Ringkasan Belanja Material (Per Vendor & MOQ)", "Jadwal beli material dikurangi stok & PO + 1-klik MR", "perencanaan/kalender/#belanja", "D3", "proyek", "", "belanja material toko vendor moq beli order"],
         ["AHSP Proyek", "Analisa harga satuan pekerjaan proyek aktif", "perencanaan/ahsp/", "D3", "proyek", "", "ahsp analisa koefisien pupr dki"],
-        ["DHSP & Harga Bahan, Jasa, Sewa", "Daftar harga satuan dasar proyek", "perencanaan/harga/", "D3", "proyek", "", "dhsp harga dasar bahan upah sewa"],
+        ["DHSP Proyek (Rekap Harga Satuan Pekerjaan)", "Rekap HSP per item RAB dan per analisa AHSP proyek", "perencanaan/dhsp/", "D3", "proyek", "", "dhsp rekap harga satuan pekerjaan hsp"],
+        ["Harga Dasar — Bahan, Jasa & Sewa Proyek", "Daftar harga satuan dasar proyek & pemilihan kota", "perencanaan/harga/", "D3", "proyek", "", "harga dasar bahan upah sewa kota proyek"],
         ["Teknik: Gambar, MAR, RFI, Hold Point, EOT", "Register gambar, approval material, RFI & perpanjangan waktu", "perencanaan/teknik/", "D3", "proyek", "", "gbr gambar mar rfi hp hold point eot teknik"],
         ["Pengawasan Berkala (RPB & LPB)", "Rencana dan laporan pengawasan berkala", "perencanaan/pengawasan/", "D3", "proyek", "", "rpb lpb pengawasan berkala"],
         ["Dokumen Unggah Proyek (DOK)", "Arsip PDF, DWG, RKS, RKK & transmittal", "perencanaan/dokumen/", "D3", "proyek", "", "dok unggah file pdf dwg rks rkk"],
@@ -712,24 +714,36 @@
         ["Daftar Proyek", "Kelola seluruh proyek, tahap & proyek aktif", "proyek/", "D0", "kantor", "", "daftar proyek tambah proyek baru"],
         ["Registri Klien Perusahaan", "Database klien & relasi proyek", "perusahaan/klien/", "D0", "kantor", "Team Leader", "klien customer database"],
         ["CRM & Penawaran (Pipeline)", "Kanban lead, survei, penawaran & konversi proyek", "crm/", "D2", "kantor", "", "crm pipeline lead penawaran sales"],
-        ["Finance Perusahaan & Laporan Keuangan", "Konsolidasi keuangan, neraca & laba rugi perusahaan", "perusahaan/finance/", "D6", "kantor", "", "finance perusahaan kantor laporan neraca"],
+        ["Finance Perusahaan", "Ringkasan konsolidasi keuangan, piutang & arus kas kantor", "perusahaan/finance/", "D6", "kantor", "", "finance perusahaan kantor konsolidasi"],
+        ["Laporan Keuangan Perusahaan (Neraca, Laba Rugi, Arus Kas)", "Neraca, Laba Rugi, Arus Kas & CALK perusahaan", "perusahaan/finance/laporan/", "D6", "kantor", "", "laporan keuangan neraca laba rugi arus kas calk perusahaan"],
         ["Jurnal Umum & Bagan Akun (COA)", "Pembukuan akuntansi perusahaan", "perusahaan/finance/jurnal/", "D6", "kantor", "", "ju jurnal umum coa akun akuntansi"],
-        ["HR Perusahaan (Karyawan, Cuti, Gaji)", "Data karyawan studio, absensi, cuti & penggajian", "perusahaan/hr/", "D7", "kantor", "", "hr perusahaan karyawan cuti gaji payroll"],
+        ["HR Perusahaan — Ringkasan", "Ringkasan SDM studio, status karyawan & pengingat HR", "perusahaan/hr/", "D7", "kantor", "", "hr perusahaan sdm ringkasan"],
+        ["HR Perusahaan — Data Karyawan (KAR)", "Direktori karyawan studio, kontrak kerja & status aktif", "perusahaan/hr/karyawan/", "D7", "kantor", "", "kar karyawan studio pegawai kontrak"],
+        ["HR Perusahaan — Absensi & Cuti (ABK / CUTI)", "Rekap absensi studio & persetujuan pengajuan cuti", "perusahaan/hr/absensi/", "D7", "kantor", "", "abk cuti absensi izin karyawan"],
+        ["HR Perusahaan — Penggajian (GAJI)", "Slip gaji bulanan, tunjangan & rekap payroll studio", "perusahaan/hr/gaji/", "D7", "kantor", "", "gaji payroll slip penggajian"],
         ["Pengadaan Perusahaan (Lintas Proyek)", "Pantau PO & vendor seluruh proyek", "perusahaan/pengadaan/", "D5", "kantor", "", "pengadaan perusahaan lintas proyek"],
-        ["Administrasi Perusahaan (Surat, Legal, Aset)", "Arsip perusahaan, SBU/legalitas, inventaris & langganan", "perusahaan/administrasi/", "D8", "kantor", "", "administrasi perusahaan aset inventaris legalitas surat"],
-        ["Master Data — Vendor, AHSP & Harga Kota", "Data pool master AHSP, DHSP & harga per kota", "data/", "D1", "kantor", "", "master data pool vendor ahsp dhsp harga kota"],
+        ["Administrasi Perusahaan — Ringkasan", "Ikhtisar surat, legalitas, aset & kontrak perusahaan", "perusahaan/administrasi/", "D8", "kantor", "", "administrasi perusahaan ringkasan"],
+        ["Administrasi Perusahaan — Surat (SRP)", "Arsip surat masuk & keluar kantor", "perusahaan/administrasi/surat/", "D8", "kantor", "", "srp surat masuk keluar perusahaan"],
+        ["Administrasi Perusahaan — Legalitas (LGP)", "Akta, NIB, SBU, IUJK & izin usaha perusahaan", "perusahaan/administrasi/legal/", "D8", "kantor", "", "lgp legalitas akta nib sbu izin usaha"],
+        ["Administrasi Perusahaan — Aset & Inventaris (ASET)", "Daftar inventaris komputer, alat ukur & kendaraan studio", "perusahaan/administrasi/aset/", "D8", "kantor", "", "aset inventaris alat komputer kendaraan"],
+        ["Administrasi Perusahaan — Kontrak & Langganan (KNP)", "Sewa kantor, software berlangganan & kontrak vendor tetap", "perusahaan/administrasi/kontrak/", "D8", "kantor", "", "knp kontrak langganan sewa software"],
+        ["Master Data — Vendor & Pool", "Registri vendor, subkon, mandor & pustaka master", "data/", "D1", "kantor", "", "master data pool vendor subkon mandor"],
+        ["Master Data — Pustaka AHSP Perusahaan", "Kelola set AHSP PUPR, DKI, do/ing & set kustom perusahaan", "data/ahsp/", "D1", "kantor", "", "master ahsp pustaka analisa set kustom"],
+        ["Master Data — DHSP Perusahaan", "Daftar Harga Satuan Pekerjaan master lintas proyek", "data/dhsp/", "D1", "kantor", "", "master dhsp harga satuan pekerjaan"],
+        ["Master Data — Harga Bahan, Jasa & Sewa per Kota", "Referensi harga dasar material/upah/sewa per kota & usulan harga", "data/harga/", "D1", "kantor", "", "master harga kota bahan upah sewa usulan"],
         ["Master Spesifikasi Material (Kelas A–D)", "Kelola referensi merek, kelas mutu A–D & standar SNI perusahaan", "data/spesifikasi/", "D1", "kantor", "", "master spesifikasi material kelas a b c d merek sni rks"],
+        ["Situs Publik — Ringkasan", "Ikhtisar konten website publik, portofolio, tim & jurnal", "jurnal/", "D10", "kantor", "", "situs publik website ringkasan"],
         ["Konten Web Publik (CMS)", "Sunting teks & foto seluruh 34 halaman website publik", "jurnal/konten/", "D10", "kantor", "", "cms konten web publik teks foto landing page"],
         ["Portofolio Proyek Publik", "Atur urutan drag-drop, arsip & foto portofolio website", "jurnal/portofolio/", "D10", "kantor", "", "portofolio proyek website publik galeri"],
         ["Tim Studio Publik", "Kelola profil 1:1 tim yang tampil di halaman Studio", "jurnal/tim/", "D10", "kantor", "", "tim studio publik anggota profil"],
         ["Jurnal & Artikel Website", "Tulis dan terbitkan artikel jurnal publik", "jurnal/artikel/", "D10", "kantor", "", "jurnal artikel blog publik"],
-        ["Akses, Akun & Keamanan (2FA / Backup)", "Kelola akun tim, persetujuan CEO, audit & backup DB", "akses/", "D11", "kantor", "", "akses akun pengguna user 2fa backup keamanan"]
+        ["Akses, Akun & Keamanan (2FA / Backup)", "Kelola akun tim, peran kustom, persetujuan CEO, audit & backup DB", "akses/", "D11", "kantor", "", "akses akun pengguna user role peran 2fa backup keamanan"]
       ];
 
       function canItem(deck, minTier) {
         var sess = S() && S().session ? S().session() : {};
         if (minTier && S().atLeast && !S().atLeast(minTier)) return false;
-        if (!deck || sess.tier === "CEO") return true;
+        if (!deck || (S().atLeast && S().atLeast("CEO")) || sess.tier === "CEO") return true;
         if (window.DAPortal && DAPortal.allowedDecks) {
           try { return DAPortal.allowedDecks(sess).indexOf(deck) >= 0; } catch (e) {}
         }

@@ -1,10 +1,14 @@
 /* =========================================================
    do/ing architecture — Scan Nota & Invoice (AI)
    - Upload batch / foto kamera HP (resize warna ~1500px JPEG q=0.85)
-   - Zoom mulus (50%–400%, scroll wheel, klik ganda) + Hand Pan (drag mouse & sentuh)
-   - Navigasi Batch cepat: Prev / Next, lompat ke nota #, filter status,
-     dan mempertahankan posisi scroll daftar antrean (.sn-queue) saat pindah nota
-   - Pindai Semua (Batch) dengan gerbang Approval wajib dari penginput sebelum simpan ke portal
+   - Pencegahan Nota Duplikat 3 Lapis:
+       1) Sidik jari file eksak (SHA-256 file asli & hasil kompres) + visual pHash (dHash 64-bit)
+          → otomatis mendeteksi file sama / foto kompres ulang WhatsApp sebelum memindai AI
+       2) Deteksi isi nota (No. Nota + Toko, atau Toko + Tanggal + Nominal) lintas antrean & portal
+       3) Penguncian permanen untuk file sama & nota tersimpan agar tidak bisa masuk berulang
+   - Alur 4 langkah sederhana (Unggah → Pindai → Cek & Tandai Benar → Simpan),
+     edit tabel tanpa kehilangan fokus (Tab lancar), dan simpan konfigurasi per nota
+   - Zoom mulus (50%–400%, scroll wheel, klik 2×) + geser foto (mouse & sentuh)
    - Ekspor Excel (.xlsx 2 lembar) & CSV + 1-Klik / Batch simpan ke BYR, KAS, atau PNR
    ========================================================= */
 (function () {
@@ -24,24 +28,109 @@
 
   function $(s, r) { return (r || document).querySelector(s); }
   function toast(m, t, o) { if (window.DAUI && DAUI.toast) DAUI.toast(m, t || "info", o || {}); }
+  function askConfirm(msg, opts) {
+    if (window.DAUI && DAUI.confirm) return DAUI.confirm(msg, opts || {});
+    return Promise.resolve(true);
+  }
   function getCsrf() {
     if (window.DAPortal && DAPortal.csrf) return DAPortal.csrf();
     try { return sessionStorage.getItem("da_csrf") || ""; } catch (e) { return ""; }
   }
   function uid() { return "sn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7); }
-  function norm(s) { return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " "); }
+  function norm(s) { return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 
   var KAS_KAT = ["Material kecil", "Transport & BBM", "Konsumsi lapangan", "Alat kerja kecil", "Upah harian lepas", "Administrasi & fotokopi", "Iuran lingkungan / parkir", "Lain-lain"];
   var BYR_KAT = ["Material", "Alat", "SMKK (K3)", "Subkon", "Umum"];
 
   /* =========================================================
-     1. CLIENT-SIDE COLOR IMAGE PREPROCESSOR (~1500px JPEG q=0.85)
+     1. CRYPTOGRAPHIC & PERCEPTUAL RECEIPT FINGERPRINTING
+     ========================================================= */
+  var POP4 = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+
+  function fallbackHashBytes(bytes) {
+    var h1 = 0x811c9dc5 >>> 0, h2 = 0x01000193 >>> 0;
+    for (var i = 0; i < bytes.length; i++) {
+      var b = bytes[i];
+      h1 ^= b; h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= (b + (i & 255)) & 255; h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return "fb-" + h1.toString(16).padStart(8, "0") + h2.toString(16).padStart(8, "0") + "-" + bytes.length.toString(16);
+  }
+
+  function sha256Hex(arrayBuffer) {
+    var bytes = new Uint8Array(arrayBuffer || new ArrayBuffer(0));
+    if (typeof window !== "undefined" && window.crypto && window.crypto.subtle && typeof window.crypto.subtle.digest === "function") {
+      return window.crypto.subtle.digest("SHA-256", bytes).then(function (digest) {
+        var out = new Uint8Array(digest), hex = "";
+        for (var i = 0; i < out.length; i++) hex += out[i].toString(16).padStart(2, "0");
+        return hex;
+      }).catch(function () {
+        return fallbackHashBytes(bytes);
+      });
+    }
+    return Promise.resolve(fallbackHashBytes(bytes));
+  }
+
+  function blobToBuffer(blob) {
+    if (!blob) return Promise.resolve(new ArrayBuffer(0));
+    if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result || new ArrayBuffer(0)); };
+      fr.onerror = function () { reject(new Error("Gagal membaca berkas.")); };
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+
+  /* 64-bit Difference Hash (dHash) pada kanvas 9×8 abu-abu:
+     menangkap foto nota yang sama meski dikompres ulang WhatsApp / diubah resolusinya. */
+  function computeDHash(img) {
+    try {
+      var cv = document.createElement("canvas");
+      cv.width = 9; cv.height = 8;
+      var ctx = cv.getContext("2d");
+      if (!ctx) return "";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 9, 8);
+      ctx.drawImage(img, 0, 0, 9, 8);
+      var px = ctx.getImageData(0, 0, 9, 8).data;
+      var hex = "";
+      for (var y = 0; y < 8; y++) {
+        var rowBits = 0;
+        for (var x = 0; x < 8; x++) {
+          var i1 = (y * 9 + x) * 4, i2 = (y * 9 + x + 1) * 4;
+          var l1 = px[i1] * 0.299 + px[i1 + 1] * 0.587 + px[i1 + 2] * 0.114;
+          var l2 = px[i2] * 0.299 + px[i2 + 1] * 0.587 + px[i2 + 2] * 0.114;
+          rowBits = (rowBits << 1) | (l1 > l2 ? 1 : 0);
+        }
+        hex += rowBits.toString(16).padStart(2, "0");
+      }
+      return hex;
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function hammingHex(a, b) {
+    if (!a || !b || a.length !== b.length || a.length !== 16) return 999;
+    var dist = 0;
+    for (var i = 0; i < 16; i++) {
+      var x = parseInt(a.charAt(i), 16) ^ parseInt(b.charAt(i), 16);
+      if (isNaN(x)) return 999;
+      dist += POP4[x & 15];
+    }
+    return dist;
+  }
+
+  /* =========================================================
+     2. CLIENT-SIDE COLOR IMAGE PREPROCESSOR (~1500px JPEG q=0.85)
      ========================================================= */
   function preprocessReceipt(file) {
     return new Promise(function (resolve, reject) {
       if (!file || !/^image\//i.test(file.type || "")) {
-        return reject(new Error("Berkas harus berupa gambar foto nota (JPG, PNG, WebP)."));
+        return reject(new Error("Berkas harus berupa gambar foto nota (JPG, PNG, atau WebP)."));
       }
+      var origBufPromise = blobToBuffer(file).then(sha256Hex).catch(function () { return ""; });
       var origUrl = URL.createObjectURL(file);
       var img = new Image();
       img.onerror = function () {
@@ -52,6 +141,7 @@
         URL.revokeObjectURL(origUrl);
         var w = img.naturalWidth || img.width || 1;
         var h = img.naturalHeight || img.height || 1;
+        var pHash = computeDHash(img);
         var MAX_EDGE = 1500;
         var scale = Math.min(1, MAX_EDGE / Math.max(w, h));
         var tw = Math.max(1, Math.round(w * scale));
@@ -68,9 +158,13 @@
           if (!blob) return reject(new Error("Gagal mengompresi foto nota."));
           var baseName = (file.name || "nota.jpg").replace(/\.[^.]+$/, "") + ".jpg";
           var previewUrl = URL.createObjectURL(blob);
-          resolve({
-            blob: blob, base64: b64, mimeType: "image/jpeg", previewUrl: previewUrl,
-            fileName: baseName, origSize: file.size || 0, compSize: blob.size || 0, width: tw, height: th
+          Promise.all([origBufPromise, blobToBuffer(blob).then(sha256Hex).catch(function () { return ""; })]).then(function (hashes) {
+            resolve({
+              blob: blob, base64: b64, mimeType: "image/jpeg", previewUrl: previewUrl,
+              fileName: baseName, origName: file.name || baseName,
+              origSize: file.size || 0, compSize: blob.size || 0, width: tw, height: th,
+              origHash: hashes[0] || "", compHash: hashes[1] || "", pHash: pHash
+            });
           });
         }, "image/jpeg", 0.85);
       };
@@ -79,7 +173,304 @@
   }
 
   /* =========================================================
-     2. DETERMINISTIC LIVE MATH VALIDATOR
+     3. DUPLICATE DETECTION ENGINE (3 LAYERS: FILE / VISUAL / CONTENT)
+     ========================================================= */
+  function normVendor(s) {
+    return norm(s)
+      .replace(/^(tb|toko|ud|pt|cv|pd|fa|rm|warung|depot|bengkel|supplier|material|bangunan)\s+/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  function normInvNo(s) {
+    var x = String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (x.length < 3) return "";
+    if (/^(0+|none|null|na|tidakada|cash|tunai|lunas|nota|struk|bon|inv|invoice)$/.test(x)) return "";
+    return x;
+  }
+  function normFileName(s) {
+    return String(s || "").trim().toLowerCase().replace(/\.[^.]+$/, "").replace(/[^a-z0-9]+/g, "");
+  }
+  function vendorSimilar(a, b) {
+    a = normVendor(a); b = normVendor(b);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return true;
+    var ta = a.split(" ").filter(function (t) { return t.length >= 3; });
+    var tb = b.split(" ").filter(function (t) { return t.length >= 3; });
+    if (!ta.length || !tb.length) return false;
+    var hit = 0;
+    ta.forEach(function (t) { if (tb.indexOf(t) >= 0) hit++; });
+    return (hit / Math.max(ta.length, tb.length)) >= 0.6;
+  }
+  function docHrefFor(type, id) {
+    if (S.href) {
+      var u = S.href(type, id);
+      if (u) return u;
+    }
+    var p = type === "KAS" ? "finance/kas-kecil/" : type === "PNR" ? "pengadaan/" : "finance/pengeluaran/";
+    return S.base() + p + "#" + type + ":" + encodeURIComponent(id);
+  }
+  function entryGrand(d) {
+    if (!d) return 0;
+    return Math.round((+d.computed_total > 0) ? +d.computed_total : (+d.extracted_total || 0));
+  }
+  function buildFingerprint(entry, d) {
+    return {
+      origHash: entry.origHash || "",
+      compHash: entry.compHash || "",
+      pHash: entry.pHash || "",
+      origName: entry.origName || entry.fileName || "",
+      origSize: entry.origSize || 0,
+      compSize: entry.compSize || 0,
+      vendor: (d && d.vendor_name) || "",
+      date: (d && d.date) || "",
+      total: entryGrand(d),
+      invoiceNo: (d && d.invoice_no) || "",
+      savedAt: S.now ? S.now() : new Date().toISOString()
+    };
+  }
+  function collectSavedReceipts(targetProj) {
+    var records = [];
+    var seenProj = {};
+    var projList = [];
+    if (targetProj) { projList.push(targetProj); seenProj[targetProj] = 1; }
+    (S.projects && S.projects.list ? S.projects.list() : []).forEach(function (p) {
+      if (p && p.code && !seenProj[p.code]) { projList.push(p.code); seenProj[p.code] = 1; }
+    });
+    if (!projList.length && S.current && S.current()) projList.push(S.current());
+
+    function isLive(doc) {
+      return doc && doc.status !== "dikembalikan" && doc.status !== "ditolak";
+    }
+
+    projList.forEach(function (code) {
+      var isTarget = !targetProj || code === targetProj;
+      ["BYR", "BYT", "KAS", "PNR"].forEach(function (tp) {
+        var docs = S.docs.list({ type: tp, project: code, where: isLive });
+        docs.forEach(function (doc) {
+          var x = doc.data || {};
+          var files = [].concat(x.bukti || [], x.foto || []).filter(Boolean);
+          var fps = [];
+          if (x._receiptFp && typeof x._receiptFp === "object") fps.push(x._receiptFp);
+          if (Array.isArray(x._receiptFps)) {
+            x._receiptFps.forEach(function (fp) { if (fp && typeof fp === "object") fps.push(fp); });
+          }
+
+          if (tp === "KAS") {
+            var rows = Array.isArray(x.rows) ? x.rows : [];
+            if (rows.length) {
+              rows.forEach(function (r, idx) {
+                if (!r) return;
+                var rowFps = r._receiptFp ? [r._receiptFp] : (idx === 0 ? fps : []);
+                var rawU = String(r.uraian || "");
+                var vendGuess = (r._receiptFp && r._receiptFp.vendor) || rawU.split(/\s+[—–-]\s+|\s*\(/)[0] || "";
+                records.push({
+                  isTarget: isTarget, project: code, type: tp, id: doc.id, no: doc.no,
+                  status: doc.status, href: docHrefFor(tp, doc.id),
+                  date: String(r.tgl || x.dari || "").slice(0, 10),
+                  vendor: vendGuess,
+                  invNo: (r._receiptFp && r._receiptFp.invoiceNo) || r.bukti || "",
+                  total: Math.round(+r.nilai || 0),
+                  fps: rowFps,
+                  files: idx === 0 ? files : []
+                });
+              });
+            }
+            if (fps.length || files.length) {
+              records.push({
+                isTarget: isTarget, project: code, type: tp, id: doc.id, no: doc.no,
+                status: doc.status, href: docHrefFor(tp, doc.id),
+                date: String(x.dari || "").slice(0, 10),
+                vendor: "", invNo: "", total: Math.round(+x.keluar || 0),
+                fps: fps, files: files, fileOnly: true
+              });
+            }
+            return;
+          }
+
+          var vendor = x.penerima || "";
+          var invNo = x.noNota || "";
+          if (tp === "PNR") {
+            var mV = String(x.catatan || "").match(/AI\s+[—–-]\s+([^(\n]+)/i);
+            if (mV) vendor = mV[1].trim();
+            var mI = String(x.catatan || "").match(/\(No\.\s*([^)]+)\)/i);
+            if (mI) invNo = mI[1].trim();
+          }
+          records.push({
+            isTarget: isTarget, project: code, type: tp, id: doc.id, no: doc.no,
+            status: doc.status, href: docHrefFor(tp, doc.id),
+            date: String(x.date || "").slice(0, 10),
+            vendor: vendor, invNo: invNo,
+            total: Math.round(+x.nilai || 0),
+            fps: fps, files: files
+          });
+        });
+      });
+    });
+    return records;
+  }
+
+  function matchFileSig(entry, fpOrFile) {
+    if (!entry || !fpOrFile) return null;
+    if (entry.origHash && fpOrFile.origHash && entry.origHash === fpOrFile.origHash) {
+      return { kind: "exact_file", detail: "File gambar 100% identik (SHA-256 sama persis)." };
+    }
+    if (entry.compHash && fpOrFile.compHash && entry.compHash === fpOrFile.compHash) {
+      return { kind: "exact_file", detail: "Hasil kompresi gambar 100% identik." };
+    }
+    if (entry.pHash && fpOrFile.pHash) {
+      var dist = hammingHex(entry.pHash, fpOrFile.pHash);
+      if (dist <= 5) {
+        var sim = Math.round((64 - dist) / 64 * 100);
+        return { kind: "same_photo", detail: "Foto nota identik secara visual (kemiripan " + sim + "%, termasuk salinan kompres ulang/WhatsApp)." };
+      }
+    }
+    // Fallback untuk dokumen lama sebelum fitur sidik jari: cocokkan nama file + ukuran byte asli
+    var fnA = normFileName(entry.origName || entry.fileName);
+    var fnB = normFileName(fpOrFile.origName || fpOrFile.name);
+    if (fnA && fnB && fnA === fnB && fnA.length >= 4) {
+      if (entry.origSize > 4096 && fpOrFile.origSize > 4096 && entry.origSize === fpOrFile.origSize) {
+        return { kind: "exact_file", detail: "Nama berkas dan ukuran asli (" + Math.round(entry.origSize / 1024) + " KB) sama persis." };
+      }
+      if (entry.compSize > 4096 && fpOrFile.size > 4096 && entry.compSize === fpOrFile.size) {
+        return { kind: "exact_file", detail: "Nama berkas dan ukuran file (" + Math.round(entry.compSize / 1024) + " KB) sama persis." };
+      }
+    }
+    return null;
+  }
+
+  function matchContentSig(dataA, recB) {
+    if (!dataA || !recB || recB.fileOnly) return null;
+    var invA = normInvNo(dataA.invoice_no);
+    var invB = normInvNo(recB.invNo);
+    var vendA = dataA.vendor_name || "";
+    var vendB = recB.vendor || "";
+    var dateA = String(dataA.date || "").slice(0, 10);
+    var dateB = String(recB.date || "").slice(0, 10);
+    var totA = entryGrand(dataA);
+    var totB = Math.round(+recB.total || 0);
+    var sameVend = vendorSimilar(vendA, vendB);
+    var sameTot = totA > 0 && totB > 0 && Math.abs(totA - totB) <= Math.max(100, Math.round(totA * 0.002));
+
+    if (invA && invB && invA === invB && (sameVend || (invA.length >= 5 && sameTot))) {
+      return {
+        kind: "same_invoice",
+        detail: "Nomor nota (" + (dataA.invoice_no || recB.invNo) + ") dan toko/nominal sudah tercatat."
+      };
+    }
+    if (sameVend && dateA && dateB && dateA === dateB && sameTot) {
+      return {
+        kind: "same_content",
+        detail: "Toko (" + (recB.vendor || vendA) + "), tanggal (" + dateA + "), dan nominal (" + rp(totB) + ") sama persis."
+      };
+    }
+    return null;
+  }
+
+  function checkDuplicate(entry, queueEntries, targetProj) {
+    if (!entry) return null;
+    var saved = collectSavedReceipts(targetProj);
+    var i, j, rec, hit;
+
+    // 1. Cek sidik jari file & visual terhadap dokumen yang SUDAH TERSIMPAN di portal (Hard Block!)
+    for (i = 0; i < saved.length; i++) {
+      rec = saved[i];
+      if (entry.savedDoc && rec.id === entry.savedDoc.id) continue;
+      for (j = 0; j < (rec.fps || []).length; j++) {
+        hit = matchFileSig(entry, rec.fps[j]);
+        if (hit) {
+          return {
+            level: "hard", source: "portal", kind: hit.kind, detail: hit.detail,
+            doc: {
+              type: rec.type, no: rec.no, id: rec.id, href: rec.href, project: rec.project,
+              date: rec.date, vendor: (rec.fps[j].vendor || rec.vendor), nilai: (rec.fps[j].total || rec.total),
+              status: rec.status
+            }
+          };
+        }
+      }
+      for (j = 0; j < (rec.files || []).length; j++) {
+        hit = matchFileSig(entry, rec.files[j]);
+        if (hit) {
+          return {
+            level: "hard", source: "portal", kind: hit.kind, detail: hit.detail,
+            doc: {
+              type: rec.type, no: rec.no, id: rec.id, href: rec.href, project: rec.project,
+              date: rec.date, vendor: rec.vendor, nilai: rec.total, status: rec.status
+            }
+          };
+        }
+      }
+    }
+
+    // 2. Cek file/visual terhadap nota lain di antrean saat ini (Hard Block!)
+    var q = Array.isArray(queueEntries) ? queueEntries : [];
+    var myIdx = q.findIndex(function (x) { return x && x.id === entry.id; });
+    for (i = 0; i < q.length; i++) {
+      var other = q[i];
+      if (!other || other.id === entry.id) continue;
+      // Untuk pasangan dalam antrean, tandai nota yang masuk lebih belakangan (atau yang belum tersimpan)
+      if (myIdx >= 0 && i > myIdx && !other.savedDoc) continue;
+      hit = matchFileSig(entry, other);
+      if (hit) {
+        return {
+          level: "hard", source: "queue", kind: hit.kind, detail: hit.detail,
+          queueId: other.id, queueIdx: i + 1,
+          queueName: (other.data && other.data.vendor_name) || other.fileName,
+          doc: other.savedDoc || null
+        };
+      }
+    }
+
+    // 3. Cek kesamaan ISI NOTA terhadap dokumen di portal (proyek target)
+    if (entry.data) {
+      for (i = 0; i < saved.length; i++) {
+        rec = saved[i];
+        if (!rec.isTarget) continue;
+        if (entry.savedDoc && rec.id === entry.savedDoc.id) continue;
+        hit = matchContentSig(entry.data, rec);
+        if (hit) {
+          return {
+            level: "content", source: "portal", kind: hit.kind, detail: hit.detail,
+            doc: {
+              type: rec.type, no: rec.no, id: rec.id, href: rec.href, project: rec.project,
+              date: rec.date, vendor: rec.vendor, nilai: rec.total, status: rec.status
+            }
+          };
+        }
+      }
+
+      // 4. Cek kesamaan ISI NOTA terhadap nota lain di antrean saat ini
+      for (i = 0; i < q.length; i++) {
+        var o2 = q[i];
+        if (!o2 || o2.id === entry.id || !o2.data) continue;
+        if (myIdx >= 0 && i > myIdx && !o2.savedDoc) continue;
+        hit = matchContentSig(entry.data, {
+          invNo: o2.data.invoice_no, vendor: o2.data.vendor_name,
+          date: o2.data.date, total: entryGrand(o2.data)
+        });
+        if (hit) {
+          return {
+            level: "content", source: "queue", kind: hit.kind, detail: hit.detail,
+            queueId: o2.id, queueIdx: i + 1,
+            queueName: o2.data.vendor_name || o2.fileName,
+            doc: o2.savedDoc || null
+          };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function isBlockedByDup(entry) {
+    if (!entry || !entry.dup) return false;
+    if (entry.dup.level === "hard") return true;
+    return !entry.dupOverride;
+  }
+
+  /* =========================================================
+     4. DETERMINISTIC LIVE MATH VALIDATOR
      ========================================================= */
   function validateData(d) {
     if (!d) return { computed: 0, extracted: 0, totalDiff: 0, totalMismatch: false, rowIssues: 0, needsReview: true, warnings: [] };
@@ -104,11 +495,11 @@
     var totalDiff = r2(extracted - computed);
     var totalMismatch = extracted > 0 && computed > 0 && Math.abs(totalDiff) > Math.max(100, 0.005 * computed);
     if (totalMismatch) {
-      warnings.push("Total tertera (" + rp(extracted) + ") berbeda dengan jumlah rincian (" + rp(computed) + ") — selisih " + rp(Math.abs(totalDiff)) + ".");
+      warnings.push("Total di nota (" + rp(extracted) + ") berbeda dengan jumlah rincian (" + rp(computed) + ") — selisih " + rp(Math.abs(totalDiff)) + ".");
     } else if (extracted <= 0 && computed > 0) {
-      warnings.push("Total grand total belum diisi/terbaca; nilai terhitung " + rp(computed) + " akan dipakai.");
+      warnings.push("Total nota belum diisi/terbaca; nilai hitungan " + rp(computed) + " akan dipakai.");
     }
-    if (!items.length) warnings.push("Belum ada baris item.");
+    if (!items.length) warnings.push("Belum ada baris barang.");
     if (!String(d.vendor_name || "").trim()) warnings.push("Nama toko/vendor belum diisi.");
     d.computed_total = computed;
     d.total_diff = totalDiff;
@@ -123,7 +514,7 @@
   }
 
   /* =========================================================
-     3. MASTER VENDOR & PROJECT LOOKUPS
+     5. MASTER VENDOR & PROJECT LOOKUPS
      ========================================================= */
   function findMasterVendor(name) {
     var q = norm(name);
@@ -173,10 +564,10 @@
   }
 
   /* =========================================================
-     4. EXPORT EXCEL (.XLSX) & CSV
+     6. EXPORT EXCEL (.XLSX) & CSV
      ========================================================= */
   function buildExportData(entries) {
-    var sumRows = [["No", "Berkas", "Toko / Vendor", "Tanggal", "No. Nota / Invoice", "Pelanggan", "Status Bayar", "Metode Bayar", "Jml Item", "Total Tertera (Rp)", "Total Hitungan (Rp)", "Selisih (Rp)", "Approval Penginput", "Dokumen Portal"]];
+    var sumRows = [["No", "Berkas", "Toko / Vendor", "Tanggal", "No. Nota / Invoice", "Pelanggan", "Status Bayar", "Metode Bayar", "Jml Item", "Total Tertera (Rp)", "Total Hitungan (Rp)", "Selisih (Rp)", "Verifikasi", "Status Duplikat", "Dokumen Portal"]];
     var itemRows = [["No Nota", "Berkas", "Toko / Vendor", "Tanggal", "No. Invoice", "No Baris", "Qty", "Satuan", "Nama Barang / Material", "Harga Satuan (Rp)", "Subtotal (Rp)", "Cek Matematika"]];
 
     entries.forEach(function (e, idx) {
@@ -184,11 +575,12 @@
       var d = e.data;
       validateData(d);
       var docRef = e.savedDoc ? (e.savedDoc.type + " " + e.savedDoc.no) : "";
+      var dupLbl = e.dup ? (e.dup.level === "hard" ? "DUPLIKAT FILE" : (e.dupOverride ? "DIKONFIRMASI BEDA" : "MIRIP DUPLIKAT")) : "AMAN";
       sumRows.push([
         idx + 1, e.fileName, d.vendor_name || "", d.date || "", d.invoice_no || "", d.customer || "",
         d.payment_status || "", d.payment_method || "", (d.items || []).length,
         +d.extracted_total || 0, +d.computed_total || 0, +d.total_diff || 0,
-        e.approved ? "DISETUJUI" : "MENUNGGU", docRef
+        e.approved ? "SUDAH BENAR" : "PERLU CEK", dupLbl, docRef
       ]);
       (d.items || []).forEach(function (it, ri) {
         itemRows.push([
@@ -216,16 +608,16 @@
     }
     if (!window.DAXlsx) { toast("Modul Excel belum termuat. Muat ulang halaman.", "bad"); return; }
     DAXlsx.download(base + ".xlsx", [
-      { name: "Ringkasan_Nota", rows: ex.sumRows, widths: [5, 22, 28, 12, 16, 20, 12, 14, 9, 18, 18, 15, 16, 18] },
+      { name: "Ringkasan_Nota", rows: ex.sumRows, widths: [5, 22, 28, 12, 16, 20, 12, 14, 9, 18, 18, 15, 14, 16, 18] },
       { name: "Rincian_Item", rows: ex.itemRows, widths: [8, 20, 26, 12, 16, 8, 9, 10, 38, 16, 16, 28] }
     ]);
     toast("Excel (.xlsx) " + ready.length + " nota berhasil diunduh.", "ok");
   }
 
   /* =========================================================
-     5. PUSH TO PORTAL (BYR / KAS / PNR + ATTACH PHOTO)
+     7. PUSH TO PORTAL (BYR / KAS / PNR + FINGERPRINT PERSISTENCE)
      ========================================================= */
-  function itemizedSummary(d) {
+  function itemizedSummary(d, dupOverrideNote) {
     var head = [];
     if (d.invoice_no) head.push("No. Nota: " + d.invoice_no);
     if (d.payment_method) head.push("Bayar: " + d.payment_method);
@@ -233,21 +625,35 @@
     var lines = (d.items || []).map(function (it, i) {
       return (i + 1) + ". " + (it.name || "Item") + " (" + nf(it.qty, it.qty % 1 ? 2 : 0) + (it.unit ? " " + it.unit : "") + " × " + rp(it.unit_price) + " = " + rp(it.subtotal) + ")";
     });
-    return (head.length ? head.join(" · ") + "\n" : "") + lines.join("\n") + (d.notes ? "\nCatatan: " + d.notes : "");
+    return (head.length ? head.join(" · ") + "\n" : "") + lines.join("\n") +
+      (d.notes ? "\nCatatan: " + d.notes : "") +
+      (dupOverrideNote ? "\n" + dupOverrideNote : "");
   }
 
   async function uploadReceiptAttachment(entry, projCode) {
     if (!entry.blob || !window.DAFiles || !DAFiles.put) return null;
     try {
-      return await DAFiles.put(entry.blob, {
+      var m = await DAFiles.put(entry.blob, {
         name: entry.fileName || "nota.jpg",
         type: entry.mimeType || "image/jpeg",
         project: projCode,
         w: entry.width,
         h: entry.height,
         origSize: entry.origSize,
+        origName: entry.origName || entry.fileName,
+        origHash: entry.origHash || "",
+        compHash: entry.compHash || "",
+        pHash: entry.pHash || "",
         caption: "Scan nota " + ((entry.data && entry.data.vendor_name) || "")
       });
+      if (m) {
+        m.origHash = entry.origHash || "";
+        m.compHash = entry.compHash || "";
+        m.pHash = entry.pHash || "";
+        m.origName = entry.origName || entry.fileName || "";
+        m.origSize = entry.origSize || m.origSize || 0;
+      }
+      return m;
     } catch (err) {
       return null;
     }
@@ -261,12 +667,27 @@
   async function pushToPortal(entry, cfg) {
     var d = entry.data;
     if (!d) throw new Error("Nota belum dipindai.");
-    if (!entry.approved) throw new Error("Setujui hasil scan (Approve) terlebih dahulu sebelum menyimpan ke portal.");
+    if (entry.savedDoc) throw new Error("Nota ini sudah tersimpan di dokumen " + entry.savedDoc.no + " dan tidak dapat diinput ulang.");
+    if (!entry.approved) throw new Error("Cek kecocokan data lalu klik 'Tandai Sudah Benar' terlebih dahulu.");
     validateData(d);
     var proj = cfg.project || (S.current && S.current()) || "";
     if (!proj || !S.projects.get(proj)) throw new Error("Pilih proyek tujuan terlebih dahulu.");
 
-    var grand = (+d.computed_total > 0) ? +d.computed_total : (+d.extracted_total || 0);
+    // Pengecekan duplikat terakhir tepat sebelum menyimpan (mencegah nota masuk dua kali!)
+    var freshDup = checkDuplicate(entry, [], proj);
+    if (freshDup) {
+      entry.dup = freshDup;
+      if (freshDup.level === "hard") {
+        var refNo = freshDup.doc ? freshDup.doc.no : "dokumen lain";
+        throw new Error("Nota diblokir: file/foto nota yang sama sudah tercatat di " + refNo + ".");
+      }
+      if (freshDup.level === "content" && !entry.dupOverride) {
+        var refNo2 = freshDup.doc ? freshDup.doc.no : "dokumen lain";
+        throw new Error("Terdeteksi potensi nota duplikat dengan " + refNo2 + ". Konfirmasi dulu jika ini benar-benar nota fisik berbeda.");
+      }
+    }
+
+    var grand = entryGrand(d);
     if (!(grand > 0) && cfg.mode !== "PNR") throw new Error("Nilai total nota harus lebih dari Rp 0.");
 
     if (cfg.registerVendor && d.vendor_name && !findMasterVendor(d.vendor_name)) {
@@ -283,6 +704,10 @@
     var fileMeta = cfg.attachPhoto ? await uploadReceiptAttachment(entry, proj) : null;
     var filesArr = fileMeta ? [fileMeta] : [];
     var notaDate = (d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) ? d.date : S.today();
+    var fp = buildFingerprint(entry, d);
+    var dupNote = (freshDup && freshDup.level === "content" && entry.dupOverride)
+      ? "[Konfirmasi penginput: transaksi terpisah dengan nota fisik berbeda dari " + (freshDup.doc ? freshDup.doc.no : "catatan lain") + "]"
+      : "";
 
     if (cfg.mode === "BYR") {
       var byrData = {
@@ -295,12 +720,13 @@
         penerima: d.vendor_name || "Toko Bangunan",
         noNota: d.invoice_no || "",
         nilai: Math.round(grand),
-        ket: itemizedSummary(d),
-        bukti: filesArr
+        ket: itemizedSummary(d, dupNote),
+        bukti: filesArr,
+        _receiptFp: fp
       };
-      var byrDoc = S.docs.create("BYR", { data: byrData }, { project: proj, pattern: "BYR-{S}-{nnn}", note: "Disetujui penginput dari Scan Nota AI" });
+      var byrDoc = S.docs.create("BYR", { data: byrData }, { project: proj, pattern: "BYR-{S}-{nnn}", note: "Diverifikasi penginput dari Scan Nota AI" + (dupNote ? " " + dupNote : "") });
       await flushSafe();
-      S.audit("Scan Nota → BYR", byrDoc.no + " · " + byrData.penerima + " · " + rp(byrData.nilai));
+      S.audit("Scan Nota → BYR", byrDoc.no + " · " + byrData.penerima + " · " + rp(byrData.nilai) + (dupNote ? " · override duplikat konten" : ""));
       return { type: "BYR", no: byrDoc.no, id: byrDoc.id, href: S.base() + "finance/pengeluaran/#BYR:" + encodeURIComponent(byrDoc.id) };
     }
 
@@ -309,14 +735,15 @@
       var kasWbs = cfg.kasWbs || "";
       var splitRows = cfg.kasSplitItems && (d.items || []).length > 1;
       var newRows = splitRows
-        ? d.items.map(function (it) {
+        ? d.items.map(function (it, idx) {
             return {
               tgl: notaDate,
               uraian: (d.vendor_name ? d.vendor_name + " — " : "") + (it.name || "Item") + (it.qty ? " (" + nf(it.qty, it.qty % 1 ? 2 : 0) + (it.unit ? " " + it.unit : "") + ")" : ""),
               kategori: kasKat,
               wbs: kasWbs,
               nilai: Math.round(+it.subtotal || 0),
-              bukti: d.invoice_no || ""
+              bukti: d.invoice_no || "",
+              _receiptFp: idx === 0 ? fp : undefined
             };
           })
         : [{
@@ -325,19 +752,21 @@
             kategori: kasKat,
             wbs: kasWbs,
             nilai: Math.round(grand),
-            bukti: d.invoice_no || ""
+            bukti: d.invoice_no || "",
+            _receiptFp: fp
           }];
 
       var kasDoc = null;
       if (cfg.kasDocId && cfg.kasDocId !== "__new__") kasDoc = S.docs.get(cfg.kasDocId, proj);
       if (kasDoc) {
         kasDoc.data.rows = (kasDoc.data.rows || []).concat(newRows);
+        kasDoc.data._receiptFps = (kasDoc.data._receiptFps || []).concat([fp]);
         if (fileMeta) kasDoc.data.foto = (kasDoc.data.foto || []).concat([fileMeta]);
         var totK = kasDoc.data.rows.reduce(function (a, r) { return a + (+r.nilai || 0); }, 0);
         kasDoc.data.keluar = totK;
         kasDoc.data.saldo = (+kasDoc.data.saldoAwal || 0) + (+kasDoc.data.isi || 0) - totK;
         kasDoc.data.minta = Math.max(0, (+kasDoc.data.plafon || 0) - kasDoc.data.saldo);
-        kasDoc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Tambah nota AI (disetujui)", note: (d.vendor_name || "") + " · " + rp(grand) });
+        kasDoc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Tambah nota AI", note: (d.vendor_name || "") + " · " + rp(grand) + (dupNote ? " " + dupNote : "") });
         S.docs.save(kasDoc);
       } else {
         var prev = S.docs.list({ type: "KAS", project: proj }).sort(function (a, b) { return (b.seq || 0) - (a.seq || 0); })[0];
@@ -350,11 +779,11 @@
             pemegang: (S.session() || {}).name || "",
             dari: notaDate, sampai: endD.toISOString().slice(0, 10),
             plafon: plafon, saldoAwal: saldoAwal, isi: 0,
-            rows: newRows, foto: filesArr,
+            rows: newRows, foto: filesArr, _receiptFps: [fp],
             keluar: totNew, saldo: saldoAwal - totNew, minta: Math.max(0, plafon - (saldoAwal - totNew)),
-            catatan: "Dibuat dari Scan Nota AI (" + (d.vendor_name || "") + ")"
+            catatan: "Dibuat dari Scan Nota AI (" + (d.vendor_name || "") + ")" + (dupNote ? " " + dupNote : "")
           }
-        }, { project: proj, pattern: "KAS-{S}-{nn}", note: "Disetujui penginput dari Scan Nota AI" });
+        }, { project: proj, pattern: "KAS-{S}-{nn}", note: "Diverifikasi penginput dari Scan Nota AI" });
       }
       await flushSafe();
       S.audit("Scan Nota → KAS", kasDoc.no + " · " + rp(grand));
@@ -381,13 +810,13 @@
           kondisi: "Baik"
         };
       });
-      if (!pnrItems.length) throw new Error("Minimal satu item barang diperlukan untuk PNR.");
+      if (!pnrItems.length) throw new Error("Minimal satu item barang diperlukan untuk Penerimaan Barang (PNR).");
       var pnrDoc = S.docs.create("PNR", {
         data: {
-          po: po.id, date: notaDate, items: pnrItems, itemsInit: true, foto: filesArr,
-          catatan: "Dari Scan Nota/Surat Jalan AI — " + (d.vendor_name || po.data.vendor || "") + (d.invoice_no ? " (No. " + d.invoice_no + ")" : "")
+          po: po.id, date: notaDate, items: pnrItems, itemsInit: true, foto: filesArr, _receiptFp: fp,
+          catatan: "Dari Scan Nota/Surat Jalan AI — " + (d.vendor_name || po.data.vendor || "") + (d.invoice_no ? " (No. " + d.invoice_no + ")" : "") + (dupNote ? "\n" + dupNote : "")
         }
-      }, { project: proj, pattern: "PNR-{S}-{nnn}", note: "Disetujui penginput dari Scan Nota AI" });
+      }, { project: proj, pattern: "PNR-{S}-{nnn}", note: "Diverifikasi penginput dari Scan Nota AI" });
       await flushSafe();
       S.audit("Scan Nota → PNR", pnrDoc.no + " · " + po.no + " · " + pnrItems.length + " item");
       return { type: "PNR", no: pnrDoc.no, id: pnrDoc.id, href: S.base() + "pengadaan/#PNR:" + encodeURIComponent(pnrDoc.id) };
@@ -397,7 +826,7 @@
   }
 
   /* =========================================================
-     6. MAIN APP UI & CONTROLLER
+     8. MAIN APP UI & CONTROLLER
      ========================================================= */
   function initApp() {
     var root = $("#scan-nota-app");
@@ -410,9 +839,10 @@
       selectedModel: "",
       mediaResolution: "high",
       entries: [],
-      filter: "all", // all | ready | wait_appr | approved | saved
+      filter: "all", // all | ready | wait_appr | approved | dup | saved
       activeId: "",
       batchBusy: false,
+      batchCancel: false,
       batchDone: 0,
       batchTotal: 0,
       zoom: 1,
@@ -420,19 +850,47 @@
       panY: 0,
       rot: 0,
       lightbox: false,
-      pushMode: "BYR",
       pushBusy: false,
       pushProj: "",
+      defaults: {
+        mode: "BYR", attachPhoto: true, registerVendor: true,
+        byrKategori: "Material", byrSeksi: "", byrWbs: "", byrPo: "",
+        kasKategori: "Material kecil", kasDocId: "", kasWbs: "", kasSplitItems: false,
+        pnrPo: ""
+      },
       queueScrollLeft: 0
     };
 
     var drag = { active: false, pointerId: null, startX: 0, startY: 0, origX: 0, origY: 0, el: null };
 
+    function ensureCfg(entry) {
+      if (!entry.cfg) {
+        entry.cfg = Object.assign({}, st.defaults, { project: st.pushProj });
+      }
+      if (!entry.cfg.project || !S.projects.get(entry.cfg.project)) {
+        entry.cfg.project = st.pushProj;
+      }
+      return entry.cfg;
+    }
+
+    function refreshAllDuplicates() {
+      st.entries.forEach(function (e) {
+        if (e.savedDoc) { e.dup = null; return; }
+        var proj = (e.cfg && e.cfg.project) || st.pushProj;
+        var prevKey = e.dup ? (e.dup.level + ":" + e.dup.kind + ":" + (e.dup.doc ? e.dup.doc.id : e.dup.queueId || "")) : "";
+        e.dup = checkDuplicate(e, st.entries, proj);
+        var nextKey = e.dup ? (e.dup.level + ":" + e.dup.kind + ":" + (e.dup.doc ? e.dup.doc.id : e.dup.queueId || "")) : "";
+        if (prevKey !== nextKey) e.dupOverride = false;
+        if (isBlockedByDup(e)) e.approved = false;
+      });
+    }
+
     function filteredEntries() {
       return st.entries.filter(function (e) {
-        if (st.filter === "ready") return e.status === "ready" || e.status === "error";
-        if (st.filter === "wait_appr") return !!e.data && !e.approved && !e.savedDoc;
-        if (st.filter === "approved") return !!e.data && !!e.approved && !e.savedDoc;
+        if (st.filter === "ready") return (e.status === "ready" || e.status === "error") && !(e.dup && e.dup.level === "hard");
+        if (st.filter === "wait_appr") return !!e.data && !e.approved && !e.savedDoc && !isBlockedByDup(e);
+        if (st.filter === "approved") return !!e.data && !!e.approved && !e.savedDoc && !isBlockedByDup(e);
+        if (st.filter === "dup") return !!e.dup && !e.savedDoc;
         if (st.filter === "saved") return !!e.savedDoc;
         return true;
       });
@@ -463,7 +921,6 @@
     function selectEntry(id, opts) {
       opts = opts || {};
       if (!id || id === st.activeId) return;
-      // Simpan scrollLeft daftar antrean sebelum pindah nota!
       var qEl = $(".sn-queue", root);
       if (qEl) st.queueScrollLeft = qEl.scrollLeft;
       st.activeId = id;
@@ -498,32 +955,83 @@
     async function addFiles(fileList) {
       var files = Array.prototype.slice.call(fileList || []).filter(function (f) { return /^image\//i.test(f.type || ""); });
       if (!files.length) { toast("Pilih foto nota berformat JPG, PNG, atau WebP.", "warn"); return; }
+
+      var added = [], skippedQueue = 0, blockedPortal = 0, existingQueueHit = null;
       for (var i = 0; i < files.length; i++) {
         try {
           var prep = await preprocessReceipt(files[i]);
+          // Cek apakah file yang sama SUDAH ADA di antrean saat ini → langsung tolak sebelum masuk dua kali!
+          var qDup = null;
+          for (var qi = 0; qi < st.entries.length; qi++) {
+            var qHit = matchFileSig(prep, st.entries[qi]);
+            if (qHit) { qDup = { entry: st.entries[qi], idx: qi + 1, hit: qHit }; break; }
+          }
+          if (qDup) {
+            URL.revokeObjectURL(prep.previewUrl);
+            skippedQueue++;
+            existingQueueHit = qDup;
+            continue;
+          }
+
           var ent = {
-            id: uid(), fileName: prep.fileName, blob: prep.blob, base64: prep.base64,
+            id: uid(), fileName: prep.fileName, origName: prep.origName,
+            blob: prep.blob, base64: prep.base64,
             mimeType: prep.mimeType, previewUrl: prep.previewUrl,
             origSize: prep.origSize, compSize: prep.compSize, width: prep.width, height: prep.height,
-            status: "ready", error: "", modelUsed: "", data: null, approved: false, approvedAt: "", savedDoc: null
+            origHash: prep.origHash, compHash: prep.compHash, pHash: prep.pHash,
+            status: "ready", error: "", modelUsed: "", data: null, edited: false,
+            approved: false, approvedAt: "", savedDoc: null,
+            dup: null, dupOverride: false,
+            cfg: Object.assign({}, st.defaults, { project: st.pushProj })
           };
+          ent.dup = checkDuplicate(ent, st.entries, st.pushProj);
+          if (ent.dup && ent.dup.level === "hard") blockedPortal++;
           st.entries.push(ent);
+          added.push(ent);
           if (!st.activeId) st.activeId = ent.id;
         } catch (err) {
-          toast((err && err.message) || "Gagal memuat gambar.", "bad");
+          toast((err && err.message) || "Gagal memuat gambar nota.", "bad");
         }
       }
+
+      refreshAllDuplicates();
+
+      if (skippedQueue && !added.length && existingQueueHit) {
+        st.activeId = existingQueueHit.entry.id;
+        resetView();
+        render({ keepQueueScroll: true, revealActive: true });
+        toast("File nota yang sama sudah ada di antrean (#" + existingQueueHit.idx + ") — tidak ditambahkan ulang.", "warn", { ms: 4500 });
+        return;
+      }
+
       render({ keepQueueScroll: true });
-      if (files.length === 1 && !st.batchBusy && st.aiReady !== false) {
-        var last = st.entries[st.entries.length - 1];
-        if (last) { st.activeId = last.id; resetView(); scanOne(last); }
-      } else if (files.length > 1) {
-        toast(files.length + " foto nota ditambahkan ke antrean. Klik 'Pindai Semua' untuk memulai ekstraksi batch.", "info");
+
+      if (blockedPortal) {
+        var firstBlk = added.filter(function (x) { return x.dup && x.dup.level === "hard"; })[0];
+        if (firstBlk) { st.activeId = firstBlk.id; resetView(); render({ keepQueueScroll: true, revealActive: true }); }
+        toast(blockedPortal + " foto nota terdeteksi sudah pernah tersimpan di portal dan otomatis diblokir agar tidak dobel.", "bad", { ms: 5500 });
+        return;
+      }
+
+      if (skippedQueue) {
+        toast(added.length + " nota ditambahkan · " + skippedQueue + " file duplikat di antrean dilewati otomatis.", "warn", { ms: 4500 });
+      }
+
+      if (added.length === 1 && !st.batchBusy && st.aiReady !== false && !isBlockedByDup(added[0])) {
+        st.activeId = added[0].id;
+        resetView();
+        scanOne(added[0]);
+      } else if (added.length > 1) {
+        toast(added.length + " foto nota masuk antrean. Klik 'Pindai Semua' untuk memulai.", "info");
       }
     }
 
     async function scanOne(entry) {
       if (!entry || entry.status === "scanning") return;
+      if (entry.dup && entry.dup.level === "hard") {
+        toast("Nota ini diblokir karena file/fotonya sama dengan nota yang sudah tercatat.", "bad");
+        return;
+      }
       entry.status = "scanning";
       entry.error = "";
       entry.approved = false;
@@ -544,18 +1052,26 @@
           })
         });
         var j = await res.json().catch(function () { return null; });
-        if (!res.ok || !j || !j.ok) throw new Error((j && j.message) || ("Gagal memindai nota (HTTP " + res.status + ")."));
+        if (!res.ok || !j || !j.ok) {
+          throw new Error((j && j.message) || "Pemindai AI sedang sibuk atau koneksi terputus. Coba pindai ulang beberapa saat lagi.");
+        }
         entry.data = j.result;
+        entry.edited = false;
         validateData(entry.data);
         entry.modelUsed = j.model || st.aiModel;
         entry.status = "done";
-        entry.approved = false; // WAJIB menunggu approval penginput data!
+        entry.approved = false;
+        refreshAllDuplicates();
         if (!st.batchBusy) {
-          toast("Nota " + (entry.data.vendor_name || entry.fileName) + " selesai dipindai — silakan tinjau & klik Setujui (Approve).", entry.data.needs_review ? "warn" : "info");
+          if (entry.dup) {
+            toast("Perhatian: nota ini terdeteksi mirip/sama dengan " + (entry.dup.doc ? entry.dup.doc.no : "nota #" + entry.dup.queueIdx) + ". Periksa peringatan di kanan.", "warn", { ms: 5500 });
+          } else {
+            toast("Nota " + (entry.data.vendor_name || entry.fileName) + " selesai dipindai — cek hasil lalu klik 'Tandai Sudah Benar'.", entry.data.needs_review ? "warn" : "info");
+          }
         }
       } catch (err) {
         entry.status = "error";
-        entry.error = (err && err.message) || "Gagal menghubungi layanan AI.";
+        entry.error = (err && err.message) || "Koneksi ke layanan pemindai AI terputus. Silakan coba lagi.";
         if (!st.batchBusy) toast(entry.error, "bad");
       }
       render({ keepQueueScroll: true });
@@ -563,70 +1079,228 @@
 
     async function scanBatch() {
       if (st.batchBusy) return;
-      var todo = st.entries.filter(function (e) { return e.status === "ready" || e.status === "error"; });
-      if (!todo.length) { toast("Semua nota di antrean sudah dipindai.", "info"); return; }
+      var todo = st.entries.filter(function (e) {
+        return (e.status === "ready" || e.status === "error") && !(e.dup && e.dup.level === "hard");
+      });
+      if (!todo.length) { toast("Semua nota valid di antrean sudah dipindai.", "info"); return; }
       st.batchBusy = true;
+      st.batchCancel = false;
       st.batchDone = 0;
       st.batchTotal = todo.length;
       render({ keepQueueScroll: true });
       for (var i = 0; i < todo.length; i++) {
+        if (st.batchCancel) break;
         await scanOne(todo[i]);
         st.batchDone = i + 1;
         render({ keepQueueScroll: true });
       }
+      var wasCanceled = st.batchCancel;
+      var doneCount = st.batchDone;
       st.batchBusy = false;
-      // Buka nota pertama yang menunggu approval tanpa mereset posisi scroll bila sudah melihat salah satunya
+      st.batchCancel = false;
+      refreshAllDuplicates();
       var firstWait = st.entries.filter(function (e) { return e.data && !e.approved && !e.savedDoc; })[0];
-      if (firstWait && !activeEntry().data) st.activeId = firstWait.id;
+      if (firstWait && (!activeEntry() || !activeEntry().data)) st.activeId = firstWait.id;
       render({ keepQueueScroll: true });
-      toast("Pindai Semua selesai (" + todo.length + " nota). Tinjau tiap nota & klik Setujui (Approve) sebelum menyimpan ke portal.", "ok", { ms: 5000 });
-    }
-
-    function currentPushCfg() {
-      return {
-        mode: st.pushMode,
-        project: ($("#sn-proj", root) || {}).value || st.pushProj,
-        attachPhoto: !($("#sn-attach", root)) || !!$("#sn-attach", root).checked,
-        registerVendor: !!($("#sn-reg-vnd", root) && $("#sn-reg-vnd", root).checked),
-        byrKategori: ($("#sn-byr-kat", root) || {}).value || "Material",
-        byrSeksi: ($("#sn-byr-sec", root) || {}).value || "",
-        byrWbs: ($("#sn-byr-wbs", root) || {}).value || "",
-        byrPo: ($("#sn-byr-po", root) || {}).value || "",
-        kasKategori: ($("#sn-kas-kat", root) || {}).value || "Material kecil",
-        kasDocId: ($("#sn-kas-doc", root) || {}).value || "__new__",
-        kasWbs: ($("#sn-kas-wbs", root) || {}).value || "",
-        kasSplitItems: !!($("#sn-kas-split", root) && $("#sn-kas-split", root).checked),
-        pnrPo: ($("#sn-pnr-po", root) || {}).value || ""
-      };
+      var dupCnt = st.entries.filter(function (e) { return !!e.dup && !e.savedDoc; }).length;
+      toast(
+        (wasCanceled ? "Pemindaian dihentikan (" + doneCount + "/" + todo.length + " selesai)." : "Pindai Semua selesai (" + doneCount + " nota).") +
+        (dupCnt ? " " + dupCnt + " nota ditandai duplikat & diblokir." : " Silakan cek tiap nota lalu klik 'Tandai Sudah Benar'."),
+        dupCnt ? "warn" : "ok",
+        { ms: 5000 }
+      );
     }
 
     async function pushAllApproved() {
-      var list = st.entries.filter(function (e) { return e.data && e.approved && !e.savedDoc; });
-      if (!list.length) { toast("Belum ada nota yang disetujui (Approve) untuk disimpan massal.", "warn"); return; }
-      var cfg = currentPushCfg();
-      if (cfg.mode === "PNR") { toast("Simpan massal batch mendukung Pengeluaran (BYR) atau Kas Kecil (KAS). Untuk PNR, simpan per nota sesuai PO.", "warn"); return; }
+      refreshAllDuplicates();
+      var list = st.entries.filter(function (e) { return e.data && e.approved && !e.savedDoc && !isBlockedByDup(e); });
+      if (!list.length) { toast("Belum ada nota bertanda 'Sudah Benar' (non-duplikat) yang siap disimpan.", "warn"); return; }
+      var nonPnr = list.filter(function (e) { return ensureCfg(e).mode !== "PNR"; });
+      if (!nonPnr.length) { toast("Simpan massal mendukung Pengeluaran (BYR) dan Kas Kecil (KAS). Untuk Penerimaan Barang (PNR), simpan satu per satu sesuai PO.", "warn"); return; }
+
+      var byrCnt = nonPnr.filter(function (e) { return ensureCfg(e).mode === "BYR"; }).length;
+      var kasCnt = nonPnr.filter(function (e) { return ensureCfg(e).mode === "KAS"; }).length;
+      var totalRp = nonPnr.reduce(function (a, e) { return a + entryGrand(e.data); }, 0);
+      var ok = await askConfirm(
+        "Simpan " + nonPnr.length + " nota yang sudah ditandai benar ke portal?" +
+        "\n• Pengeluaran (BYR): " + byrCnt + " nota" +
+        (kasCnt ? "\n• Kas Kecil (KAS): " + kasCnt + " nota" : "") +
+        "\n• Total nilai: " + rp(totalRp),
+        { title: "Simpan Massal Nota", okLabel: "Simpan " + nonPnr.length + " Nota" }
+      );
+      if (!ok) return;
+
       st.pushBusy = true;
       render({ keepQueueScroll: true });
-      var okN = 0, failN = 0;
-      for (var i = 0; i < list.length; i++) {
+      var okN = 0, failN = 0, sharedNewKasId = {};
+      for (var i = 0; i < nonPnr.length; i++) {
+        var item = nonPnr[i];
+        var cfg = Object.assign({}, ensureCfg(item));
+        if (cfg.mode === "KAS" && (!cfg.kasDocId || cfg.kasDocId === "__new__") && sharedNewKasId[cfg.project]) {
+          cfg.kasDocId = sharedNewKasId[cfg.project];
+        }
         try {
-          var saved = await pushToPortal(list[i], cfg);
-          list[i].savedDoc = saved;
+          var saved = await pushToPortal(item, cfg);
+          item.savedDoc = saved;
           okN++;
-          // Jika KAS dibuat baru pada nota pertama, nota berikutnya otomatis gabung ke KAS yang sama!
-          if (cfg.mode === "KAS" && cfg.kasDocId === "__new__" && saved.id) cfg.kasDocId = saved.id;
+          if (cfg.mode === "KAS" && (!cfg.kasDocId || cfg.kasDocId === "__new__") && saved.id) {
+            sharedNewKasId[cfg.project] = saved.id;
+          }
         } catch (err) {
           failN++;
         }
       }
       st.pushBusy = false;
+      refreshAllDuplicates();
       render({ keepQueueScroll: true });
-      toast("Simpan batch selesai: " + okN + " nota tersimpan ke " + cfg.mode + (failN ? ", " + failN + " gagal." : "."), failN ? "warn" : "ok", { ms: 4500 });
+      toast("Simpan massal selesai: " + okN + " nota tersimpan" + (failN ? ", " + failN + " gagal/diblokir." : "."), failN ? "warn" : "ok", { ms: 4800 });
+    }
+
+    /* ---- Live DOM Patching on Edit (NO full innerHTML wipe → keeps Tab focus smooth!) ---- */
+    function renderAuditBoxInner(v) {
+      return '<div class="sn-audit__top">' +
+        '<strong>' + (v.needsReview ? "⚠ Perlu Periksa Angka" : "✓ Hitungan Nota Cocok 100%") + "</strong>" +
+        (v.totalMismatch || (v.extracted <= 0 && v.computed > 0)
+          ? '<button type="button" class="btn btn--sm" data-sn-act="use-computed">Samakan Total ke ' + esc(rp(v.computed)) + "</button>"
+          : "") +
+      "</div>" +
+      '<div class="sn-audit__nums">' +
+        '<span>Total di Nota: <strong>' + esc(rp(v.extracted)) + "</strong></span>" +
+        '<span>Jumlah Rincian: <strong>' + esc(rp(v.computed)) + "</strong></span>" +
+        (v.totalDiff !== 0 ? '<span>Selisih: <strong>' + esc(rp(Math.abs(v.totalDiff))) + "</strong></span>" : "") +
+      "</div>" +
+      (v.warnings.length ? '<ul class="sn-audit__list">' + v.warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" : "");
+    }
+
+    function renderDupBanner(cur) {
+      if (!cur || !cur.dup || cur.savedDoc) return "";
+      var dp = cur.dup;
+      var isHard = dp.level === "hard";
+      var doc = dp.doc;
+      var cls = isHard ? "sn-dup sn-dup--hard" : (cur.dupOverride ? "sn-dup sn-dup--override" : "sn-dup sn-dup--warn");
+      var title = isHard
+        ? (dp.source === "portal" ? "⛔ Nota Diblokir — File / Foto Nota Sudah Pernah Tersimpan" : "⛔ Nota Diblokir — File Nota Sama dengan Antrean #" + dp.queueIdx)
+        : (dp.source === "portal" ? "⚠ Terdeteksi Potensi Nota Duplikat di Portal" : "⚠ Isi Nota Sama dengan Nota #" + dp.queueIdx + " di Antrean");
+
+      var meta = "";
+      if (doc) {
+        var stLbl = (S.STATUS && S.STATUS[doc.status] && S.STATUS[doc.status][1]) || doc.status || "";
+        meta = '<div class="sn-dup__meta">' +
+          '<span>Dokumen: <strong>' + esc(doc.no) + '</strong>' + (stLbl ? ' (' + esc(stLbl) + ')' : '') + '</span>' +
+          (doc.project ? '<span>Proyek: <strong>' + esc(doc.project) + '</strong></span>' : '') +
+          (doc.date ? '<span>Tanggal: <strong>' + esc(F.dateShort ? F.dateShort(doc.date) : doc.date) + '</strong></span>' : '') +
+          (doc.vendor ? '<span>Toko: <strong>' + esc(doc.vendor) + '</strong></span>' : '') +
+          (doc.nilai ? '<span>Nilai: <strong>' + esc(rp(doc.nilai)) + '</strong></span>' : '') +
+        '</div>';
+      } else if (dp.source === "queue") {
+        meta = '<div class="sn-dup__meta"><span>Antrean: <strong>Nota #' + dp.queueIdx + ' — ' + esc(dp.queueName || "") + '</strong></span></div>';
+      }
+
+      var actions = '<div class="sn-dup__acts">';
+      if (doc && doc.href) actions += '<a class="btn btn--sm" href="' + esc(doc.href) + '">Buka ' + esc(doc.no) + ' ↗</a>';
+      if (dp.source === "queue" && dp.queueId) actions += '<button type="button" class="btn btn--sm" data-sn-sel="' + esc(dp.queueId) + '">Lihat Nota #' + dp.queueIdx + '</button>';
+      actions += '<button type="button" class="btn btn--sm btn--danger" data-sn-del="' + esc(cur.id) + '">Hapus dari Antrean</button></div>';
+
+      var guard = "";
+      if (isHard) {
+        guard = '<p class="sn-dup__lock">File atau foto nota yang sama tidak dapat diinput berulang. Jika dokumen lama keliru, buka dokumen aslinya lalu ubah atau hapus terlebih dahulu.</p>';
+      } else {
+        guard = '<label class="sn-chk sn-dup__ovr"><input type="checkbox" id="sn-dup-ovr"' + (cur.dupOverride ? " checked" : "") + '> Saya pastikan ini <strong>transaksi terpisah dengan nota fisik berbeda</strong> (bukan duplikat)</label>';
+      }
+
+      return '<div class="' + cls + '" role="alert" data-sn-dupbox>' +
+        '<div class="sn-dup__head"><strong>' + title + '</strong><p>' + esc(dp.detail || "") + '</p></div>' +
+        meta + guard + actions +
+      '</div>';
+    }
+
+    function updateLivePanelsAfterEdit(cur) {
+      if (!cur || !cur.data) return;
+      var d = cur.data;
+      var v = validateData(d);
+      var hadDup = !!cur.dup;
+      refreshAllDuplicates();
+      var hasDup = !!cur.dup;
+
+      // Jika status duplikat berubah (muncul / hilang), render penuh aman dilakukan setelah edit selesai,
+      // namun tetap jaga scroll antrean.
+      var dupHost = $("[data-sn-duphost]", root);
+      if (dupHost) dupHost.innerHTML = renderDupBanner(cur);
+
+      var audEl = $("[data-sn-audit]", root);
+      if (audEl) {
+        var audCls = v.totalMismatch || v.rowIssues > 0 ? "sn-audit--bad" : v.needsReview ? "sn-audit--warn" : "sn-audit--ok";
+        audEl.className = "sn-audit " + audCls;
+        audEl.innerHTML = renderAuditBoxInner(v);
+      }
+      var totCell = $("[data-sn-computed]", root);
+      if (totCell) totCell.textContent = rp(v.computed);
+
+      // Update indikator validasi baris
+      (d.items || []).forEach(function (it, idx) {
+        var tr = root.querySelector('tr[data-ri="' + idx + '"]');
+        if (!tr) return;
+        tr.classList.toggle("is-mismatch", !!it.row_mismatch);
+        var fl = tr.querySelector("[data-sn-rflag]");
+        if (fl) {
+          fl.innerHTML = it.row_mismatch
+            ? '<span class="sn-row-flag sn-row-flag--bad" title="' + esc(it.row_note) + '">⚠</span>'
+            : '<span class="sn-row-flag sn-row-flag--ok">✓</span>';
+        }
+        var subIn = tr.querySelector('input[data-if="subtotal"]');
+        if (subIn && document.activeElement !== subIn && String(subIn.value) !== String(it.subtotal)) {
+          subIn.value = it.subtotal;
+        }
+      });
+
+      // Update kartu antrean & box verifikasi
+      var qCard = root.querySelector('.sn-qitem[data-sn-qid="' + cur.id + '"]');
+      if (qCard) {
+        var qNm = qCard.querySelector(".sn-qitem__name");
+        if (qNm) qNm.textContent = d.vendor_name || cur.fileName;
+        var qMt = qCard.querySelector(".sn-qitem__meta");
+        if (qMt) qMt.textContent = rp(entryGrand(d));
+      }
+      var vBadge = $("[data-sn-vbadge]", root);
+      if (vBadge) {
+        var vm = d.vendor_name ? findMasterVendor(d.vendor_name) : null;
+        vBadge.className = "badge " + (vm ? "badge--ok" : "badge--neutral");
+        vBadge.textContent = vm ? ("Master: " + vm.data.nama) : "Vendor Baru";
+      }
+      if (hadDup !== hasDup || !cur.approved) {
+        var apprBox = $("[data-sn-apprbox]", root);
+        if (apprBox) {
+          var blk = isBlockedByDup(cur);
+          apprBox.className = "sn-appr" + (cur.approved ? " is-approved" : blk ? " is-blocked" : "");
+          var btn = apprBox.querySelector('[data-sn-act="toggle-approve"]');
+          if (btn) {
+            btn.disabled = blk;
+            btn.textContent = cur.approved ? "Ubah Lagi" : (blk ? "Diblokir (Duplikat)" : "✓ Tandai Sudah Benar");
+            btn.className = "btn btn--sm" + (cur.approved || blk ? "" : " btn--primary");
+          }
+        }
+        var pushBtn = root.querySelector('[data-sn-act="push"]');
+        if (pushBtn) {
+          var blk2 = isBlockedByDup(cur);
+          pushBtn.disabled = st.pushBusy || !cur.approved || blk2;
+          pushBtn.textContent = blk2 ? "Diblokir — Nota Duplikat" : (!cur.approved ? "Cek & Tandai Benar Dulu di Atas" : ("Simpan ke " + modeLabel(ensureCfg(cur).mode)));
+        }
+      }
+    }
+
+    function modeLabel(mode) {
+      return mode === "BYR" ? "Pengeluaran (BYR)" : mode === "KAS" ? "Kas Kecil (KAS)" : "Penerimaan (PNR)";
+    }
+
+    function currentStepFor(cur, all) {
+      if (!all.length) return 1;
+      if (!cur || !cur.data) return 2;
+      if (!cur.approved && !cur.savedDoc) return 3;
+      return 4;
     }
 
     function render(opts) {
       opts = opts || {};
-      // 1. Capture queue horizontal scroll BEFORE replacing innerHTML!
       var prevQueue = $(".sn-queue", root);
       if (prevQueue) st.queueScrollLeft = prevQueue.scrollLeft;
 
@@ -635,11 +1309,14 @@
         st.pushProj = (S.current && S.current()) || (projs[0] && projs[0].code) || "";
       }
 
+      refreshAllDuplicates();
+
       var all = st.entries;
-      var readyN = all.filter(function (e) { return e.status === "ready" || e.status === "error"; }).length;
+      var readyN = all.filter(function (e) { return (e.status === "ready" || e.status === "error") && !(e.dup && e.dup.level === "hard"); }).length;
       var scannedN = all.filter(function (e) { return !!e.data; }).length;
-      var waitApprN = all.filter(function (e) { return !!e.data && !e.approved && !e.savedDoc; }).length;
-      var apprN = all.filter(function (e) { return !!e.data && !!e.approved && !e.savedDoc; }).length;
+      var waitApprN = all.filter(function (e) { return !!e.data && !e.approved && !e.savedDoc && !isBlockedByDup(e); }).length;
+      var apprN = all.filter(function (e) { return !!e.data && !!e.approved && !e.savedDoc && !isBlockedByDup(e); }).length;
+      var dupN = all.filter(function (e) { return !!e.dup && !e.savedDoc; }).length;
       var savedN = all.filter(function (e) { return !!e.savedDoc; }).length;
 
       var visList = filteredEntries();
@@ -647,85 +1324,109 @@
       var curIdx = cur ? visList.findIndex(function (e) { return e.id === cur.id; }) : -1;
       var hasPrev = curIdx > 0;
       var hasNext = curIdx >= 0 && curIdx < visList.length - 1;
+      var step = currentStepFor(cur, all);
 
       var h = "";
 
-      // --- TOP SETTINGS & ACTION BAR ---
+      // --- 4-STEP VISUAL GUIDE (Helps regular users immediately know the button flow!) ---
+      h += '<ol class="sn-steps" aria-label="Langkah pindai nota">' +
+        stepLi(1, "Unggah Foto", step, all.length > 0) +
+        stepLi(2, "Pindai AI", step, !!(cur && cur.data)) +
+        stepLi(3, "Cek & Tandai Benar", step, !!(cur && (cur.approved || cur.savedDoc))) +
+        stepLi(4, "Simpan ke Portal", step, !!(cur && cur.savedDoc)) +
+      "</ol>";
+
+      // --- TOP STATUS & BATCH ACTION BAR (AI model/resolution tucked inside <details>) ---
+      var batchScanPrimary = readyN > 0 && (!cur || !cur.data);
       h += '<div class="sn-bar">' +
         '<div class="sn-bar__grp">' +
           (st.aiReady === null
-            ? '<span class="sn-status-pill">Memeriksa Gemini AI…</span>'
+            ? '<span class="sn-status-pill">Memeriksa layanan pemindai…</span>'
             : st.aiReady
-              ? '<span class="sn-status-pill sn-status-pill--ok">● Gemini Vision Siap (' + esc(st.selectedModel || st.aiModel) + ")</span>"
-              : '<span class="sn-status-pill sn-status-pill--bad">● Gemini API Key belum diatur CEO (D10 › Jurnal &amp; Situs)</span>') +
-          '<select class="sn-sel" id="sn-res" aria-label="Mode resolusi gambar">' +
-            '<option value="high"' + (st.mediaResolution === "high" ? " selected" : "") + '>Resolusi Tinggi (Nota Tulisan Tangan)</option>' +
-            '<option value="medium"' + (st.mediaResolution === "medium" ? " selected" : "") + '>Resolusi Sedang (Struk Thermal — hemat)</option>' +
-          "</select>" +
-          '<select class="sn-sel" id="sn-model" aria-label="Model Gemini">' +
-            '<option value="">Model Default (' + esc(st.aiModel) + ")</option>" +
-            st.aiModels.map(function (m) {
-              return '<option value="' + esc(m) + '"' + (st.selectedModel === m ? " selected" : "") + ">" + esc(m) + "</option>";
-            }).join("") +
-          "</select>" +
+              ? '<span class="sn-status-pill sn-status-pill--ok">● Pemindai AI Siap</span>'
+              : '<span class="sn-status-pill sn-status-pill--bad">● Pemindai AI belum aktif — hubungi Admin / CEO</span>') +
+          '<details class="sn-adv"><summary>Pengaturan AI</summary>' +
+            '<div class="sn-adv__body">' +
+              '<label>Kualitas Baca<select class="sn-sel" id="sn-res">' +
+                '<option value="high"' + (st.mediaResolution === "high" ? " selected" : "") + '>Tinggi (Nota Tulisan Tangan)</option>' +
+                '<option value="medium"' + (st.mediaResolution === "medium" ? " selected" : "") + '>Sedang (Struk Kasir — lebih cepat)</option>' +
+              "</select></label>" +
+              '<label>Model AI<select class="sn-sel" id="sn-model">' +
+                '<option value="">Otomatis (' + esc(st.aiModel) + ")</option>" +
+                st.aiModels.map(function (m) {
+                  return '<option value="' + esc(m) + '"' + (st.selectedModel === m ? " selected" : "") + ">" + esc(m) + "</option>";
+                }).join("") +
+              "</select></label>" +
+            "</div>" +
+          "</details>" +
         "</div>" +
         '<div class="sn-bar__grp">' +
-          (readyN ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="batch"' + (st.batchBusy ? " disabled" : "") + '>' + (st.batchBusy ? ("Memindai " + st.batchDone + "/" + st.batchTotal + "…") : ("Pindai Semua (" + readyN + ")")) + "</button>" : "") +
-          (apprN > 1 ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-batch"' + (st.pushBusy ? " disabled" : "") + '>Simpan Semua Disetujui (' + apprN + ")</button>" : "") +
-          (scannedN ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-all">Ekspor Excel (' + scannedN + ")</button>" : "") +
-          (scannedN ? '<button type="button" class="btn btn--sm" data-sn-act="csv-all">CSV</button>' : "") +
+          (st.batchBusy
+            ? '<span class="sn-status-pill sn-status-pill--warn">Memindai ' + st.batchDone + "/" + st.batchTotal + '…</span>' +
+              '<button type="button" class="btn btn--sm btn--danger" data-sn-act="batch-cancel">Hentikan</button>'
+            : (readyN ? '<button type="button" class="btn btn--sm' + (batchScanPrimary ? " btn--primary" : "") + '" data-sn-act="batch">Pindai Semua (' + readyN + ")</button>" : "")) +
+          (apprN > 1 ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-batch"' + (st.pushBusy ? " disabled" : "") + '>Simpan Semua (' + apprN + ")</button>" : "") +
+          (scannedN ? '<button type="button" class="btn btn--sm btn--ghost" data-sn-act="xlsx-all">Ekspor Excel (' + scannedN + ")</button>" : "") +
+          (scannedN ? '<button type="button" class="btn btn--sm btn--ghost" data-sn-act="csv-all">CSV</button>' : "") +
         "</div>" +
       "</div>";
 
-      // --- DROPZONE (compact once files exist so review stays immediately visible) ---
+      // --- DROPZONE (primary button ONLY when queue is empty; secondary once receipts exist) ---
       h += '<div class="sn-drop' + (all.length ? " is-compact" : "") + '" id="sn-drop">' +
-        '<div><p class="sn-drop__title">' + (all.length ? "Tambah Foto Nota Lagi ke Batch" : "Unggah Foto Nota Tulisan Tangan atau Struk Toko Bangunan") + "</p>" +
-        '<p class="sn-drop__sub">' + (all.length ? "Semua hasil Pindai Semua wajib ditinjau &amp; disetujui penginput sebelum disimpan." : "Mendukung upload banyak nota sekaligus (batch). Gambar diperkecil ke ~1500px berwarna agar tinta pena &amp; cap LUNAS tetap tajam.") + "</p></div>" +
+        '<div><p class="sn-drop__title">' + (all.length ? "Tambah Foto Nota Lain ke Antrean" : "Unggah Foto Nota Tulisan Tangan atau Struk Toko") + "</p>" +
+        '<p class="sn-drop__sub">' + (all.length ? "File atau foto nota yang sudah pernah tersimpan akan otomatis terdeteksi &amp; diblokir agar tidak dobel." : "Bisa pilih banyak foto sekaligus. Sistem otomatis mendeteksi file nota duplikat agar tidak masuk berulang.") + "</p></div>" +
         '<div class="sn-drop__btns">' +
-          '<label class="btn btn--sm btn--primary" style="cursor:pointer">' + (all.length ? "+ Tambah Foto / Batch" : "Pilih Foto Nota / Batch (.jpg, .png, .webp)") + '<input type="file" id="sn-pick" accept="image/*" multiple hidden></label>' +
+          '<label class="btn btn--sm' + (all.length ? "" : " btn--primary") + '" style="cursor:pointer">' + (all.length ? "+ Tambah Foto" : "Pilih Foto Nota / Batch") + '<input type="file" id="sn-pick" accept="image/*" multiple hidden></label>' +
           '<label class="btn btn--sm" style="cursor:pointer">Kamera HP<input type="file" id="sn-cam" accept="image/*" capture="environment" hidden></label>' +
         "</div>" +
       "</div>";
 
-      // --- BATCH QUEUE PANEL (Filters + Progress + Scroll-Preserving Strip) ---
+      // --- BATCH QUEUE PANEL ---
       if (all.length) {
         var progPct = Math.round(((scannedN + savedN) / Math.max(1, all.length * 2)) * 100);
         h += '<div class="sn-batch-panel">' +
           '<div class="sn-batch-top">' +
-            '<div class="sn-pills" role="tablist" aria-label="Filter antrean nota">' +
+            '<div class="sn-pills" role="group" aria-label="Saring antrean nota">' +
               pill("all", "Semua (" + all.length + ")") +
               pill("ready", "Siap Pindai (" + readyN + ")") +
-              pill("wait_appr", "Menunggu Approval (" + waitApprN + ")") +
-              pill("approved", "Disetujui ✓ (" + apprN + ")") +
+              pill("wait_appr", "Perlu Dicek (" + waitApprN + ")") +
+              pill("approved", "Siap Simpan (" + apprN + ")") +
+              (dupN ? pill("dup", "Duplikat (" + dupN + ")") : "") +
               pill("saved", "Tersimpan (" + savedN + ")") +
             "</div>" +
-            '<span class="small muted">' + scannedN + "/" + all.length + " dipindai · " + (apprN + savedN) + " disetujui · " + savedN + " tersimpan</span>" +
+            '<span class="small muted">' + scannedN + "/" + all.length + " dipindai · " + savedN + " tersimpan" + (dupN ? " · " + dupN + " duplikat" : "") + "</span>" +
           "</div>" +
           '<div class="sn-bprog"><div class="sn-bprog__track"><div class="sn-bprog__fill" style="width:' + progPct + '%"></div></div></div>';
 
         if (!visList.length) {
-          h += '<p class="muted small" style="margin:4px 0">Tidak ada nota pada filter ini. Pilih filter <strong>Semua</strong>.</p>';
+          h += '<p class="muted small" style="margin:4px 0">Tidak ada nota pada saringan ini. Pilih <strong>Semua</strong> untuk melihat seluruh antrean.</p>';
         } else {
           h += '<div class="sn-queue">';
           visList.forEach(function (e, i) {
             var isAct = cur && cur.id === e.id;
+            var isDupHard = e.dup && e.dup.level === "hard" && !e.savedDoc;
+            var isDupWarn = e.dup && e.dup.level === "content" && !e.dupOverride && !e.savedDoc;
             var stTag = e.savedDoc ? '<span class="badge badge--ok">Tersimpan · ' + esc(e.savedDoc.no) + "</span>"
+              : isDupHard ? '<span class="badge badge--bad">Duplikat File</span>'
+              : isDupWarn ? '<span class="badge badge--warn">Mirip Duplikat</span>'
               : e.status === "scanning" ? '<span class="badge badge--info">Memindai…</span>'
-              : e.status === "error" ? '<span class="badge badge--bad">Galat</span>'
+              : e.status === "error" ? '<span class="badge badge--bad">Gagal Pindai</span>'
               : e.data
-                ? (e.approved ? '<span class="badge badge--ok">Disetujui ✓</span>' : (e.data.needs_review ? '<span class="badge badge--warn">Perlu Cek · Tunggu Approve</span>' : '<span class="badge badge--info">Tunggu Approve</span>'))
+                ? (e.approved ? '<span class="badge badge--ok">Sudah Benar ✓</span>' : (e.data.needs_review ? '<span class="badge badge--warn">Cek Angka</span>' : '<span class="badge badge--info">Perlu Dicek</span>'))
                 : '<span class="badge badge--neutral">Siap Pindai</span>';
             var label = (e.data && e.data.vendor_name) || e.fileName;
-            var sub = e.data ? rp(e.data.computed_total || e.data.extracted_total) : (Math.max(1, Math.round(e.compSize / 1024)) + " KB");
-            h += '<div class="sn-qitem' + (isAct ? " is-active" : "") + '" data-sn-sel="' + esc(e.id) + '" role="button" tabindex="0">' +
-              '<span class="sn-qitem__idx">#' + (i + 1) + "</span>" +
-              '<img class="sn-qitem__thumb" src="' + esc(e.previewUrl) + '" alt="">' +
-              '<div class="sn-qitem__info">' +
-                '<div class="sn-qitem__name" title="' + esc(label) + '">' + esc(label) + "</div>" +
-                '<div class="sn-qitem__meta">' + esc(sub) + "</div>" +
-                "<div>" + stTag + "</div>" +
-              "</div>" +
-              '<button type="button" class="sn-qitem__del" data-sn-del="' + esc(e.id) + '" title="Hapus dari antrean" aria-label="Hapus nota">×</button>' +
+            var sub = e.data ? rp(entryGrand(e.data)) : (Math.max(1, Math.round(e.compSize / 1024)) + " KB");
+            h += '<div class="sn-qitem' + (isAct ? " is-active" : "") + (isDupHard ? " is-dup" : "") + '" data-sn-qid="' + esc(e.id) + '">' +
+              '<button type="button" class="sn-qitem__body" data-sn-sel="' + esc(e.id) + '" aria-pressed="' + (isAct ? "true" : "false") + '">' +
+                '<span class="sn-qitem__idx">#' + (i + 1) + "</span>" +
+                '<img class="sn-qitem__thumb" src="' + esc(e.previewUrl) + '" alt="">' +
+                '<span class="sn-qitem__info">' +
+                  '<span class="sn-qitem__name" title="' + esc(label) + '">' + esc(label) + "</span>" +
+                  '<span class="sn-qitem__meta">' + esc(sub) + "</span>" +
+                  '<span>' + stTag + "</span>" +
+                "</span>" +
+              "</button>" +
+              '<button type="button" class="sn-qitem__del" data-sn-del="' + esc(e.id) + '" title="Hapus dari antrean" aria-label="Hapus nota ' + esc(label) + '">×</button>' +
             "</div>";
           });
           h += "</div>";
@@ -733,230 +1434,223 @@
         h += "</div>";
       }
 
-      // --- STICKY PREV / NEXT NAVIGATION STRIP ---
-      if (cur && visList.length) {
+      // --- COMPACT PREV / NEXT NAVIGATION STRIP (no duplicated Approve/Save buttons!) ---
+      if (cur && visList.length > 1) {
         h += '<div class="sn-navstrip">' +
           '<div class="sn-navstrip__pager">' +
             '<button type="button" class="btn btn--sm" data-sn-act="prev"' + (hasPrev ? "" : " disabled") + ' title="Nota sebelumnya (Alt+←)">← Sebelumnya</button>' +
             '<span class="sn-navstrip__pos">Nota ' + (curIdx >= 0 ? curIdx + 1 : 1) + " / " + visList.length + "</span>" +
             '<button type="button" class="btn btn--sm" data-sn-act="next"' + (hasNext ? "" : " disabled") + ' title="Nota berikutnya (Alt+→)">Berikutnya →</button>' +
-            '<select class="sn-sel sn-jump" id="sn-jump" aria-label="Lompat ke nota">' +
-              visList.map(function (e, i) {
-                var nm = (e.data && e.data.vendor_name) || e.fileName;
-                var mk = e.savedDoc ? " ✓✓" : e.approved ? " ✓" : e.data ? " •" : "";
-                return '<option value="' + esc(e.id) + '"' + (e.id === cur.id ? " selected" : "") + ">" + esc("#" + (i + 1) + " " + nm.slice(0, 26) + mk) + "</option>";
-              }).join("") +
-            "</select>" +
           "</div>" +
-          '<div class="sn-bar__grp">' +
-            (cur.data && !cur.savedDoc
-              ? '<button type="button" class="btn btn--sm' + (cur.approved ? "" : " btn--primary") + '" data-sn-act="toggle-approve">' + (cur.approved ? "✓ Sudah Disetujui (Batalkan)" : "✓ Setujui Hasil Scan (Approve)") + "</button>"
-              : "") +
-            (cur.data && cur.approved && !cur.savedDoc && hasNext
-              ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-next"' + (st.pushBusy ? " disabled" : "") + ">Simpan &amp; Lanjut →</button>"
-              : "") +
-          "</div>" +
+          '<select class="sn-sel sn-jump" id="sn-jump" aria-label="Pindah cepat ke nota">' +
+            visList.map(function (e, i) {
+              var nm = (e.data && e.data.vendor_name) || e.fileName;
+              var mk = e.savedDoc ? " ✓✓" : (e.dup && e.dup.level === "hard") ? " ⛔" : e.approved ? " ✓" : e.data ? " •" : "";
+              return '<option value="' + esc(e.id) + '"' + (e.id === cur.id ? " selected" : "") + ">" + esc("#" + (i + 1) + " " + nm.slice(0, 28) + mk) + "</option>";
+            }).join("") +
+          "</select>" +
         "</div>";
       }
 
       // --- SIDE-BY-SIDE REVIEW WORKSPACE ---
       if (cur) {
         var d = cur.data;
+        var cfg = ensureCfg(cur);
         var vMatch = d && d.vendor_name ? findMasterVendor(d.vendor_name) : null;
         var imgTf = "translate(" + Math.round(st.panX) + "px, " + Math.round(st.panY) + "px) scale(" + st.zoom + ") rotate(" + st.rot + "deg)";
+        var hardDup = !!(cur.dup && cur.dup.level === "hard" && !cur.savedDoc);
+        var dupBlocked = isBlockedByDup(cur);
 
         h += '<div class="sn-work">';
 
-        // LEFT PANE: RECEIPT VIEWER WITH SMOOTH ZOOM & HAND PAN
+        // LEFT PANE: RECEIPT VIEWER
         h += '<section class="sn-pane">' +
           '<div class="sn-pane__head">' +
             '<h3>Foto Nota Asli</h3>' +
             '<div class="sn-bar__grp">' +
-              '<button type="button" class="btn btn--sm" data-sn-act="zout" title="Perkecil">−</button>' +
-              '<span class="small muted" data-sn-zlbl>' + Math.round(st.zoom * 100) + '%</span>' +
-              '<button type="button" class="btn btn--sm" data-sn-act="zin" title="Perbesar">+</button>' +
-              '<button type="button" class="btn btn--sm" data-sn-act="rot" title="Putar 90°">↻ 90°</button>' +
-              '<button type="button" class="btn btn--sm" data-sn-act="zreset">Reset</button>' +
-              '<button type="button" class="btn btn--sm" data-sn-act="lb" title="Layar penuh">⤢</button>' +
+              '<button type="button" class="btn btn--sm" data-sn-act="zout" title="Perkecil" aria-label="Perkecil foto">−</button>' +
+              '<span class="small muted" data-sn-zlbl>' + Math.round(st.zoom * 100) + "%</span>" +
+              '<button type="button" class="btn btn--sm" data-sn-act="zin" title="Perbesar" aria-label="Perbesar foto">+</button>' +
+              '<button type="button" class="btn btn--sm" data-sn-act="rot" title="Putar 90°" aria-label="Putar 90 derajat">↻</button>' +
+              '<button type="button" class="btn btn--sm btn--ghost" data-sn-act="zreset">Reset</button>' +
+              '<button type="button" class="btn btn--sm" data-sn-act="lb" title="Perbesar layar penuh" aria-label="Buka foto layar penuh">⤢</button>' +
             "</div>" +
           "</div>" +
           '<div class="sn-viewer" data-sn-pan="1">' +
             '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:' + imgTf + '" draggable="false">' +
-            '<span class="sn-viewer__hint">Seret (Hand Pan) · Scroll/Klik 2× untuk Zoom</span>' +
+            '<span class="sn-viewer__hint">Geser foto untuk melihat detail · Gulir atau ketuk 2× untuk perbesar</span>' +
           "</div>" +
           '<div class="sn-viewer__bar">' +
-            '<span>' + esc(cur.fileName) + " · " + cur.width + "×" + cur.height + "px · " + Math.max(1, Math.round(cur.compSize / 1024)) + " KB</span>" +
-            '<button type="button" class="btn btn--sm btn--primary" data-sn-act="scan-cur"' + (cur.status === "scanning" ? " disabled" : "") + '>' + (cur.status === "scanning" ? "Memindai Gemini…" : (cur.data ? "Pindai Ulang AI" : "Pindai Nota Ini")) + "</button>" +
+            '<span>' + esc(cur.fileName) + " · " + Math.max(1, Math.round(cur.compSize / 1024)) + " KB</span>" +
+            (!cur.savedDoc && !hardDup
+              ? '<button type="button" class="btn btn--sm' + (cur.data ? " btn--ghost" : " btn--primary") + '" data-sn-act="scan-cur"' + (cur.status === "scanning" ? " disabled" : "") + '>' +
+                (cur.status === "scanning" ? "Memindai AI…" : (cur.data ? "Pindai Ulang AI" : "Pindai Nota Ini")) + "</button>"
+              : "") +
           "</div>" +
         "</section>";
 
-        // RIGHT PANE: APPROVAL GATE + MATH AUDIT + FORM + PUSH
+        // RIGHT PANE: DUPLICATE CHECK + VERIFICATION + FORM + PUSH
         h += '<section class="sn-pane">' +
           '<div class="sn-pane__head">' +
-            '<h3>Hasil Ekstraksi &amp; Approval Penginput</h3>' +
+            '<h3>Hasil Baca &amp; Simpan ke Portal</h3>' +
             '<div class="sn-bar__grp">' +
-              (cur.modelUsed ? '<span class="badge badge--neutral">' + esc(cur.modelUsed) + "</span>" : "") +
-              (d ? '<button type="button" class="btn btn--sm" data-sn-act="xlsx-one">Excel</button>' : "") +
+              '<button type="button" class="btn btn--sm sn-mob-photo" data-sn-act="lb">Lihat Foto</button>' +
+              (d ? '<button type="button" class="btn btn--sm btn--ghost" data-sn-act="xlsx-one">Unduh Excel</button>' : "") +
             "</div>" +
           "</div>" +
-          '<div class="sn-pane__body">';
+          '<div class="sn-pane__body">' +
+          '<div data-sn-duphost>' + renderDupBanner(cur) + "</div>";
 
-        if (cur.status === "scanning") {
-          h += '<p class="muted" style="padding:28px 0;text-align:center">Sedang membaca foto nota &amp; mengaudit angka dengan Gemini Vision…</p>';
+        if (hardDup) {
+          h += '<p class="muted small" style="margin:0">Pemindaian dan penyimpanan dinonaktifkan untuk file duplikat ini demi menjaga pembukuan proyek tetap akurat.</p>';
+        } else if (cur.status === "scanning") {
+          h += '<p class="muted" style="padding:28px 0;text-align:center">Sedang membaca foto nota &amp; mencocokkan angka dengan AI…</p>';
         } else if (cur.status === "error") {
           h += '<div class="sn-audit sn-audit--bad"><strong>Pemindaian gagal</strong><p class="small" style="margin:0">' + esc(cur.error) + '</p><div><button type="button" class="btn btn--sm btn--primary" data-sn-act="scan-cur">Coba Pindai Ulang</button></div></div>';
         } else if (!d) {
-          h += '<p class="muted" style="padding:24px 0;text-align:center">Klik <strong>Pindai Nota Ini</strong> atau <strong>Pindai Semua</strong> di atas untuk mengekstrak data secara otomatis.</p>';
+          h += '<p class="muted" style="padding:24px 0;text-align:center">Klik <strong>Pindai Nota Ini</strong> di kiri bawah foto (atau <strong>Pindai Semua</strong> di atas) untuk membaca isi nota otomatis.</p>';
         } else {
           var v = validateData(d);
 
-          // INPUTTER APPROVAL GATE
+          // VERIFICATION GATE (single primary button at Step 3!)
           if (!cur.savedDoc) {
-            h += '<div class="sn-appr' + (cur.approved ? " is-approved" : "") + '">' +
+            h += '<div class="sn-appr' + (cur.approved ? " is-approved" : dupBlocked ? " is-blocked" : "") + '" data-sn-apprbox>' +
               '<div class="sn-appr__text">' +
-                '<strong>' + (cur.approved ? "✓ Hasil Scan Disetujui Penginput" : "Menunggu Approval Penginput Data") + "</strong>" +
-                '<span>' + (cur.approved ? "Nota ini sudah diverifikasi dan siap disimpan ke Pengeluaran / Kas Kecil / PNR." : "Periksa kecocokan foto di kiri dengan tabel di bawah, koreksi bila perlu, lalu klik Setujui sebelum menyimpan ke portal.") + "</span>" +
+                '<strong>' + (cur.approved ? "✓ Data Nota Sudah Ditandai Benar" : dupBlocked ? "Perlu Konfirmasi Duplikat Dulu" : "Langkah 3: Cek Data & Tandai Sudah Benar") + "</strong>" +
+                '<span>' + (cur.approved ? "Siap disimpan ke portal di bagian bawah." : dupBlocked ? "Selesaikan peringatan duplikat di atas sebelum melanjutkan." : "Cocokkan nama toko, tanggal, dan angka dengan foto di kiri. Jika sudah tepat, klik tombol di samping.") + "</span>" +
               "</div>" +
-              '<button type="button" class="btn btn--sm' + (cur.approved ? "" : " btn--primary") + '" data-sn-act="toggle-approve">' + (cur.approved ? "Batalkan Approval" : "✓ Setujui Hasil Scan") + "</button>" +
+              '<button type="button" class="btn btn--sm' + (cur.approved || dupBlocked ? "" : " btn--primary") + '" data-sn-act="toggle-approve"' + (dupBlocked ? " disabled" : "") + '>' + (cur.approved ? "Ubah Lagi" : "✓ Tandai Sudah Benar") + "</button>" +
             "</div>";
           }
 
           var audCls = v.totalMismatch || v.rowIssues > 0 ? "sn-audit--bad" : v.needsReview ? "sn-audit--warn" : "sn-audit--ok";
-          h += '<div class="sn-audit ' + audCls + '">' +
-            '<div class="sn-audit__top">' +
-              '<strong>' + (v.needsReview ? "⚠ Perlu Tinjau Angka" : "✓ Validasi Matematika Cocok 100%") + "</strong>" +
-              (v.totalMismatch || (v.extracted <= 0 && v.computed > 0)
-                ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="use-computed">Pakai Total Hitungan (' + esc(rp(v.computed)) + ")</button>"
-                : "") +
-            "</div>" +
-            '<div class="sn-audit__nums">' +
-              '<span>Total Tertera: <strong>' + esc(rp(v.extracted)) + "</strong></span>" +
-              '<span>Total Rincian: <strong>' + esc(rp(v.computed)) + "</strong></span>" +
-              (v.totalDiff !== 0 ? '<span>Selisih: <strong>' + esc(rp(Math.abs(v.totalDiff))) + "</strong></span>" : "") +
-            "</div>" +
-            (v.warnings.length ? '<ul class="sn-audit__list">' + v.warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" : "") +
-          "</div>";
+          h += '<div class="sn-audit ' + audCls + '" data-sn-audit>' + renderAuditBoxInner(v) + "</div>";
 
           // HEADER FIELDS
           h += '<div class="sn-hgrid">' +
-            '<label class="sn-field sn-field--2"><span>Nama Toko / Vendor ' + (vMatch ? '<em class="badge badge--ok">Master: ' + esc(vMatch.data.nama) + "</em>" : '<em class="badge badge--neutral">Vendor Baru</em>') + '</span><input class="sn-in" data-h="vendor_name" value="' + esc(d.vendor_name || "") + '" placeholder="mis. TB Berkah Mandiri"></label>' +
-            '<label class="sn-field"><span>Tanggal Nota</span><input class="sn-in" type="date" data-h="date" value="' + esc(d.date || "") + '"></label>' +
-            '<label class="sn-field"><span>No. Nota / Invoice</span><input class="sn-in" data-h="invoice_no" value="' + esc(d.invoice_no || "") + '" placeholder="mis. BCWO8"></label>' +
-            '<label class="sn-field"><span>Status Bayar</span><input class="sn-in" data-h="payment_status" value="' + esc(d.payment_status || "") + '" placeholder="LUNAS / TEMPO / DP"></label>' +
-            '<label class="sn-field"><span>Metode Bayar</span><input class="sn-in" data-h="payment_method" value="' + esc(d.payment_method || "") + '" placeholder="Tunai / Transfer / QRIS"></label>' +
-            '<label class="sn-field sn-field--2"><span>Pelanggan / Catatan Nota</span><input class="sn-in" data-h="notes" value="' + esc(d.notes || d.customer || "") + '" placeholder="Opsional"></label>' +
-            '<label class="sn-field"><span>Total Tertera (Rp)</span><input class="sn-in sn-in--num" type="number" step="any" data-h="extracted_total" value="' + esc(d.extracted_total || 0) + '"></label>' +
+            '<label class="sn-field sn-field--2"><span>Nama Toko / Vendor <em data-sn-vbadge class="badge ' + (vMatch ? "badge--ok" : "badge--neutral") + '">' + (vMatch ? "Master: " + esc(vMatch.data.nama) : "Vendor Baru") + '</em></span><input class="sn-in" data-h="vendor_name" value="' + esc(d.vendor_name || "") + '" placeholder="mis. TB Berkah Mandiri"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>Tanggal Nota</span><input class="sn-in" type="date" data-h="date" value="' + esc(d.date || "") + '"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>No. Nota / Invoice</span><input class="sn-in" data-h="invoice_no" value="' + esc(d.invoice_no || "") + '" placeholder="mis. INV-008"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>Status Bayar</span><input class="sn-in" data-h="payment_status" value="' + esc(d.payment_status || "") + '" placeholder="LUNAS / TEMPO / DP"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>Metode Bayar</span><input class="sn-in" data-h="payment_method" value="' + esc(d.payment_method || "") + '" placeholder="Tunai / Transfer / QRIS"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field sn-field--2"><span>Catatan Nota</span><input class="sn-in" data-h="notes" value="' + esc(d.notes || d.customer || "") + '" placeholder="Opsional"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>Total di Nota (Rp)</span><input class="sn-in sn-in--num" type="number" step="any" data-h="extracted_total" value="' + esc(d.extracted_total || 0) + '"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
           "</div>";
 
           // EDITABLE LINE ITEMS TABLE
           h += '<div class="sn-twrap"><table class="sn-table"><thead><tr>' +
-            '<th class="ctr" style="width:32px">#</th>' +
-            '<th style="width:72px" class="num">Qty</th>' +
-            '<th style="width:72px">Satuan</th>' +
+            '<th class="ctr" style="width:28px">#</th>' +
+            '<th style="width:58px" class="num">Qty</th>' +
+            '<th style="width:62px">Satuan</th>' +
             '<th>Nama Barang / Material</th>' +
-            '<th style="width:112px" class="num">Harga Satuan</th>' +
-            '<th style="width:118px" class="num">Subtotal</th>' +
-            '<th class="ctr" style="width:40px">Cek</th>' +
-            '<th class="ctr" style="width:30px"></th>' +
+            '<th style="width:98px" class="num">Harga</th>' +
+            '<th style="width:104px" class="num">Subtotal</th>' +
+            '<th class="ctr" style="width:34px">Cek</th>' +
+            (cur.savedDoc ? "" : '<th class="ctr" style="width:30px"></th>') +
           "</tr></thead><tbody>";
 
           (d.items || []).forEach(function (it, idx) {
             h += '<tr class="' + (it.row_mismatch ? "is-mismatch" : "") + '" data-ri="' + idx + '">' +
               '<td class="ctr muted">' + (idx + 1) + "</td>" +
-              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="qty" value="' + esc(it.qty) + '"></td>' +
-              '<td><input class="sn-in" data-if="unit" value="' + esc(it.unit || "") + '" placeholder="Pcs"></td>' +
-              '<td><input class="sn-in" data-if="name" value="' + esc(it.name || "") + '" placeholder="Nama barang"></td>' +
-              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="unit_price" value="' + esc(it.unit_price) + '"></td>' +
-              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="subtotal" value="' + esc(it.subtotal) + '"></td>' +
-              '<td class="ctr">' + (it.row_mismatch ? '<span class="sn-row-flag sn-row-flag--bad" title="' + esc(it.row_note) + '">⚠</span>' : '<span class="sn-row-flag sn-row-flag--ok">✓</span>') + "</td>" +
-              '<td class="ctr"><button type="button" class="dc-x" data-sn-delrow="' + idx + '" title="Hapus baris">×</button></td>' +
+              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="qty" value="' + esc(it.qty) + '"' + (cur.savedDoc ? " disabled" : "") + '></td>' +
+              '<td><input class="sn-in" data-if="unit" value="' + esc(it.unit || "") + '" placeholder="Pcs"' + (cur.savedDoc ? " disabled" : "") + '></td>' +
+              '<td><input class="sn-in" data-if="name" value="' + esc(it.name || "") + '" placeholder="Nama barang"' + (cur.savedDoc ? " disabled" : "") + '></td>' +
+              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="unit_price" value="' + esc(it.unit_price) + '"' + (cur.savedDoc ? " disabled" : "") + '></td>' +
+              '<td><input class="sn-in sn-in--num" type="number" step="any" data-if="subtotal" value="' + esc(it.subtotal) + '"' + (cur.savedDoc ? " disabled" : "") + '></td>' +
+              '<td class="ctr" data-sn-rflag>' + (it.row_mismatch ? '<span class="sn-row-flag sn-row-flag--bad" title="' + esc(it.row_note) + '">⚠</span>' : '<span class="sn-row-flag sn-row-flag--ok">✓</span>') + "</td>" +
+              (cur.savedDoc ? "" : '<td class="ctr"><button type="button" class="dc-x" data-sn-delrow="' + idx + '" title="Hapus baris" aria-label="Hapus baris ' + (idx + 1) + '">×</button></td>') +
             "</tr>";
           });
           h += "</tbody><tfoot><tr>" +
-            '<td colspan="5">TOTAL HITUNGAN RINCIAN (' + (d.items || []).length + ' item) · <button type="button" class="btn btn--sm" data-sn-act="add-row">+ Tambah Baris</button></td>' +
-            '<td class="num">' + esc(rp(v.computed)) + '</td><td colspan="2"></td>' +
+            '<td colspan="5">TOTAL RINCIAN (' + (d.items || []).length + " item)" + (cur.savedDoc ? "" : ' · <button type="button" class="btn btn--sm btn--ghost" data-sn-act="add-row">+ Tambah Baris</button>') + "</td>" +
+            '<td class="num" data-sn-computed>' + esc(rp(v.computed)) + '</td><td colspan="' + (cur.savedDoc ? "1" : "2") + '"></td>' +
           "</tr></tfoot></table></div>";
 
-          // PUSH TO PORTAL PANEL
-          var secs = st.pushProj ? rabSections(st.pushProj) : [];
-          var pos = st.pushProj ? approvedPOs(st.pushProj) : [];
-          var kasDrafts = st.pushProj ? draftKasDocs(st.pushProj) : [];
-          var wbsList = st.pushProj ? rabItemsFlat(st.pushProj) : [];
-
+          // ALREADY SAVED STATE (replaces save form so double-saving is impossible!)
           if (cur.savedDoc) {
             h += '<div class="sn-saved-box">' +
-              '<p><strong>Tersimpan ke Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + "</strong> sudah dibuat beserta lampiran foto notanya.</p>" +
-              '<div class="sn-bar__grp"><a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '">Buka ' + esc(cur.savedDoc.no) + " ↗</a>" +
-              (hasNext ? '<button type="button" class="btn btn--sm" data-sn-act="next">Lanjut Nota Berikutnya →</button>' : "") + "</div>" +
+              '<p><strong>✓ Sudah Tersimpan di Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + "</strong> tercatat beserta sidik jari anti-duplikat &amp; lampiran foto notanya.</p>" +
+              '<div class="sn-bar__grp">' +
+                '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '">Buka ' + esc(cur.savedDoc.no) + " ↗</a>" +
+                (hasNext ? '<button type="button" class="btn btn--sm" data-sn-act="next">Lanjut Nota Berikutnya →</button>' : "") +
+              "</div>" +
             "</div>";
-          }
+          } else {
+            // STEP 4: PUSH TO PORTAL PANEL (persisted per entry in cfg!)
+            var secs = cfg.project ? rabSections(cfg.project) : [];
+            var pos = cfg.project ? approvedPOs(cfg.project) : [];
+            var kasDrafts = cfg.project ? draftKasDocs(cfg.project) : [];
+            var wbsList = cfg.project ? rabItemsFlat(cfg.project) : [];
+            var defaultKasVal = cfg.kasDocId || (kasDrafts[0] ? kasDrafts[0].id : "__new__");
 
-          h += '<div class="sn-push">' +
-            '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
-              '<strong style="font-size:13.5px">Simpan ke Portal Internal</strong>' +
-              '<div class="sn-tabs">' +
-                '<button type="button" class="sn-tab' + (st.pushMode === "BYR" ? " is-on" : "") + '" data-sn-mode="BYR">Pengeluaran Material/SMKK (BYR)</button>' +
-                '<button type="button" class="sn-tab' + (st.pushMode === "KAS" ? " is-on" : "") + '" data-sn-mode="KAS">Kas Kecil (KAS)</button>' +
-                '<button type="button" class="sn-tab' + (st.pushMode === "PNR" ? " is-on" : "") + '" data-sn-mode="PNR">Penerimaan Barang (PNR)</button>' +
+            h += '<div class="sn-push">' +
+              '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
+                '<strong style="font-size:13.5px">Langkah 4: Simpan ke Portal Internal</strong>' +
+                '<div class="sn-tabs" role="group" aria-label="Tujuan simpan">' +
+                  '<button type="button" class="sn-tab' + (cfg.mode === "BYR" ? " is-on" : "") + '" data-sn-mode="BYR" aria-pressed="' + (cfg.mode === "BYR") + '">Pengeluaran (BYR)</button>' +
+                  '<button type="button" class="sn-tab' + (cfg.mode === "KAS" ? " is-on" : "") + '" data-sn-mode="KAS" aria-pressed="' + (cfg.mode === "KAS") + '">Kas Kecil (KAS)</button>' +
+                  '<button type="button" class="sn-tab' + (cfg.mode === "PNR" ? " is-on" : "") + '" data-sn-mode="PNR" aria-pressed="' + (cfg.mode === "PNR") + '">Penerimaan (PNR)</button>' +
+                "</div>" +
+              "</div>";
+
+            h += '<div class="sn-push-grid">' +
+              '<label class="sn-field"><span>Proyek Tujuan</span><select class="sn-in" data-cfg="project">' +
+                (projs.length
+                  ? projs.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === cfg.project ? " selected" : "") + ">" + esc(p.code + " — " + p.name) + "</option>"; }).join("")
+                  : '<option value="">Belum ada proyek</option>') +
+              "</select></label>";
+
+            if (cfg.mode === "BYR") {
+              h += '<label class="sn-field"><span>Kategori Pengeluaran</span><select class="sn-in" data-cfg="byrKategori">' +
+                  BYR_KAT.map(function (k) { return '<option value="' + esc(k) + '"' + (cfg.byrKategori === k ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") +
+                "</select></label>" +
+                '<label class="sn-field"><span>Kategori RAB (Cost Control · opsional)</span><select class="sn-in" data-cfg="byrSeksi">' +
+                  '<option value="">— Belum dialokasikan (tetap masuk total) —</option>' +
+                  secs.map(function (s) { return '<option value="' + esc(s.value) + '"' + (cfg.byrSeksi === s.value ? " selected" : "") + ">" + esc(s.label) + "</option>"; }).join("") +
+                "</select></label>" +
+                '<label class="sn-field"><span>Ref. PO Disetujui (opsional)</span><select class="sn-in" data-cfg="byrPo">' +
+                  '<option value="">— Tanpa PO / Belanja Langsung —</option>' +
+                  pos.map(function (po) { return '<option value="' + esc(po.id) + '"' + (cfg.byrPo === po.id ? " selected" : "") + ">" + esc(po.no + " — " + (po.data.vendor || "") + " (" + rp(po.data.total) + ")") + "</option>"; }).join("") +
+                "</select></label>";
+            } else if (cfg.mode === "KAS") {
+              h += '<label class="sn-field"><span>Kategori Kas Kecil</span><select class="sn-in" data-cfg="kasKategori">' +
+                  KAS_KAT.map(function (k) { return '<option value="' + esc(k) + '"' + (cfg.kasKategori === k ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") +
+                "</select></label>" +
+                '<label class="sn-field"><span>Periode Kas Kecil</span><select class="sn-in" data-cfg="kasDocId">' +
+                  kasDrafts.map(function (kd) { return '<option value="' + esc(kd.id) + '"' + (defaultKasVal === kd.id ? " selected" : "") + ">" + esc("Gabung ke " + kd.no + " (" + (kd.data.dari || "") + " s.d. " + (kd.data.sampai || "") + ")") + "</option>"; }).join("") +
+                  '<option value="__new__"' + (defaultKasVal === "__new__" ? " selected" : "") + '>+ Buka Periode Kas Kecil Baru</option>' +
+                "</select></label>" +
+                '<label class="sn-field"><span>Item RAB / WBS (opsional)</span><select class="sn-in" data-cfg="kasWbs">' +
+                  '<option value="">— Tanpa WBS khusus —</option>' +
+                  wbsList.map(function (w) { return '<option value="' + esc(w.wbs) + '"' + (cfg.kasWbs === w.wbs ? " selected" : "") + ">" + esc(w.label.slice(0, 72)) + "</option>"; }).join("") +
+                "</select></label>";
+            } else if (cfg.mode === "PNR") {
+              h += '<label class="sn-field"><span>Purchase Order (PO Disetujui) *</span><select class="sn-in" data-cfg="pnrPo">' +
+                  (pos.length
+                    ? pos.map(function (po) { return '<option value="' + esc(po.id) + '"' + (cfg.pnrPo === po.id ? " selected" : "") + ">" + esc(po.no + " — " + (po.data.vendor || "") + " (" + rp(po.data.total) + ")") + "</option>"; }).join("")
+                    : '<option value="">Belum ada PO disetujui di proyek ini</option>') +
+                "</select></label>";
+            }
+            h += "</div>";
+
+            var pushDis = st.pushBusy || !projs.length || !cur.approved || dupBlocked;
+            var savePrimaryCls = cur.approved && !dupBlocked ? (hasNext ? "" : " btn--primary") : "";
+            h += '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
+              '<div style="display:flex;flex-direction:column;gap:6px">' +
+                '<label class="sn-chk"><input type="checkbox" data-cfg="attachPhoto"' + (cfg.attachPhoto ? " checked" : "") + '> Lampirkan foto nota secara otomatis</label>' +
+                (!vMatch && d.vendor_name ? '<label class="sn-chk"><input type="checkbox" data-cfg="registerVendor"' + (cfg.registerVendor ? " checked" : "") + '> Daftarkan <strong>' + esc(d.vendor_name) + '</strong> ke Master Vendor</label>' : "") +
+                (cfg.mode === "KAS" && (d.items || []).length > 1 ? '<label class="sn-chk"><input type="checkbox" data-cfg="kasSplitItems"' + (cfg.kasSplitItems ? " checked" : "") + '> Pecah tiap barang jadi baris terpisah di Kas Kecil</label>' : "") +
+              "</div>" +
+              '<div class="sn-bar__grp">' +
+                '<button type="button" class="btn' + savePrimaryCls + '" data-sn-act="push"' + (pushDis ? " disabled" : "") + '>' +
+                  (st.pushBusy ? "Menyimpan…" : dupBlocked ? "Diblokir — Nota Duplikat" : (!cur.approved ? "Cek & Tandai Benar Dulu di Atas" : ("Simpan ke " + modeLabel(cfg.mode)))) +
+                "</button>" +
+                (hasNext && cur.approved && !dupBlocked ? '<button type="button" class="btn btn--primary" data-sn-act="push-next"' + (pushDis ? " disabled" : "") + ">Simpan &amp; Lanjut →</button>" : "") +
               "</div>" +
             "</div>";
 
-          h += '<div class="sn-push-grid">' +
-            '<label class="sn-field"><span>Proyek Tujuan</span><select class="sn-in" id="sn-proj">' +
-              (projs.length
-                ? projs.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === st.pushProj ? " selected" : "") + ">" + esc(p.code + " — " + p.name) + "</option>"; }).join("")
-                : '<option value="">Belum ada proyek</option>') +
-            "</select></label>";
-
-          if (st.pushMode === "BYR") {
-            h += '<label class="sn-field"><span>Kategori Pengeluaran</span><select class="sn-in" id="sn-byr-kat">' +
-                BYR_KAT.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("") +
-              "</select></label>" +
-              '<label class="sn-field"><span>Kategori RAB (Cost Control · opsional)</span><select class="sn-in" id="sn-byr-sec">' +
-                '<option value="">— Belum dialokasikan (tetap masuk total) —</option>' +
-                secs.map(function (s) { return '<option value="' + esc(s.value) + '">' + esc(s.label) + "</option>"; }).join("") +
-              "</select></label>" +
-              '<label class="sn-field"><span>Ref. PO Disetujui (opsional)</span><select class="sn-in" id="sn-byr-po">' +
-                '<option value="">— Tanpa PO / Belanja Langsung —</option>' +
-                pos.map(function (po) { return '<option value="' + esc(po.id) + '">' + esc(po.no + " — " + (po.data.vendor || "") + " (" + rp(po.data.total) + ")") + "</option>"; }).join("") +
-              "</select></label>";
-          } else if (st.pushMode === "KAS") {
-            h += '<label class="sn-field"><span>Kategori Kas Kecil</span><select class="sn-in" id="sn-kas-kat">' +
-                KAS_KAT.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("") +
-              "</select></label>" +
-              '<label class="sn-field"><span>Periode Kas Kecil</span><select class="sn-in" id="sn-kas-doc">' +
-                kasDrafts.map(function (kd) { return '<option value="' + esc(kd.id) + '">' + esc("Gabung ke " + kd.no + " (" + (kd.data.dari || "") + " s.d. " + (kd.data.sampai || "") + ")") + "</option>"; }).join("") +
-                '<option value="__new__">+ Buka Periode Kas Kecil Baru</option>' +
-              "</select></label>" +
-              '<label class="sn-field"><span>Item RAB / WBS (opsional)</span><select class="sn-in" id="sn-kas-wbs">' +
-                '<option value="">— Tanpa WBS khusus —</option>' +
-                wbsList.map(function (w) { return '<option value="' + esc(w.wbs) + '">' + esc(w.label.slice(0, 72)) + "</option>"; }).join("") +
-              "</select></label>";
-          } else if (st.pushMode === "PNR") {
-            h += '<label class="sn-field"><span>Purchase Order (PO Disetujui) *</span><select class="sn-in" id="sn-pnr-po">' +
-                (pos.length
-                  ? pos.map(function (po) { return '<option value="' + esc(po.id) + '">' + esc(po.no + " — " + (po.data.vendor || "") + " (" + rp(po.data.total) + ")") + "</option>"; }).join("")
-                  : '<option value="">Belum ada PO disetujui di proyek ini</option>') +
-              "</select></label>";
+            h += "</div>";
           }
-          h += "</div>";
-
-          var pushDis = st.pushBusy || !projs.length || !cur.approved;
-          h += '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
-            '<div style="display:flex;flex-direction:column;gap:6px">' +
-              '<label class="sn-chk"><input type="checkbox" id="sn-attach" checked> Lampirkan foto nota terkompresi secara otomatis</label>' +
-              (!vMatch && d.vendor_name ? '<label class="sn-chk"><input type="checkbox" id="sn-reg-vnd" checked> Daftarkan <strong>' + esc(d.vendor_name) + '</strong> ke Master Vendor (VND)</label>' : "") +
-              (st.pushMode === "KAS" && (d.items || []).length > 1 ? '<label class="sn-chk"><input type="checkbox" id="sn-kas-split"> Pecah setiap item menjadi baris terpisah di Kas Kecil</label>' : "") +
-            "</div>" +
-            '<div class="sn-bar__grp">' +
-              '<button type="button" class="btn btn--primary" data-sn-act="push"' + (pushDis ? " disabled" : "") + ' title="' + (cur.approved ? "" : "Klik Setujui Hasil Scan di atas terlebih dahulu") + '">' +
-                (st.pushBusy ? "Menyimpan…" : (!cur.approved ? "Tunggu Approval Penginput" : ("Simpan ke " + (st.pushMode === "BYR" ? "Pengeluaran (BYR)" : st.pushMode === "KAS" ? "Kas Kecil (KAS)" : "Penerimaan (PNR)")))) +
-              "</button>" +
-              (hasNext && cur.approved && !cur.savedDoc ? '<button type="button" class="btn" data-sn-act="push-next"' + (pushDis ? " disabled" : "") + ">Simpan &amp; Lanjut →</button>" : "") +
-            "</div>" +
-          "</div>";
-
-          h += "</div>";
         }
 
         h += "</div></section></div>";
@@ -964,13 +1658,13 @@
 
       if (st.lightbox && cur) {
         var lbTf = "translate(" + Math.round(st.panX) + "px, " + Math.round(st.panY) + "px) scale(" + st.zoom + ") rotate(" + st.rot + "deg)";
-        h += '<div class="sn-lb" data-sn-pan="1">' +
+        h += '<div class="sn-lb" data-sn-pan="1" role="dialog" aria-modal="true" aria-label="Pratinjau foto nota layar penuh">' +
           '<div class="sn-lb__bar">' +
-            '<button type="button" class="sn-lb__btn" data-sn-act="zout" title="Perkecil">−</button>' +
-            '<button type="button" class="sn-lb__btn" data-sn-act="zin" title="Perbesar">+</button>' +
-            '<button type="button" class="sn-lb__btn" data-sn-act="rot" title="Putar 90°">↻</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="zout" title="Perkecil" aria-label="Perkecil">−</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="zin" title="Perbesar" aria-label="Perbesar">+</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="rot" title="Putar 90°" aria-label="Putar 90 derajat">↻</button>' +
             '<button type="button" class="sn-lb__btn" data-sn-act="zreset">100%</button>' +
-            '<button type="button" class="sn-lb__btn" data-sn-act="lb-close" aria-label="Tutup">×</button>' +
+            '<button type="button" class="sn-lb__btn" data-sn-act="lb-close" aria-label="Tutup pratinjau">×</button>' +
           "</div>" +
           '<img src="' + esc(cur.previewUrl) + '" alt="' + esc(cur.fileName) + '" style="transform:' + lbTf + '" draggable="false">' +
         "</div>";
@@ -978,12 +1672,16 @@
 
       root.innerHTML = h;
 
-      // 2. RESTORE queue horizontal scroll EXACTLY where user left it!
+      if (st.lightbox) {
+        var closeBtn = $('[data-sn-act="lb-close"]', root);
+        if (closeBtn) try { closeBtn.focus(); } catch (e) {}
+      }
+
       var nextQueue = $(".sn-queue", root);
       if (nextQueue) {
         nextQueue.scrollLeft = st.queueScrollLeft || 0;
         if (opts.revealActive && cur) {
-          var actEl = nextQueue.querySelector('.sn-qitem[data-sn-sel="' + cur.id + '"]');
+          var actEl = nextQueue.querySelector('.sn-qitem[data-sn-qid="' + cur.id + '"]');
           if (actEl) {
             var qRect = nextQueue.getBoundingClientRect();
             var aRect = actEl.getBoundingClientRect();
@@ -995,8 +1693,13 @@
       }
     }
 
+    function stepLi(num, label, curStep, isDone) {
+      var cls = isDone ? "is-done" : (curStep === num ? "is-cur" : "");
+      return '<li class="sn-step ' + cls + '"><span class="sn-step__no">' + (isDone ? "✓" : num) + '</span><span>' + esc(label) + "</span></li>";
+    }
+
     function pill(key, label) {
-      return '<button type="button" class="sn-pill' + (st.filter === key ? " is-on" : "") + '" data-sn-filter="' + key + '">' + esc(label) + "</button>";
+      return '<button type="button" class="sn-pill' + (st.filter === key ? " is-on" : "") + '" data-sn-filter="' + key + '" aria-pressed="' + (st.filter === key) + '">' + esc(label) + "</button>";
     }
 
     // --- HAND PAN + WHEEL ZOOM + DOUBLE-CLICK ZOOM ---
@@ -1021,7 +1724,7 @@
       st.panY = drag.origY + (e.clientY - drag.startY);
       applyTransformLive();
     });
-    function endPan(e) {
+    function endPan() {
       if (!drag.active) return;
       if (drag.el) {
         drag.el.classList.remove("is-panning");
@@ -1051,7 +1754,6 @@
       applyTransformLive();
     });
 
-    // Keyboard shortcuts: Alt+ArrowLeft / Alt+ArrowRight for Prev / Next, Esc closes lightbox
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && st.lightbox) { st.lightbox = false; render({ keepQueueScroll: true }); return; }
       if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); stepEntry(-1); }
@@ -1064,17 +1766,48 @@
       if (t.id === "sn-pick" || t.id === "sn-cam") { addFiles(t.files); t.value = ""; return; }
       if (t.id === "sn-res") { st.mediaResolution = t.value; return; }
       if (t.id === "sn-model") { st.selectedModel = t.value; render({ keepQueueScroll: true }); return; }
-      if (t.id === "sn-proj") { st.pushProj = t.value; render({ keepQueueScroll: true }); return; }
       if (t.id === "sn-jump") { selectEntry(t.value, { reveal: true }); return; }
 
       var cur = activeEntry();
-      if (!cur || !cur.data) return;
+      if (!cur) return;
+
+      if (t.id === "sn-dup-ovr") {
+        cur.dupOverride = !!t.checked;
+        if (!cur.dupOverride) cur.approved = false;
+        render({ keepQueueScroll: true });
+        return;
+      }
+
+      var cfgKey = t.getAttribute("data-cfg");
+      if (cfgKey) {
+        var cfg = ensureCfg(cur);
+        var val = t.type === "checkbox" ? !!t.checked : t.value;
+        cfg[cfgKey] = val;
+        if (cfgKey === "project") {
+          st.pushProj = val;
+          cfg.byrSeksi = ""; cfg.byrPo = ""; cfg.kasDocId = ""; cfg.kasWbs = ""; cfg.pnrPo = "";
+          if (val && S.loadProject) {
+            S.loadProject(val).then(function () {
+              refreshAllDuplicates();
+              render({ keepQueueScroll: true });
+            });
+          } else {
+            refreshAllDuplicates();
+            render({ keepQueueScroll: true });
+          }
+        } else if (cfgKey !== "byrPo" && cfgKey !== "pnrPo") {
+          st.defaults[cfgKey] = val;
+        }
+        return;
+      }
+
+      if (!cur.data || cur.savedDoc) return;
       var hf = t.getAttribute("data-h");
       if (hf) {
         cur.data[hf] = hf === "extracted_total" ? (+t.value || 0) : t.value;
+        cur.edited = true;
         cur.approved = false;
-        validateData(cur.data);
-        render({ keepQueueScroll: true });
+        updateLivePanelsAfterEdit(cur);
         return;
       }
       var itf = t.getAttribute("data-if");
@@ -1089,9 +1822,9 @@
         } else {
           row[itf] = t.value;
         }
+        cur.edited = true;
         cur.approved = false;
-        validateData(cur.data);
-        render({ keepQueueScroll: true });
+        updateLivePanelsAfterEdit(cur);
       }
     });
 
@@ -1111,23 +1844,58 @@
       if (delBtn) {
         e.stopPropagation();
         var id = delBtn.getAttribute("data-sn-del");
-        st.entries = st.entries.filter(function (x) {
-          if (x.id === id && x.previewUrl) { try { URL.revokeObjectURL(x.previewUrl); } catch (er) {} }
-          return x.id !== id;
-        });
-        if (st.activeId === id) { st.activeId = (st.entries[0] && st.entries[0].id) || ""; resetView(); }
+        var idxDel = st.entries.findIndex(function (x) { return x.id === id; });
+        if (idxDel < 0) return;
+        var removed = st.entries[idxDel];
+        st.entries.splice(idxDel, 1);
+        if (st.activeId === id) {
+          var nextSel = st.entries[idxDel] || st.entries[idxDel - 1] || null;
+          st.activeId = nextSel ? nextSel.id : "";
+          resetView();
+        }
+        refreshAllDuplicates();
         render({ keepQueueScroll: true });
+        // Berikan Urungkan 6 detik untuk nota yang sudah dipindai agar tidak hilang tak sengaja!
+        if (removed.data && !removed.savedDoc) {
+          var restored = false;
+          toast("Nota " + (removed.data.vendor_name || removed.fileName) + " dihapus dari antrean.", "info", {
+            ms: 6000,
+            action: {
+              label: "Urungkan",
+              run: function () {
+                restored = true;
+                st.entries.splice(Math.min(idxDel, st.entries.length), 0, removed);
+                st.activeId = removed.id;
+                refreshAllDuplicates();
+                render({ keepQueueScroll: true, revealActive: true });
+              }
+            }
+          });
+          setTimeout(function () { if (!restored && removed.previewUrl) { try { URL.revokeObjectURL(removed.previewUrl); } catch (er) {} } }, 6500);
+        } else if (removed.previewUrl) {
+          try { URL.revokeObjectURL(removed.previewUrl); } catch (er) {}
+        }
         return;
       }
       var selItem = e.target.closest("[data-sn-sel]");
-      if (selItem) { selectEntry(selItem.getAttribute("data-sn-sel")); return; }
+      if (selItem) { selectEntry(selItem.getAttribute("data-sn-sel"), { reveal: true }); return; }
       var modeBtn = e.target.closest("[data-sn-mode]");
-      if (modeBtn) { st.pushMode = modeBtn.getAttribute("data-sn-mode"); render({ keepQueueScroll: true }); return; }
+      if (modeBtn) {
+        var curM = activeEntry();
+        if (curM) {
+          var mVal = modeBtn.getAttribute("data-sn-mode");
+          ensureCfg(curM).mode = mVal;
+          st.defaults.mode = mVal;
+          render({ keepQueueScroll: true });
+        }
+        return;
+      }
       var delRow = e.target.closest("[data-sn-delrow]");
       if (delRow) {
         var cur0 = activeEntry();
-        if (cur0 && cur0.data) {
+        if (cur0 && cur0.data && !cur0.savedDoc) {
           cur0.data.items.splice(+delRow.getAttribute("data-sn-delrow"), 1);
+          cur0.edited = true;
           cur0.approved = false;
           validateData(cur0.data);
           render({ keepQueueScroll: true });
@@ -1147,47 +1915,76 @@
       if (act === "rot") { st.rot = (st.rot + 90) % 360; applyTransformLive(); return; }
       if (act === "lb") { st.lightbox = true; render({ keepQueueScroll: true }); return; }
       if (act === "lb-close") { st.lightbox = false; render({ keepQueueScroll: true }); return; }
-      if (act === "scan-cur" && cur) { scanOne(cur); return; }
+      if (act === "scan-cur" && cur) {
+        if (cur.edited) {
+          askConfirm("Anda sudah mengubah data nota ini secara manual. Pindai ulang AI akan menimpa perubahan Anda. Lanjutkan?", { title: "Pindai Ulang Nota", okLabel: "Ya, Pindai Ulang" }).then(function (ok) {
+            if (ok) scanOne(cur);
+          });
+        } else scanOne(cur);
+        return;
+      }
       if (act === "batch") { scanBatch(); return; }
+      if (act === "batch-cancel") { st.batchCancel = true; toast("Menghentikan pemindaian setelah nota ini selesai…", "info"); return; }
       if (act === "push-batch") { pushAllApproved(); return; }
       if (act === "xlsx-all") { exportEntries(st.entries, "xlsx"); return; }
       if (act === "csv-all") { exportEntries(st.entries, "csv"); return; }
       if (act === "xlsx-one" && cur) { exportEntries([cur], "xlsx"); return; }
-      if (act === "toggle-approve" && cur && cur.data) {
+      if (act === "toggle-approve" && cur && cur.data && !cur.savedDoc) {
+        refreshAllDuplicates();
+        if (isBlockedByDup(cur)) {
+          toast("Nota ini diblokir karena terdeteksi duplikat.", "bad");
+          render({ keepQueueScroll: true });
+          return;
+        }
         var val = validateData(cur.data);
         if (!cur.approved && (!cur.data.items.length || !(val.computed > 0 || val.extracted > 0))) {
-          toast("Pastikan minimal ada 1 item dengan nominal > Rp 0 sebelum menyetujui.", "warn");
+          toast("Pastikan minimal ada 1 item barang dengan nominal lebih dari Rp 0.", "warn");
           return;
         }
         cur.approved = !cur.approved;
         cur.approvedAt = cur.approved ? S.now() : "";
-        toast(cur.approved ? "Hasil scan disetujui — siap disimpan ke portal." : "Approval dibatalkan untuk revisi.", cur.approved ? "ok" : "info");
+        toast(cur.approved ? "Data ditandai benar — silakan klik tombol Simpan di bawah." : "Silakan perbaiki data lalu tandai benar kembali.", cur.approved ? "ok" : "info");
         render({ keepQueueScroll: true });
         return;
       }
-      if (act === "use-computed" && cur && cur.data) {
+      if (act === "use-computed" && cur && cur.data && !cur.savedDoc) {
         cur.data.extracted_total = cur.data.computed_total;
+        cur.edited = true;
         cur.approved = false;
         validateData(cur.data);
-        toast("Total nota disesuaikan ke total hitungan rincian (" + rp(cur.data.computed_total) + ").", "ok");
+        toast("Total nota disamakan ke jumlah rincian (" + rp(cur.data.computed_total) + ").", "ok");
         render({ keepQueueScroll: true });
         return;
       }
-      if (act === "add-row" && cur && cur.data) {
+      if (act === "add-row" && cur && cur.data && !cur.savedDoc) {
         cur.data.items.push({ qty: 1, unit: "Pcs", name: "", unit_price: 0, subtotal: 0 });
+        cur.edited = true;
         cur.approved = false;
         validateData(cur.data);
         render({ keepQueueScroll: true });
+        var lastRowIn = root.querySelector('.sn-table tbody tr:last-child input[data-if="name"]');
+        if (lastRowIn) try { lastRowIn.focus(); } catch (er) {}
         return;
       }
-      if ((act === "push" || act === "push-next") && cur && cur.data && !st.pushBusy) {
-        if (!cur.approved) { toast("Setujui hasil scan (Approve) terlebih dahulu.", "warn"); return; }
-        var cfg = currentPushCfg();
+      if ((act === "push" || act === "push-next") && cur && cur.data && !st.pushBusy && !cur.savedDoc) {
+        if (isBlockedByDup(cur)) { toast("Nota ini diblokir karena duplikat.", "bad"); return; }
+        if (!cur.approved) { toast("Klik 'Tandai Sudah Benar' terlebih dahulu sebelum menyimpan.", "warn"); return; }
+        var cfg = Object.assign({}, ensureCfg(cur));
+        // Jika periode KAS belum dipilih secara eksplisit, gunakan draft terbaru bila ada
+        if (cfg.mode === "KAS" && !cfg.kasDocId) {
+          var kd0 = draftKasDocs(cfg.project)[0];
+          cfg.kasDocId = kd0 ? kd0.id : "__new__";
+        }
+        if (cfg.mode === "PNR" && !cfg.pnrPo) {
+          var po0 = approvedPOs(cfg.project)[0];
+          cfg.pnrPo = po0 ? po0.id : "";
+        }
         st.pushBusy = true;
         render({ keepQueueScroll: true });
         pushToPortal(cur, cfg).then(function (saved) {
           st.pushBusy = false;
           cur.savedDoc = saved;
+          refreshAllDuplicates();
           toast("Berhasil disimpan ke " + saved.no + "!", "ok", { ms: 3500 });
           if (act === "push-next") {
             var list = filteredEntries();
@@ -1202,7 +1999,8 @@
           render({ keepQueueScroll: true });
         }, function (err) {
           st.pushBusy = false;
-          toast((err && err.message) || "Gagal menyimpan ke portal.", "bad");
+          refreshAllDuplicates();
+          toast((err && err.message) || "Gagal menyimpan ke portal.", "bad", { ms: 5000 });
           render({ keepQueueScroll: true });
         });
       }
@@ -1232,9 +2030,29 @@
       render();
       checkAiConfig();
     });
+    if (S.on) {
+      S.on("docs", function () {
+        if (st.entries.length && !st.pushBusy) {
+          refreshAllDuplicates();
+          var cur = activeEntry();
+          var host = $("[data-sn-duphost]", root);
+          if (host && cur) host.innerHTML = renderDupBanner(cur);
+        }
+      });
+    }
   }
 
-  window.DAScanNota = { validateData: validateData, buildExportData: buildExportData };
+  window.DAScanNota = {
+    validateData: validateData,
+    buildExportData: buildExportData,
+    checkDuplicate: checkDuplicate,
+    hammingHex: hammingHex,
+    normVendor: normVendor,
+    normInvNo: normInvNo,
+    vendorSimilar: vendorSimilar,
+    sha256Hex: sha256Hex,
+    pushToPortal: pushToPortal
+  };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initApp);
   else initApp();

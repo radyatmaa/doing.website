@@ -930,8 +930,9 @@
       ["INV tagihan termin (disetujui)", "Dr Piutang usaha (DPP + PPN) · Cr Pendapatan (DPP) · Cr Utang PPN. PPh 4(2) yang dipotong klien: Dr Beban pajak final · Cr Piutang. Pembayaran: Dr Bank · Cr Piutang pada tanggal diterima."],
       ["BIL paket tagihan (disetujui)", "Uang muka: Cr Uang muka pelanggan. Progres: Cr Pendapatan (nilai pekerjaan bruto), Dr Uang muka pelanggan (potongan pro-rata), Dr Piutang retensi (retensi ditahan). Pelepasan retensi: Cr Piutang retensi. PPh final: Dr Beban pajak final · Cr Piutang (klien badan memotong) atau Cr Utang PPh 4(2) (disetor sendiri)."],
       ["PNR penerimaan barang", st.biayaMaterial === "pembayaran" ? "Tidak dibukukan (pengaturan: biaya material saat dibayar)." : "Dr Beban material · Cr Utang usaha, nilai = volume diterima × harga PO (termasuk PPN PO secara proporsional)."],
-      ["BYR pengeluaran", "Ber-ref. PO: Dr Utang usaha. Ber-ref. UPH disetujui: Dr Utang gaji & upah. Lainnya per kategori: Material, Upah, Alat, Subkon, Umum → beban pokok proyek. Cr " + (st.akunKas === "kas" ? "Kas" : "Bank") + "."],
-      ["UPH upah mingguan", "Dr Beban upah proyek · Cr Utang gaji & upah (lunas saat BYR ber-ref. UPH)."],
+      ["BYR pengeluaran", "Ber-ref. PO: Dr Utang usaha. Ber-ref. UPH disetujui: Dr Utang gaji & upah. Lainnya per kategori: Material, Alat, SMKK (K3), Subkon, Umum → beban pokok proyek. Cr " + (st.akunKas === "kas" ? "Kas" : "Bank") + "."],
+      ["BYT opname tukang", "Harian/Borongan: Dr Beban upah proyek (bruto) · Cr Uang muka & kasbon (potongan kasbon) · Cr Utang retensi mandor (retensi) · Cr " + (st.akunKas === "kas" ? "Kas" : "Bank") + " (neto dibayarkan)."],
+      ["UPH upah mingguan", "Dr Beban upah proyek · Cr Utang gaji & upah (lunas saat BYR/BYT ber-ref. UPH)."],
       ["KAS kas kecil", "Pengisian: Dr Kas kecil · Cr Bank. Tiap baris pengeluaran: Dr beban proyek sesuai kategori · Cr Kas kecil. Saldo awal kas kecil di dokumen pertama tidak dibukukan (catat lewat jurnal saldo awal)."],
       ["MDR opname mandor", "Dr Beban subkon & mandor (bruto) · Cr Uang muka & kasbon (potongan kasbon) · Cr Utang subkon & mandor (retensi mandor) · Cr Bank (dibayar)."],
       ["KSB kasbon / LBR lembur", "Kasbon: Dr Uang muka & kasbon · Cr Bank. Lembur: Dr Beban upah · Cr Bank (dianggap dibayar pada tanggal lembur)."],
@@ -1001,7 +1002,9 @@
       var bpRows = idx.rows.filter(function (r) { return r.kel === "BP"; }).map(function (r) { return { r: r, cum: b1[r.kode] || 0, per: per(r.kode) }; });
       var costCum = sum(bpRows, function (x) { return x.cum; }), costPer = sum(bpRows, function (x) { return x.per; });
       var pphCode = L.book.code("@pphfinal"), pphCum = b1[pphCode] || 0, pphPer = per(pphCode);
-      var rab = window.DACalc ? DACalc.rabTotal() : 0, rap = window.DACalc ? sum(DACalc.rabItems(), function (it) { return it.jmlRAP; }) : 0;
+      var rab = window.DACalc ? DACalc.rabTotal() : 0;
+      var rapDirectVal = window.DACalc ? sum(DACalc.rabItems(), function (it) { return it.jmlRAP; }) : 0;
+      var rap = (window.DAPlus && DAPlus.btlCalc) ? (DAPlus.btlCalc().rapTotal || rapDirectVal) : rapDirectVal;
       var rate = window.DATax ? DATax.pphPct() : null;
       var est = rate == null ? null : round(revCum * rate / 100);
       var isAll = ps.jenis === "proyek";
@@ -1009,7 +1012,7 @@
 
       var h = '<section class="panel lk-bar">' + periodForm(ps, true) + '<p class="muted small lk-state">' + esc(b.code + " · " + b.name) + " · " + esc(P.label) + " · " + F.num(L.book.entries.length) + " jurnal otomatis dari dokumen disetujui.</p>" +
         (window.DAXlsx ? '<p class="btn-row lk-xl"><button type="button" class="btn btn--sm" data-lk-xlsx>Unduh Excel</button></p>' : "") + "</section>";
-      if (!L.book.entries.length && !K) h += '<section class="panel lk-empty"><h2>Belum ada data keuangan proyek</h2><p>Angka muncul setelah kontrak, tagihan (BIL/INV), pengeluaran (BYR), kas kecil, upah, dan opname mandor disetujui.</p></section>';
+      if (!L.book.entries.length && !K) h += '<section class="panel lk-empty"><h2>Belum ada data keuangan proyek</h2><p>Angka muncul setelah kontrak, tagihan (BIL/INV), pengeluaran (BYR), opname tukang (BYT), kas kecil, upah, dan opname mandor disetujui.</p></section>';
 
       // ringkasan kontrak & tagihan
       var KR = [

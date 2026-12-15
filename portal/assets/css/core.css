@@ -19,13 +19,11 @@
 }
 .lead-card > span { display: block; }
 #role-matrix, #proj-matrix, #store-groups, #dash-projects, #dash-recent { overflow-x: auto; max-width: 100%; }
-.core .panel { overflow-x: auto; }
 /* [MOBILE-2] */
 @media (max-width: 860px) {
   .crm-stage { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
   .crm-stage[aria-pressed="true"] { padding: 0 12px; }
   .crm-move { font-size: 16px; min-height: 44px; padding: 8px 12px; }
-  .core .panel { -webkit-overflow-scrolling: touch; }
 }
 
 /* ---------- Fokus Hari Ini (Dashboard Perusahaan) ---------- */

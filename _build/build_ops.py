@@ -9,15 +9,16 @@ bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 SC = ["assets/ops-decks.js"]
 ST = ["assets/css/ops.css"]
 
-def page(code, folder, title, intro, panel, forms):
+def page(code, folder, title, intro, panel, forms, extra_scripts=None):
     body = (f'      <section data-ops="{panel}" aria-live="polite"></section>\n' if panel else "") + f'      <div data-forms="{forms}"></div>'
-    bp.shell(code, folder, title, intro, body, scripts=SC, styles=ST, subnav=bp.SUBNAV.get(code))
+    scripts = SC + (extra_scripts or [])
+    bp.shell(code, folder, title, intro, body, scripts=scripts, styles=ST, subnav=bp.SUBNAV.get(code))
 
-page("D5", "pengadaan", "Pengadaan &amp; logistik", "Dari permintaan material, perbandingan harga 3 vendor (RFQ), Purchase Order, hingga penerimaan barang di lokasi.", "po-mr", "RFQ PO PNR")
+page("D5", "pengadaan", "Pengadaan &amp; logistik", "Dari permintaan material, perbandingan harga 3 vendor (RFQ), Purchase Order, hingga penerimaan barang di lokasi.", "po-mr", "RFQ PO PNR", extra_scripts=["assets/plus-biaya.js"])
 
 # D6 Finance — 1) Tagihan & Scan Nota (AI)
-FIN_TAGIHAN_BODY = '''      <div class="fin-tabs" data-fin="tagihan-tabs" role="tablist" aria-label="Menu Tagihan &amp; Scan Nota">
-        <div class="fin-tabs__seg">
+FIN_TAGIHAN_BODY = '''      <div class="fin-tabs" data-fin="tagihan-tabs">
+        <div class="fin-tabs__seg" role="tablist" aria-label="Menu Tagihan &amp; Scan Nota">
           <button type="button" class="fin-tabs__btn is-active" role="tab" aria-selected="true" data-fin-tab="tagihan">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>
             <span>Tagihan Termin (INV) &amp; Piutang</span>
@@ -26,11 +27,6 @@ FIN_TAGIHAN_BODY = '''      <div class="fin-tabs" data-fin="tagihan-tabs" role="
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 12h8M8 9h5M8 15h6"/></svg>
             <span>Scan Nota &amp; Invoice (AI)</span>
           </button>
-        </div>
-        <div class="fin-tabs__links">
-          <a href="pengeluaran/">Pengeluaran &amp; Opname Tukang</a>
-          <a href="jurnal/">Jurnal Proyek</a>
-          <a href="cost-control/">Cost Control →</a>
         </div>
       </div>
       <div data-fin-pane="tagihan">
@@ -87,7 +83,7 @@ bp.shell(
     doc_title="Cost Control Proyek",
 )
 
-page("D7", "hr", "HR &amp; tenaga kerja", "Pekerja proyek (tukang, mandor, laden, helper) dan daftar upah mingguan dari absensi. Karyawan kantor ada di HR perusahaan.", "hr-sum", "PKJ UPH")
+page("D7", "hr", "HR &amp; tenaga kerja", "Pekerja proyek (tukang, mandor, laden, helper) dan daftar upah mingguan dari absensi. Karyawan kantor ada di HR perusahaan.", "hr-sum", "PKJ UPH", extra_scripts=["assets/plus-biaya.js"])
 page("D8", "administrasi", "Administrasi, legal &amp; rapat", "Surat keluar/masuk bernomor otomatis, dokumen legal &amp; masa berlaku, serta notulen rapat proyek (MoM) beserta pelacak tindak lanjutnya.", "adm-exp", "SRT LGL MOM")
-page("D9", "serah-terima", "Serah terima &amp; pemeliharaan", "Punch list, garansi/komplain, hitung mundur masa pemeliharaan, dan retensi.", "ser-status", "PL GRS")
+page("D9", "serah-terima", "Serah terima &amp; pemeliharaan", "Punch list, garansi/komplain, hitung mundur masa pemeliharaan, dan retensi.", "ser-status", "PL GRS", extra_scripts=["assets/plus-biaya.js"])
 print("ok build_ops")

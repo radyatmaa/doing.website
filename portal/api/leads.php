@@ -14,8 +14,8 @@ $user = da_require_auth();
 $userLv = da_tier_level((string)$user['tier']);
 $isAdminDiv = strcasecmp(trim((string)($user['division'] ?? '')), 'Administrasi') === 0;
 $hasDiv = trim((string)($user['division'] ?? '')) !== '';
-if (!($userLv >= 5 || ($userLv === 4 && $hasDiv)) && !($userLv >= 2 && $isAdminDiv)) {
-    da_json(['ok' => false, 'message' => 'Hanya CEO, Head, atau divisi Administrasi yang dapat mengakses data leads.'], 403);
+if (!($userLv >= 5 || ($userLv === 4 && $hasDiv) || da_user_custom_authority($user, 'crm_leads')) && !($userLv >= 2 && $isAdminDiv)) {
+    da_json(['ok' => false, 'message' => 'Hanya CEO, Head, divisi Administrasi, atau peran berwewenang CRM yang dapat mengakses data leads.'], 403);
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

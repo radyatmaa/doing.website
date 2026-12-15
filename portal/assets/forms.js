@@ -421,14 +421,16 @@
     if (sc.workflow !== false && docs.length) h += '<select class="fx-filter" aria-label="Saring status"><option value="">Semua status</option>' + ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"].map(function (k) { return '<option value="' + esc(k) + '"' + (f === k ? " selected" : "") + ">" + esc(S.STATUS[k][1]) + "</option>"; }).join("") + "</select>";
     if (canNew) h += '<button type="button" class="btn btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>";
     h += "</div></div>";
-    if (!shown.length) h += '<p class="fx-emptylist">' + (docs.length ? "Tidak ada yang cocok." : "Belum ada " + esc(sc.title.toLowerCase()) + (sc.scope === "global" ? "." : " untuk proyek ini.") + (canNew ? " Tekan “" + esc(sc.newLabel || "Buat " + sc.title) + "”." : "")) + "</p>";
-    else {
+    if (!shown.length) {
+      h += '<div class="fx-emptylist"><p>' + (docs.length ? "Tidak ada dokumen yang cocok dengan saringan ini." : "Belum ada " + esc(sc.title) + (sc.scope === "global" ? "." : " di proyek ini.")) + "</p>" +
+        (canNew && !docs.length ? '<button type="button" class="btn btn--sm btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>" : "") + "</div>";
+    } else {
       h += '<div class="table-wrap fx-tbl" data-nocompact><table class="table fx-listtable"><thead><tr><th>No. dokumen</th>' + cols.map(function (col) { return "<th" + (col.num ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; }).join("") + (sc.workflow !== false ? "<th>Status</th>" : "") + "<th>Pembuat</th><th><span class=\"sr-only\">Aksi</span></th></tr></thead><tbody>";
       shown.forEach(function (d) {
         h += '<tr><td><a href="#' + esc(self.type + ":" + d.id) + '"><strong>' + esc(d.no) + "</strong></a>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + "</td>" +
           cols.map(function (col) { return "<td" + (col.num ? ' class="num"' : "") + ">" + col.get(d, c) + "</td>"; }).join("") +
           (sc.workflow !== false ? "<td>" + statusBadge(d.status) + "</td>" : "") + '<td class="small">' + esc(d.authorName || d.author) + "</td>" +
-          '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Sunting" : "Buka") + '</a><button type="button" class="btn btn--sm" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
+          '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Ubah" : "Lihat") + '</a><button type="button" class="btn btn--sm btn--ghost" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
       });
       h += "</tbody></table></div>";
       /* ponsel: daftar jadi kartu (judul = nomor + status, satu baris meta, seluruh kartu bisa diketuk); laptop tetap tabel */
@@ -436,7 +438,7 @@
       shown.forEach(function (d) {
         var meta = cols.slice(0, 3).map(function (col) { var v = col.get(d, c); return (v == null || v === "") ? "" : '<span class="fx-card__m"><span class="fx-card__l">' + esc(col.label) + "</span> " + v + "</span>"; }).filter(Boolean).join("");
         h += '<li class="fx-card"><a class="fx-card__main" href="#' + esc(self.type + ":" + d.id) + '"><span class="fx-card__t"><strong>' + esc(d.no) + "</strong>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + (sc.workflow !== false ? " " + statusBadge(d.status) : "") + '</span><span class="fx-card__meta">' + meta + '</span><span class="fx-card__by small muted">' + esc(d.authorName || d.author) + "</span></a>" +
-          '<button type="button" class="btn btn--sm" data-act="pdf" data-id="' + esc(d.id) + '" aria-label="Unduh PDF ' + esc(d.no) + '">PDF</button></li>';
+          '<button type="button" class="btn btn--sm btn--ghost" data-act="pdf" data-id="' + esc(d.id) + '" aria-label="Unduh PDF ' + esc(d.no) + '">PDF</button></li>';
       });
       h += "</ul>";
     }
@@ -454,46 +456,75 @@
     this.isNew = true;
     this.edit(d);
   };
-  Mount.prototype.edit = function (d) {
+  Mount.prototype.captureOpenSecs = function (docId) {
+    if (!this.doc || this.doc.id !== docId) return null;
+    var tgls = this.el.querySelectorAll(".fx-sec-tgl");
+    if (!tgls.length) return null;
+    var map = {};
+    [].forEach.call(tgls, function (h, i) { map[i] = h.getAttribute("aria-expanded") === "true"; });
+    return map;
+  };
+  Mount.prototype.edit = function (d, opts) {
+    opts = opts || {};
     var sc = this.sc, c = ctx(), P = S.docs.perms(d), ro = !P.edit;
+    var openMap = opts.keepScroll ? this.captureOpenSecs(d.id) : null;
     this.doc = d; this.dirty = false;
     compute(sc, d, c);
-    var h = '<div class="fx-bar"><a class="btn btn--sm" href="#' + esc(this.type) + '">← Daftar</a><div class="fx-title"><strong>' + esc(d.no) + "</strong>" + (d.rev ? " rev." + esc(d.rev) : "") + " " + statusBadge(d.status) +
-      '<span class="fx-saved" aria-live="polite">' + (this.isNew ? "Belum disimpan" : "Tersimpan " + esc(F.time(d.updated))) + "</span></div></div>";
-    if (sc.titleField !== false) h += '<div class="fx-field fx-full fx-doctitle"><label for="fx-title">Judul / perihal</label><input id="fx-title" type="text" data-path="__title" value="' + esc(d.title) + '"' + (ro ? " disabled" : "") + ' placeholder="' + esc(sc.titlePlaceholder || "mis. " + sc.title + " " + F.date(S.today())) + '"></div>';
-    if (ro) h += '<p class="fx-lock">Dokumen berstatus <strong>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</strong> — hanya baca." + (P.revise ? " Tekan “Buat revisi” untuk mengubah." : "") + "</p>";
-    h += '<form class="fx-form" novalidate>' + formHtml(sc, d, c, ro) + "</form>";
-    h += '<div class="fx-actions">';
-    if (!ro) h += '<button type="button" class="btn" data-act="save">Simpan draf</button>';
-    if (P.submit) h += '<button type="button" class="btn btn--primary" data-act="ajukan">Ajukan + E-Sign</button>';
-    if (P.check) h += '<button type="button" class="btn btn--primary" data-act="periksa">Periksa + E-Sign</button>';
-    if (P.approve) h += '<button type="button" class="btn btn--primary" data-act="setujui">Setujui + E-Sign</button>';
-    if (P.ret) h += '<button type="button" class="btn" data-act="kembalikan">Kembalikan</button>';
-    if (P.revise) h += '<button type="button" class="btn" data-act="revisi">Buat revisi</button>';
-    (sc.actions || []).forEach(function (a, i) { if (!a.show || a.show(d, c)) h += '<button type="button" class="btn" data-act="custom" data-i="' + esc(i) + '">' + esc(a.label) + "</button>"; });
-    var sec = '<a class="btn" href="#' + esc(this.type + ":" + d.id + ":view") + '" data-act="previewlink">Pratinjau</a><button type="button" class="btn" data-act="pdf">Unduh PDF</button>';
-    if (!this.isNew && (!sc.create || S.atLeast(sc.create)) && !sc.single) sec += '<button type="button" class="btn" data-act="dup">Duplikat</button>';
-    if (P.remove && !this.isNew) sec += '<button type="button" class="btn btn--danger" data-act="del">Hapus</button>';
-    /* laptop: satu baris. Ponsel: bilah lengket hanya berisi aksi utama; Pratinjau/PDF/Duplikat/Hapus pindah ke bawahnya (CSS .fx-sec / .fx-actions2) */
-    h += '<span class="fx-spacer"></span><span class="fx-sec">' + sec + "</span></div>";
-    h += '<div class="fx-actions2">' + sec + "</div>";
+    var savedLabel = this.isNew
+      ? "Draf baru · belum disimpan"
+      : (d.status === "draf" && sc.workflow !== false ? "Draf tersimpan " + esc(F.time(d.updated)) + " · belum diajukan" : "Tersimpan " + esc(F.time(d.updated)));
+    var h = '<div class="fx-bar"><a class="btn btn--sm btn--ghost" href="#' + esc(this.type) + '">← Daftar</a><div class="fx-title"><strong>' + esc(d.no) + "</strong>" + (d.rev ? " rev." + esc(d.rev) : "") + " " + statusBadge(d.status) +
+      '<span class="fx-saved" aria-live="polite">' + savedLabel + "</span></div></div>";
+    if (opts.postAction) h += opts.postAction;
+    if (ro) h += '<p class="fx-lock">Dokumen berstatus <strong>' + esc((S.STATUS[d.status] || [0, d.status])[1]) + "</strong> — terkunci (hanya baca)." + (P.revise ? " Gunakan tombol “Buat Revisi” di bawah bila perlu mengubah." : "") + "</p>";
+    var bodyHtml = formHtml(sc, d, c, ro);
+    if (sc.titleField !== false) {
+      var titleField = '<div class="fx-field fx-full fx-doctitle"><label for="fx-title">Judul / perihal</label><input id="fx-title" type="text" data-path="__title" value="' + esc(d.title) + '"' + (ro ? " disabled" : "") + ' placeholder="' + esc(sc.titlePlaceholder || "mis. " + sc.title + " " + F.date(S.today())) + '"></div>';
+      bodyHtml = bodyHtml.replace('<div class="fx-grid">', '<div class="fx-grid">' + titleField);
+    }
+    h += '<form class="fx-form" novalidate>' + bodyHtml + "</form>";
+
+    // Hirarki tombol jelas: TEPAT SATU btn--primary per status, aksi sekunder & destruktif terpisah
+    var priBtns = "", extraBtns = "";
+    var primarySet = false;
+    if (!ro) priBtns += '<button type="button" class="btn' + (P.submit ? "" : " btn--primary") + '" data-act="save">' + (sc.workflow === false ? "Simpan" : "Simpan Draf") + "</button>";
+    if (P.submit) { priBtns += '<button type="button" class="btn btn--primary" data-act="ajukan" title="Kirim untuk diperiksa/disetujui atasan (meminta tanda tangan Anda)">Ajukan untuk Disetujui</button>'; primarySet = true; }
+    if (P.approve) {
+      if (P.check) extraBtns += '<button type="button" class="btn" data-act="periksa" title="Tandai sudah diperiksa tanpa langsung menyetujui">Tandai Diperiksa</button>';
+      priBtns += '<button type="button" class="btn btn--primary" data-act="setujui" title="Setujui & bubuhkan tanda tangan elektronik Anda">Setujui Dokumen</button>';
+      primarySet = true;
+    } else if (P.check) {
+      priBtns += '<button type="button" class="btn btn--primary" data-act="periksa" title="Tandai diperiksa & bubuhkan tanda tangan elektronik Anda">Periksa &amp; Tanda Tangani</button>';
+      primarySet = true;
+    }
+    if (P.ret) extraBtns += '<button type="button" class="btn btn--warn" data-act="kembalikan">Kembalikan untuk Revisi</button>';
+    if (P.revise) extraBtns += '<button type="button" class="btn' + (primarySet ? "" : " btn--primary") + '" data-act="revisi">Buat Revisi</button>';
+    (sc.actions || []).forEach(function (a, i) { if (!a.show || a.show(d, c)) extraBtns += '<button type="button" class="btn" data-act="custom" data-i="' + esc(i) + '">' + esc(a.label) + "</button>"; });
+
+    var utilBtns = '<a class="btn btn--ghost" href="#' + esc(this.type + ":" + d.id + ":view") + '" data-act="previewlink">Pratinjau</a><button type="button" class="btn btn--ghost" data-act="pdf">Unduh PDF</button>';
+    if (!this.isNew && (!sc.create || S.atLeast(sc.create)) && !sc.single) utilBtns += '<button type="button" class="btn btn--ghost" data-act="dup">Duplikat</button>';
+    var delBtn = (P.remove && !this.isNew) ? '<span class="fx-act-sep" aria-hidden="true"></span><button type="button" class="btn btn--danger" data-act="del">Hapus</button>' : "";
+
+    /* laptop: satu bilah lengket bersih. Ponsel: bilah lengket hanya berisi Simpan/Ajukan/Setujui (max 2 tombol lega); aksi sekunder & Hapus terisolasi di bawah */
+    h += '<div class="fx-actions">' + priBtns + '<span class="fx-extra-desk">' + extraBtns + '</span><span class="fx-spacer"></span><span class="fx-sec">' + utilBtns + delBtn + "</span></div>";
+    h += '<div class="fx-actions2">' + (extraBtns ? '<div class="fx-actions2__grp">' + extraBtns + "</div>" : "") + '<div class="fx-actions2__grp">' + utilBtns + "</div>" + (P.remove && !this.isNew ? '<div class="fx-actions2__danger"><button type="button" class="btn btn--danger btn--block" data-act="del">Hapus Dokumen</button></div>' : "") + "</div>";
     if (d.history && d.history.length && !this.isNew) {
-      h += '<details class="fx-history"><summary>Riwayat (' + d.history.length + ")</summary><ol>" + d.history.slice().reverse().map(function (x) {
+      h += '<details class="fx-history"><summary>Riwayat perubahan (' + d.history.length + ")</summary><ol>" + d.history.slice().reverse().map(function (x) {
         return "<li><span>" + esc(F.time(x.t)) + "</span> <strong>" + esc(x.action) + "</strong> · " + esc(x.by) + (x.note ? " — " + esc(x.note) : "") + "</li>";
       }).join("") + "</ol></details>";
     }
     this.el.innerHTML = h;
-    collapseSections(this.el);
+    collapseSections(this.el, openMap);
     this.showSig = showSig(sc, d, c);
     refreshCalc(this.el, sc, d, c);
     loadImages(this.el);
     if (sc.afterRender) sc.afterRender(this.el, d, c, this);
-    this.el.scrollIntoView({ block: "start" });
+    if (!opts.keepScroll) this.el.scrollIntoView({ block: "start" });
   };
   Mount.prototype.preview = function (d) {
     var sc = this.sc, c = ctx();
     compute(sc, d, c);
-    var h = '<div class="fx-bar"><a class="btn btn--sm" href="#' + esc(this.type + ":" + d.id) + '">← Kembali ke formulir</a><div class="fx-title"><strong>Pratinjau ' + esc(d.no) + "</strong> " + statusBadge(d.status) + '</div><span class="fx-spacer"></span><button type="button" class="btn btn--primary" data-act="pdf">Unduh PDF</button></div>';
+    var h = '<div class="fx-bar"><a class="btn btn--sm btn--ghost" href="#' + esc(this.type + ":" + d.id) + '">← Kembali ke formulir</a><div class="fx-title"><strong>Pratinjau ' + esc(d.no) + "</strong> " + statusBadge(d.status) + '</div><span class="fx-spacer"></span><button type="button" class="btn btn--primary" data-act="pdf">Unduh PDF</button></div>';
     h += '<p class="muted small no-print">Tampilan ini sama dengan PDF: A4 ' + ((typeof sc.orientation === "function" ? sc.orientation(d, c) : sc.orientation) === "landscape" ? "mendatar" : "tegak") + ', kop logo, tanda tangan. Di dialog cetak pilih “Simpan sebagai PDF”.</p>';
     h += '<div class="fx-paper">' + reportHtml(sc, d, c) + "</div>";
     this.doc = d;
@@ -531,7 +562,7 @@
     var sig = showSig(this.sc, this.doc, c);
     if (sig !== this.showSig) {
       var focusPath = t.getAttribute("data-path");
-      this.save(true); this.edit(this.doc);
+      this.save(true); this.edit(this.doc, { keepScroll: true });
       var again = this.el.querySelector('[data-path="' + cssEsc(focusPath) + '"]'); if (again) again.focus();
       return;
     }
@@ -550,7 +581,7 @@
       if (self.doc && self.doc.id === id) {
         self.doc = d; self.dirty = false;
         var fp = document.activeElement && document.activeElement.getAttribute("data-path");
-        self.edit(d);
+        self.edit(d, { keepScroll: true });
         if (fp) { var n = self.el.querySelector('[data-path="' + cssEsc(fp) + '"]'); if (n) n.focus(); }
       }
     };
@@ -576,7 +607,7 @@
     if (!ok) { if (s) s.textContent = "Gagal menyimpan — penyimpanan browser penuh"; DAUI.alert("Gagal menyimpan: penyimpanan browser penuh. Hapus foto/dokumen lama atau gunakan browser lain.", { title: "Penyimpanan penuh" }); return false; }
     this.dirty = false; this.isNew = false;
     if (s) s.textContent = (auto ? "Draf tersimpan otomatis " : "Tersimpan ") + F.time(this.doc.updated);
-    if (wasNew) { history.replaceState(null, "", "#" + this.type + ":" + this.doc.id); if (!auto) this.edit(this.doc); }
+    if (wasNew) { history.replaceState(null, "", "#" + this.type + ":" + this.doc.id); if (!auto) this.edit(this.doc, { keepScroll: true }); }
     return true;
   };
   Mount.prototype.validate = function () {
@@ -638,7 +669,7 @@
     }, Promise.resolve()).then(function () {
       setP(self.doc.data, path, list);
       self.save(true);
-      self.edit(self.doc);
+      self.edit(self.doc, { keepScroll: true });
       var m2 = self.el.querySelector('[data-upmsg="' + cssEsc(path) + '"]');
       if (m2) m2.textContent = files.length + " file tersimpan · " + F.bytes(before) + " → " + F.bytes(after) + (before > after ? " (hemat " + Math.round((1 - after / before) * 100) + "%)" : "");
     }).catch(function (err) {
@@ -659,21 +690,23 @@
         var f = fieldAt(this.sc, p), rows = getP(d.data, p) || [], r = {};
         f.columns.forEach(function (col) { var v = dflt(col, c, d); if (v !== undefined) r[col.key] = v; });
         if (f.newRow) r = Object.assign(r, f.newRow(d, c, rows));
-        rows.push(r); setP(d.data, p, rows); compute(this.sc, d, c); this.save(true); this.edit(d);
+        rows.push(r); setP(d.data, p, rows); compute(this.sc, d, c); this.save(true); this.edit(d, { keepScroll: true });
         var last = this.el.querySelector('[data-table="' + cssEsc(p) + '"] tbody tr:last-child [data-path]'); if (last) last.focus();
         break;
       }
       case "delrow": {
         this.snap("hapus baris", true);
-        var rs = getP(d.data, p) || []; rs.splice(+b.getAttribute("data-i"), 1); compute(this.sc, d, c); this.save(true); this.edit(d); break;
+        var rs = getP(d.data, p) || []; rs.splice(+b.getAttribute("data-i"), 1); compute(this.sc, d, c); this.save(true); this.edit(d, { keepScroll: true }); break;
       }
       case "seed": {
         var fs = fieldAt(this.sc, p), cur = getP(d.data, p) || [];
         var doSeed = function () {
-          var seeded = fs.seed(d, c) || [];
-          if (!seeded.length) { DAUI.alert("Tidak ada data untuk diisi otomatis (cek RAB/jadwal proyek ini)."); return; }
+          var seeded = fs.seed(d, c);
+          if (seeded === null || seeded === false) return; // sudah ditangani pesan khusus di skema
+          seeded = seeded || [];
+          if (!seeded.length) { DAUI.toast("Tidak ada data untuk diisi otomatis (cek data sumber / RAB proyek ini).", "warn"); return; }
           self.snap("isi otomatis " + (fs.label || ""), true);
-          setP(d.data, p, seeded); compute(self.sc, d, c); self.save(true); self.edit(d);
+          setP(d.data, p, seeded); compute(self.sc, d, c); self.save(true); self.edit(d, { keepScroll: true });
         };
         if (cur.length) DAUI.confirm("Ganti " + cur.length + " baris yang ada dengan isi otomatis?").then(function (ok) { if (ok) doSeed(); }); else doSeed();
         break;
@@ -681,7 +714,7 @@
       case "delfile": {
         var fl = getP(d.data, p) || [], i = +b.getAttribute("data-i"), m = fl[i];
         DAUI.confirm("Hapus " + ((m && m.name) || "file") + "?", { danger: true, okLabel: "Hapus" }).then(function (ok) {
-          if (!ok) return; if (m && m.fileId) DAFiles.remove(m.fileId); fl.splice(i, 1); self.save(true); self.edit(d);
+          if (!ok) return; if (m && m.fileId) DAFiles.remove(m.fileId); fl.splice(i, 1); self.save(true); self.edit(d, { keepScroll: true });
         });
         break;
       }
@@ -705,17 +738,29 @@
           if (!r) return;
           try {
             S.docs.transition(d.id, act, r.note || "", { sign: !!r.sign });
-            self.edit(S.docs.get(d.id)); if (self.sc.onTransition) self.sc.onTransition(S.docs.get(d.id), act, c);
+            var fresh = S.docs.get(d.id);
+            if (self.sc.onTransition) self.sc.onTransition(fresh, act, c);
+            var postHtml = "";
+            if (act === "ajukan" && !self.sc.single && (!self.sc.create || S.atLeast(self.sc.create))) {
+              postHtml = '<div class="fx-next-bar" role="status"><span>✓ <strong>' + esc(fresh.no) + '</strong> sudah diajukan ke atasan.</span><span class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-act="new">+ ' + esc(self.sc.newLabel || "Buat Baru") + '</button><a class="btn btn--sm btn--ghost" href="#' + esc(self.type) + '">← Kembali ke Daftar</a></span></div>';
+            } else if (act === "periksa" || act === "setujui" || act === "kembalikan") {
+              var rest = (S.docs.pending ? S.docs.pending() : []).filter(function (x) { return x.id !== d.id; });
+              if (rest.length) {
+                var nxt = rest[0], nh = S.href ? (S.href(nxt.type, nxt.id) || "#") : "#";
+                postHtml = '<div class="fx-next-bar" role="status"><span>Masih ada <strong>' + rest.length + ' dokumen</strong> menunggu tindakan Anda.</span><a class="btn btn--sm btn--primary" href="' + esc(nh) + '">Tinjau Berikutnya (' + esc(nxt.no) + ') →</a></div>';
+              }
+            }
+            self.edit(fresh, { postAction: postHtml });
             var MSG = { ajukan: "Diajukan & ditandatangani. Atasan yang berwenang mendapat notifikasi.", periksa: "Diperiksa & ditandatangani.", setujui: "Disetujui & ditandatangani.", kembalikan: "Dikembalikan ke pembuat.", revisi: "Revisi dibuka." };
             DAUI.toast(MSG[act], "ok");
           } catch (err) { DAUI.alert(err.message, { title: "Tidak bisa diproses" }); }
         };
         if (act === "kembalikan") DAUI.prompt("Alasan dikembalikan (wajib):", { title: "Kembalikan " + d.no, multiline: true, required: true, okLabel: "Kembalikan" }).then(function (n) { run(n === null ? null : { note: n }); });
-        else if (act === "revisi") DAUI.confirm("Buka revisi " + (d.rev + 1) + "? Status kembali ke Draf, tanda tangan lama dilepas, dan perlu persetujuan ulang.", { title: "Buat revisi" }).then(function (ok) { run(ok ? {} : null); });
+        else if (act === "revisi") DAUI.confirm("Buka revisi " + (d.rev + 1) + "? Status kembali ke Draf, tanda tangan lama dilepas, dan perlu persetujuan ulang.", { title: "Buat revisi", okLabel: "Buka Revisi" }).then(function (ok) { run(ok ? {} : null); });
         else {
-          var T = { ajukan: ["Ajukan & tanda tangani", "Anda mengajukan " + d.no + " untuk diperiksa/disetujui. Tanda tangan Anda dibubuhkan sebagai pembuat.", "Ajukan + tanda tangani"],
-            periksa: ["Periksa & tanda tangani", "Anda menandai " + d.no + " sudah diperiksa dan membubuhkan tanda tangan sebagai pemeriksa.", "Periksa + tanda tangani"],
-            setujui: ["Setujui & tanda tangani", "Anda menyetujui " + d.no + " dan membubuhkan tanda tangan sebagai penyetuju.", "Setujui + tanda tangani"] }[act];
+          var T = { ajukan: ["Ajukan & tanda tangani", "Anda mengajukan " + d.no + " untuk diperiksa/disetujui. Tanda tangan elektronik Anda dibubuhkan sebagai pembuat.", "Ajukan & Tanda Tangani"],
+            periksa: ["Periksa & tanda tangani", "Anda menandai " + d.no + " sudah diperiksa dan membubuhkan tanda tangan elektronik sebagai pemeriksa.", "Periksa & Tanda Tangani"],
+            setujui: ["Setujui & tanda tangani", "Anda menyetujui " + d.no + " dan membubuhkan tanda tangan elektronik sebagai penyetuju.", "Setujui & Tanda Tangani"] }[act];
           DASign.esign({ title: T[0], text: T[1], okLabel: T[2], note: act !== "ajukan" }).then(function (r) { if (r) { r.sign = true; run(r); } });
         }
         break;
@@ -818,7 +863,7 @@
     h.setAttribute("aria-expanded", open ? "true" : "false");
     (h._kids || []).forEach(function (k) { k.classList.toggle("fx-sec-closed", !open); });
   }
-  function collapseSections(el) {
+  function collapseSections(el, openMap) {
     if (!MQ.matches) return;
     var grid = el.querySelector(".fx-grid"); if (!grid) return;
     var secs = [].filter.call(grid.children, function (n) { return n.classList.contains("fx-section"); });
@@ -826,7 +871,8 @@
     secs.forEach(function (h, i) {
       var kids = []; for (var n = h.nextElementSibling; n && !n.classList.contains("fx-section"); n = n.nextElementSibling) kids.push(n);
       h._kids = kids; h.classList.add("fx-sec-tgl"); h.setAttribute("role", "button"); h.tabIndex = 0;
-      secToggle(h, i === 0);
+      var shouldOpen = openMap && Object.prototype.hasOwnProperty.call(openMap, i) ? !!openMap[i] : (i === 0);
+      secToggle(h, shouldOpen);
     });
     if (!el._secBound) {
       el._secBound = true;
@@ -866,13 +912,13 @@
   function compactCss() {
     if (document.getElementById("da-compact")) return;
     var st = document.createElement("style"); st.id = "da-compact";
-    st.textContent = ".fx-table .fx-unit { display: none; }" +   /* unit tanpa pembungkus relatif: melayang ke kolom lain di tabel/kartu */
+    st.textContent = ".fx-table .fx-unit { display: none; }" +
       ".fx-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--bad); } .fx-field--bad input, .fx-field--bad select, .fx-field--bad textarea { border-color: var(--bad); outline: 1px solid var(--bad); }" +
       ".fx-errsum { margin: 0 0 12px; padding: 12px; border: 1px solid var(--bad); border-left-width: 4px; border-radius: var(--radius); background: #fff; font-weight: 600; }" +
-      ".fx-actions2, .da-cp-btn, .da-more, .fx-cards { display: none; } .fx-sec { display: contents; }" +
-      "@media print { .da-cp-x { display: table-row !important; } .da-cp-btn, .da-more, .fx-actions2 { display: none !important; } .da-clamp { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } }" +
+      ".fx-extra-desk { display: inline-flex; gap: var(--s1); flex-wrap: wrap; align-items: center; }" +
+      ".fx-actions2, .da-cp-btn, .da-more, .fx-cards { display: none; } .fx-sec { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }" +
+      "@media print { .da-cp-x { display: table-row !important; } .da-cp-btn, .da-more, .fx-actions2, .fx-next-bar { display: none !important; } .da-clamp { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } }" +
       "@media (max-width: 640px) {" +
-      /* grid 4px: panel, KPI, tabel lebih rapat; target sentuh tetap 44px */
       ".content > header { margin-bottom: 8px; } .content > header h1 { margin-bottom: 4px; }" +
       ".content .panel { padding: 12px; margin-bottom: 12px; } .content .panel__head { margin-bottom: 8px; } .content .panel h2 { font-size: 16px; }" +
       ".content .grid:has(> .kpi) { gap: 8px; } .content .grid > .kpi { padding: 8px 12px; gap: 2px; } .content .kpi .value { font-size: 18px; } .content .kpi .label { font-size: 12px; }" +
@@ -889,19 +935,18 @@
       ".content a:only-child:not(.btn):not(.fx-card__main) { display: inline-flex; align-items: center; min-height: 44px; }" +
       ".content td > a:only-child, .content th > a:only-child { min-height: 0; display: inline; }" +
       ".content .grid > a.btn, .content p > a.btn { display: inline-flex; align-items: center; }" +
-      /* formulir: bilah atas satu baris tidak lengket, bilah aksi satu baris */
       ".fx { scroll-margin-top: 64px; } .fx-bar { position: static; flex-wrap: nowrap; gap: 8px; padding: 0 0 8px; margin-bottom: 8px; } .fx-title { gap: 4px 8px; min-width: 0; } .fx-title strong { overflow-wrap: anywhere; }" +
-      ".fx-grid { padding: 12px; gap: 12px; } .fx-doctitle { margin-bottom: 8px; }" +
-      ".fx-actions { flex-wrap: nowrap; gap: 8px; margin: 8px 0 0; padding: 8px 0; } .fx-actions .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 14px; justify-content: center; text-align: center; }" +
-      ".fx-actions .fx-spacer, .fx-sec { display: none; }" +
-      ".fx-actions2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; } .fx-actions2 .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }" +
+      ".fx-grid { padding: 12px; gap: 12px; } .fx-doctitle { margin-bottom: 4px; }" +
+      ".fx-actions { flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 10px 12px; bottom: calc(var(--da-tab-h, 57px) + env(safe-area-inset-bottom, 0px)); } .fx-actions .btn { flex: 1 1 130px; min-width: 0; padding-left: 10px; padding-right: 10px; font-size: 14px; justify-content: center; text-align: center; }" +
+      ".fx-actions .fx-spacer, .fx-sec, .fx-extra-desk { display: none; }" +
+      ".fx-actions2 { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; } .fx-actions2__grp { display: flex; flex-wrap: wrap; gap: 8px; } .fx-actions2__grp .btn { flex: 1 1 calc(50% - 8px); justify-content: center; }" +
+      ".fx-actions2__danger { padding-top: 10px; border-top: 1px solid var(--line); }" +
       ".fx-sec-tgl { display: flex; justify-content: space-between; align-items: center; min-height: 44px; cursor: pointer; margin-top: 0; padding-top: 12px; }" +
       ".fx-sec-tgl::after { content: \"+\"; font-size: 20px; font-weight: 400; } .fx-sec-tgl[aria-expanded=\"true\"]::after { content: \"\\2212\"; }" +
       "@media not print { .fx-sec-closed { display: none !important; } }" +
-      ".fx-actions { bottom: var(--tab-h, var(--da-tab-h, 64px)); }" +
       ".fx-tbl { display: none; } .da-dup { display: none; }" +
       ".fx-cards { display: grid; gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }" +
-      ".fx-cards { display: grid; } .fx-card { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }" +
+      ".fx-card { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }" +
       ".fx-card__main { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; padding: 8px 12px; min-height: 44px; color: inherit; text-decoration: none; }" +
       ".fx-card__t { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .fx-card__meta { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 14px; }" +
       ".fx-card__l { color: var(--ink-muted); font-size: 12px; } .fx-card__by { font-size: 12px; }" +

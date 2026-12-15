@@ -171,7 +171,7 @@ body.d4l-kb .d4l-saved { display: none; }
   .d4l-search { margin: 0 0 8px; }
   .d4l-cams { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
   .d4l-cams .btn { font-size: 14px; padding: 4px 8px; }
-  .d4l-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .d4l-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .d4l-photos figcaption { display: none; }
   .d4l-photos input.d4l-in { padding: 4px 6px; font-size: 16px; }
   .d4l textarea { min-height: 72px; }

@@ -396,7 +396,7 @@ set_exception_handler(function (Throwable $e): void {
 da_api_headers('application/json; charset=utf-8');
 $db = da_db();
 $user = da_require_auth();
-$isCeo = da_tier_level((string)$user['tier']) >= 5;
+$isCeo = da_tier_level((string)$user['tier']) >= 5 || da_user_custom_authority($user, 'ai_config');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 function da_ai_memories_list(PDO $db): array {
@@ -666,6 +666,9 @@ $editorialMem = da_ai_memories_prompt($db, 'editorial');
 
 /* ---------------- Editorial AI: Portofolio & Jurnal ---------------- */
 if ($action === 'portfolio_ai') {
+    if (!da_user_can_deck($user, 'D10')) {
+        da_json(['ok' => false, 'message' => 'Akses AI editorial memerlukan hak CMS Publik (D10).'], 403);
+    }
     $task = strtolower(trim((string)($in['task'] ?? 'translate_en')));
     $kind = strtolower(trim((string)($in['kind'] ?? 'portofolio')));
     $lang = strtolower(trim((string)($in['lang'] ?? 'id'))) === 'en' ? 'en' : 'id';
@@ -714,6 +717,9 @@ if ($action === 'portfolio_ai') {
 
 /* ---------------- Editorial AI: Tim Studio ---------------- */
 if ($action === 'team_ai') {
+    if (!da_user_can_deck($user, 'D10')) {
+        da_json(['ok' => false, 'message' => 'Akses AI Tim Studio memerlukan hak CMS Publik (D10).'], 403);
+    }
     $task = strtolower(trim((string)($in['task'] ?? 'translate_en')));
     $profile = is_array($in['profile'] ?? null) ? $in['profile'] : [];
     $inputJson = json_encode($profile, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -910,6 +916,9 @@ function da_validate_invoice_extraction(array $raw): array {
 }
 
 if ($action === 'extract_invoice') {
+    if (!da_user_can_deck($user, 'D6') && !da_user_can_deck($user, 'D5')) {
+        da_json(['ok' => false, 'message' => 'Scan Nota AI hanya tersedia untuk tim Finance (D6) atau Pengadaan (D5).'], 403);
+    }
     $b64 = trim((string)($in['imageBase64'] ?? ''));
     $mime = strtolower(trim((string)($in['mimeType'] ?? 'image/jpeg')));
     if (preg_match('/^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i', $b64, $dm)) {

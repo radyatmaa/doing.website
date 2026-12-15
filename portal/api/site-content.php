@@ -194,8 +194,8 @@ if ($method !== 'POST') {
 }
 
 $user = da_require_auth();
-if (da_tier_level((string)$user['tier']) < 4) {
-    da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat mengubah konten situs publik.'], 403);
+if (da_tier_level((string)$user['tier']) < 4 && !da_user_custom_authority($user, 'cms_web')) {
+    da_json(['ok' => false, 'message' => 'Hanya CEO, Head, atau peran berwewenang CMS Konten Web yang dapat mengubah konten situs publik.'], 403);
 }
 
 $in = da_read_json();

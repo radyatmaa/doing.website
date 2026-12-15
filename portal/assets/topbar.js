@@ -103,7 +103,7 @@
   function renderBadge() {
     if (!root) return;
     var w = st.wx, el = q("wx");
-    if (!validCoord(st.proj)) el.innerHTML = '<span class="tb-na">Atur lokasi</span>';
+    if (!validCoord(st.proj)) el.innerHTML = '<span class="tb-na">' + (S.atLeast("Head") ? "Atur lokasi" : "Lokasi belum diatur") + "</span>";
     else if (w) { var c = wmo(w.code, w.day); el.innerHTML = svg(c[1]) + '<span class="tb-temp">' + Math.round(w.temp) + '°C</span><span class="tb-cond">' + esc(c[0]) + "</span>"; }
     else el.innerHTML = '<span class="tb-na">' + (st.err ? "Cuaca tidak tersedia" : "Memuat cuaca…") + "</span>";
     label();
