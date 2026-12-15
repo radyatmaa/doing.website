@@ -300,7 +300,7 @@
     if (activeFinModal && activeFinModal.close) {
       var ref = activeFinModal;
       activeFinModal = null;
-      ref.close();
+      try { ref.close(); } catch (e) {}
     }
     var m = document.getElementById("fin-hub-modal");
     if (m) m.remove();
@@ -310,15 +310,28 @@
     closeModal();
     opts = opts || {};
     if (window.DAUI && DAUI.modal) {
-      var m = DAUI.modal({
+      var modalEl = null;
+      var fullBody = '<div class="fin-ui-body">' + bodyHtml + '</div>' +
+        (footHtml ? '<div class="fin-ui-foot">' + footHtml + '</div>' : "");
+      DAUI.modal({
         title: title,
         xl: !opts.sm,
         wide: !!opts.sm,
-        body: '<div class="fin-ui-body">' + bodyHtml + '</div>',
-        foot: footHtml || ""
+        body: fullBody,
+        buttons: [],
+        dismiss: true,
+        onOpen: function (wrap, closeFn) {
+          modalEl = wrap;
+          activeFinModal = {
+            el: wrap,
+            close: function () {
+              activeFinModal = null;
+              closeFn(false);
+            }
+          };
+        }
       });
-      activeFinModal = m;
-      return m.el;
+      if (modalEl) return modalEl;
     }
     var wrap = document.createElement("div");
     wrap.id = "fin-hub-modal";
