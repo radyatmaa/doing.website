@@ -74,7 +74,8 @@
 
     S.docs.list({ type: "BYR", where: liveDoc }).forEach(function (d) {
       var x = d.data || {}, v = round(x.nilai);
-      if (!v) return;
+      var unconf = !!x.unconfirmed;
+      if (!v && !unconf) return;
       var sec = (x.wbs && wbsSec[x.wbs]) || x.seksi || "";
       var kat = x.kategori || "Umum";
       var jenis = kat === "SMKK (K3)" ? "SMKK (K3)" : kat === "Upah" ? "Opname Tukang" : kat;
@@ -84,6 +85,7 @@
         jenis: jenis, kategori: kat,
         seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan",
         unallocated: !sec,
+        unconfirmed: unconf,
         penerima: x.penerima || "—",
         noNota: x.noNota || "",
         uraian: x.ket || kat,
@@ -119,14 +121,17 @@
     S.docs.list({ type: "KAS", where: liveDoc }).forEach(function (d) {
       var x = d.data || {}, files = collectFiles(d);
       (x.rows || []).forEach(function (r, idx) {
-        var v = round(r.nilai); if (!v) return;
+        var v = round(r.nilai);
+        var unconf = !!r.unconfirmed;
+        if (!v && !unconf) return;
         var sec = (r.wbs && wbsSec[r.wbs]) || "";
         out.push({
-          id: d.id, type: "KAS", no: d.no + "#" + (idx + 1), date: String(r.tgl || x.sampai || x.dari || "").slice(0, 10),
+          id: d.id, type: "KAS", no: d.no + "#" + (idx + 1), rowIdx: idx, date: String(r.tgl || x.sampai || x.dari || "").slice(0, 10),
           sumber: "Kas Kecil (KAS)",
           jenis: "Kas Kecil", kategori: r.kategori || "Kas Kecil",
           seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan",
           unallocated: !sec,
+          unconfirmed: unconf,
           penerima: "Kas Kecil Lapangan",
           noNota: "",
           uraian: (r.kategori ? r.kategori + ": " : "") + (r.uraian || "Pengeluaran kas kecil"),
@@ -230,11 +235,12 @@
         : ex.type === "KAS" ? "Kas Kecil"
         : (ex.kategori === "SMKK (K3)" ? "SMKK (K3)" : "Pengeluaran");
       rows.push({
-        id: ex.id, type: ex.type, no: ex.no, date: ex.date,
+        id: ex.id, type: ex.type, no: ex.no, rowIdx: ex.rowIdx, date: ex.date,
         jenis: jenisLbl,
         katGroup: isLabor ? "tukang" : ex.type === "KAS" ? "kas" : (ex.kategori === "SMKK (K3)" ? "smkk" : "byr"),
         kategori: ex.kategori,
         seksi: ex.seksi, seksiLabel: ex.seksiLabel, unallocated: ex.unallocated,
+        unconfirmed: !!ex.unconfirmed,
         pihak: ex.penerima,
         noNota: ex.noNota || "",
         uraian: (ex.noNota && ex.type === "BYR" ? "[" + ex.noNota + "] " : "") + ex.uraian,
@@ -353,9 +359,144 @@
   }
 
   /* =========================================================
-     Print Helper via body-level DAReport host
+     Progress Loader (%) & Print Helper via body-level DAReport host
      ========================================================= */
-  function printReportArticle(articleHtml, docNo, title, metaStr, signStr) {
+  function renderProgressBox(pct, title, detail) {
+    var p = Math.max(0, Math.min(100, Math.round(num(pct))));
+    return '<div class="fin-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '">' +
+      '<div class="fin-prog__head">' +
+        '<span class="fin-prog__title">' + esc(title || "Menyiapkan laporan…") + '</span>' +
+        '<strong class="fin-prog__pct">' + p + '%</strong>' +
+      '</div>' +
+      '<div class="fin-prog__track"><div class="fin-prog__fill" style="width:' + p + '%"></div></div>' +
+      (detail ? '<div class="fin-prog__detail">' + esc(detail) + '</div>' : "") +
+    '</div>';
+  }
+
+  function showPrintProgressOverlay(title) {
+    var old = document.getElementById("fin-print-prog-ov");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "fin-print-prog-ov";
+    ov.className = "fin-print-prog-ov no-print";
+    ov.setAttribute("role", "status");
+    ov.setAttribute("aria-live", "polite");
+    ov.innerHTML = '<div class="fin-print-prog-card">' + renderProgressBox(5, title || "Menyiapkan PDF…", "Mengumpulkan data & foto bukti…") + '</div>';
+    document.body.appendChild(ov);
+    return {
+      update: function (pct, subTitle, detail) {
+        var card = ov.querySelector(".fin-print-prog-card");
+        if (card) card.innerHTML = renderProgressBox(pct, subTitle || title || "Menyiapkan PDF…", detail || "");
+      },
+      close: function () {
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+    };
+  }
+
+  function preloadImage(url) {
+    return new Promise(function (resolve) {
+      if (!url) { resolve(false); return; }
+      var im = new Image();
+      var done = false;
+      var finish = function (ok) { if (!done) { done = true; resolve(ok); } };
+      im.onload = function () { finish(true); };
+      im.onerror = function () { finish(false); };
+      setTimeout(function () { finish(false); }, 12000);
+      im.src = url;
+    });
+  }
+
+  async function resolveProofsWithProgress(specs, onProgress, rangeStart, rangeEnd) {
+    specs = specs || [];
+    var r0 = rangeStart != null ? rangeStart : 5;
+    var r1 = rangeEnd != null ? rangeEnd : 95;
+    var total = specs.length;
+    if (!total) {
+      if (onProgress) onProgress(r1, "Tidak ada lampiran foto untuk dimuat (100%)");
+      return [];
+    }
+    var out = new Array(total);
+    var resolved = 0;
+    var decoded = 0;
+    var CONCURRENCY = 4;
+    var cursor = 0;
+    var mid = r0 + Math.round((r1 - r0) * 0.6);
+
+    function report() {
+      if (!onProgress) return;
+      var frac1 = total ? (resolved / total) : 1;
+      var frac2 = total ? (decoded / total) : 1;
+      var pct = Math.round(r0 + (mid - r0) * frac1 + (r1 - mid) * frac2);
+      var msg = resolved < total
+        ? ("Mengunduh berkas bukti " + resolved + " / " + total + " (" + pct + "%)")
+        : ("Merender foto bukti " + decoded + " / " + total + " (" + pct + "%)");
+      onProgress(pct, msg);
+    }
+
+    report();
+    async function worker() {
+      while (cursor < total) {
+        var idx = cursor++;
+        var sp = specs[idx];
+        var url = "";
+        try { url = await resolveFileUrl(sp.file); } catch (e) { url = ""; }
+        var isImg = isImageMeta(sp.file);
+        out[idx] = {
+          url: url,
+          isImg: isImg,
+          name: (sp.file && sp.file.name) || "",
+          no: sp.no,
+          rowId: sp.rowId || "",
+          date: sp.date,
+          penerima: sp.penerima,
+          kategori: sp.kategori,
+          nilai: sp.nilai
+        };
+        resolved++;
+        report();
+        if (url && isImg) {
+          await preloadImage(url);
+        }
+        decoded++;
+        report();
+      }
+    }
+    var workers = [];
+    for (var w = 0; w < Math.min(CONCURRENCY, total); w++) workers.push(worker());
+    await Promise.all(workers);
+    return out;
+  }
+
+  function waitArticleImages(art, onProgress) {
+    var imgs = Array.prototype.slice.call(art.querySelectorAll("img"));
+    if (!imgs.length) {
+      if (onProgress) onProgress(100, "Siap membuka dialog cetak PDF");
+      return Promise.resolve();
+    }
+    var total = imgs.length, done = 0;
+    return new Promise(function (resolve) {
+      var tick = function () {
+        done++;
+        var pct = Math.min(99, Math.round(80 + (done / total) * 19));
+        if (onProgress) onProgress(pct, "Memastikan gambar siap cetak (" + done + " / " + total + ")");
+        if (done >= total) {
+          if (onProgress) onProgress(100, "Membuka dialog cetak PDF…");
+          resolve();
+        }
+      };
+      imgs.forEach(function (im) {
+        if (im.complete) { tick(); return; }
+        var settled = false;
+        var fin = function () { if (!settled) { settled = true; tick(); } };
+        im.addEventListener("load", fin, { once: true });
+        im.addEventListener("error", fin, { once: true });
+        setTimeout(fin, 8000);
+      });
+    });
+  }
+
+  async function printReportArticle(articleHtml, docNo, title, metaStr, signStr, onProgress) {
     var oldHost = document.getElementById("fin-print-host");
     if (oldHost) oldHost.remove();
     var host = document.createElement("div");
@@ -372,8 +513,9 @@
     art.innerHTML = articleHtml;
     host.appendChild(art);
     document.body.appendChild(host);
+    if (window.DAReport) DAReport.decorate(host);
+    await waitArticleImages(art, onProgress);
     if (window.DAReport) {
-      DAReport.decorate(host);
       DAReport.print(art);
     } else {
       window.print();
@@ -440,10 +582,11 @@
     var el = document.querySelector('[data-fin="pengeluaran"]');
     if (!el) return;
     var all = collectExpenses();
-    var totAll = 0, totApproved = 0, totPending = 0, cntPending = 0;
+    var totAll = 0, totApproved = 0, totPending = 0, cntPending = 0, cntUnconf = 0;
     var totMatAlat = 0, totTukang = 0, totTukangH = 0, totTukangB = 0, totSmkk = 0, totOther = 0, totUnalloc = 0, cntUnalloc = 0;
     all.forEach(function (r) {
       totAll += r.nilai;
+      if (r.unconfirmed) cntUnconf++;
       if (r.status === "disetujui") totApproved += r.nilai;
       else { totPending += r.nilai; cntPending++; }
       if (r.unallocated) { totUnalloc += r.nilai; cntUnalloc++; }
@@ -467,7 +610,7 @@
             '<button type="button" class="btn btn--sm" data-fin-exp-pdf>Pratinjau &amp; Cetak PDF</button>' +
             '<button type="button" class="btn btn--sm btn--ghost" data-fin-exp-xlsx>Ekspor Excel</button>' +
             '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI →</a>' +
-            '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek</a>' +
+            '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek' + (cntUnconf ? ' <span class="badge badge--bad" style="margin-left:4px">' + cntUnconf + ' perlu cek</span>' : '') + '</a>' +
           '</div>' +
         '</div>' +
         '<div class="fin-kpis">' +
@@ -488,6 +631,7 @@
       if (flt.kat !== "all" && r.jenis !== flt.kat) return false;
       if (flt.status === "approved" && r.status !== "disetujui") return false;
       if (flt.status === "unallocated" && !r.unallocated) return false;
+      if (flt.status === "unconfirmed" && !r.unconfirmed) return false;
       return true;
     });
   }
@@ -503,7 +647,10 @@
     var periodeText = (flt.from || flt.to)
       ? ((flt.from ? F.date(flt.from) : "Awal") + " s.d. " + (flt.to ? F.date(flt.to) : "Sekarang"))
       : "Seluruh Periode Proyek";
-    var statusText = flt.status === "approved" ? "Hanya Disetujui" : flt.status === "unallocated" ? "Belum Dialokasikan ke RAB" : "Semua Transaksi Aktif";
+    var statusText = flt.status === "approved" ? "Hanya Disetujui"
+      : flt.status === "unallocated" ? "Belum Dialokasikan ke RAB"
+      : flt.status === "unconfirmed" ? "Perlu Konfirmasi (Simpan Sementara)"
+      : "Semua Transaksi Aktif";
 
     var rekapRows = Object.keys(byKat).map(function (k, i) {
       var pct = tot > 0 ? (byKat[k] / tot * 100) : 0;
@@ -512,6 +659,7 @@
 
     var detailRows = rows.map(function (r, i) {
       var buktiTxt = r.files.length ? r.files.length + " lampiran" : "—";
+      var stTxt = r.unconfirmed ? "PERLU KONFIRMASI" : statusLabel(r.status);
       return '<tr>' +
         '<td class="ctr">' + (i + 1) + '</td>' +
         '<td style="white-space:nowrap">' + esc(F.dateShort(r.date) || "—") + '</td>' +
@@ -519,7 +667,7 @@
         '<td>' + esc(r.kategori) + '</td>' +
         '<td>' + esc(r.seksiLabel) + '</td>' +
         '<td><strong>' + esc(r.penerima) + '</strong><br>' + esc(r.uraian) + '</td>' +
-        '<td class="ctr">' + esc(statusLabel(r.status)) + '</td>' +
+        '<td class="ctr">' + esc(stTxt) + '</td>' +
         '<td class="ctr">' + esc(buktiTxt) + '</td>' +
         '<td class="num">' + F.num(r.nilai) + '</td>' +
       '</tr>';
@@ -592,22 +740,25 @@
           '<option value="active"' + (expPreviewFilter.status === "active" ? " selected" : "") + '>Semua Aktif (Draf s.d. Disetujui)</option>' +
           '<option value="approved"' + (expPreviewFilter.status === "approved" ? " selected" : "") + '>Hanya Disetujui</option>' +
           '<option value="unallocated"' + (expPreviewFilter.status === "unallocated" ? " selected" : "") + '>Belum Masuk Kategori RAB</option>' +
+          '<option value="unconfirmed"' + (expPreviewFilter.status === "unconfirmed" ? " selected" : "") + '>Perlu Konfirmasi (Simpan Sementara)</option>' +
         '</select></label>' +
         '<label class="fin-filters__check"><input type="checkbox" name="photos"' + (expPreviewFilter.photos ? " checked" : "") + '> Sertakan foto bukti invoice di PDF</label>' +
       '</div>' +
-      '<div class="fin-preview-sheet" id="fin-exp-sheet"><p class="muted">Menyiapkan pratinjau laporan &amp; lampiran foto bukti…</p></div>';
+      '<div class="fin-preview-sheet" id="fin-exp-sheet">' + renderProgressBox(0, "Menyiapkan pratinjau laporan & foto bukti…", "Mengumpulkan transaksi…") + '</div>';
 
     var footHtml =
       '<span class="muted small" id="fin-exp-preview-meta">Gunakan dialog cetak browser → Simpan sebagai PDF (A4 Landscape).</span>' +
       '<span class="btn-row">' +
         '<button type="button" class="btn btn--sm" data-fin-close>Tutup</button>' +
-        '<button type="button" class="btn btn--sm btn--primary" id="fin-exp-do-print">Cetak / Simpan PDF</button>' +
+        '<button type="button" class="btn btn--sm btn--primary" id="fin-exp-do-print" disabled>Menyiapkan… 0%</button>' +
       '</span>';
 
-    var modal = openModal("Pratinjau Keseluruhan Pengeluaran Proyek (PDF + Foto Bukti)", filterHtml, footHtml);
-    var lastPrepared = { html: "", count: 0 };
+    var modal = openModal("Pratinjau Keseluruhan Pengeluaran & Opname Tukang (PDF + Foto Bukti)", filterHtml, footHtml);
+    var lastPrepared = { html: "", count: 0, ready: false };
+    var renderSeq = 0;
 
     function refreshPreview() {
+      var seq = ++renderSeq;
       var fltEl = modal.querySelector("#fin-exp-flt");
       if (fltEl) {
         expPreviewFilter.from = fltEl.querySelector('[name="from"]').value;
@@ -619,10 +770,13 @@
       }
       var rows = filterExpenses(collectExpenses(), expPreviewFilter);
       var sheet = modal.querySelector("#fin-exp-sheet");
+      var printBtn = modal.querySelector("#fin-exp-do-print");
       if (!sheet) return;
-      sheet.innerHTML = '<p class="muted">Memuat ' + rows.length + ' transaksi beserta lampiran bukti…</p>';
+      lastPrepared.ready = false;
+      if (printBtn) { printBtn.disabled = true; printBtn.textContent = "Memuat… 5%"; }
+      sheet.innerHTML = renderProgressBox(5, "Menyiapkan pratinjau (" + rows.length + " transaksi)…", "Mengumpulkan daftar berkas bukti…");
 
-      var tasks = [];
+      var specs = [];
       if (expPreviewFilter.photos) {
         var seenDocFile = {};
         rows.forEach(function (r) {
@@ -630,16 +784,22 @@
             var fk = r.id + "::" + (f.fileId || f.url || f.name);
             if (seenDocFile[fk]) return;
             seenDocFile[fk] = 1;
-            tasks.push(resolveFileUrl(f).then(function (url) {
-              return { url: url, isImg: isImageMeta(f), name: f.name || "", no: r.no, date: r.date, penerima: r.penerima, kategori: r.kategori, nilai: r.nilai };
-            }));
+            specs.push({ file: f, no: r.no, rowId: r.id, date: r.date, penerima: r.penerima, kategori: r.kategori, nilai: r.nilai });
           });
         });
       }
-      Promise.all(tasks).then(function (proofs) {
+
+      resolveProofsWithProgress(specs, function (pct, detail) {
+        if (seq !== renderSeq || !sheet.isConnected) return;
+        sheet.innerHTML = renderProgressBox(pct, "Memuat pratinjau laporan & foto bukti…", detail);
+        if (printBtn) printBtn.textContent = "Memuat… " + pct + "%";
+      }, 10, 95).then(function (proofs) {
+        if (seq !== renderSeq || !sheet.isConnected) return;
+        sheet.innerHTML = renderProgressBox(98, "Menyusun tabel & layout A4…", "Hampir selesai…");
         var bodyHtml = buildExpenseReportBody(rows, expPreviewFilter, proofs);
         lastPrepared.html = bodyHtml;
         lastPrepared.count = rows.length;
+        lastPrepared.ready = true;
         var pCode = (S.project() || {}).code || "PRJ";
         var docNo = "REKAP-BYR-" + pCode + "-" + S.today().replace(/-/g, "").slice(2);
         sheet.innerHTML =
@@ -647,14 +807,27 @@
             bodyHtml +
           '</article>';
         if (window.DAReport) DAReport.decorate(sheet);
+        if (printBtn) {
+          printBtn.disabled = false;
+          printBtn.textContent = "Cetak / Simpan PDF";
+        }
       });
     }
 
     modal.querySelector("#fin-exp-flt").addEventListener("change", refreshPreview);
-    modal.querySelector("#fin-exp-do-print").addEventListener("click", function () {
+    modal.querySelector("#fin-exp-do-print").addEventListener("click", async function () {
+      if (!lastPrepared.ready) return;
       var pCode = (S.project() || {}).code || "PRJ";
       var docNo = "REKAP-BYR-" + pCode + "-" + S.today().replace(/-/g, "").slice(2);
-      printReportArticle(lastPrepared.html, docNo, "LAPORAN KESELURUHAN PENGELUARAN PROYEK", "JUMLAH TRANSAKSI|" + lastPrepared.count + " baris");
+      var ov = showPrintProgressOverlay("Menyiapkan Cetak / Simpan PDF…");
+      ov.update(75, "Menyiapkan Cetak / Simpan PDF…", "Menyusun dokumen & foto bukti…");
+      try {
+        await printReportArticle(lastPrepared.html, docNo, "LAPORAN KESELURUHAN PENGELUARAN PROYEK", "JUMLAH TRANSAKSI|" + lastPrepared.count + " baris", null, function (pct, detail) {
+          ov.update(pct, "Menyiapkan Cetak / Simpan PDF…", detail);
+        });
+      } finally {
+        ov.close();
+      }
     });
     refreshPreview();
   }
@@ -693,6 +866,7 @@
       if (jrnState.seksi !== "all" && jrnState.seksi !== "_unalloc" && r.seksi !== jrnState.seksi) return false;
       if (jrnState.status === "approved" && r.status !== "disetujui") return false;
       if (jrnState.status === "pending" && r.status === "disetujui") return false;
+      if (jrnState.status === "unconfirmed" && !r.unconfirmed) return false;
       if (jrnState.q) {
         var q = jrnState.q.toLowerCase();
         var hay = (r.no + " " + r.jenis + " " + r.kategori + " " + r.seksiLabel + " " + r.pihak + " " + r.uraian + " " + (r.noNota || "")).toLowerCase();
@@ -702,7 +876,8 @@
     });
 
     // Hitung saldo berjalan sesuai filter agar arus transaksi jelas
-    var runSaldo = 0, totDebit = 0, totKredit = 0, withProof = 0;
+    var runSaldo = 0, totDebit = 0, totKredit = 0, withProof = 0, cntUnconf = 0;
+    all.forEach(function (r) { if (r.unconfirmed) cntUnconf++; });
     filtered.forEach(function (r) {
       runSaldo += num(r.debit) - num(r.kredit);
       r._runSaldo = round(runSaldo);
@@ -729,7 +904,16 @@
           var secBadge = r.unallocated
             ? '<span class="badge badge--warn">Belum alokasi</span>'
             : '<span class="small">' + esc(r.seksiLabel || "—") + '</span>';
-          return '<tr>' +
+          var statusCell = r.unconfirmed
+            ? '<div class="fin-unconf-cell">' +
+                '<span class="badge badge--bad">Perlu Konfirmasi</span>' +
+                '<div class="fin-unconf-acts">' +
+                  '<a class="fin-unconf-link" href="' + esc(docHref(r.type, r.id)) + '">Edit →</a>' +
+                  '<button type="button" class="fin-unconf-ok" data-fin-jrn-confirm="' + idx + '" title="Tandai data ini sudah dicek dan terkonfirmasi">✓ Konfirmasi</button>' +
+                '</div>' +
+              '</div>'
+            : statusBadge(r.status);
+          return '<tr' + (r.unconfirmed ? ' class="fin-row--unconfirmed"' : '') + '>' +
             '<td style="white-space:nowrap">' + esc(F.dateShort(r.date) || "—") + '</td>' +
             '<td class="fin-table__no"><a href="' + esc(docHref(r.type, r.id)) + '">' + esc(r.no) + '</a></td>' +
             '<td>' + badge(jenisTone, r.jenis) + '<div class="muted small" style="margin-top:3px">' + esc(r.kategori) + '</div></td>' +
@@ -738,11 +922,21 @@
             '<td class="num' + (r.debit ? ' fin-table__debit' : ' muted') + '">' + (r.debit ? F.rp(r.debit) : "—") + '</td>' +
             '<td class="num' + (r.kredit ? ' fin-table__kredit' : ' muted') + '">' + (r.kredit ? F.rp(r.kredit) : "—") + '</td>' +
             '<td class="num' + (r._runSaldo < 0 ? ' fin-table__neg' : '') + '">' + F.rp(r._runSaldo) + '</td>' +
-            '<td>' + statusBadge(r.status) + '</td>' +
+            '<td>' + statusCell + '</td>' +
             '<td>' + proofCell + '</td>' +
           '</tr>';
         }).join("")
       : '<tr><td colspan="10" class="muted" style="text-align:center;padding:28px">Belum ada transaksi keuangan pada filter ini. Catat pemasukan di Tagihan atau pengeluaran di Pengeluaran &amp; Opname Tukang.</td></tr>';
+
+    var unconfBanner = cntUnconf
+      ? '<div class="fin-unconf-banner">' +
+          '<span class="badge badge--bad">' + cntUnconf + ' Transaksi Perlu Konfirmasi</span>' +
+          '<span>Nota hasil Scan AI yang disimpan sementara berlabel merah di bawah. Klik <strong>Edit →</strong> untuk melengkapi atau <strong>✓ Konfirmasi</strong> bila data sudah benar.</span>' +
+          (jrnState.status !== "unconfirmed"
+            ? '<button type="button" class="btn btn--sm btn--danger" data-fin-jrn-only-unconf>Tampilkan Hanya Perlu Konfirmasi</button>'
+            : '<button type="button" class="btn btn--sm" data-fin-jrn-show-all>Tampilkan Semua</button>') +
+        '</div>'
+      : "";
 
     el.innerHTML =
       '<div class="fin-hub">' +
@@ -752,12 +946,13 @@
             '<p>Buku harian transaksi proyek kronologis per tanggal: pemasukan termin (Debit), pengeluaran material/SMKK/opname tukang/kas kecil (Kredit), saldo berjalan, dan bukti invoice.</p>' +
           '</div>' +
           '<div class="fin-hub__actions">' +
-            '<button type="button" class="btn btn--sm btn--primary" data-fin-jrn-pdf>Cetak / Simpan PDF</button>' +
+            '<button type="button" class="btn btn--sm btn--primary" data-fin-jrn-pdf>Cetak / Simpan PDF (+ Foto)</button>' +
             '<a class="btn btn--sm" href="' + esc(S.base() + "finance/pengeluaran/") + '">+ Catat Pengeluaran</a>' +
             '<button type="button" class="btn btn--sm btn--ghost" data-fin-jrn-xlsx>Ekspor Excel</button>' +
             '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI</a>' +
           '</div>' +
         '</div>' +
+        unconfBanner +
         '<div class="fin-kpis fin-kpis--4">' +
           '<div class="fin-kpi"><span class="fin-kpi__label">Total Debit (Masuk)</span><span class="fin-kpi__val" style="color:var(--ok)">' + F.rp(totDebit) + '</span><span class="fin-kpi__sub">Pembayaran termin diterima</span></div>' +
           '<div class="fin-kpi"><span class="fin-kpi__label">Total Kredit (Keluar)</span><span class="fin-kpi__val">' + F.rp(totKredit) + '</span><span class="fin-kpi__sub">Material, SMKK, Tukang, Kas kecil</span></div>' +
@@ -778,6 +973,7 @@
           '<label>Kategori RAB<select name="seksi">' + secOpts + '</select></label>' +
           '<label>Status Dokumen<select name="status">' +
             '<option value="active"' + (jrnState.status === "active" ? " selected" : "") + '>Semua Aktif</option>' +
+            '<option value="unconfirmed"' + (jrnState.status === "unconfirmed" ? " selected" : "") + '>Perlu Konfirmasi (Merah)</option>' +
             '<option value="approved"' + (jrnState.status === "approved" ? " selected" : "") + '>Hanya Disetujui</option>' +
             '<option value="pending"' + (jrnState.status === "pending" ? " selected" : "") + '>Draf / Proses Persetujuan</option>' +
           '</select></label>' +
@@ -806,11 +1002,32 @@
       '</div>';
   }
 
+  function confirmJournalRow(row) {
+    if (!row || !row.id) return;
+    var doc = S.docs.get(row.id);
+    if (!doc || !doc.data) return;
+    if (row.type === "BYR") {
+      doc.data.unconfirmed = false;
+      doc.history = doc.history || [];
+      doc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Dikonfirmasi dari Jurnal Proyek" });
+      S.docs.save(doc);
+    } else if (row.type === "KAS" && Array.isArray(doc.data.rows) && row.rowIdx != null && doc.data.rows[row.rowIdx]) {
+      doc.data.rows[row.rowIdx].unconfirmed = false;
+      doc.history = doc.history || [];
+      doc.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Baris Kas Kecil dikonfirmasi dari Jurnal Proyek" });
+      S.docs.save(doc);
+    }
+    if (S.flush) S.flush().catch(function () {});
+    if (window.DAUI && DAUI.toast) DAUI.toast("Transaksi " + row.no + " ditandai sudah terkonfirmasi.", "ok");
+    renderJurnalPage();
+    renderPengeluaranHub();
+  }
+
   function exportJurnalExcel() {
     var pCode = (S.project() || {}).code || "PROYEK";
     var data = [["Tanggal", "No. Transaksi", "Jenis", "Kategori", "Kategori RAB", "Pihak / Penerima", "Uraian", "Debit (Rp)", "Kredit (Rp)", "Saldo Berjalan (Rp)", "Status", "Jumlah Bukti"]];
     jrnRenderedRows.forEach(function (r) {
-      data.push([r.date, r.no, r.jenis, r.kategori, r.seksiLabel, r.pihak, r.uraian, r.debit, r.kredit, r._runSaldo, statusLabel(r.status), (r.files || []).length]);
+      data.push([r.date, r.no, r.jenis, r.kategori, r.seksiLabel, r.pihak, r.uraian, r.debit, r.kredit, r._runSaldo, r.unconfirmed ? "PERLU KONFIRMASI" : statusLabel(r.status), (r.files || []).length]);
     });
     if (window.DAXlsx && DAXlsx.download) {
       DAXlsx.download("Jurnal-Proyek-" + pCode + "-" + S.today() + ".xlsx", [{ name: "Jurnal_Proyek", rows: data }]);
@@ -819,34 +1036,113 @@
     }
   }
 
-  function printJurnalPdf() {
+  async function printJurnalPdf() {
     var pCode = (S.project() || {}).code || "PRJ";
     var docNo = "JRN-" + pCode + "-" + S.today().replace(/-/g, "").slice(2);
-    var totD = 0, totK = 0;
-    var rowsHtml = jrnRenderedRows.map(function (r, i) {
-      totD += num(r.debit); totK += num(r.kredit);
-      return '<tr>' +
-        '<td class="ctr">' + (i + 1) + '</td>' +
-        '<td style="white-space:nowrap">' + esc(F.dateShort(r.date) || "—") + '</td>' +
-        '<td style="white-space:nowrap">' + esc(r.no) + '</td>' +
-        '<td>' + esc(r.jenis + " · " + r.kategori) + '</td>' +
-        '<td>' + esc(r.seksiLabel || "—") + '</td>' +
-        '<td><strong>' + esc(r.pihak || "—") + '</strong> — ' + esc(r.uraian || "") + '</td>' +
-        '<td class="num">' + (r.debit ? F.num(r.debit) : "—") + '</td>' +
-        '<td class="num">' + (r.kredit ? F.num(r.kredit) : "—") + '</td>' +
-        '<td class="num">' + F.num(r._runSaldo) + '</td>' +
-        '<td class="ctr">' + (r.files && r.files.length ? r.files.length + " file" : "—") + '</td>' +
-      '</tr>';
-    }).join("");
-    var periode = (jrnState.from || jrnState.to) ? ((jrnState.from ? F.date(jrnState.from) : "Awal") + " s.d. " + (jrnState.to ? F.date(jrnState.to) : "Sekarang")) : "Seluruh Periode";
-    var html =
-      '<table class="report__kv"><tr><th>Periode Jurnal</th><td>:</td><td>' + esc(periode) + '</td></tr>' +
-      '<tr><th>Total Debit / Kredit</th><td>:</td><td>Masuk ' + F.rp(totD) + ' · Keluar ' + F.rp(totK) + ' · <strong>Saldo ' + F.rp(totD - totK) + '</strong></td></tr></table>' +
-      '<div class="rtable-wrap"><table class="rtable"><thead><tr>' +
-        '<th style="width:4%">No</th><th style="width:9%">Tanggal</th><th style="width:12%">No. Transaksi</th><th style="width:13%">Jenis &amp; Kategori</th><th style="width:11%">Kategori RAB</th><th>Uraian &amp; Pihak</th><th style="width:11%" class="num">Debit (Rp)</th><th style="width:11%" class="num">Kredit (Rp)</th><th style="width:11%" class="num">Saldo (Rp)</th><th style="width:6%">Bukti</th>' +
-      '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="10" class="ctr">Tidak ada transaksi.</td></tr>') + '</tbody>' +
-      '<tfoot><tr><td colspan="6" class="num"><strong>TOTAL JURNAL</strong></td><td class="num"><strong>' + F.num(totD) + '</strong></td><td class="num"><strong>' + F.num(totK) + '</strong></td><td class="num"><strong>' + F.num(totD - totK) + '</strong></td><td></td></tr></tfoot></table></div>';
-    printReportArticle(html, docNo, "JURNAL TRANSAKSI & ARUS KAS PROYEK", "PERIODE|" + periode + ";TRANSAKSI|" + jrnRenderedRows.length + " baris");
+    var ov = showPrintProgressOverlay("Menyiapkan PDF Jurnal Proyek & Foto Bukti…");
+
+    try {
+      // Kumpulkan seluruh lampiran unik dari transaksi jurnal terfilter
+      var specs = [];
+      var seen = {};
+      jrnRenderedRows.forEach(function (r) {
+        (r.files || []).forEach(function (f) {
+          var fk = r.id + "::" + (f.fileId || f.url || f.name);
+          if (seen[fk]) return;
+          seen[fk] = 1;
+          specs.push({
+            file: f,
+            no: r.no,
+            rowId: r.id,
+            date: r.date,
+            penerima: r.pihak || "—",
+            kategori: r.jenis + " · " + r.kategori,
+            nilai: r.kredit || r.debit || 0
+          });
+        });
+      });
+
+      var proofs = await resolveProofsWithProgress(specs, function (pct, detail) {
+        ov.update(pct, "Menyiapkan PDF Jurnal Proyek & Foto Bukti…", detail);
+      }, 5, 80);
+
+      // Peta bukti per dokumen untuk thumbnail langsung di kolom Bukti
+      var proofByDoc = {};
+      proofs.forEach(function (p) {
+        if (!p.rowId) return;
+        proofByDoc[p.rowId] = proofByDoc[p.rowId] || [];
+        proofByDoc[p.rowId].push(p);
+      });
+
+      var totD = 0, totK = 0;
+      var rowsHtml = jrnRenderedRows.map(function (r, i) {
+        totD += num(r.debit); totK += num(r.kredit);
+        var docProofs = proofByDoc[r.id] || [];
+        var imgs = docProofs.filter(function (p) { return p.url && p.isImg; });
+        var nonImgs = docProofs.filter(function (p) { return p.url && !p.isImg; });
+        var buktiCell = "—";
+        if (imgs.length) {
+          buktiCell = '<div class="jrn-pdf-thumb-wrap">' +
+            '<img class="jrn-pdf-thumb" src="' + esc(imgs[0].url) + '" alt="Bukti ' + esc(r.no) + '">' +
+            (imgs.length > 1 ? '<span class="jrn-pdf-thumb__more">+' + (imgs.length - 1) + ' foto</span>' : '') +
+          '</div>';
+        } else if (nonImgs.length) {
+          buktiCell = '<span class="small">PDF (' + nonImgs.length + ')</span>';
+        }
+        var unconfTag = r.unconfirmed ? '<br><strong style="color:#b71c1c">[PERLU KONFIRMASI]</strong>' : '';
+        return '<tr>' +
+          '<td class="ctr">' + (i + 1) + '</td>' +
+          '<td style="white-space:nowrap">' + esc(F.dateShort(r.date) || "—") + '</td>' +
+          '<td style="white-space:nowrap">' + esc(r.no) + unconfTag + '</td>' +
+          '<td>' + esc(r.jenis + " · " + r.kategori) + '</td>' +
+          '<td>' + esc(r.seksiLabel || "—") + '</td>' +
+          '<td><strong>' + esc(r.pihak || "—") + '</strong> — ' + esc(r.uraian || "") + '</td>' +
+          '<td class="num">' + (r.debit ? F.num(r.debit) : "—") + '</td>' +
+          '<td class="num">' + (r.kredit ? F.num(r.kredit) : "—") + '</td>' +
+          '<td class="num">' + F.num(r._runSaldo) + '</td>' +
+          '<td class="ctr">' + buktiCell + '</td>' +
+        '</tr>';
+      }).join("");
+
+      // Galeri foto bukti invoice ukuran jelas di bawah tabel jurnal
+      var imgCards = proofs.filter(function (p) { return p.url && p.isImg; });
+      var pdfNotes = proofs.filter(function (p) { return p.url && !p.isImg; });
+      var proofGallery = "";
+      if (imgCards.length || pdfNotes.length) {
+        proofGallery += '<section class="report__proof-section"><h3>Lampiran Foto Bukti Invoice Jurnal Proyek (' + (imgCards.length + pdfNotes.length) + ' berkas)</h3>';
+        if (imgCards.length) {
+          proofGallery += '<div class="report__proof-grid">' + imgCards.map(function (p) {
+            return '<figure class="report__proof-card">' +
+              '<img src="' + esc(p.url) + '" alt="' + esc(p.no) + '">' +
+              '<figcaption class="report__proof-meta"><strong>' + esc(p.no) + ' · ' + esc(F.dateShort(p.date)) + ' · ' + F.rp(p.nilai) + '</strong>' +
+              esc(p.penerima) + ' — ' + esc(p.kategori) + (p.name ? ' (' + esc(p.name) + ')' : '') + '</figcaption>' +
+            '</figure>';
+          }).join("") + '</div>';
+        }
+        if (pdfNotes.length) {
+          proofGallery += '<p class="report__note"><strong>Lampiran Non-Gambar (PDF/Dokumen):</strong> ' + pdfNotes.map(function (p) {
+            return esc(p.no + " (" + (p.name || "PDF") + ")");
+          }).join("; ") + '.</p>';
+        }
+        proofGallery += '</section>';
+      }
+
+      var periode = (jrnState.from || jrnState.to) ? ((jrnState.from ? F.date(jrnState.from) : "Awal") + " s.d. " + (jrnState.to ? F.date(jrnState.to) : "Sekarang")) : "Seluruh Periode";
+      var html =
+        '<table class="report__kv"><tr><th>Periode Jurnal</th><td>:</td><td>' + esc(periode) + '</td></tr>' +
+        '<tr><th>Total Debit / Kredit</th><td>:</td><td>Masuk ' + F.rp(totD) + ' · Keluar ' + F.rp(totK) + ' · <strong>Saldo ' + F.rp(totD - totK) + '</strong></td></tr></table>' +
+        '<div class="rtable-wrap"><table class="rtable"><thead><tr>' +
+          '<th style="width:4%">No</th><th style="width:8%">Tanggal</th><th style="width:12%">No. Transaksi</th><th style="width:12%">Jenis &amp; Kategori</th><th style="width:10%">Kategori RAB</th><th>Uraian &amp; Pihak</th><th style="width:10%" class="num">Debit (Rp)</th><th style="width:10%" class="num">Kredit (Rp)</th><th style="width:10%" class="num">Saldo (Rp)</th><th style="width:9%">Foto Bukti</th>' +
+        '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="10" class="ctr">Tidak ada transaksi.</td></tr>') + '</tbody>' +
+        '<tfoot><tr><td colspan="6" class="num"><strong>TOTAL JURNAL</strong></td><td class="num"><strong>' + F.num(totD) + '</strong></td><td class="num"><strong>' + F.num(totK) + '</strong></td><td class="num"><strong>' + F.num(totD - totK) + '</strong></td><td></td></tr></tfoot></table></div>' +
+        proofGallery;
+
+      await printReportArticle(html, docNo, "JURNAL TRANSAKSI & ARUS KAS PROYEK", "PERIODE|" + periode + ";TRANSAKSI|" + jrnRenderedRows.length + " baris", null, function (pct, detail) {
+        ov.update(pct, "Menyiapkan PDF Jurnal Proyek & Foto Bukti…", detail);
+      });
+    } finally {
+      ov.close();
+    }
   }
 
   function downloadCsv(filename, rows) {
@@ -870,6 +1166,14 @@
     if (e.target.closest("[data-fin-exp-xlsx]")) { exportExpensesExcel(); return; }
     if (e.target.closest("[data-fin-jrn-xlsx]")) { exportJurnalExcel(); return; }
     if (e.target.closest("[data-fin-jrn-pdf]")) { printJurnalPdf(); return; }
+    if (e.target.closest("[data-fin-jrn-only-unconf]")) { jrnState.status = "unconfirmed"; renderJurnalPage(); return; }
+    if (e.target.closest("[data-fin-jrn-show-all]")) { jrnState.status = "active"; renderJurnalPage(); return; }
+    var cb = e.target.closest("[data-fin-jrn-confirm]");
+    if (cb) {
+      var cIdx = +cb.getAttribute("data-fin-jrn-confirm");
+      if (jrnRenderedRows[cIdx]) confirmJournalRow(jrnRenderedRows[cIdx]);
+      return;
+    }
     var pb = e.target.closest("[data-fin-jrn-proof]");
     if (pb) {
       var idx = +pb.getAttribute("data-fin-jrn-proof");

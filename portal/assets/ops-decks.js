@@ -657,13 +657,17 @@
       { label: "Seksi RAB", get: function (d) {
         return d.data.seksi ? esc(d.data.seksi) : badge("warn", "Belum alokasi");
       } },
-      { label: "Keterangan", get: function (d) { return esc((d.data.penerima ? d.data.penerima + " — " : "") + (d.data.ket || "")); } },
+      { label: "Keterangan", get: function (d) {
+        var flag = d.data.unconfirmed ? badge("bad", "Perlu Konfirmasi") + " " : "";
+        return flag + esc((d.data.penerima ? d.data.penerima + " — " : "") + (d.data.ket || ""));
+      } },
       { label: "Bukti", get: function (d) { var n = (d.data.bukti || []).length; return n ? badge("ok", n + " file") : '<span class="muted small">—</span>'; } },
       { label: "Nilai", num: true, get: function (d) { return F.rp(d.data.nilai); } }
     ],
-    summary: function (d) { return (d.data.kategori || "") + " · " + F.rp(d.data.nilai); },
+    summary: function (d) { return (d.data.unconfirmed ? "[Perlu Konfirmasi] " : "") + (d.data.kategori || "") + " · " + F.rp(d.data.nilai); },
     meta: function (d) { return [["TANGGAL", F.date(d.data.date)], ["KATEGORI", d.data.kategori || ""], ["NO. NOTA", d.data.noNota || ""]]; },
     fields: [
+      { key: "unconfirmed", label: "Belum dikonfirmasi (simpan sementara dari Scan Nota AI — hilangkan centang setelah data diverifikasi)", type: "checkbox", full: true, print: false, show: function (d) { return !!d.data.unconfirmed; }, help: "Dokumen ini disimpan sementara dari Scan Nota AI dan berlabel merah di Jurnal Proyek. Periksa nominal/vendor/kategori lalu hilangkan centang ini dan simpan." },
       { key: "date", label: "Tanggal", type: "date", required: true },
       { key: "kategori", label: "Kategori pengeluaran", type: "select", required: true, options: BYR_KATEGORI, default: "Material" },
       { key: "noNota", label: "No. nota / invoice supplier", type: "text", placeholder: "mis. INV-2026-0042" },
@@ -697,7 +701,7 @@
       if (p === "po" && x.po) { var po = S.docs.get(x.po); if (po) { if (!num(x.nilai)) x.nilai = num(po.data.total); x.kategori = "Material"; if (!x.penerima) x.penerima = po.data.vendor; } }
       if (p === "uph" && x.uph) { var u = S.docs.get(x.uph); if (u) { if (!num(x.nilai)) x.nilai = num(u.data.total); x.kategori = "Upah"; if (!x.seksi) x.seksi = uphSeksi(u); } }
     },
-    validate: function (d) { return num(d.data.nilai) > 0 ? [] : ["nilai harus lebih dari 0"]; }
+    validate: function (d) { return (d.data.unconfirmed || num(d.data.nilai) > 0) ? [] : ["nilai harus lebih dari 0"]; }
   });
 
   /* ---- BYT: Pengeluaran Opname Tukang terpisah (Harian OH / Borongan Progres %) ---- */

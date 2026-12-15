@@ -668,7 +668,8 @@
     var d = entry.data;
     if (!d) throw new Error("Nota belum dipindai.");
     if (entry.savedDoc) throw new Error("Nota ini sudah tersimpan di dokumen " + entry.savedDoc.no + " dan tidak dapat diinput ulang.");
-    if (!entry.approved) throw new Error("Cek kecocokan data lalu klik 'Tandai Sudah Benar' terlebih dahulu.");
+    var isDraft = !!cfg.unconfirmed;
+    if (!isDraft && !entry.approved) throw new Error("Cek kecocokan data lalu klik 'Tandai Sudah Benar' terlebih dahulu.");
     validateData(d);
     var proj = cfg.project || (S.current && S.current()) || "";
     if (!proj || !S.projects.get(proj)) throw new Error("Pilih proyek tujuan terlebih dahulu.");
@@ -688,7 +689,7 @@
     }
 
     var grand = entryGrand(d);
-    if (!(grand > 0) && cfg.mode !== "PNR") throw new Error("Nilai total nota harus lebih dari Rp 0.");
+    if (!isDraft && !(grand > 0) && cfg.mode !== "PNR") throw new Error("Nilai total nota harus lebih dari Rp 0.");
 
     // Daftarkan vendor baru ATAU lengkapi alamat, kota & no. telepon pada vendor lama jika masih kosong
     var vName = String(d.vendor_name || "").trim();
@@ -738,8 +739,10 @@
     var dupNote = (freshDup && freshDup.level === "content" && entry.dupOverride)
       ? "[Konfirmasi penginput: transaksi terpisah dengan nota fisik berbeda dari " + (freshDup.doc ? freshDup.doc.no : "catatan lain") + "]"
       : "";
+    var draftNote = isDraft ? "[BELUM DIKONFIRMASI — Disimpan sementara dari Scan Nota AI, perlu dicek & diedit kembali]" : "";
+    var extraNote = [draftNote, dupNote].filter(Boolean).join(" ");
 
-    if (cfg.mode === "BYR") {
+    if (cfg.mode === "BYR" || (isDraft && cfg.mode === "PNR")) {
       var byrData = {
         date: notaDate,
         kategori: cfg.byrKategori || "Material",
@@ -747,17 +750,22 @@
         uph: "",
         seksi: cfg.byrSeksi || "",
         wbs: cfg.byrWbs || "",
-        penerima: d.vendor_name || "Toko Bangunan",
+        penerima: d.vendor_name || "Toko / Vendor (Perlu Konfirmasi)",
         noNota: d.invoice_no || "",
-        nilai: Math.round(grand),
-        ket: itemizedSummary(d, dupNote),
+        nilai: Math.max(0, Math.round(grand)),
+        ket: itemizedSummary(d, extraNote),
         bukti: filesArr,
+        unconfirmed: isDraft,
         _receiptFp: fp
       };
-      var byrDoc = S.docs.create("BYR", { data: byrData }, { project: proj, pattern: "BYR-{S}-{nnn}", note: "Diverifikasi penginput dari Scan Nota AI" + (dupNote ? " " + dupNote : "") });
+      var byrDoc = S.docs.create("BYR", { data: byrData }, {
+        project: proj,
+        pattern: "BYR-{S}-{nnn}",
+        note: (isDraft ? "Simpan sementara (belum dikonfirmasi) dari Scan Nota AI" : "Diverifikasi penginput dari Scan Nota AI") + (dupNote ? " " + dupNote : "")
+      });
       await flushSafe();
-      S.audit("Scan Nota → BYR", byrDoc.no + " · " + byrData.penerima + " · " + rp(byrData.nilai) + (dupNote ? " · override duplikat konten" : ""));
-      return { type: "BYR", no: byrDoc.no, id: byrDoc.id, href: S.base() + "finance/pengeluaran/#BYR:" + encodeURIComponent(byrDoc.id) };
+      S.audit(isDraft ? "Scan Nota → BYR (Belum Konfirmasi)" : "Scan Nota → BYR", byrDoc.no + " · " + byrData.penerima + " · " + rp(byrData.nilai) + (dupNote ? " · override duplikat konten" : ""));
+      return { type: "BYR", no: byrDoc.no, id: byrDoc.id, unconfirmed: isDraft, href: S.base() + "finance/pengeluaran/#BYR:" + encodeURIComponent(byrDoc.id) };
     }
 
     if (cfg.mode === "KAS") {
@@ -773,6 +781,7 @@
               wbs: kasWbs,
               nilai: Math.round(+it.subtotal || 0),
               bukti: d.invoice_no || "",
+              unconfirmed: isDraft,
               _receiptFp: idx === 0 ? fp : undefined
             };
           })
@@ -781,8 +790,9 @@
             uraian: (d.vendor_name || "Belanja toko") + " (" + (d.items || []).map(function (x) { return x.name; }).slice(0, 3).join(", ") + ((d.items || []).length > 3 ? ", dst." : "") + ")",
             kategori: kasKat,
             wbs: kasWbs,
-            nilai: Math.round(grand),
+            nilai: Math.max(0, Math.round(grand)),
             bukti: d.invoice_no || "",
+            unconfirmed: isDraft,
             _receiptFp: fp
           }];
 
@@ -1818,10 +1828,15 @@
 
           // ALREADY SAVED STATE (replaces save form so double-saving is impossible!)
           if (cur.savedDoc) {
-            h += '<div class="sn-saved-box">' +
-              '<p><strong>✓ Sudah Tersimpan di Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + "</strong> tercatat beserta sidik jari anti-duplikat &amp; lampiran foto notanya.</p>" +
+            var isUnconf = !!cur.savedDoc.unconfirmed;
+            h += '<div class="sn-saved-box"' + (isUnconf ? ' style="border-color:#c62828;background:#fff5f5"' : "") + '>' +
+              '<p>' + (isUnconf
+                ? '<span class="badge badge--bad" style="margin-right:6px">Perlu Konfirmasi</span><strong>Tersimpan Sementara (Edit Nanti)</strong> — Dokumen <strong>' + esc(cur.savedDoc.no) + '</strong> sudah masuk ke Pengeluaran &amp; Jurnal Proyek dengan label merah untuk diperiksa dan dikonfirmasi kembali nanti.'
+                : '<strong>✓ Sudah Tersimpan di Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + '</strong> tercatat beserta sidik jari anti-duplikat &amp; lampiran foto notanya.') +
+              '</p>' +
               '<div class="sn-bar__grp">' +
-                '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '" target="_blank" rel="noopener">Buka ' + esc(cur.savedDoc.no) + " di Tab Baru ↗</a>" +
+                '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '" target="_blank" rel="noopener">' + (isUnconf ? "Edit &amp; Konfirmasi " + esc(cur.savedDoc.no) + " ↗" : "Buka " + esc(cur.savedDoc.no) + " di Tab Baru ↗") + '</a>' +
+                (isUnconf ? '<a class="btn btn--sm" href="' + esc(S.base() + "finance/jurnal/") + '" target="_blank" rel="noopener">Lihat di Jurnal Proyek ↗</a>' : "") +
                 (hasNext ? '<button type="button" class="btn btn--sm" data-sn-act="next">Lanjut Nota Berikutnya →</button>' : "") +
               "</div>" +
             "</div>";
@@ -1884,6 +1899,7 @@
             h += "</div>";
 
             var pushDis = st.pushBusy || !projs.length || !cur.approved || dupBlocked;
+            var draftDis = st.pushBusy || !projs.length || dupBlocked;
             var savePrimaryCls = cur.approved && !dupBlocked ? (hasNext ? "" : " btn--primary") : "";
             h += '<div class="sn-bar__grp" style="justify-content:space-between;width:100%">' +
               '<div style="display:flex;flex-direction:column;gap:6px">' +
@@ -1891,7 +1907,10 @@
                 (!vMatch && d.vendor_name ? '<label class="sn-chk"><input type="checkbox" data-cfg="registerVendor"' + (cfg.registerVendor ? " checked" : "") + '> Daftarkan <strong>' + esc(d.vendor_name) + '</strong> ke Master Vendor</label>' : "") +
                 (cfg.mode === "KAS" && (d.items || []).length > 1 ? '<label class="sn-chk"><input type="checkbox" data-cfg="kasSplitItems"' + (cfg.kasSplitItems ? " checked" : "") + '> Pecah tiap barang jadi baris terpisah di Kas Kecil</label>' : "") +
               "</div>" +
-              '<div class="sn-bar__grp">' +
+              '<div class="sn-bar__grp" style="flex-wrap:wrap">' +
+                '<button type="button" class="btn btn--danger" data-sn-act="push-draft"' + (draftDis ? " disabled" : "") + ' title="Simpan ke Pengeluaran &amp; Jurnal Proyek dengan label merah Perlu Konfirmasi agar bisa diedit nanti">' +
+                  (st.pushBusy ? "Menyimpan…" : "Simpan Dulu (Edit Nanti)") +
+                "</button>" +
                 '<button type="button" class="btn' + savePrimaryCls + '" data-sn-act="push"' + (pushDis ? " disabled" : "") + '>' +
                   (st.pushBusy ? "Menyimpan…" : dupBlocked ? "Diblokir — Nota Duplikat" : (!cur.approved ? "Cek & Tandai Benar Dulu di Atas" : ("Simpan ke " + modeLabel(cfg.mode)))) +
                 "</button>" +
@@ -2217,16 +2236,17 @@
         if (lastRowIn) try { lastRowIn.focus(); } catch (er) {}
         return;
       }
-      if ((act === "push" || act === "push-next") && cur && cur.data && !st.pushBusy && !cur.savedDoc) {
+      if ((act === "push" || act === "push-next" || act === "push-draft") && cur && cur.data && !st.pushBusy && !cur.savedDoc) {
+        var isDraftSave = act === "push-draft";
         if (isBlockedByDup(cur)) { toast("Nota ini diblokir karena duplikat.", "bad"); return; }
-        if (!cur.approved) { toast("Klik 'Tandai Sudah Benar' terlebih dahulu sebelum menyimpan.", "warn"); return; }
-        var cfg = Object.assign({}, ensureCfg(cur));
+        if (!isDraftSave && !cur.approved) { toast("Klik 'Tandai Sudah Benar' terlebih dahulu sebelum menyimpan.", "warn"); return; }
+        var cfg = Object.assign({}, ensureCfg(cur), { unconfirmed: isDraftSave });
         // Jika periode KAS belum dipilih secara eksplisit, gunakan draft terbaru bila ada
         if (cfg.mode === "KAS" && !cfg.kasDocId) {
           var kd0 = draftKasDocs(cfg.project)[0];
           cfg.kasDocId = kd0 ? kd0.id : "__new__";
         }
-        if (cfg.mode === "PNR" && !cfg.pnrPo) {
+        if (cfg.mode === "PNR" && !isDraftSave && !cfg.pnrPo) {
           var po0 = approvedPOs(cfg.project)[0];
           cfg.pnrPo = po0 ? po0.id : "";
         }
@@ -2237,7 +2257,11 @@
           cur.savedDoc = saved;
           refreshAllDuplicates();
           var vNote = cur._lastVendorAction === "created" ? " · Vendor baru didaftarkan ke Master" : cur._lastVendorAction === "enriched" ? " · Data kontak vendor dilengkapi" : "";
-          toast("Berhasil disimpan ke " + saved.no + vNote + "!", "ok", { ms: 4000 });
+          if (isDraftSave) {
+            toast("Disimpan sementara ke " + saved.no + " (label merah Perlu Konfirmasi di Jurnal Proyek)" + vNote + ".", "warn", { ms: 4800 });
+          } else {
+            toast("Berhasil disimpan ke " + saved.no + vNote + "!", "ok", { ms: 4000 });
+          }
           if (act === "push-next") {
             var list = filteredEntries();
             var idx = list.findIndex(function (x) { return x.id === cur.id; });
