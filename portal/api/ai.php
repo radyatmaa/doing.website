@@ -942,7 +942,7 @@ function da_invoice_rate_check_and_hit(PDO $db, string $username, int $limit = 1
         return ['allowed' => false, 'used' => count($times), 'limit' => $limit, 'remaining' => 0, 'retryAfter' => $retryAfter];
     }
     $times[] = $now;
-    da_setting_set($db, $key, (string)json_encode(array_values($times)), $user);
+    da_setting_set($db, $key, (string)json_encode(array_values($times)), $username !== '' ? $username : 'sistem');
     return ['allowed' => true, 'used' => count($times), 'limit' => $limit, 'remaining' => max(0, $limit - count($times)), 'retryAfter' => 0];
 }
 
