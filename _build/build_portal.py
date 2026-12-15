@@ -326,8 +326,26 @@ def login():
               </select>
             </div>
             <div class="field">
-              <label for="reg-role">Jabatan / posisi <span class="muted small">(opsional)</span></label>
-              <input id="reg-role" name="studioRole" maxlength="80" placeholder="Mis. Arsitek, Site Engineer, Admin">
+              <label for="reg-role">Role pekerjaan / jabatan</label>
+              <select id="reg-role" name="studioRole">
+                <option value="">— Pilih role pekerjaan —</option>
+              </select>
+            </div>
+            <div class="field" id="reg-role-other-wrap" hidden>
+              <label for="reg-role-other">Tulis role pekerjaan</label>
+              <input id="reg-role-other" maxlength="80" placeholder="Mis. BIM Coordinator, Landscape Architect">
+            </div>
+            <div class="field">
+              <span class="label-like"><strong>Foto profil 1:1</strong> <span class="badge badge--bad" style="font-size:.66rem;vertical-align:middle">Wajib</span></span>
+              <div class="sig-field">
+                <div class="u-photo-prev" id="reg-photo-prev"><span class="muted small">1:1</span></div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn--sm" id="reg-photo-btn">Unggah foto 1:1</button>
+                  <button type="button" class="btn btn--sm btn--danger" id="reg-photo-clear" hidden>Hapus</button>
+                </div>
+                <input type="file" id="reg-photo-file" class="sr-only" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+              </div>
+              <span class="hint">Wajib diunggah saat mendaftar akun. Otomatis dipotong persegi 1:1.</span>
             </div>
             <div class="field">
               <label for="reg-pass">Kata sandi</label>

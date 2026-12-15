@@ -16,6 +16,15 @@ da_session_start();
 $db = da_db();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+/** Opsi organisasi dinamis (divisi, pemetaan dek per divisi, & daftar role pekerjaan). */
+function da_org_options_payload(PDO $db): array {
+    return [
+        'divisions'     => da_divisions_all($db),
+        'divisionDecks' => da_division_decks_map($db),
+        'jobRoles'      => da_job_roles_all($db),
+    ];
+}
+
 /** Data akun untuk klien: profil publik + keadaan terbatas (wajib ganti sandi / pasang 2FA). */
 function da_me_payload(PDO $db, array $row): array {
     $pub = da_user_public($row);
@@ -38,6 +47,7 @@ function da_me_payload(PDO $db, array $row): array {
         } catch (Throwable $e) {
         }
     }
+    $pub['needsProfilePhoto'] = trim((string)($pub['studioPhoto'] ?? '')) === '';
     $r = da_restriction($db, $row);
     $pub['mustChangePass'] = $r['mustChangePass'];
     $pub['need2faSetup'] = $r['need2faSetup'];
@@ -63,13 +73,18 @@ if ($method === 'GET') {
             'user'       => $pub,
             'restricted' => $pub['mustChangePass'] || $pub['need2faSetup'],
             'csrf'       => da_csrf_token(),
+            'orgOptions' => da_org_options_payload($db),
         ]);
     }
     $hadSession = is_array($_SESSION['da_user'] ?? null);
     if ($hadSession) {
         da_session_kill();
     }
-    $out = ['ok' => false, 'serverMode' => true];
+    $out = [
+        'ok'         => false,
+        'serverMode' => true,
+        'orgOptions' => da_org_options_payload($db),
+    ];
     if ($hadSession) {
         $out['authError'] = true;
         $out['reason'] = $code;
@@ -112,6 +127,7 @@ function da_complete_login(PDO $db, array $row, string $how): never {
         'user'       => $pub,
         'restricted' => $pub['mustChangePass'] || $pub['need2faSetup'],
         'csrf'       => $csrf,
+        'orgOptions' => da_org_options_payload($db),
     ]);
 }
 
@@ -340,11 +356,13 @@ if ($action === 'register') {
     $name = trim((string)($in['name'] ?? $in['fullname'] ?? ''));
     $username = trim((string)($in['username'] ?? ''));
     $password = (string)($in['password'] ?? '');
-    $division = da_division_norm((string)($in['division'] ?? ''));
+    $division = da_division_norm((string)($in['division'] ?? ''), $db);
     $studioRole = trim((string)($in['studioRole'] ?? $in['roleNote'] ?? ''));
     if (mb_strlen($studioRole) > 80) {
         $studioRole = mb_substr($studioRole, 0, 80);
     }
+    $rawStudioPhoto = trim((string)($in['studioPhoto'] ?? ''));
+    $studioPhoto = ($rawStudioPhoto !== '' && da_safe_img_url($rawStudioPhoto)) ? $rawStudioPhoto : '';
 
     if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 80) {
         da_json(['ok' => false, 'message' => 'Nama lengkap wajib diisi (2–80 karakter).'], 400);
@@ -353,7 +371,10 @@ if ($action === 'register') {
         da_json(['ok' => false, 'message' => 'Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, garis bawah).'], 400);
     }
     if ($division === '') {
-        da_json(['ok' => false, 'message' => 'Pilih divisi Anda: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+        da_json(['ok' => false, 'message' => 'Pilih divisi Anda: ' . implode(', ', da_divisions_all($db)) . '.'], 400);
+    }
+    if ($studioPhoto === '') {
+        da_json(['ok' => false, 'message' => 'Foto profil 1:1 wajib diunggah saat mendaftar akun.'], 400);
     }
     $problems = da_password_problems($password, $username);
     if ($problems) {
@@ -369,38 +390,51 @@ if ($action === 'register') {
     $now = da_now();
     $db->prepare('
         INSERT INTO users (
-            username, name, pass_hash, tier, division, projects_json,
+            username, name, pass_hash, tier, division, divisions_json, projects_json,
             approved, active, status, must_change_pass,
             show_on_studio, studio_role, studio_bio, studio_photo,
             created_by, approved_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?)
     ')->execute([
         $username,
         $name,
         da_hash_password($password),
         'Staff',
         $division,
+        json_encode([$division], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         '[]',
         'pending',
         $studioRole,
         '',
-        '',
+        $studioPhoto,
         'daftar_mandiri',
         '',
         $now,
         $now,
     ]);
 
-    // Notifikasi ke semua CEO aktif & Head divisi terkait
-    $reviewers = $db->prepare("
-        SELECT username FROM users
+    // Notifikasi ke semua CEO aktif & Head divisi terkait (termasuk Head multi-divisi)
+    $allHeads = $db->query("
+        SELECT username, tier, division, divisions_json FROM users
          WHERE approved = 1 AND active = 1
-           AND (LOWER(tier) = 'ceo' OR (LOWER(tier) = 'head' AND LOWER(division) = LOWER(?)))
-    ");
-    $reviewers->execute([$division]);
+           AND (LOWER(tier) = 'ceo' OR LOWER(tier) = 'head')
+    ")->fetchAll();
     $meta = json_encode(['from' => $username, 'fromName' => $name, 'type' => 'akun', 'project' => '_global'], JSON_UNESCAPED_UNICODE);
     $stNotif = $db->prepare('INSERT INTO notifications (id, target_user, title, body, link, read_by_json, meta_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-    foreach ($reviewers->fetchAll() as $rev) {
+    foreach ($allHeads as $rev) {
+        $isCeoRev = strtolower((string)$rev['tier']) === 'ceo';
+        $matchesDiv = false;
+        if (!$isCeoRev) {
+            foreach (da_user_divisions($rev) as $hd) {
+                if (strcasecmp($hd, $division) === 0) {
+                    $matchesDiv = true;
+                    break;
+                }
+            }
+        }
+        if (!$isCeoRev && !$matchesDiv) {
+            continue;
+        }
         $nid = 'n-' . bin2hex(random_bytes(8));
         $title = "Pendaftaran akun baru: {$name} ({$username}) · Divisi {$division}";
         $bodyTxt = $studioRole !== '' ? "Jabatan: {$studioRole}. Menunggu persetujuan CEO atau Head." : 'Menunggu persetujuan CEO atau Head.';
@@ -418,7 +452,7 @@ if ($action === 'register') {
 
 /* ---------------- Semua aksi lain wajib terautentikasi + CSRF ----------------
    Akun yang wajib ganti kata sandi / wajib pasang 2FA hanya boleh memakai aksi di bawah ini. */
-const DA_RESTRICTED_OK = ['logout', 'change_password', 'totp_begin', 'totp_enable', 'security_status'];
+const DA_RESTRICTED_OK = ['logout', 'change_password', 'totp_begin', 'totp_enable', 'security_status', 'update_self_profile'];
 $me = da_require_auth(in_array($action, DA_RESTRICTED_OK, true));
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 
@@ -435,10 +469,19 @@ function da_can_manage_user(array $actor, array $target): bool {
         if ($targetLv >= 4) {
             return false;
         }
-        $aDiv = trim((string)($actor['division'] ?? ''));
-        $tDiv = trim((string)($target['division'] ?? ''));
-        // Head tanpa divisi belum boleh mengelola akun siapa pun.
-        return $aDiv !== '' && strcasecmp($aDiv, $tDiv) === 0;
+        $aDivs = da_user_divisions($actor);
+        $tDivs = da_user_divisions($target);
+        if (empty($aDivs) || empty($tDivs)) {
+            return false;
+        }
+        foreach ($aDivs as $ad) {
+            foreach ($tDivs as $td) {
+                if (strcasecmp($ad, $td) === 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
     return false;
 }
@@ -449,7 +492,7 @@ function da_active_ceo_count(PDO $db): int {
 
 /** Head tanpa divisi: tolak semua pengelolaan akun sampai CEO mengisi divisinya. */
 function da_head_needs_division(array $me): void {
-    if (da_tier_level((string)$me['tier']) === 4 && trim((string)($me['division'] ?? '')) === '') {
+    if (da_tier_level((string)$me['tier']) === 4 && empty(da_user_divisions($me))) {
         da_json(['ok' => false, 'message' => 'Divisi akun Anda belum diisi. Minta CEO mengisi divisi Anda dulu di D11.'], 403);
     }
 }
@@ -734,6 +777,9 @@ if ($action === 'create_user') {
     if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $username)) {
         da_json(['ok' => false, 'message' => 'Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, garis bawah).'], 400);
     }
+    if ($studioPhoto === '') {
+        da_json(['ok' => false, 'message' => 'Foto profil 1:1 wajib diisi untuk setiap jenjang akun.'], 400);
+    }
     $problems = da_password_problems($password, $username);
     if ($problems) {
         da_json(['ok' => false, 'problems' => $problems, 'message' => da_password_message($problems)], 400);
@@ -749,27 +795,49 @@ if ($action === 'create_user') {
         da_json(['ok' => false, 'message' => 'Peran (role) akun tidak dikenal.'], 400);
     }
 
+    // Normalisasi multi-divisi (lintas divisi)
+    $rawDivs = is_array($in['divisions'] ?? null) ? $in['divisions'] : [];
+    $normDivs = [];
+    $seenDiv = [];
+    if ($division !== '') {
+        array_unshift($rawDivs, $division);
+    }
+    foreach ($rawDivs as $rd) {
+        $nd = da_division_norm((string)$rd, $db);
+        if ($nd !== '' && !isset($seenDiv[strtolower($nd)])) {
+            $seenDiv[strtolower($nd)] = true;
+            $normDivs[] = $nd;
+        }
+    }
+
     if ($actorLv === 4) {
         if ($targetLv >= 4) {
             da_json(['ok' => false, 'message' => 'Head tidak boleh membuat akun tingkat CEO atau Head.'], 403);
         }
-        $myDiv = trim((string)($me['division'] ?? ''));
-        if (strcasecmp($myDiv, $division) !== 0) {
-            da_json(['ok' => false, 'message' => 'Head hanya boleh mengajukan akun di divisinya sendiri (' . $myDiv . ').'], 403);
+        $myDivs = da_user_divisions($me);
+        $hasOwn = false;
+        foreach ($normDivs as $nd) {
+            foreach ($myDivs as $md) {
+                if (strcasecmp($nd, $md) === 0) {
+                    $hasOwn = true;
+                    break 2;
+                }
+            }
         }
-        $division = $myDiv;
-    }
-    if ($targetLv < 5) {
-        $division = da_division_norm($division);
-        if ($division === '') {
-            da_json(['ok' => false, 'message' => 'Pilih divisi akun: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+        if (!$hasOwn) {
+            da_json(['ok' => false, 'message' => 'Head wajib mencantumkan minimal satu divisinya sendiri (' . implode(', ', $myDivs) . ').'], 403);
         }
     }
 
     if ($targetLv >= 5) {
         $division = '';
+        $normDivs = [];
         $projects = ['*'];
     } else {
+        if (empty($normDivs)) {
+            da_json(['ok' => false, 'message' => 'Pilih minimal satu divisi akun: ' . implode(', ', da_divisions_all($db)) . '.'], 400);
+        }
+        $division = $normDivs[0];
         $rawProj = $in['projects'] ?? ['*'];
         $projects = is_array($rawProj) ? array_values(array_unique(array_filter(array_map('strval', $rawProj), static fn($v) => $v !== ''))) : ['*'];
         if (empty($projects)) {
@@ -791,17 +859,18 @@ if ($action === 'create_user') {
 
     $db->prepare('
         INSERT INTO users (
-            username, name, pass_hash, tier, division, projects_json,
+            username, name, pass_hash, tier, division, divisions_json, projects_json,
             approved, active, must_change_pass, show_on_studio,
             studio_role, studio_bio, studio_photo, status, created_by, approved_by,
             created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ')->execute([
         $username,
         $name !== '' ? $name : $username,
         da_hash_password($password),
         $tier,
         $division,
+        json_encode($normDivs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         json_encode($projects, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         $approved,
         $active,
@@ -1099,17 +1168,24 @@ if ($action === 'toggle_studio') {
     ]);
 }
 
-/* ---------------- 10b. CEO: ubah tingkat, divisi, proyek, dan nama akun ---------------- */
+/* ---------------- 10b. CEO & Head: ubah tingkat, multi-divisi, jabatan, proyek, dan nama akun ---------------- */
 if ($action === 'update_user') {
-    if (da_tier_level((string)$me['tier']) < 5) {
-        da_json(['ok' => false, 'message' => 'Hanya CEO yang dapat mengubah tingkat dan divisi akun.'], 403);
+    $actorLv = da_tier_level((string)$me['tier']);
+    if ($actorLv < 4) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat mengubah divisi dan data akun.'], 403);
     }
     $row = da_user_row($db, trim((string)($in['username'] ?? '')));
     if (!$row) {
         da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
     }
     $isSelf = strcasecmp((string)$row['username'], (string)$me['username']) === 0;
-    $tier = array_key_exists('tier', $in) ? trim((string)$in['tier']) : (string)$row['tier'];
+    if ($actorLv === 4) {
+        da_head_needs_division($me);
+        if (!da_can_manage_user($me, $row)) {
+            da_json(['ok' => false, 'message' => 'Head hanya dapat mengatur akun bawahan di divisinya.'], 403);
+        }
+    }
+    $tier = ($actorLv >= 5 && array_key_exists('tier', $in)) ? trim((string)$in['tier']) : (string)$row['tier'];
     $roleRec = da_role_find($db, $tier);
     if ($roleRec) {
         $tier = (string)$roleRec['name'];
@@ -1129,15 +1205,36 @@ if ($action === 'update_user') {
     if ($wasCeo && $targetLv < 5 && (int)$row['active'] === 1 && (int)$row['approved'] === 1 && da_active_ceo_count($db) <= 1) {
         da_json(['ok' => false, 'message' => 'Harus ada minimal satu CEO aktif.'], 400);
     }
-    $division = array_key_exists('division', $in) ? (string)$in['division'] : (string)$row['division'];
+
+    // Multi-divisi
+    $oldDivs = da_user_divisions($row);
+    $rawDivs = null;
+    if (array_key_exists('divisions', $in) && is_array($in['divisions'])) {
+        $rawDivs = $in['divisions'];
+    } elseif (array_key_exists('division', $in)) {
+        $rawDivs = [(string)$in['division']];
+    } else {
+        $rawDivs = $oldDivs;
+    }
+    $normDivs = [];
+    $seenDiv = [];
+    foreach ($rawDivs as $rd) {
+        $nd = da_division_norm((string)$rd, $db);
+        if ($nd !== '' && !isset($seenDiv[strtolower($nd)])) {
+            $seenDiv[strtolower($nd)] = true;
+            $normDivs[] = $nd;
+        }
+    }
+
     if ($targetLv >= 5) {
         $division = '';
+        $normDivs = [];
         $projects = ['*'];
     } else {
-        $division = da_division_norm($division);
-        if ($division === '') {
-            da_json(['ok' => false, 'message' => 'Pilih divisi akun: ' . implode(', ', DA_DIVISIONS) . '.'], 400);
+        if (empty($normDivs)) {
+            da_json(['ok' => false, 'message' => 'Pilih minimal satu divisi akun: ' . implode(', ', da_divisions_all($db)) . '.'], 400);
         }
+        $division = $normDivs[0];
         $projects = json_decode((string)$row['projects_json'], true);
         if (array_key_exists('projects', $in) && is_array($in['projects'])) {
             $projects = array_values(array_unique(array_filter(array_map('strval', $in['projects']), static fn($v) => $v !== '' && strlen($v) <= 40)));
@@ -1150,14 +1247,28 @@ if ($action === 'update_user') {
     if ($name === '' || mb_strlen($name) > 80) {
         da_json(['ok' => false, 'message' => 'Nama lengkap wajib diisi (maks. 80 karakter).'], 400);
     }
-    $roleChanged = $tier !== (string)$row['tier'] || $division !== (string)$row['division'];
-    $db->prepare('UPDATE users SET name = ?, tier = ?, division = ?, projects_json = ?, updated_at = ? WHERE username = ?')
-       ->execute([$name, $tier, $division, json_encode($projects, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), da_now(), $row['username']]);
+    $studioRole = array_key_exists('studioRole', $in) ? trim((string)$in['studioRole']) : (string)($row['studio_role'] ?? '');
+    if (mb_strlen($studioRole) > 80) {
+        $studioRole = mb_substr($studioRole, 0, 80);
+    }
+    $divsChanged = json_encode($oldDivs, JSON_UNESCAPED_UNICODE) !== json_encode($normDivs, JSON_UNESCAPED_UNICODE);
+    $roleChanged = $tier !== (string)$row['tier'] || $division !== (string)$row['division'] || $divsChanged;
+    $db->prepare('UPDATE users SET name = ?, tier = ?, division = ?, divisions_json = ?, studio_role = ?, projects_json = ?, updated_at = ? WHERE username = ?')
+       ->execute([
+           $name,
+           $tier,
+           $division,
+           json_encode($normDivs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+           $studioRole,
+           json_encode($projects, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+           da_now(),
+           $row['username'],
+       ]);
     if ($roleChanged && !$isSelf) {
         da_bump_session($db, (string)$row['username']);
     }
     da_audit($db, $me['username'], 'Ubah akun', (string)$row['username'], [
-        'tier' => [(string)$row['tier'], $tier], 'division' => [(string)$row['division'], $division],
+        'tier' => [(string)$row['tier'], $tier], 'divisions' => [$oldDivs, $normDivs], 'role' => $studioRole,
     ]);
     $updated = da_user_row($db, (string)$row['username']);
     if ((int)$updated['show_on_studio'] === 1 && (int)$updated['active'] === 1) {
@@ -1169,6 +1280,202 @@ if ($action === 'update_user') {
         'users'   => da_all_users($db, $me),
         'message' => 'Akun ' . $row['username'] . ' diperbarui.' . ($roleChanged && !$isSelf ? ' Sesinya dikeluarkan agar hak akses baru berlaku.' : ''),
     ]);
+}
+
+/* ---------------- 10c. Sunting profil & data karyawan sendiri (semua pengguna terautentikasi) ---------------- */
+if ($action === 'update_self_profile') {
+    $row = da_user_row($db, (string)$me['username']);
+    if (!$row) {
+        da_json(['ok' => false, 'message' => 'Akun tidak ditemukan.'], 404);
+    }
+    $name = array_key_exists('name', $in) ? trim((string)$in['name']) : (string)$row['name'];
+    if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 80) {
+        da_json(['ok' => false, 'message' => 'Nama lengkap wajib diisi (2–80 karakter).'], 400);
+    }
+    $studioPhoto = (string)($row['studio_photo'] ?? '');
+    if (array_key_exists('studioPhoto', $in)) {
+        $rawPhoto = trim((string)$in['studioPhoto']);
+        if ($rawPhoto !== '') {
+            if (!da_safe_img_url($rawPhoto)) {
+                da_json(['ok' => false, 'message' => 'Format foto profil tidak valid.'], 400);
+            }
+            $studioPhoto = $rawPhoto;
+        }
+    }
+    if ($studioPhoto === '') {
+        da_json(['ok' => false, 'message' => 'Foto profil 1:1 wajib diisi untuk melengkapi profil akun.'], 400);
+    }
+    $studioRole = array_key_exists('studioRole', $in) ? trim((string)$in['studioRole']) : (string)($row['studio_role'] ?? '');
+    $studioBio = array_key_exists('studioBio', $in) ? trim((string)$in['studioBio']) : (string)($row['studio_bio'] ?? '');
+    $phone = array_key_exists('phone', $in) ? trim((string)$in['phone']) : (string)($row['phone'] ?? '');
+    $email = array_key_exists('email', $in) ? trim((string)$in['email']) : (string)($row['email'] ?? '');
+    $address = array_key_exists('address', $in) ? trim((string)$in['address']) : (string)($row['address'] ?? '');
+    $joinDate = array_key_exists('joinDate', $in) ? trim((string)$in['joinDate']) : (string)($row['join_date'] ?? '');
+    $empStatus = array_key_exists('empStatus', $in) ? trim((string)$in['empStatus']) : (string)($row['emp_status'] ?? '');
+
+    if (mb_strlen($studioRole) > 80) $studioRole = mb_substr($studioRole, 0, 80);
+    if (mb_strlen($studioBio) > 600) $studioBio = mb_substr($studioBio, 0, 600);
+    if (mb_strlen($phone) > 40) $phone = mb_substr($phone, 0, 40);
+    if (mb_strlen($email) > 120) $email = mb_substr($email, 0, 120);
+    if (mb_strlen($address) > 250) $address = mb_substr($address, 0, 250);
+    if (mb_strlen($joinDate) > 20) $joinDate = mb_substr($joinDate, 0, 20);
+    if (mb_strlen($empStatus) > 30) $empStatus = mb_substr($empStatus, 0, 30);
+
+    $now = da_now();
+    $db->prepare('
+        UPDATE users
+           SET name = ?, studio_photo = ?, studio_role = ?, studio_bio = ?,
+               phone = ?, email = ?, address = ?, join_date = ?, emp_status = ?, updated_at = ?
+         WHERE username = ?
+    ')->execute([$name, $studioPhoto, $studioRole, $studioBio, $phone, $email, $address, $joinDate, $empStatus, $now, $row['username']]);
+
+    $updated = da_user_row($db, (string)$row['username']);
+    // Sinkronkan ke Tim Studio (tetap menjaga status tampil/sembunyi saat ini)
+    da_sync_user_to_studio($db, $updated, (string)$row['username'], (int)($updated['show_on_studio'] ?? 0) === 1);
+
+    // Sinkronkan ke data karyawan (KAR) di _global tanpa menimpa field rahasia HR
+    try {
+        $unLow = strtolower((string)$row['username']);
+        $nmLow = strtolower($name);
+        $oldNmLow = strtolower((string)$row['name']);
+        $karRows = $db->query("SELECT id, doc_no, data_json FROM docs WHERE project_code = '_global' AND doc_type = 'KAR'")->fetchAll();
+        $foundKar = null;
+        foreach ($karRows as $kr) {
+            $kd = json_decode((string)$kr['data_json'], true);
+            if (!is_array($kd)) continue;
+            $d = is_array($kd['data'] ?? null) ? $kd['data'] : [];
+            $kAkun = strtolower(trim((string)($d['akun'] ?? '')));
+            $kNama = strtolower(trim((string)($d['nama'] ?? '')));
+            if ($kAkun === $unLow || ($kNama !== '' && ($kNama === $nmLow || $kNama === $oldNmLow))) {
+                $foundKar = ['row' => $kr, 'doc' => $kd];
+                break;
+            }
+        }
+        $divs = da_user_divisions($updated);
+        $divLabel = !empty($divs) ? $divs[0] : ((string)$updated['tier'] === 'CEO' ? 'Manajemen' : '');
+        if ($foundKar) {
+            $doc = $foundKar['doc'];
+            $d = is_array($doc['data'] ?? null) ? $doc['data'] : [];
+            $d['akun'] = (string)$row['username'];
+            $d['nama'] = $name;
+            if ($studioRole !== '') $d['jabatan'] = $studioRole;
+            if ($divLabel !== '' && empty($d['divisi'])) $d['divisi'] = $divLabel;
+            if ($phone !== '') $d['telp'] = $phone;
+            if ($email !== '') $d['email'] = $email;
+            if ($address !== '') $d['alamat'] = $address;
+            if ($joinDate !== '') $d['masuk'] = $joinDate;
+            if ($empStatus !== '') $d['kepegawaian'] = $empStatus;
+            $doc['data'] = $d;
+            $doc['updated'] = $now;
+            $db->prepare('UPDATE docs SET data_json = ?, updated_at = ? WHERE id = ?')
+               ->execute([json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now, (string)$foundKar['row']['id']]);
+        } else {
+            $karId = 'kar-' . preg_replace('/[^a-z0-9]/', '', $unLow) . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
+            $karNo = 'KAR-' . strtoupper(substr(preg_replace('/[^a-z0-9]/i', '', (string)$row['username']), 0, 6)) . '-' . date('ym');
+            $doc = [
+                'id'      => $karId,
+                'no'      => $karNo,
+                'type'    => 'KAR',
+                'project' => '_global',
+                'status'  => 'Disetujui',
+                'author'  => (string)$row['username'],
+                'created' => $now,
+                'updated' => $now,
+                'data'    => [
+                    'akun'        => (string)$row['username'],
+                    'nama'        => $name,
+                    'jabatan'     => $studioRole !== '' ? $studioRole : (string)$updated['tier'],
+                    'divisi'      => $divLabel !== '' ? $divLabel : 'Umum',
+                    'telp'        => $phone,
+                    'email'       => $email,
+                    'alamat'      => $address,
+                    'masuk'       => $joinDate !== '' ? $joinDate : date('Y-m-d'),
+                    'kepegawaian' => $empStatus !== '' ? $empStatus : 'Tetap',
+                    'status'      => 'Aktif',
+                ],
+                'sigs'    => [],
+                'files'   => [],
+                'history' => [['at' => $now, 'by' => (string)$row['username'], 'act' => 'Dibuat dari lengkapi profil akun']],
+            ];
+            $db->prepare('
+                INSERT INTO docs (id, project_code, doc_type, doc_no, status, data_json, created_by, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ')->execute([$karId, '_global', 'KAR', $karNo, 'Disetujui', json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (string)$row['username'], $now, $now]);
+        }
+    } catch (Throwable $e) {
+    }
+
+    $pub = da_me_payload($db, $updated);
+    $_SESSION['da_user'] = da_user_public($updated);
+    da_audit($db, (string)$row['username'], 'Sunting profil sendiri', (string)$row['username'], ['role' => $studioRole]);
+
+    da_json([
+        'ok'      => true,
+        'user'    => $pub,
+        'message' => 'Profil & data karyawan berhasil diperbarui.',
+    ]);
+}
+
+/* ---------------- 10d. CEO & Head: tambah divisi kustom / role pekerjaan kustom ---------------- */
+if ($action === 'save_org_options') {
+    $actorLv = da_tier_level((string)$me['tier']);
+    if ($actorLv < 4) {
+        da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat menambah divisi atau role pekerjaan.'], 403);
+    }
+    $kind = trim((string)($in['kind'] ?? ''));
+    $name = trim((string)($in['name'] ?? ''));
+    if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 60) {
+        da_json(['ok' => false, 'message' => 'Nama wajib diisi (2–60 karakter).'], 400);
+    }
+
+    if ($kind === 'division') {
+        $existing = da_divisions_all($db);
+        foreach ($existing as $ex) {
+            if (strcasecmp($ex, $name) === 0) {
+                da_json(['ok' => false, 'message' => 'Divisi "' . $ex . '" sudah ada.'], 409);
+            }
+        }
+        $validDecks = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10'];
+        $rawDecks = is_array($in['decks'] ?? null) ? $in['decks'] : ['D0', 'D10'];
+        $decks = ['D0'];
+        foreach ($rawDecks as $dk) {
+            $dk = strtoupper(trim((string)$dk));
+            if (in_array($dk, $validDecks, true) && !in_array($dk, $decks, true)) {
+                $decks[] = $dk;
+            }
+        }
+        $custom = da_custom_divisions_raw($db);
+        $custom[] = ['name' => $name, 'decks' => $decks];
+        da_setting_set($db, 'org_divisions_json', json_encode($custom, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (string)$me['username']);
+        da_audit($db, (string)$me['username'], 'Tambah divisi', $name, ['decks' => $decks]);
+        da_json([
+            'ok'         => true,
+            'orgOptions' => da_org_options_payload($db),
+            'message'    => 'Divisi "' . $name . '" berhasil ditambahkan.',
+        ]);
+    }
+
+    if ($kind === 'job_role') {
+        $existing = da_job_roles_all($db);
+        foreach ($existing as $ex) {
+            if (strcasecmp($ex, $name) === 0) {
+                da_json(['ok' => false, 'message' => 'Role pekerjaan "' . $ex . '" sudah ada.'], 409);
+            }
+        }
+        $raw = da_setting($db, 'org_job_roles_json', '[]');
+        $arr = json_decode($raw, true);
+        if (!is_array($arr)) $arr = [];
+        $arr[] = $name;
+        da_setting_set($db, 'org_job_roles_json', json_encode($arr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (string)$me['username']);
+        da_audit($db, (string)$me['username'], 'Tambah role pekerjaan', $name);
+        da_json([
+            'ok'         => true,
+            'orgOptions' => da_org_options_payload($db),
+            'message'    => 'Role pekerjaan "' . $name . '" berhasil ditambahkan.',
+        ]);
+    }
+
+    da_json(['ok' => false, 'message' => 'Jenis opsi organisasi tidak dikenal.'], 400);
 }
 
 /* ---------------- 11. Simpan urutan menu sidebar per pengguna ---------------- */

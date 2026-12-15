@@ -9,16 +9,42 @@
 
   /* ---------- 1. Data dasar & konfigurasi keamanan ---------- */
   var TIERS = ["CEO", "Head", "Team Leader", "Staff"];
-  var DIVISIONS = ["Desain", "Konstruksi", "Finance", "HR", "Administrasi"];
-  function PROJ() { return window.DAStore ? DAStore.projects.list() : []; }
-  var DECKS = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"];
-  var DIV_DECKS = {
+  var DEFAULT_DIVISIONS = [
+    "Desain", "Konstruksi", "Finance", "HR", "Administrasi",
+    "Arsitektur", "Interior", "Struktur & MEP", "QS / Estimator",
+    "Procurement / Logistik", "Project Management", "Marketing & BD",
+    "Legal & Perizinan", "IT & Sistem"
+  ];
+  var DEFAULT_DIV_DECKS = {
     "Desain": ["D3", "D10"],
-    "Konstruksi": ["D3", "D4", "D5", "D7", "D9"],   // D7: mandor borongan, kasbon & lembur dikelola tim lapangan
+    "Konstruksi": ["D3", "D4", "D5", "D7", "D9"],
     "Finance": ["D5", "D6"],
     "HR": ["D7"],
-    "Administrasi": ["D1", "D2", "D8"]
+    "Administrasi": ["D1", "D2", "D8"],
+    "Arsitektur": ["D3", "D10"],
+    "Interior": ["D3", "D10"],
+    "Struktur & MEP": ["D3", "D4"],
+    "QS / Estimator": ["D3", "D5", "D6"],
+    "Procurement / Logistik": ["D4", "D5"],
+    "Project Management": ["D1", "D2", "D3", "D4", "D5", "D8", "D9"],
+    "Marketing & BD": ["D2", "D10"],
+    "Legal & Perizinan": ["D1", "D3", "D8"],
+    "IT & Sistem": ["D10"]
   };
+  var DEFAULT_JOB_ROLES = [
+    "Principal Architect", "Director / CEO", "Head of Division",
+    "Project Manager", "Site Manager", "Senior Architect", "Architect",
+    "Junior Architect", "Interior Designer", "3D Visualizer", "BIM Modeler",
+    "CAD Drafter", "Structural Engineer", "MEP Engineer", "QS / Estimator",
+    "Site Engineer", "Pelaksana Lapangan", "Quality Control (QC)",
+    "HSE / K3 Officer", "Procurement / Purchasing", "Logistik Proyek",
+    "Finance & Accounting", "HR & GA", "Admin Proyek",
+    "Marketing & Business Development", "Legal & Perizinan"
+  ];
+  var DIVISIONS = DEFAULT_DIVISIONS.slice();
+  function PROJ() { return window.DAStore ? DAStore.projects.list() : []; }
+  var DECKS = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11"];
+  var DIV_DECKS = Object.assign({}, DEFAULT_DIV_DECKS);
 
   var IDLE_MS = 30 * 60 * 1000;          // 30 menit tidak aktif → keluar otomatis
   var MAX_SESSION_MS = 8 * 60 * 60 * 1000; // 8 jam masa berlaku maksimal sesi
@@ -27,7 +53,7 @@
   var EYE_HIDE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
   /* ---------- 2. Penyimpanan lokal mirror & CSRF ---------- */
-  var K = { users: "da_users", session: "da_session", project: "da_project", audit: "da_audit" };
+  var K = { users: "da_users", session: "da_session", project: "da_project", audit: "da_audit", org: "da_org_options" };
   var storageOk = true;
   function load(key, fallback) {
     try {
@@ -54,13 +80,92 @@
     return base() + "api/" + String(ep || "").replace(/^\/+/, "");
   }
 
+  /* ---------- 2b. Opsi Organisasi Dinamis (Divisi, Pemetaan Dek, Role Pekerjaan) ---------- */
+  var orgState = (function () {
+    var cached = load(K.org, null);
+    return {
+      divisions: (cached && Array.isArray(cached.divisions) && cached.divisions.length) ? cached.divisions.slice() : DEFAULT_DIVISIONS.slice(),
+      divisionDecks: (cached && cached.divisionDecks && typeof cached.divisionDecks === "object") ? Object.assign({}, DEFAULT_DIV_DECKS, cached.divisionDecks) : Object.assign({}, DEFAULT_DIV_DECKS),
+      jobRoles: (cached && Array.isArray(cached.jobRoles) && cached.jobRoles.length) ? cached.jobRoles.slice() : DEFAULT_JOB_ROLES.slice()
+    };
+  })();
+  function applyOrgOptions(opt) {
+    if (!opt || typeof opt !== "object") return;
+    if (Array.isArray(opt.divisions) && opt.divisions.length) {
+      orgState.divisions = opt.divisions.slice();
+      DIVISIONS.length = 0;
+      Array.prototype.push.apply(DIVISIONS, orgState.divisions);
+    }
+    if (opt.divisionDecks && typeof opt.divisionDecks === "object") {
+      orgState.divisionDecks = Object.assign({}, DEFAULT_DIV_DECKS, opt.divisionDecks);
+      Object.keys(orgState.divisionDecks).forEach(function (k) { DIV_DECKS[k] = orgState.divisionDecks[k]; });
+    }
+    if (Array.isArray(opt.jobRoles) && opt.jobRoles.length) {
+      orgState.jobRoles = opt.jobRoles.slice();
+    }
+    save(K.org, orgState);
+    try { document.dispatchEvent(new CustomEvent("da:org-options-updated", { detail: orgState })); } catch (e) {}
+  }
+  function getDivisions() { return orgState.divisions.slice(); }
+  function getDivisionDecks() { return Object.assign({}, orgState.divisionDecks); }
+  function getJobRoles() { return orgState.jobRoles.slice(); }
+  function userDivisions(u) {
+    if (!u) return [];
+    var out = [], seen = {};
+    var add = function (d) {
+      var s = String(d || "").trim();
+      if (s && !seen[s.toLowerCase()]) { seen[s.toLowerCase()] = true; out.push(s); }
+    };
+    if (Array.isArray(u.divisions)) u.divisions.forEach(add);
+    if (u.division) add(u.division);
+    return out;
+  }
+
+  function cropSquareDataUrl(file, maxDim) {
+    maxDim = maxDim || 480;
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+        reject(new Error("Pilih file gambar JPG, PNG, atau WebP."));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("Gagal membaca file foto.")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("File foto tidak dapat dibuka.")); };
+        img.onload = function () {
+          var side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+          var sx = Math.floor(((img.naturalWidth || img.width) - side) / 2);
+          var sy = Math.floor(((img.naturalHeight || img.height) - side) / 2);
+          var out = Math.min(maxDim, side);
+          var cv = document.createElement("canvas");
+          cv.width = out; cv.height = out;
+          var ctx = cv.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, out, out);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
+          try {
+            var dataUrl = cv.toDataURL("image/jpeg", 0.84);
+            resolve(dataUrl);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function sanitizeUser(u) {
     if (!u || typeof u !== "object") return null;
+    var divs = userDivisions(u);
     var c = {
       username: String(u.username || ""),
       name: String(u.name || u.username || ""),
       tier: String(u.tier || "Staff"),
-      division: String(u.division || ""),
+      division: divs[0] || String(u.division || ""),
+      divisions: divs,
       projects: Array.isArray(u.projects) ? u.projects.slice() : [],
       mustChangePass: !!u.mustChangePass,
       totpEnabled: !!u.totpEnabled,
@@ -71,6 +176,12 @@
       studioRole: String(u.studioRole || ""),
       studioBio: String(u.studioBio || ""),
       studioPhoto: String(u.studioPhoto || ""),
+      phone: String(u.phone || ""),
+      email: String(u.email || ""),
+      address: String(u.address || ""),
+      joinDate: String(u.joinDate || ""),
+      empStatus: String(u.empStatus || ""),
+      needsProfilePhoto: typeof u.needsProfilePhoto === "boolean" ? u.needsProfilePhoto : !String(u.studioPhoto || "").trim(),
       createdBy: String(u.createdBy || ""),
       createdAt: String(u.createdAt || "")
     };
@@ -91,6 +202,7 @@
       if (me && (me.studioPhoto !== curSess.studioPhoto || me.name !== curSess.name)) {
         curSess.studioPhoto = me.studioPhoto || "";
         curSess.name = me.name || curSess.name;
+        curSess.needsProfilePhoto = !curSess.studioPhoto;
         save(K.session, curSess);
         if (window.DAStore && DAStore.emit) DAStore.emit("session", curSess);
       }
@@ -114,28 +226,39 @@
     if (!user || !user.username) { clearSession(); return null; }
     var now = Date.now();
     var prev = load(K.session, null) || {};
-    var projects = Array.isArray(user.projects) ? user.projects.slice() : (Array.isArray(prev.projects) ? prev.projects.slice() : []);
+    var samePrev = sameUser(prev.username, user.username);
+    var projects = Array.isArray(user.projects) ? user.projects.slice() : (samePrev && Array.isArray(prev.projects) ? prev.projects.slice() : []);
+    var divs = userDivisions(user);
+    if (!divs.length && samePrev && Array.isArray(prev.divisions)) divs = prev.divisions.slice();
+    var photo = String(user.studioPhoto !== undefined ? user.studioPhoto : (samePrev ? (prev.studioPhoto || "") : ""));
     var rec = {
       username: String(user.username),
       name: String(user.name || user.username),
       tier: String(user.tier || "Staff"),
-      roleLevel: typeof user.roleLevel === "number" ? user.roleLevel : (sameUser(prev.username, user.username) && typeof prev.roleLevel === "number" ? prev.roleLevel : undefined),
-      roleIsSystem: typeof user.roleIsSystem === "boolean" ? user.roleIsSystem : (sameUser(prev.username, user.username) && typeof prev.roleIsSystem === "boolean" ? prev.roleIsSystem : true),
-      roleAuthorities: Array.isArray(user.roleAuthorities) ? user.roleAuthorities.slice() : (sameUser(prev.username, user.username) && Array.isArray(prev.roleAuthorities) ? prev.roleAuthorities.slice() : []),
-      division: String(user.division || ""),
+      roleLevel: typeof user.roleLevel === "number" ? user.roleLevel : (samePrev && typeof prev.roleLevel === "number" ? prev.roleLevel : undefined),
+      roleIsSystem: typeof user.roleIsSystem === "boolean" ? user.roleIsSystem : (samePrev && typeof prev.roleIsSystem === "boolean" ? prev.roleIsSystem : true),
+      roleAuthorities: Array.isArray(user.roleAuthorities) ? user.roleAuthorities.slice() : (samePrev && Array.isArray(prev.roleAuthorities) ? prev.roleAuthorities.slice() : []),
+      division: divs[0] || String(user.division || ""),
+      divisions: divs,
       projects: projects,
       mustChangePass: !!user.mustChangePass,
       need2faSetup: !!user.need2faSetup,
       totpEnabled: !!user.totpEnabled,
       twofaRequired: !!user.twofaRequired,
       showOnStudio: typeof user.showOnStudio === "boolean" ? user.showOnStudio : undefined,
-      studioRole: String(user.studioRole || ""),
-      studioBio: String(user.studioBio || ""),
-      studioPhoto: String(user.studioPhoto || ""),
-      navOrder: (user.navOrder && typeof user.navOrder === "object") ? user.navOrder : (sameUser(prev.username, user.username) && prev.navOrder ? prev.navOrder : {}),
-      issuedAt: user.issuedAt || (sameUser(prev.username, user.username) && prev.issuedAt ? prev.issuedAt : now),
+      studioRole: String(user.studioRole !== undefined ? user.studioRole : (samePrev ? (prev.studioRole || "") : "")),
+      studioBio: String(user.studioBio !== undefined ? user.studioBio : (samePrev ? (prev.studioBio || "") : "")),
+      studioPhoto: photo,
+      phone: String(user.phone !== undefined ? user.phone : (samePrev ? (prev.phone || "") : "")),
+      email: String(user.email !== undefined ? user.email : (samePrev ? (prev.email || "") : "")),
+      address: String(user.address !== undefined ? user.address : (samePrev ? (prev.address || "") : "")),
+      joinDate: String(user.joinDate !== undefined ? user.joinDate : (samePrev ? (prev.joinDate || "") : "")),
+      empStatus: String(user.empStatus !== undefined ? user.empStatus : (samePrev ? (prev.empStatus || "") : "")),
+      needsProfilePhoto: typeof user.needsProfilePhoto === "boolean" ? user.needsProfilePhoto : !photo.trim(),
+      navOrder: (user.navOrder && typeof user.navOrder === "object") ? user.navOrder : (samePrev && prev.navOrder ? prev.navOrder : {}),
+      issuedAt: user.issuedAt || (samePrev && prev.issuedAt ? prev.issuedAt : now),
       lastActive: user.lastActive || now,
-      exp: user.exp || (sameUser(prev.username, user.username) && prev.exp ? prev.exp : (now + MAX_SESSION_MS))
+      exp: user.exp || (samePrev && prev.exp ? prev.exp : (now + MAX_SESSION_MS))
     };
     save(K.session, rec);
     var tok = csrfToken || user.csrf;
@@ -188,10 +311,18 @@
         return need.some(function (k) { return auths.indexOf(k) >= 0; });
       });
     }
-    if (!s.division) return ["D0"];   // divisi belum diisi CEO: hanya Dashboard (sama dengan da_user_can_deck)
-    var own = DIV_DECKS[s.division] || [];
-    var list = ["D0"].concat(own, ["D10"]);
-    if (isHeadUser(s)) list.push("D11");
+    var divs = userDivisions(s);
+    if (!divs.length) return ["D0"];
+    var map = orgState.divisionDecks || DIV_DECKS;
+    var list = ["D0", "D10"];
+    divs.forEach(function (dv) {
+      var own = map[dv];
+      if (!own) {
+        Object.keys(map).forEach(function (k) { if (k.toLowerCase() === dv.toLowerCase()) own = map[k]; });
+      }
+      (own || []).forEach(function (dk) { if (list.indexOf(dk) < 0) list.push(dk); });
+    });
+    if (isHeadUser(s) && list.indexOf("D11") < 0) list.push("D11");
     return DECKS.filter(function (d) { return list.indexOf(d) >= 0; });
   }
   function creatableTiers(s) {
@@ -203,12 +334,23 @@
   function canManage(s, target) {
     if (!s || !target || sameUser(target.username, s.username)) return false;
     if (isCeoUser(s)) return true;
-    if (isHeadUser(s)) return !!s.division && target.division === s.division && rank(target.tier, target) > rank(s.tier, s);
+    if (isHeadUser(s)) {
+      if (rank(target.tier, target) <= rank(s.tier, s)) return false;
+      var sDivs = userDivisions(s), tDivs = userDivisions(target);
+      if (!sDivs.length || !tDivs.length) return false;
+      return sDivs.some(function (sd) {
+        return tDivs.some(function (td) { return sd.toLowerCase() === td.toLowerCase(); });
+      });
+    }
     return false;
   }
   function statusOf(u) { return u.status || (u.active ? "active" : "inactive"); }
   function activeCEOs(users) { return users.filter(function (u) { return isCeoUser(u) && statusOf(u) === "active"; }).length; }
-  function roleLabel(s) { return s.tier + (s.division ? " · " + s.division : ""); }
+  function roleLabel(s) {
+    var divs = userDivisions(s);
+    if (!divs.length) return s.tier || "";
+    return s.tier + " · " + (divs.length > 2 ? divs.slice(0, 2).join(", ") + " +" + (divs.length - 2) : divs.join(", "));
+  }
 
   /* ---------- 4. Util & Toggle Sandi Terlihat ---------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -249,23 +391,46 @@
     }).then(function (res) {
       var ct = res.headers.get("content-type") || "";
       if (ct.indexOf("application/json") < 0) return { serverAvailable: false, status: res.status, data: null };
-      return res.json().then(function (data) { return { serverAvailable: true, status: res.status, data: data }; });
+      return res.json().then(function (data) {
+        if (data && data.orgOptions) applyOrgOptions(data.orgOptions);
+        return { serverAvailable: true, status: res.status, data: data };
+      });
     }).catch(function () { return { serverAvailable: false, status: 0, data: null }; });
   }
 
   function verifyServerSession() {
-    if (window.DAStore && DAStore.checkAuth) return DAStore.checkAuth();
-    if (!window.fetch) return Promise.resolve({ serverAvailable: false, status: 0, data: null });
-    return fetch(apiUrl("auth.php?_=" + Date.now()), {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { Accept: "application/json" }
-    }).then(function (res) {
-      var ct = res.headers.get("content-type") || "";
-      if (ct.indexOf("application/json") < 0) return { serverAvailable: false, status: res.status, data: null };
-      return res.json().then(function (data) { return { serverAvailable: true, status: res.status, data: data }; });
-    }).catch(function () { return { serverAvailable: false, status: 0, data: null }; });
+    var p = (window.DAStore && DAStore.checkAuth) ? DAStore.checkAuth() : (
+      !window.fetch ? Promise.resolve({ serverAvailable: false, status: 0, data: null }) :
+      fetch(apiUrl("auth.php?_=" + Date.now()), {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" }
+      }).then(function (res) {
+        var ct = res.headers.get("content-type") || "";
+        if (ct.indexOf("application/json") < 0) return { serverAvailable: false, status: res.status, data: null };
+        return res.json().then(function (data) { return { serverAvailable: true, status: res.status, data: data }; });
+      }).catch(function () { return { serverAvailable: false, status: 0, data: null }; })
+    );
+    return p.then(function (srv) {
+      if (srv && srv.data && srv.data.orgOptions) applyOrgOptions(srv.data.orgOptions);
+      return srv;
+    });
+  }
+
+  async function addOrgOption(kind, name, decks) {
+    var r = await callServerAuth({ action: "save_org_options", csrf: getCsrf(), kind: kind, name: name, decks: decks || undefined });
+    if (!r || !r.serverAvailable || !r.data) return { ok: false, message: "Server tidak terjangkau." };
+    return r.data;
+  }
+
+  async function updateSelfProfile(payload) {
+    var r = await callServerAuth(Object.assign({ action: "update_self_profile", csrf: getCsrf() }, payload || {}));
+    if (!r || !r.serverAvailable || !r.data) return { ok: false, message: "Server tidak terjangkau." };
+    if (r.data.ok && r.data.user) {
+      setSession(r.data.user);
+    }
+    return r.data;
   }
 
   function show(el, text, ok) {
@@ -490,6 +655,72 @@
     if (tabLogin) tabLogin.addEventListener("click", function () { setAuthTab("login"); });
     if (tabReg) tabReg.addEventListener("click", function () { setAuthTab("register"); });
 
+    var regPhotoData = "";
+    function populateRegOptions() {
+      if (!regForm) return;
+      var divSel = regForm.querySelector("#reg-div");
+      if (divSel) {
+        var prevD = divSel.value;
+        divSel.innerHTML = '<option value="">— Pilih divisi —</option>' + getDivisions().map(function (d) {
+          return '<option value="' + esc(d) + '">' + esc(d) + "</option>";
+        }).join("");
+        if (prevD) divSel.value = prevD;
+      }
+      var roleSel = regForm.querySelector("#reg-role");
+      if (roleSel && roleSel.tagName === "SELECT") {
+        var prevR = roleSel.value;
+        roleSel.innerHTML = '<option value="">— Pilih role pekerjaan —</option>' + getJobRoles().map(function (r) {
+          return '<option value="' + esc(r) + '">' + esc(r) + "</option>";
+        }).join("") + '<option value="__other__">Lainnya (tulis manual)…</option>';
+        if (prevR) roleSel.value = prevR;
+      }
+    }
+    populateRegOptions();
+    document.addEventListener("da:org-options-updated", populateRegOptions);
+
+    if (regForm) {
+      var roleSelEl = regForm.querySelector("#reg-role");
+      var roleOtherWrap = regForm.querySelector("#reg-role-other-wrap");
+      var roleOtherIn = regForm.querySelector("#reg-role-other");
+      if (roleSelEl && roleOtherWrap) {
+        roleSelEl.addEventListener("change", function () {
+          roleOtherWrap.hidden = roleSelEl.value !== "__other__";
+          if (!roleOtherWrap.hidden && roleOtherIn) roleOtherIn.focus();
+        });
+      }
+      var regPhotoBtn = regForm.querySelector("#reg-photo-btn");
+      var regPhotoClr = regForm.querySelector("#reg-photo-clear");
+      var regPhotoFile = regForm.querySelector("#reg-photo-file");
+      var regPhotoPrev = regForm.querySelector("#reg-photo-prev");
+      var paintRegPhoto = function () {
+        if (regPhotoPrev) regPhotoPrev.innerHTML = regPhotoData ? '<img src="' + esc(regPhotoData) + '" alt="Pratinjau foto profil 1:1">' : '<span class="muted small">1:1</span>';
+        if (regPhotoClr) regPhotoClr.hidden = !regPhotoData;
+        if (regPhotoBtn) regPhotoBtn.textContent = regPhotoData ? "Ganti foto 1:1" : "Unggah foto 1:1";
+      };
+      if (regPhotoBtn && regPhotoFile) {
+        regPhotoBtn.addEventListener("click", function () { regPhotoFile.value = ""; regPhotoFile.click(); });
+      }
+      if (regPhotoClr) {
+        regPhotoClr.addEventListener("click", function () { regPhotoData = ""; paintRegPhoto(); });
+      }
+      if (regPhotoFile) {
+        regPhotoFile.addEventListener("change", async function () {
+          var f = this.files && this.files[0];
+          if (!f) return;
+          if (regPhotoBtn) { regPhotoBtn.disabled = true; regPhotoBtn.textContent = "Memproses…"; }
+          try {
+            regPhotoData = await cropSquareDataUrl(f, 480);
+            paintRegPhoto();
+            hideMsg(regMsg);
+          } catch (err) {
+            show(regMsg, (err && err.message) || "Gagal memproses foto profil.", false);
+          } finally {
+            if (regPhotoBtn) { regPhotoBtn.disabled = false; paintRegPhoto(); }
+          }
+        });
+      }
+    }
+
     if (regForm) regForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       if (regForm.website && regForm.website.value.trim()) { show(regMsg, "Permintaan ditolak.", false); return; }
@@ -497,6 +728,10 @@
       var uname = regForm.username.value.trim();
       var div = regForm.division.value;
       var roleNote = regForm.studioRole ? regForm.studioRole.value.trim() : "";
+      if (roleNote === "__other__") {
+        var rOth = regForm.querySelector("#reg-role-other");
+        roleNote = rOth ? rOth.value.trim() : "";
+      }
       var pw = regForm.password.value;
       var pw2 = regForm.password2.value;
       var capAns = capIn ? capIn.value.trim() : "";
@@ -504,6 +739,7 @@
       if (fullname.length < 2) { show(regMsg, "Nama lengkap wajib diisi (minimal 2 karakter).", false); regForm.fullname.focus(); return; }
       if (!/^[A-Za-z0-9_.-]{3,32}$/.test(uname)) { show(regMsg, "Nama pengguna harus 3–32 karakter (huruf, angka, titik, minus, atau garis bawah).", false); regForm.username.focus(); return; }
       if (!div) { show(regMsg, "Pilih divisi Anda terlebih dahulu.", false); regForm.division.focus(); return; }
+      if (!regPhotoData) { show(regMsg, "Foto profil 1:1 wajib diunggah saat mendaftar akun.", false); var pb = regForm.querySelector("#reg-photo-btn"); if (pb) pb.focus(); return; }
       if (pw !== pw2) { show(regMsg, "Konfirmasi kata sandi tidak cocok.", false); regForm.password2.focus(); return; }
       if (!capState.token || Date.now() > capState.exp) {
         show(regMsg, "Kode verifikasi kedaluwarsa. Memuat ulang CAPTCHA…", false);
@@ -521,6 +757,7 @@
           username: uname,
           division: div,
           studioRole: roleNote,
+          studioPhoto: regPhotoData,
           password: pw,
           captcha: capAns,
           captchaToken: capState.token,
@@ -542,6 +779,15 @@
           return;
         }
         regForm.reset();
+        regPhotoData = "";
+        var rPrev = regForm.querySelector("#reg-photo-prev");
+        var rClr = regForm.querySelector("#reg-photo-clear");
+        var rBtn = regForm.querySelector("#reg-photo-btn");
+        if (rPrev) rPrev.innerHTML = '<span class="muted small">1:1</span>';
+        if (rClr) rClr.hidden = true;
+        if (rBtn) rBtn.textContent = "Unggah foto 1:1";
+        var rOthWrap = regForm.querySelector("#reg-role-other-wrap");
+        if (rOthWrap) rOthWrap.hidden = true;
         if (regChk && regChk.render) regChk.render();
         loadCaptcha();
         show(regMsg, srv.data.message || "Pendaftaran berhasil dikirim! Tunggu persetujuan CEO atau Head divisi.", true);
@@ -2265,17 +2511,146 @@
         if (prev && names.indexOf(prev) >= 0) form.tier.value = prev;
         syncDiv();
       }
-      var syncDiv = function () { form.division.disabled = isCeoTierName(form.tier.value); };
+      var myDivs = userDivisions(s);
+      var openAddDivisionModal = function () {
+        if (!window.DAUI) return;
+        var deckOpts = [
+          ["D1", "D1 · Data & Proyek"], ["D2", "D2 · CRM & Penawaran"], ["D3", "D3 · Perencanaan & RAB"],
+          ["D4", "D4 · Konstruksi & Lapangan"], ["D5", "D5 · Pengadaan & PO"], ["D6", "D6 · Finance & Kas"],
+          ["D7", "D7 · HR & Penggajian"], ["D8", "D8 · Administrasi"], ["D9", "D9 · Serah Terima"],
+          ["D10", "D10 · Jurnal & CMS Web"]
+        ];
+        var body = '<div class="form" style="grid-template-columns:1fr">' +
+          '<div class="field"><label for="add-div-name">Nama Divisi Baru</label><input id="add-div-name" type="text" maxlength="60" placeholder="Mis. Studio Lanskap, Riset & Inovasi"></div>' +
+          '<fieldset class="field"><legend>Hak Akses Deck Default untuk Divisi Ini</legend>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px">' +
+          deckOpts.map(function (dk) {
+            return '<label class="check"><input type="checkbox" data-add-deck="' + dk[0] + '"' + (dk[0] === "D10" ? " checked" : "") + '> ' + esc(dk[1]) + "</label>";
+          }).join("") +
+          '</div></fieldset><p id="add-div-err" class="form-msg form-msg--bad" hidden></p></div>';
+        DAUI.modal({
+          title: "Tambah Divisi Baru",
+          wide: true,
+          body: body,
+          buttons: [
+            { label: "Batal", value: false },
+            { label: "Simpan Divisi", primary: true, value: async function (w, mbtn) {
+              var nm = w.querySelector("#add-div-name").value.trim();
+              var er = w.querySelector("#add-div-err");
+              er.hidden = true;
+              if (nm.length < 2) { er.textContent = "Nama divisi minimal 2 karakter."; er.hidden = false; return undefined; }
+              var dks = Array.prototype.map.call(w.querySelectorAll("[data-add-deck]:checked"), function (c) { return c.getAttribute("data-add-deck"); });
+              var done = busyBtn(mbtn, "Menyimpan…");
+              var res = await addOrgOption("division", nm, dks);
+              done();
+              if (!res || !res.ok) { er.textContent = (res && res.message) || "Gagal menambahkan divisi."; er.hidden = false; return undefined; }
+              if (window.DAUI) DAUI.toast(res.message || ("Divisi " + nm + " ditambahkan."), "ok");
+              return true;
+            } }
+          ]
+        });
+      };
+
+      var openAddJobRoleModal = function () {
+        if (!window.DAUI) return;
+        var body = '<div class="form" style="grid-template-columns:1fr">' +
+          '<div class="field"><label for="add-role-name">Nama Role Pekerjaan Baru</label><input id="add-role-name" type="text" maxlength="60" placeholder="Mis. BIM Coordinator, Landscape Architect, Quantity Surveyor"></div>' +
+          '<p id="add-role-err" class="form-msg form-msg--bad" hidden></p></div>';
+        DAUI.modal({
+          title: "Tambah Role Pekerjaan",
+          body: body,
+          buttons: [
+            { label: "Batal", value: false },
+            { label: "Simpan Role", primary: true, value: async function (w, mbtn) {
+              var nm = w.querySelector("#add-role-name").value.trim();
+              var er = w.querySelector("#add-role-err");
+              er.hidden = true;
+              if (nm.length < 2) { er.textContent = "Nama role pekerjaan minimal 2 karakter."; er.hidden = false; return undefined; }
+              var done = busyBtn(mbtn, "Menyimpan…");
+              var res = await addOrgOption("job_role", nm);
+              done();
+              if (!res || !res.ok) { er.textContent = (res && res.message) || "Gagal menambahkan role pekerjaan."; er.hidden = false; return undefined; }
+              if (window.DAUI) DAUI.toast(res.message || ("Role " + nm + " ditambahkan."), "ok");
+              return true;
+            } }
+          ]
+        });
+      };
+
+      // Panel aksi cepat + Tambah Divisi & + Tambah Role Pekerjaan (CEO & Head)
+      if (!$("#org-opt-bar") && $("#user-form-panel")) {
+        var optBar = document.createElement("div");
+        optBar.id = "org-opt-bar";
+        optBar.className = "btn-row";
+        optBar.style.marginBottom = "12px";
+        optBar.innerHTML = '<button type="button" class="btn btn--sm" id="btn-add-div">+ Tambah Divisi</button>' +
+          '<button type="button" class="btn btn--sm" id="btn-add-jobrole">+ Tambah Role Pekerjaan</button>';
+        var pHead = $("#user-form-panel").querySelector("h2");
+        if (pHead && pHead.nextSibling) $("#user-form-panel").insertBefore(optBar, pHead.nextSibling);
+        else $("#user-form-panel").insertBefore(optBar, form);
+        $("#btn-add-div").addEventListener("click", openAddDivisionModal);
+        $("#btn-add-jobrole").addEventListener("click", openAddJobRoleModal);
+      }
+
+      // Fieldset Multi-Divisi (akses lintas divisi) + Dropdown Role Pekerjaan
+      var multiDivFs = document.createElement("fieldset");
+      multiDivFs.className = "field field--full";
+      multiDivFs.id = "u-multi-divs-wrap";
+      var jobRoleBox = document.createElement("div");
+      jobRoleBox.className = "field field--full";
+      jobRoleBox.innerHTML = '<label for="u-job-role">Role pekerjaan / jabatan</label>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+        '<select id="u-job-role" name="studioRole" style="flex:1;min-width:220px"></select>' +
+        '<button type="button" class="btn btn--sm" id="u-job-role-add">+ Role baru</button>' +
+        '</div>' +
+        '<span class="hint">Dipakai untuk profil karyawan, daftar Tim Studio, dan struktur proyek.</span>';
+      form.insertBefore(multiDivFs, msg);
+      form.insertBefore(jobRoleBox, msg);
+      $("#u-job-role-add").addEventListener("click", openAddJobRoleModal);
+
+      function populateDivAndRoleFields() {
+        var allDivs = getDivisions();
+        var prevPrimary = form.division.value;
+        var primaryPool = isCEO ? allDivs : allDivs.filter(function (d) { return myDivs.indexOf(d) >= 0; });
+        if (!primaryPool.length) primaryPool = allDivs;
+        form.division.innerHTML = primaryPool.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + "</option>"; }).join("");
+        if (prevPrimary && primaryPool.indexOf(prevPrimary) >= 0) form.division.value = prevPrimary;
+        else if (!isCEO && myDivs[0]) form.division.value = myDivs[0];
+
+        var checkedExtra = $all('input[name="divisions"]:checked', multiDivFs).map(function (c) { return c.value; });
+        multiDivFs.innerHTML = '<legend>Akses lintas divisi / multi-divisi (opsional — selain divisi utama)</legend>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:6px;margin-top:4px">' +
+          allDivs.map(function (d) {
+            return '<label class="check"><input type="checkbox" name="divisions" value="' + esc(d) + '"' + (checkedExtra.indexOf(d) >= 0 ? " checked" : "") + '> ' + esc(d) + "</label>";
+          }).join("") + '</div>' +
+          '<span class="hint">Centang divisi tambahan jika akun ini perlu mengakses lebih dari satu divisi sekaligus.</span>';
+
+        var rSel = $("#u-job-role");
+        if (rSel) {
+          var prevR = rSel.value;
+          rSel.innerHTML = '<option value="">— Pilih role pekerjaan —</option>' + getJobRoles().map(function (r) {
+            return '<option value="' + esc(r) + '">' + esc(r) + "</option>";
+          }).join("");
+          if (prevR) rSel.value = prevR;
+        }
+      }
+
+      var syncDiv = function () {
+        var isCeoSel = isCeoTierName(form.tier.value);
+        form.division.disabled = isCeoSel;
+        multiDivFs.hidden = isCeoSel;
+      };
       form.tier.addEventListener("change", syncDiv);
       populateTierSelect();
+      populateDivAndRoleFields();
+      syncDiv();
       document.addEventListener("da:roles-updated", function () {
         populateTierSelect();
         refreshServerUsers();
       });
-      form.division.innerHTML = DIVISIONS.filter(function (d) { return isCEO || d === s.division; })
-        .map(function (d) { return "<option>" + esc(d) + "</option>"; }).join("");
-      if (!isCEO) form.division.value = s.division;
-      syncDiv();
+      document.addEventListener("da:org-options-updated", function () {
+        populateDivAndRoleFields();
+      });
       var createBtn = form.querySelector('button[type="submit"]');
       var createChk = attachPwChecklist(form.password, {
         username: function () { return form.username.value; },
@@ -2283,8 +2658,8 @@
         submit: createBtn
       });
       $("#creator-rule").textContent = isCEO
-        ? "Sebagai CEO, Anda boleh membuat akun CEO (menyerahkan/membagi wewenang setara), Head, Team Leader, dan Staff di semua divisi. Akun langsung aktif."
-        : "Sebagai Head " + s.division + ", Anda boleh mengajukan akun Team Leader dan Staff di divisi " + s.division + ". Akun baru aktif setelah disetujui CEO.";
+        ? "Sebagai CEO, Anda boleh membuat akun CEO, Head, Team Leader, dan Staff di semua divisi (termasuk akses lintas divisi). Foto profil 1:1 wajib diisi untuk setiap jenjang."
+        : "Sebagai Head " + myDivs.join(", ") + ", Anda boleh mengajukan akun Team Leader dan Staff serta mengatur akses lintas divisi. Foto profil 1:1 wajib diisi untuk setiap jenjang.";
 
       async function uploadStudioPhoto(file) {
         if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
@@ -2328,7 +2703,7 @@
 
       var newPhoto = "", photoBox = document.createElement("div");
       photoBox.className = "field field--full";
-      photoBox.innerHTML = '<span class="label-like"><strong>Foto profil 1:1</strong> (untuk Tim Studio di situs publik)</span>' +
+      photoBox.innerHTML = '<span class="label-like"><strong>Foto profil 1:1</strong> <span class="badge badge--bad" style="font-size:.68rem;vertical-align:middle">Wajib semua jenjang</span></span>' +
         '<div class="sig-field">' +
         '<div class="u-photo-prev" id="u-photo-prev"><span class="muted small">1:1</span></div>' +
         '<div class="btn-row">' +
@@ -2337,7 +2712,7 @@
         '</div>' +
         '<input type="file" id="u-photo-file" class="sr-only" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">' +
         '</div>' +
-        '<span class="hint">Otomatis dipotong 1:1 (800×800 WebP/JPG). Jika disetujui CEO/Head dan opsi Tim Studio dicentang, foto otomatis tampil di halaman /studio/.</span>';
+        '<span class="hint">Wajib diisi untuk setiap jenjang (CEO, Head, Team Leader, Staff, &amp; role kustom). Otomatis dipotong 1:1 (800×800 WebP/JPG).</span>';
       form.insertBefore(photoBox, msg);
       var paintPhoto = function () {
         var prev = $("#u-photo-prev");
@@ -2390,12 +2765,16 @@
         e.preventDefault();
         var uname = form.username.value.trim();
         var tier = form.tier.value, ceoRole = isCeoTierName(tier), div = ceoRole ? "" : form.division.value;
+        var extraDivs = ceoRole ? [] : $all('input[name="divisions"]:checked', multiDivFs).map(function (c) { return c.value; });
+        var allSelectedDivs = ceoRole ? [] : [div].concat(extraDivs).filter(function (v, idx, arr) { return v && arr.indexOf(v) === idx; });
+        var studioRole = $("#u-job-role") ? $("#u-job-role").value.trim() : "";
         var allowedRoleNames = dynamicRoleNames(isCEO);
         if (!/^[A-Za-z0-9._-]{4,32}$/.test(uname)) { show(msg, "Nama pengguna 4–32 karakter: huruf, angka, titik, minus, garis bawah.", false); return; }
         if (serverUsers.some(function (u) { return sameUser(u.username, uname); })) { show(msg, "Nama pengguna sudah dipakai.", false); return; }
         if (!createChk.valid()) { show(msg, "Kata sandi awal belum memenuhi semua syarat.", false); form.password.focus(); return; }
         if (allowedRoleNames.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
-        if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
+        if (!isCEO && !allSelectedDivs.some(function (d) { return myDivs.indexOf(d) >= 0; })) { show(msg, "Head wajib mencantumkan minimal satu divisinya sendiri.", false); return; }
+        if (!newPhoto) { show(msg, "Foto profil 1:1 wajib diunggah untuk setiap jenjang akun.", false); $("#u-photo-btn").focus(); return; }
         if (window.DASign && !newSig) { show(msg, "Tambahkan tanda tangan anggota baru dulu.", false); $("#u-sig-btn").focus(); return; }
         if (ceoRole) {
           var okCeo = await (window.DAUI ? DAUI.confirm("Akun " + uname + " akan mendapat wewenang CEO yang sama dengan Anda (semua deck, semua akun). Lanjutkan?", { title: "Konfirmasi akun CEO" }) : Promise.resolve(false));
@@ -2417,6 +2796,8 @@
             password: rawPw,
             tier: tier,
             division: div,
+            divisions: allSelectedDivs,
+            studioRole: studioRole,
             projects: projects,
             showOnStudio: showOnStudio,
             studioPhoto: newPhoto
@@ -2434,7 +2815,7 @@
           }
           newSig = null; paintSig();
           newPhoto = ""; paintPhoto();
-          var label = tier + (div ? " · " + div : "");
+          var label = tier + (allSelectedDivs.length ? " · " + allSelectedDivs.join(", ") : "");
           if (isCEO) {
             audit(s.username, tier === "CEO" ? "Serahkan wewenang CEO" : "Buat akun", uname + " sebagai " + label + (showOnStudio ? " · tampil di Studio" : ""));
             show(msg, srv.data.message || ("Akun " + uname + " (" + label + ") berhasil dibuat dan bisa langsung dipakai masuk."), true);
@@ -2442,7 +2823,7 @@
             audit(s.username, "Ajukan akun", uname + " sebagai " + label + " — menunggu persetujuan CEO");
             show(msg, srv.data.message || ("Pengajuan akun " + uname + " (" + label + ") terkirim. Akun aktif setelah disetujui CEO."), true);
           }
-          form.reset(); if (!isCEO) form.division.value = s.division; syncDiv();
+          form.reset(); populateDivAndRoleFields(); syncDiv();
           await refreshServerUsers();
         } finally {
           if (btnSub) { btnSub.textContent = "Buat akun"; }
@@ -2460,7 +2841,9 @@
     function canToggleStudio(u) {
       if (statusOf(u) !== "active") return false;
       if (isCEO) return true;
-      return s.tier === "Head" && (u.division === s.division || sameUser(u.username, s.username));
+      var sDivs = userDivisions(s), uDivs = userDivisions(u);
+      var shareDiv = sDivs.some(function (sd) { return uDivs.some(function (ud) { return sd.toLowerCase() === ud.toLowerCase(); }); });
+      return s.tier === "Head" && (shareDiv || sameUser(u.username, s.username));
     }
 
     function canEditSign(u) {
@@ -2469,8 +2852,13 @@
     }
 
     function renderUsers() {
-      var list = serverUsers.filter(function (u) { return isCEO || u.division === s.division || sameUser(u.username, s.username); });
-      var missing = list.filter(function (u) { return u.tier !== "CEO" && !u.division; }).length;
+      var sDivs = userDivisions(s);
+      var list = serverUsers.filter(function (u) {
+        if (isCEO || sameUser(u.username, s.username)) return true;
+        var uDivs = userDivisions(u);
+        return sDivs.some(function (sd) { return uDivs.some(function (ud) { return sd.toLowerCase() === ud.toLowerCase(); }); });
+      });
+      var missing = list.filter(function (u) { return u.tier !== "CEO" && !userDivisions(u).length; }).length;
       $("#user-count").textContent = list.length + " akun" + (missing ? " · " + missing + " tanpa divisi" : "");
       $("#user-rows").innerHTML = list.map(function (u) {
         var st = statusOf(u);
@@ -2503,16 +2891,18 @@
         var avatar = u.studioPhoto
           ? '<img class="u-avatar" src="' + esc(u.studioPhoto) + '" alt="" width="36" height="36">'
           : '';
-        var noDiv = u.tier !== "CEO" && !u.division;
+        var uDivs = userDivisions(u);
+        var noDiv = u.tier !== "CEO" && !uDivs.length;
         var divCell = u.tier === "CEO" ? '<span class="muted">Semua</span>'
-          : noDiv ? '<span class="badge badge--warn">Divisi belum diisi</span>' : esc(u.division);
+          : noDiv ? '<span class="badge badge--warn">Divisi belum diisi</span>'
+          : esc(uDivs.join(", ")) + (uDivs.length > 1 ? ' <span class="badge badge--neutral" style="font-size:.66rem">Lintas</span>' : "");
         var needs2fa = twofaPolicy === "all" || (twofaPolicy === "leaders" && (u.tier === "CEO" || u.tier === "Head"));
         var tfCell = u.totpEnabled ? '<span class="badge badge--ok">Aktif</span>'
           : needs2fa ? '<span class="badge badge--bad">Belum · wajib</span>' : '<span class="badge badge--neutral">Belum</span>';
-        if (isCEO && !sameUser(u.username, s.username)) {
+        if ((isCEO || canManage(s, u)) && !sameUser(u.username, s.username)) {
           actions = actions.replace(/<span class="muted small">—<\/span>$/, "");
           var extra = '<button type="button" class="btn btn--sm" data-act="edit" data-u="' + esc(u.username) + '">Ubah</button>' +
-            (u.totpEnabled ? '<button type="button" class="btn btn--sm" data-act="reset2fa" data-u="' + esc(u.username) + '">Reset 2FA</button>' : "");
+            (isCEO && u.totpEnabled ? '<button type="button" class="btn btn--sm" data-act="reset2fa" data-u="' + esc(u.username) + '">Reset 2FA</button>' : "");
           actions = actions.indexOf('<div class="btn-row">') === 0 ? actions.replace('<div class="btn-row">', '<div class="btn-row">' + extra) : '<div class="btn-row">' + extra + "</div>";
         }
         return "<tr" + (noDiv ? ' class="is-nodiv"' : "") + "><td><div class=\"u-name-cell\">" + avatar + "<div><strong>" + esc(u.name) + "</strong><br><span class=\"muted small\">" + esc(u.username) + "</span></div></div></td>" +
@@ -2699,7 +3089,7 @@
         return;
       }
 
-      if (act === "edit" && isCEO) {
+      if (act === "edit" && (isCEO || canManage(s, u))) {
         var dynRoles = (window.DARoles && window.DARoles.list) ? window.DARoles.list() : [];
         var roleNames = dynRoles.length ? dynRoles.map(function (r) { return r.name; }) : TIERS.slice();
         if (u.tier && roleNames.indexOf(u.tier) < 0) roleNames.push(u.tier);
@@ -2709,7 +3099,19 @@
           return String(nm || "").toLowerCase() === "ceo";
         };
         var tierOpts = roleNames.map(function (t) { return '<option value="' + esc(t) + '"' + (t === u.tier ? " selected" : "") + ">" + esc(t) + "</option>"; }).join("");
-        var divOpts = '<option value=""' + (u.division ? "" : " selected") + '>— Pilih divisi —</option>' + DIVISIONS.map(function (d) { return '<option' + (d === u.division ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("");
+        var curDivs = userDivisions(u);
+        var allDivs = getDivisions();
+        curDivs.forEach(function (cd) { if (allDivs.indexOf(cd) < 0) allDivs.push(cd); });
+        var divChecksHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px">' +
+          allDivs.map(function (d) {
+            var chk = curDivs.some(function (cd) { return cd.toLowerCase() === d.toLowerCase(); });
+            return '<label class="check"><input type="checkbox" data-div="' + esc(d) + '"' + (chk ? " checked" : "") + '> ' + esc(d) + "</label>";
+          }).join("") + "</div>";
+        var jRoles = getJobRoles();
+        if (u.studioRole && jRoles.indexOf(u.studioRole) < 0) jRoles.unshift(u.studioRole);
+        var roleOpts = '<option value="">— Pilih role pekerjaan —</option>' + jRoles.map(function (r) {
+          return '<option value="' + esc(r) + '"' + (r === u.studioRole ? " selected" : "") + ">" + esc(r) + "</option>";
+        }).join("");
         var projAll = (u.projects || []).indexOf("*") >= 0;
         var projHtml = '<label class="check"><input type="checkbox" data-proj="*"' + (projAll ? " checked" : "") + '> Semua proyek</label>' +
           PROJ().map(function (p) { return '<label class="check"><input type="checkbox" data-proj="' + esc(p.code) + '"' + ((u.projects || []).indexOf(p.code) >= 0 ? " checked" : "") + "> " + esc(p.code + " · " + p.name) + "</label>"; }).join("");
@@ -2719,30 +3121,44 @@
           dismiss: false,
           body: '<div class="form sec-edit">' +
             '<div class="field field--full"><label for="ue-name">Nama lengkap</label><input id="ue-name" type="text" value="' + esc(u.name) + '"></div>' +
-            '<div class="field"><label for="ue-tier">Peran (Role)</label><select id="ue-tier">' + tierOpts + '</select></div>' +
-            '<div class="field"><label for="ue-div">Divisi</label><select id="ue-div">' + divOpts + '</select><span class="hint">Wajib untuk semua peran selain setara CEO.</span></div>' +
+            '<div class="field"><label for="ue-tier">Jenjang / Peran (Role)</label><select id="ue-tier"' + (isCEO ? "" : " disabled") + '>' + tierOpts + '</select></div>' +
+            '<div class="field"><label for="ue-role">Role pekerjaan / jabatan</label><select id="ue-role">' + roleOpts + '</select></div>' +
+            '<fieldset class="field field--full" id="ue-divs-fs"><legend>Divisi &amp; akses lintas divisi (bisa pilih lebih dari satu)</legend>' + divChecksHtml +
+            '<span class="hint">Pilih satu atau lebih divisi. Akun akan otomatis mendapat gabungan akses deck dari seluruh divisi yang dicentang.</span></fieldset>' +
             '<fieldset class="field field--full"><legend>Akses proyek</legend>' + projHtml + '</fieldset>' +
             '<p class="muted small field--full">Mengubah peran atau divisi mengeluarkan semua sesi akun ini agar hak akses baru langsung berlaku.</p>' +
             '<p id="ue-err" class="form-msg form-msg--bad" role="alert" hidden></p></div>',
           onOpen: function (w) {
-            var t = w.querySelector("#ue-tier"), d = w.querySelector("#ue-div");
-            var sync = function () { d.disabled = isCeoName(t.value); };
+            var t = w.querySelector("#ue-tier"), fs = w.querySelector("#ue-divs-fs");
+            var sync = function () { if (fs) fs.hidden = isCeoName(t.value); };
             t.addEventListener("change", sync); sync();
           },
           buttons: [
             { label: "Batal", value: false },
             { label: "Simpan", primary: true, value: async function (w, mbtn) {
-              var er = w.querySelector("#ue-err"), tier = w.querySelector("#ue-tier").value, div = w.querySelector("#ue-div").value;
+              var er = w.querySelector("#ue-err"), tier = w.querySelector("#ue-tier").value;
               var ceoSel = isCeoName(tier);
+              var pickedDivs = ceoSel ? [] : Array.prototype.map.call(w.querySelectorAll("[data-div]:checked"), function (c) { return c.getAttribute("data-div"); });
+              var studioRole = w.querySelector("#ue-role").value.trim();
               er.hidden = true;
-              if (!ceoSel && !div) { er.textContent = "Pilih divisi akun."; er.hidden = false; return undefined; }
+              if (!ceoSel && !pickedDivs.length) { er.textContent = "Pilih minimal satu divisi akun."; er.hidden = false; return undefined; }
               var projs = Array.prototype.map.call(w.querySelectorAll("[data-proj]:checked"), function (c) { return c.getAttribute("data-proj"); });
               if (projs.indexOf("*") >= 0) projs = ["*"];
               var done = busyBtn(mbtn, "Menyimpan…");
-              var r3 = await callServerAuth({ action: "update_user", csrf: getCsrf(), username: u.username, name: w.querySelector("#ue-name").value.trim(), tier: tier, division: ceoSel ? "" : div, projects: projs });
+              var r3 = await callServerAuth({
+                action: "update_user",
+                csrf: getCsrf(),
+                username: u.username,
+                name: w.querySelector("#ue-name").value.trim(),
+                tier: tier,
+                division: ceoSel ? "" : pickedDivs[0],
+                divisions: pickedDivs,
+                studioRole: studioRole,
+                projects: projs
+              });
               done();
               if (!r3 || !r3.data || !r3.data.ok) { er.textContent = srvMsg(r3, "Gagal menyimpan."); er.hidden = false; return undefined; }
-              audit(s.username, "Ubah akun", u.username + " → " + tier + (div && !ceoSel ? " · " + div : ""));
+              audit(s.username, "Ubah akun", u.username + " → " + tier + (pickedDivs.length ? " · " + pickedDivs.join(", ") : ""));
               toast(r3.data.message || "Akun diperbarui.");
               await refreshServerUsers();
               if (window.DARoles && window.DARoles.reload) window.DARoles.reload();
@@ -2985,6 +3401,13 @@
     rank: rank,
     TIERS: TIERS,
     DIVISIONS: DIVISIONS,
+    divisions: getDivisions,
+    divisionDecks: getDivisionDecks,
+    jobRoles: getJobRoles,
+    userDivisions: userDivisions,
+    addOrgOption: addOrgOption,
+    updateSelfProfile: updateSelfProfile,
+    cropSquareDataUrl: cropSquareDataUrl,
     audit: audit,
     roleLabel: roleLabel,
     allowedDecks: allowedDecks,

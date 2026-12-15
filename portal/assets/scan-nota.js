@@ -690,16 +690,46 @@
     var grand = entryGrand(d);
     if (!(grand > 0) && cfg.mode !== "PNR") throw new Error("Nilai total nota harus lebih dari Rp 0.");
 
-    if (cfg.registerVendor && d.vendor_name && !findMasterVendor(d.vendor_name)) {
-      S.docs.create("VND", {
-        data: {
-          nama: d.vendor_name,
-          jenis: "Supplier",
-          catatan: "Didaftarkan otomatis dari Scan Nota AI (" + (d.date || S.today()) + ")"
+    // Daftarkan vendor baru ATAU lengkapi alamat, kota & no. telepon pada vendor lama jika masih kosong
+    var vName = String(d.vendor_name || "").trim();
+    var vAddr = String(d.vendor_address || "").trim();
+    var vCity = String(d.vendor_city || "").trim();
+    var vPhone = String(d.vendor_phone || "").trim();
+    var vendorAction = "";
+    if (vName) {
+      var existingVnd = findMasterVendor(vName);
+      if (!existingVnd) {
+        if (cfg.registerVendor !== false) {
+          S.docs.create("VND", {
+            data: {
+              nama: vName,
+              jenis: "Supplier",
+              telp: vPhone,
+              kota: vCity,
+              alamat: vAddr,
+              catatan: "Didaftarkan otomatis dari Scan Nota AI (" + (d.date || S.today()) + ")"
+            }
+          }, { scope: "global", pattern: "VND-{nnn}", note: "Dari Scan Nota AI" });
+          vendorAction = "created";
+          await flushSafe();
         }
-      }, { pattern: "VND-{nnn}", note: "Dari Scan Nota AI" });
-      await flushSafe();
+      } else {
+        var vd = existingVnd.data || {};
+        var vChanged = false;
+        if (vAddr && !String(vd.alamat || "").trim()) { vd.alamat = vAddr; vChanged = true; }
+        if (vCity && !String(vd.kota || "").trim()) { vd.kota = vCity; vChanged = true; }
+        if (vPhone && !String(vd.telp || "").trim()) { vd.telp = vPhone; vChanged = true; }
+        if (vChanged) {
+          existingVnd.data = vd;
+          existingVnd.history = existingVnd.history || [];
+          existingVnd.history.push({ t: S.now(), by: (S.session() || {}).username || "", action: "Lengkapi data vendor (Scan Nota AI)", note: [vCity, vPhone].filter(Boolean).join(" · ") });
+          S.docs.save(existingVnd);
+          vendorAction = "enriched";
+          await flushSafe();
+        }
+      }
     }
+    entry._lastVendorAction = vendorAction;
 
     var fileMeta = cfg.attachPhoto ? await uploadReceiptAttachment(entry, proj) : null;
     var filesArr = fileMeta ? [fileMeta] : [];
@@ -1026,11 +1056,47 @@
       }
     }
 
+    // --- Batas Kuota Pemindaian AI: Maksimal 10 foto dalam 1 menit ---
+    var AI_RATE_MAX = 10;
+    var AI_RATE_WIN_MS = 60000;
+    var AI_RATE_KEY = "da_ai_scan_rate_v1";
+    function rateLoad() {
+      var now = Date.now(), arr = [];
+      try {
+        var raw = JSON.parse(sessionStorage.getItem(AI_RATE_KEY) || "[]");
+        if (Array.isArray(raw)) arr = raw.filter(function (ts) { return typeof ts === "number" && (now - ts) < AI_RATE_WIN_MS && ts <= now + 5000; });
+      } catch (e) {}
+      arr.sort(function (a, b) { return a - b; });
+      return arr;
+    }
+    function rateSave(arr) {
+      try { sessionStorage.setItem(AI_RATE_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+    function rateStatus() {
+      var arr = rateLoad(), now = Date.now();
+      var used = arr.length, rem = Math.max(0, AI_RATE_MAX - used);
+      var waitSec = used >= AI_RATE_MAX ? Math.max(1, Math.ceil((arr[0] + AI_RATE_WIN_MS - now) / 1000)) : 0;
+      return { used: used, limit: AI_RATE_MAX, remaining: rem, waitSec: waitSec };
+    }
+    function rateHit() {
+      var arr = rateLoad();
+      arr.push(Date.now());
+      rateSave(arr);
+    }
+
     async function scanOne(entry) {
-      if (!entry || entry.status === "scanning") return;
+      if (!entry || entry.status === "scanning") return { ok: false };
       if (entry.dup && entry.dup.level === "hard") {
         toast("Nota ini diblokir karena file/fotonya sama dengan nota yang sudah tercatat.", "bad");
-        return;
+        return { ok: false };
+      }
+      var rs = rateStatus();
+      if (rs.waitSec > 0) {
+        var msgLim = "Batas pemindaian AI tercapai: maksimal 10 foto dalam 1 menit. Tunggu " + rs.waitSec + " detik.";
+        entry.error = msgLim;
+        if (!st.batchBusy) toast(msgLim, "warn", { ms: 4500 });
+        render({ keepQueueScroll: true });
+        return { ok: false, rateLimited: true, retryAfter: rs.waitSec };
       }
       entry.status = "scanning";
       entry.error = "";
@@ -1052,9 +1118,18 @@
           })
         });
         var j = await res.json().catch(function () { return null; });
+        if (res.status === 429 || (j && j.rateLimited)) {
+          var waitS = (j && +j.retryAfter) || 15;
+          entry.status = "ready";
+          entry.error = (j && j.message) || ("Batas 10 foto/menit tercapai. Coba lagi dalam " + waitS + " detik.");
+          if (!st.batchBusy) toast(entry.error, "warn", { ms: 4500 });
+          render({ keepQueueScroll: true });
+          return { ok: false, rateLimited: true, retryAfter: waitS };
+        }
         if (!res.ok || !j || !j.ok) {
           throw new Error((j && j.message) || "Pemindai AI sedang sibuk atau koneksi terputus. Coba pindai ulang beberapa saat lagi.");
         }
+        rateHit();
         entry.data = j.result;
         entry.edited = false;
         validateData(entry.data);
@@ -1064,17 +1139,30 @@
         refreshAllDuplicates();
         if (!st.batchBusy) {
           if (entry.dup) {
-            toast("Perhatian: nota ini terdeteksi mirip/sama dengan " + (entry.dup.doc ? entry.dup.doc.no : "nota #" + entry.dup.queueIdx) + ". Periksa peringatan di kanan.", "warn", { ms: 5500 });
+            toast("Perhatian: nota ini terdeteksi mirip/sama dengan " + (entry.dup.doc ? entry.dup.doc.no : "nota #" + entry.dup.queueIdx) + ". Klik 'Bandingkan Bersebelahan' untuk memeriksa.", "warn", { ms: 5500 });
           } else {
             toast("Nota " + (entry.data.vendor_name || entry.fileName) + " selesai dipindai — cek hasil lalu klik 'Tandai Sudah Benar'.", entry.data.needs_review ? "warn" : "info");
           }
         }
+        render({ keepQueueScroll: true });
+        return { ok: true };
       } catch (err) {
         entry.status = "error";
         entry.error = (err && err.message) || "Koneksi ke layanan pemindai AI terputus. Silakan coba lagi.";
         if (!st.batchBusy) toast(entry.error, "bad");
+        render({ keepQueueScroll: true });
+        return { ok: false };
       }
-      render({ keepQueueScroll: true });
+    }
+
+    async function waitBatchCooldown(sec) {
+      for (var sLeft = Math.max(1, Math.ceil(sec)); sLeft > 0; sLeft--) {
+        if (st.batchCancel) break;
+        st.batchWaitSec = sLeft;
+        render({ keepQueueScroll: true });
+        await new Promise(function (r) { setTimeout(r, 1000); });
+      }
+      st.batchWaitSec = 0;
     }
 
     async function scanBatch() {
@@ -1085,12 +1173,22 @@
       if (!todo.length) { toast("Semua nota valid di antrean sudah dipindai.", "info"); return; }
       st.batchBusy = true;
       st.batchCancel = false;
+      st.batchWaitSec = 0;
       st.batchDone = 0;
       st.batchTotal = todo.length;
       render({ keepQueueScroll: true });
       for (var i = 0; i < todo.length; i++) {
         if (st.batchCancel) break;
-        await scanOne(todo[i]);
+        var rs = rateStatus();
+        if (rs.waitSec > 0) {
+          await waitBatchCooldown(rs.waitSec);
+          if (st.batchCancel) break;
+        }
+        var out = await scanOne(todo[i]);
+        if (out && out.rateLimited && !st.batchCancel) {
+          await waitBatchCooldown(out.retryAfter || 10);
+          if (!st.batchCancel) await scanOne(todo[i]);
+        }
         st.batchDone = i + 1;
         render({ keepQueueScroll: true });
       }
@@ -1098,6 +1196,7 @@
       var doneCount = st.batchDone;
       st.batchBusy = false;
       st.batchCancel = false;
+      st.batchWaitSec = 0;
       refreshAllDuplicates();
       var firstWait = st.entries.filter(function (e) { return e.data && !e.approved && !e.savedDoc; })[0];
       if (firstWait && (!activeEntry() || !activeEntry().data)) st.activeId = firstWait.id;
@@ -1105,7 +1204,7 @@
       var dupCnt = st.entries.filter(function (e) { return !!e.dup && !e.savedDoc; }).length;
       toast(
         (wasCanceled ? "Pemindaian dihentikan (" + doneCount + "/" + todo.length + " selesai)." : "Pindai Semua selesai (" + doneCount + " nota).") +
-        (dupCnt ? " " + dupCnt + " nota ditandai duplikat & diblokir." : " Silakan cek tiap nota lalu klik 'Tandai Sudah Benar'."),
+        (dupCnt ? " " + dupCnt + " nota ditandai duplikat." : " Silakan cek tiap nota lalu klik 'Tandai Sudah Benar'."),
         dupCnt ? "warn" : "ok",
         { ms: 5000 }
       );
@@ -1197,13 +1296,14 @@
       }
 
       var actions = '<div class="sn-dup__acts">';
-      if (doc && doc.href) actions += '<a class="btn btn--sm" href="' + esc(doc.href) + '">Buka ' + esc(doc.no) + ' ↗</a>';
-      if (dp.source === "queue" && dp.queueId) actions += '<button type="button" class="btn btn--sm" data-sn-sel="' + esc(dp.queueId) + '">Lihat Nota #' + dp.queueIdx + '</button>';
+      actions += '<button type="button" class="btn btn--sm btn--primary" data-sn-act="compare-dup">Bandingkan Bersebelahan</button>';
+      if (doc && doc.href) actions += '<a class="btn btn--sm" href="' + esc(doc.href) + '" target="_blank" rel="noopener">Buka ' + esc(doc.no) + ' di Tab Baru ↗</a>';
+      if (dp.source === "queue" && dp.queueId) actions += '<button type="button" class="btn btn--sm" data-sn-sel="' + esc(dp.queueId) + '">Pindah ke Nota #' + dp.queueIdx + '</button>';
       actions += '<button type="button" class="btn btn--sm btn--danger" data-sn-del="' + esc(cur.id) + '">Hapus dari Antrean</button></div>';
 
       var guard = "";
       if (isHard) {
-        guard = '<p class="sn-dup__lock">File atau foto nota yang sama tidak dapat diinput berulang. Jika dokumen lama keliru, buka dokumen aslinya lalu ubah atau hapus terlebih dahulu.</p>';
+        guard = '<p class="sn-dup__lock">File atau foto nota yang sama tidak dapat diinput berulang. Klik <strong>Bandingkan Bersebelahan</strong> untuk mengecek tanpa kehilangan antrean scan Anda.</p>';
       } else {
         guard = '<label class="sn-chk sn-dup__ovr"><input type="checkbox" id="sn-dup-ovr"' + (cur.dupOverride ? " checked" : "") + '> Saya pastikan ini <strong>transaksi terpisah dengan nota fisik berbeda</strong> (bukan duplikat)</label>';
       }
@@ -1212,6 +1312,145 @@
         '<div class="sn-dup__head"><strong>' + title + '</strong><p>' + esc(dp.detail || "") + '</p></div>' +
         meta + guard + actions +
       '</div>';
+    }
+
+    function openDupCompareModal(cur) {
+      if (!cur || !cur.dup || !window.DAUI || !DAUI.modal) return;
+      var dp = cur.dup;
+      var dA = cur.data || {};
+      var totA = entryGrand(dA);
+
+      // Siapkan data pembanding (dari antrean atau dari dokumen portal)
+      var rightTitle = "";
+      var rightMeta = "";
+      var rightPhotoUrl = "";
+      var rightFileId = "";
+      var rightVendor = "";
+      var rightDate = "";
+      var rightInv = "";
+      var rightTot = 0;
+      var rightDetailHtml = "";
+      var rightHref = "";
+
+      if (dp.source === "queue" && dp.queueId) {
+        var other = st.entries.filter(function (x) { return x.id === dp.queueId; })[0];
+        var dB = (other && other.data) || {};
+        rightTitle = "Nota Pembanding di Antrean (#" + (dp.queueIdx || "?") + ")";
+        rightPhotoUrl = (other && other.previewUrl) || "";
+        rightVendor = dB.vendor_name || (other && other.fileName) || "—";
+        rightDate = dB.date || "—";
+        rightInv = dB.invoice_no || "—";
+        rightTot = entryGrand(dB);
+        rightMeta = other ? (other.fileName + " · " + Math.max(1, Math.round((other.compSize || 0) / 1024)) + " KB") : "";
+        if (Array.isArray(dB.items) && dB.items.length) {
+          rightDetailHtml = '<ul class="sn-cmp__items">' + dB.items.slice(0, 10).map(function (it) {
+            return "<li><span>" + esc(it.name || "Item") + " (" + esc(nf(it.qty || 0, 2)) + " " + esc(it.unit || "") + ")</span><strong>" + esc(rp(it.subtotal || 0)) + "</strong></li>";
+          }).join("") + "</ul>";
+        }
+      } else if (dp.doc) {
+        var ref = dp.doc;
+        var fullDoc = S.docs.get(ref.id, ref.project || undefined) || null;
+        var xd = (fullDoc && fullDoc.data) || {};
+        rightTitle = "Dokumen Tersimpan: " + (ref.no || ref.type);
+        rightHref = ref.href || "";
+        rightVendor = ref.vendor || xd.penerima || "—";
+        rightDate = ref.date || xd.date || xd.dari || "—";
+        rightInv = xd.noNota || (xd._receiptFp && xd._receiptFp.invoiceNo) || "—";
+        rightTot = Math.round(+(ref.nilai || xd.nilai || xd.keluar || 0));
+        var stLbl = (S.STATUS && S.STATUS[ref.status] && S.STATUS[ref.status][1]) || ref.status || "";
+        rightMeta = [ref.project ? "Proyek " + ref.project : "", stLbl ? "Status: " + stLbl : ""].filter(Boolean).join(" · ");
+        var files = [].concat(xd.bukti || [], xd.foto || []).filter(Boolean);
+        if (files[0] && files[0].fileId) rightFileId = files[0].fileId;
+        if (xd.ket) rightDetailHtml = '<pre class="sn-cmp__note">' + esc(String(xd.ket).slice(0, 600)) + "</pre>";
+        else if (Array.isArray(xd.rows) && xd.rows.length) {
+          rightDetailHtml = '<ul class="sn-cmp__items">' + xd.rows.slice(0, 10).map(function (r) {
+            return "<li><span>" + esc(r.uraian || r.nama || "Baris") + "</span><strong>" + esc(rp(r.nilai || 0)) + "</strong></li>";
+          }).join("") + "</ul>";
+        }
+      }
+
+      function cmpRow(lbl, valA, valB, isSame) {
+        var cls = isSame ? "is-same" : "is-diff";
+        return '<tr class="' + cls + '"><th>' + esc(lbl) + '</th><td>' + esc(valA || "—") + '</td><td>' + esc(valB || "—") + '</td></tr>';
+      }
+      var sameVend = vendorSimilar(dA.vendor_name || "", rightVendor);
+      var sameDate = !!(dA.date && rightDate && String(dA.date).slice(0, 10) === String(rightDate).slice(0, 10));
+      var sameInv = !!(normInvNo(dA.invoice_no) && normInvNo(rightInv) && normInvNo(dA.invoice_no) === normInvNo(rightInv));
+      var sameTot = totA > 0 && rightTot > 0 && Math.abs(totA - rightTot) <= Math.max(100, Math.round(totA * 0.002));
+
+      var leftItemsHtml = Array.isArray(dA.items) && dA.items.length
+        ? '<ul class="sn-cmp__items">' + dA.items.slice(0, 10).map(function (it) {
+            return "<li><span>" + esc(it.name || "Item") + " (" + esc(nf(it.qty || 0, 2)) + " " + esc(it.unit || "") + ")</span><strong>" + esc(rp(it.subtotal || 0)) + "</strong></li>";
+          }).join("") + "</ul>"
+        : '<p class="muted small">Belum dipindai / tanpa rincian item.</p>';
+
+      var body = '<div class="sn-cmp">' +
+        '<p class="sn-cmp__reason"><strong>Alasan terdeteksi:</strong> ' + esc(dp.detail || "") + ' <span class="muted">(Antrean scan Anda tetap aman selama membandingkan)</span></p>' +
+        '<div class="sn-cmp__grid">' +
+          '<div class="sn-cmp__col">' +
+            '<div class="sn-cmp__colhead"><strong>Nota Baru (Sedang Diperiksa)</strong><span class="muted small">' + esc(cur.fileName) + "</span></div>" +
+            '<div class="sn-cmp__imgbox"><img src="' + esc(cur.previewUrl) + '" alt="Nota baru"></div>' +
+            leftItemsHtml +
+          '</div>' +
+          '<div class="sn-cmp__col">' +
+            '<div class="sn-cmp__colhead"><strong>' + esc(rightTitle) + '</strong><span class="muted small">' + esc(rightMeta) + "</span></div>" +
+            '<div class="sn-cmp__imgbox" data-cmp-rimg>' +
+              (rightPhotoUrl
+                ? '<img src="' + esc(rightPhotoUrl) + '" alt="Nota pembanding">'
+                : (rightFileId ? '<span class="muted small">Memuat foto bukti tersimpan…</span>' : '<span class="muted small">Dokumen pembanding tidak memiliki lampiran foto.</span>')) +
+            '</div>' +
+            (rightDetailHtml || '<p class="muted small">Tidak ada rincian tambahan.</p>') +
+          '</div>' +
+        '</div>' +
+        '<div class="sn-twrap"><table class="sn-table sn-cmp__tbl"><thead><tr><th style="width:120px">Kolom</th><th>Nota Baru</th><th>Pembanding</th></tr></thead><tbody>' +
+          cmpRow("Toko / Vendor", dA.vendor_name || "—", rightVendor, sameVend) +
+          cmpRow("Tanggal", dA.date || "—", rightDate, sameDate) +
+          cmpRow("No. Nota", dA.invoice_no || "—", rightInv, sameInv) +
+          cmpRow("Total Nilai", totA ? rp(totA) : "—", rightTot ? rp(rightTot) : "—", sameTot) +
+        '</tbody></table></div>' +
+      '</div>';
+
+      var btns = [
+        { label: "Hapus Nota Baru (Duplikat)", value: "delete", cls: "btn--danger" },
+        { label: "Tutup & Lanjut Periksa", value: "close", cls: "btn--primary" }
+      ];
+      if (rightHref) btns.unshift({ label: "Buka Dokumen di Tab Baru ↗", value: "open_tab" });
+
+      DAUI.modal({
+        title: "Perbandingan Nota Bersebelahan",
+        body: body,
+        xl: true,
+        buttons: btns,
+        onOpen: function (wrap) {
+          if (rightFileId && window.DAFiles && DAFiles.url) {
+            DAFiles.url(rightFileId).then(function (u) {
+              var box = wrap.querySelector("[data-cmp-rimg]");
+              if (!box) return;
+              if (u) box.innerHTML = '<img src="' + esc(u) + '" alt="Foto bukti tersimpan">';
+              else box.innerHTML = '<span class="muted small">Foto bukti tersimpan tidak ditemukan di perangkat/server.</span>';
+            }).catch(function () {
+              var box = wrap.querySelector("[data-cmp-rimg]");
+              if (box) box.innerHTML = '<span class="muted small">Gagal memuat foto bukti tersimpan.</span>';
+            });
+          }
+        }
+      }).then(function (ans) {
+        if (ans === "open_tab" && rightHref) {
+          window.open(rightHref, "_blank", "noopener");
+        } else if (ans === "delete") {
+          var idxD = st.entries.findIndex(function (x) { return x.id === cur.id; });
+          if (idxD >= 0) {
+            var rm = st.entries.splice(idxD, 1)[0];
+            if (rm && rm.previewUrl) { try { URL.revokeObjectURL(rm.previewUrl); } catch (e) {} }
+            var nx = st.entries[idxD] || st.entries[idxD - 1] || null;
+            st.activeId = nx ? nx.id : "";
+            resetView();
+            refreshAllDuplicates();
+            render({ keepQueueScroll: true });
+            toast("Nota duplikat dihapus dari antrean.", "info");
+          }
+        }
+      });
     }
 
     function updateLivePanelsAfterEdit(cur) {
@@ -1338,6 +1577,11 @@
 
       // --- TOP STATUS & BATCH ACTION BAR (AI model/resolution tucked inside <details>) ---
       var batchScanPrimary = readyN > 0 && (!cur || !cur.data);
+      var rStat = rateStatus();
+      var quotaCls = rStat.waitSec > 0 ? "sn-status-pill--warn" : "sn-status-pill--ok";
+      var quotaTxt = rStat.waitSec > 0
+        ? ("Kuota AI penuh (10/10) · tunggu " + rStat.waitSec + " dtk")
+        : ("Kuota AI: " + rStat.remaining + "/" + rStat.limit + " foto / mnt");
       h += '<div class="sn-bar">' +
         '<div class="sn-bar__grp">' +
           (st.aiReady === null
@@ -1345,6 +1589,7 @@
             : st.aiReady
               ? '<span class="sn-status-pill sn-status-pill--ok">● Pemindai AI Siap</span>'
               : '<span class="sn-status-pill sn-status-pill--bad">● Pemindai AI belum aktif — hubungi Admin / CEO</span>') +
+          '<span class="sn-status-pill ' + quotaCls + '" title="Batas pemindaian AI: maksimal 10 foto dalam 1 menit">' + esc(quotaTxt) + "</span>" +
           '<details class="sn-adv"><summary>Pengaturan AI</summary>' +
             '<div class="sn-adv__body">' +
               '<label>Kualitas Baca<select class="sn-sel" id="sn-res">' +
@@ -1362,7 +1607,9 @@
         "</div>" +
         '<div class="sn-bar__grp">' +
           (st.batchBusy
-            ? '<span class="sn-status-pill sn-status-pill--warn">Memindai ' + st.batchDone + "/" + st.batchTotal + '…</span>' +
+            ? '<span class="sn-status-pill sn-status-pill--warn">' +
+                (st.batchWaitSec > 0 ? ("Jeda kuota 10 foto/mnt · lanjut dlm " + st.batchWaitSec + " dtk…") : ("Memindai " + st.batchDone + "/" + st.batchTotal + "…")) +
+              '</span>' +
               '<button type="button" class="btn btn--sm btn--danger" data-sn-act="batch-cancel">Hentikan</button>'
             : (readyN ? '<button type="button" class="btn btn--sm' + (batchScanPrimary ? " btn--primary" : "") + '" data-sn-act="batch">Pindai Semua (' + readyN + ")</button>" : "")) +
           (apprN > 1 ? '<button type="button" class="btn btn--sm btn--primary" data-sn-act="push-batch"' + (st.pushBusy ? " disabled" : "") + '>Simpan Semua (' + apprN + ")</button>" : "") +
@@ -1526,11 +1773,14 @@
           var audCls = v.totalMismatch || v.rowIssues > 0 ? "sn-audit--bad" : v.needsReview ? "sn-audit--warn" : "sn-audit--ok";
           h += '<div class="sn-audit ' + audCls + '" data-sn-audit>' + renderAuditBoxInner(v) + "</div>";
 
-          // HEADER FIELDS
+          // HEADER FIELDS (termasuk alamat, kota & no. telepon toko/vendor)
           h += '<div class="sn-hgrid">' +
             '<label class="sn-field sn-field--2"><span>Nama Toko / Vendor <em data-sn-vbadge class="badge ' + (vMatch ? "badge--ok" : "badge--neutral") + '">' + (vMatch ? "Master: " + esc(vMatch.data.nama) : "Vendor Baru") + '</em></span><input class="sn-in" data-h="vendor_name" value="' + esc(d.vendor_name || "") + '" placeholder="mis. TB Berkah Mandiri"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
             '<label class="sn-field"><span>Tanggal Nota</span><input class="sn-in" type="date" data-h="date" value="' + esc(d.date || "") + '"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
             '<label class="sn-field"><span>No. Nota / Invoice</span><input class="sn-in" data-h="invoice_no" value="' + esc(d.invoice_no || "") + '" placeholder="mis. INV-008"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field sn-field--2"><span>Alamat Toko / Vendor</span><input class="sn-in" data-h="vendor_address" value="' + esc(d.vendor_address || "") + '" placeholder="Otomatis masuk ke Master Vendor"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>Kota Toko</span><input class="sn-in" data-h="vendor_city" value="' + esc(d.vendor_city || "") + '" placeholder="mis. Jakarta Selatan"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
+            '<label class="sn-field"><span>No. Telepon / WA Toko</span><input class="sn-in" data-h="vendor_phone" value="' + esc(d.vendor_phone || "") + '" placeholder="mis. 0812xxx / 021xxx"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
             '<label class="sn-field"><span>Status Bayar</span><input class="sn-in" data-h="payment_status" value="' + esc(d.payment_status || "") + '" placeholder="LUNAS / TEMPO / DP"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
             '<label class="sn-field"><span>Metode Bayar</span><input class="sn-in" data-h="payment_method" value="' + esc(d.payment_method || "") + '" placeholder="Tunai / Transfer / QRIS"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
             '<label class="sn-field sn-field--2"><span>Catatan Nota</span><input class="sn-in" data-h="notes" value="' + esc(d.notes || d.customer || "") + '" placeholder="Opsional"' + (cur.savedDoc ? " disabled" : "") + '></label>' +
@@ -1571,7 +1821,7 @@
             h += '<div class="sn-saved-box">' +
               '<p><strong>✓ Sudah Tersimpan di Portal!</strong> Dokumen <strong>' + esc(cur.savedDoc.no) + "</strong> tercatat beserta sidik jari anti-duplikat &amp; lampiran foto notanya.</p>" +
               '<div class="sn-bar__grp">' +
-                '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '">Buka ' + esc(cur.savedDoc.no) + " ↗</a>" +
+                '<a class="btn btn--sm btn--primary" href="' + esc(cur.savedDoc.href) + '" target="_blank" rel="noopener">Buka ' + esc(cur.savedDoc.no) + " di Tab Baru ↗</a>" +
                 (hasNext ? '<button type="button" class="btn btn--sm" data-sn-act="next">Lanjut Nota Berikutnya →</button>' : "") +
               "</div>" +
             "</div>";
@@ -1915,6 +2165,7 @@
       if (act === "rot") { st.rot = (st.rot + 90) % 360; applyTransformLive(); return; }
       if (act === "lb") { st.lightbox = true; render({ keepQueueScroll: true }); return; }
       if (act === "lb-close") { st.lightbox = false; render({ keepQueueScroll: true }); return; }
+      if (act === "compare-dup" && cur && cur.dup) { openDupCompareModal(cur); return; }
       if (act === "scan-cur" && cur) {
         if (cur.edited) {
           askConfirm("Anda sudah mengubah data nota ini secara manual. Pindai ulang AI akan menimpa perubahan Anda. Lanjutkan?", { title: "Pindai Ulang Nota", okLabel: "Ya, Pindai Ulang" }).then(function (ok) {
@@ -1985,7 +2236,8 @@
           st.pushBusy = false;
           cur.savedDoc = saved;
           refreshAllDuplicates();
-          toast("Berhasil disimpan ke " + saved.no + "!", "ok", { ms: 3500 });
+          var vNote = cur._lastVendorAction === "created" ? " · Vendor baru didaftarkan ke Master" : cur._lastVendorAction === "enriched" ? " · Data kontak vendor dilengkapi" : "";
+          toast("Berhasil disimpan ke " + saved.no + vNote + "!", "ok", { ms: 4000 });
           if (act === "push-next") {
             var list = filteredEntries();
             var idx = list.findIndex(function (x) { return x.id === cur.id; });
@@ -2004,6 +2256,12 @@
           render({ keepQueueScroll: true });
         });
       }
+    });
+
+    // Lindungi antrean scan agar tidak hilang tak sengaja saat pindah halaman
+    window.addEventListener("beforeunload", function (e) {
+      var unsaved = st.entries.some(function (x) { return !x.savedDoc && (x.data || x.status === "scanning"); });
+      if (unsaved) { e.preventDefault(); e.returnValue = ""; }
     });
 
     // Drag & Drop upload
