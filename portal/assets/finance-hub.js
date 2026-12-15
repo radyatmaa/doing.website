@@ -52,12 +52,29 @@
     });
     return out;
   }
+  function normalizeFileUrl(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (/^(https?:|blob:|data:|\/)/i.test(u)) return u;
+    return (S.base ? S.base() : "") + u.replace(/^\.?\//, "");
+  }
   function resolveFileUrl(f) {
     if (!f) return Promise.resolve("");
-    if (window.DAFiles && DAFiles.url && f.fileId) {
-      return DAFiles.url(f.fileId, f.url).catch(function () { return f.url || ""; });
+    // Fast-path sinkron: jika berkas sudah punya URL server (api/upload.php?id=... atau /assets/...), langsung pakai tanpa menunggu IndexedDB!
+    if (f.url && typeof f.url === "string" && !/^blob:/i.test(f.url)) {
+      return Promise.resolve(normalizeFileUrl(f.url));
     }
-    return Promise.resolve(f.url || "");
+    if (window.DAFiles && DAFiles.url && f.fileId) {
+      return DAFiles.url(f.fileId, f.url).then(function (u) {
+        return u || (f.fileId && S.apiUrl ? S.apiUrl("upload.php?id=" + encodeURIComponent(f.fileId)) : "");
+      }).catch(function () {
+        return f.fileId && S.apiUrl ? S.apiUrl("upload.php?id=" + encodeURIComponent(f.fileId)) : "";
+      });
+    }
+    if (f.fileId && S.apiUrl) {
+      return Promise.resolve(S.apiUrl("upload.php?id=" + encodeURIComponent(f.fileId)));
+    }
+    return Promise.resolve(normalizeFileUrl(f.url));
   }
   function docHref(type, id) {
     return S.href ? (S.href(type, id) || "#") : "#";
@@ -322,6 +339,107 @@
     return wrap;
   }
 
+  function openProofLightbox(url, caption) {
+    if (!url) return;
+    var old = document.getElementById("fin-proof-lb");
+    if (old) old.remove();
+    var lb = document.createElement("div");
+    lb.id = "fin-proof-lb";
+    lb.className = "fin-lb no-print";
+    lb.setAttribute("role", "dialog");
+    lb.setAttribute("aria-modal", "true");
+    lb.setAttribute("aria-label", caption || "Pratinjau foto bukti invoice");
+    lb.innerHTML =
+      '<div class="fin-lb__bar">' +
+        '<span class="fin-lb__cap">' + esc(caption || "Foto Bukti Invoice") + '</span>' +
+        '<div class="fin-lb__tools">' +
+          '<button type="button" class="fin-lb__btn" data-lb="zout" title="Perkecil (-)">−</button>' +
+          '<span class="fin-lb__pct" data-lb-pct>100%</span>' +
+          '<button type="button" class="fin-lb__btn" data-lb="zin" title="Perbesar (+)">+</button>' +
+          '<button type="button" class="fin-lb__btn" data-lb="rot" title="Putar 90°">↻ 90°</button>' +
+          '<button type="button" class="fin-lb__btn" data-lb="reset" title="Reset posisi &amp; zoom">Reset</button>' +
+          '<a class="fin-lb__btn" href="' + esc(url) + '" target="_blank" rel="noopener" title="Buka di tab baru">Tab Baru ↗</a>' +
+          '<button type="button" class="fin-lb__btn fin-lb__btn--close" data-lb="close" title="Tutup (Esc)">Tutup ✕</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="fin-lb__stage" data-lb-stage>' +
+        '<img class="fin-lb__img" src="' + esc(url) + '" alt="' + esc(caption || "Bukti invoice") + '" draggable="false">' +
+      '</div>' +
+      '<div class="fin-lb__hint">Scroll / tombol + − untuk zoom · Klik &amp; tahan lalu geser (pan) · Klik ganda untuk zoom cepat</div>';
+    document.body.appendChild(lb);
+
+    var stage = lb.querySelector("[data-lb-stage]");
+    var img = lb.querySelector(".fin-lb__img");
+    var pctEl = lb.querySelector("[data-lb-pct]");
+    var zoom = 1, rot = 0, panX = 0, panY = 0;
+    var dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+
+    function applyTf() {
+      zoom = Math.max(0.5, Math.min(6, zoom));
+      img.style.transform = "translate3d(" + Math.round(panX) + "px," + Math.round(panY) + "px,0) scale(" + zoom.toFixed(3) + ") rotate(" + rot + "deg)";
+      if (pctEl) pctEl.textContent = Math.round(zoom * 100) + "%";
+      stage.classList.toggle("is-zoomed", zoom > 1.02);
+    }
+    function closeLb() {
+      document.removeEventListener("keydown", onKey);
+      if (lb.parentNode) lb.parentNode.removeChild(lb);
+    }
+    function onKey(e) {
+      if (e.key === "Escape") { e.stopPropagation(); closeLb(); }
+      else if (e.key === "+" || e.key === "=") { zoom *= 1.25; applyTf(); }
+      else if (e.key === "-" || e.key === "_") { zoom /= 1.25; applyTf(); }
+      else if (e.key === "0") { zoom = 1; rot = 0; panX = 0; panY = 0; applyTf(); }
+    }
+    document.addEventListener("keydown", onKey, true);
+
+    lb.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-lb]");
+      if (!b) return;
+      var act = b.getAttribute("data-lb");
+      if (act === "close") closeLb();
+      else if (act === "zin") { zoom *= 1.3; applyTf(); }
+      else if (act === "zout") { zoom /= 1.3; if (zoom <= 1.02) { panX = 0; panY = 0; } applyTf(); }
+      else if (act === "rot") { rot = (rot + 90) % 360; applyTf(); }
+      else if (act === "reset") { zoom = 1; rot = 0; panX = 0; panY = 0; applyTf(); }
+    });
+
+    stage.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+      zoom *= factor;
+      if (zoom <= 1.02) { panX = 0; panY = 0; }
+      applyTf();
+    }, { passive: false });
+
+    stage.addEventListener("dblclick", function () {
+      if (zoom > 1.15) { zoom = 1; panX = 0; panY = 0; }
+      else { zoom = 2.4; }
+      applyTf();
+    });
+
+    stage.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      dragging = true;
+      sx = e.clientX; sy = e.clientY;
+      ox = panX; oy = panY;
+      stage.classList.add("is-panning");
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      panX = ox + (e.clientX - sx);
+      panY = oy + (e.clientY - sy);
+      applyTf();
+    });
+    var endDrag = function () {
+      dragging = false;
+      stage.classList.remove("is-panning");
+    };
+    stage.addEventListener("pointerup", endDrag);
+    stage.addEventListener("pointercancel", endDrag);
+    applyTf();
+  }
+
   function openProofModal(row) {
     if (!row) return;
     var files = row.files || [];
@@ -329,10 +447,11 @@
       '<div class="fin-cc-bar" style="margin-bottom:14px">' +
         '<div><strong>' + esc(row.no) + '</strong> · ' + esc(F.date(row.date) || "—") + ' · ' + esc(row.pihak || row.penerima || "—") +
         '<div class="muted small">' + esc(row.uraian || "") + '</div></div>' +
-        '<div><strong>' + F.rp(row.kredit || row.debit || row.nilai || 0) + '</strong> ' + statusBadge(row.status) + '</div>' +
+        '<div><strong>' + F.rp(row.kredit || row.debit || row.nilai || 0) + '</strong> ' + (row.unconfirmed ? badge("bad", "Perlu Konfirmasi") : statusBadge(row.status)) + '</div>' +
       '</div>';
     var bodyHtml = metaHtml + (files.length
-      ? '<div class="fin-proof-grid" id="fin-proof-grid">' + files.map(function (f, i) {
+      ? '<p class="muted small" style="margin:0 0 10px">Klik foto di bawah untuk membuka mode <strong>Zoom &amp; Pan</strong> layar penuh.</p>' +
+        '<div class="fin-proof-grid" id="fin-proof-grid">' + files.map(function (f, i) {
           return '<div class="fin-proof-item" data-proof-idx="' + i + '">' +
             '<div class="fin-proof-item__media"><span class="muted small">Memuat bukti…</span></div>' +
             '<div class="fin-proof-item__cap"><strong>' + esc(f.name || ("Lampiran " + (i + 1))) + '</strong><span class="muted small">' + esc(f.type || "") + '</span></div>' +
@@ -350,7 +469,13 @@
         if (!box) return;
         if (!url) { box.innerHTML = '<div class="fin-proof-item__pdf">Berkas tidak ditemukan di server / penyimpanan lokal.</div>'; return; }
         if (isImageMeta(f)) {
-          box.innerHTML = '<a href="' + esc(url) + '" target="_blank" rel="noopener" title="Buka resolusi penuh"><img src="' + esc(url) + '" alt="' + esc(f.name || "Bukti invoice") + '"></a>';
+          var capTxt = row.no + " · " + (f.name || "Bukti Invoice");
+          box.innerHTML = '<button type="button" class="fin-proof-zoombtn" title="Klik untuk Zoom &amp; Pan layar penuh">' +
+            '<img src="' + esc(url) + '" alt="' + esc(capTxt) + '" decoding="async">' +
+            '<span class="fin-proof-zoomtag">🔍 Zoom &amp; Pan</span>' +
+          '</button>';
+          var zbtn = box.querySelector(".fin-proof-zoombtn");
+          if (zbtn) zbtn.addEventListener("click", function () { openProofLightbox(url, capTxt); });
         } else {
           box.innerHTML = '<div class="fin-proof-item__pdf"><strong>Dokumen PDF / Berkas</strong><p class="small" style="margin:6px 0 12px">' + esc(f.name || "Lampiran") + '</p><a class="btn btn--sm btn--primary" href="' + esc(url) + '" target="_blank" rel="noopener">Buka Berkas ↗</a></div>';
         }
@@ -419,9 +544,9 @@
     var out = new Array(total);
     var resolved = 0;
     var decoded = 0;
-    var CONCURRENCY = 4;
+    var CONCURRENCY = 6;
     var cursor = 0;
-    var mid = r0 + Math.round((r1 - r0) * 0.6);
+    var mid = r0 + Math.round((r1 - r0) * 0.4);
 
     function report() {
       if (!onProgress) return;
@@ -429,12 +554,13 @@
       var frac2 = total ? (decoded / total) : 1;
       var pct = Math.round(r0 + (mid - r0) * frac1 + (r1 - mid) * frac2);
       var msg = resolved < total
-        ? ("Mengunduh berkas bukti " + resolved + " / " + total + " (" + pct + "%)")
-        : ("Merender foto bukti " + decoded + " / " + total + " (" + pct + "%)");
+        ? ("Menyiapkan tautan bukti " + resolved + " / " + total + " (" + pct + "%)")
+        : ("Memuat foto bukti " + decoded + " / " + total + " (" + pct + "%)");
       onProgress(pct, msg);
     }
 
     report();
+    await new Promise(function (r) { setTimeout(r, 16); });
     async function worker() {
       while (cursor < total) {
         var idx = cursor++;
@@ -743,37 +869,77 @@
           '<option value="unconfirmed"' + (expPreviewFilter.status === "unconfirmed" ? " selected" : "") + '>Perlu Konfirmasi (Simpan Sementara)</option>' +
         '</select></label>' +
         '<label class="fin-filters__check"><input type="checkbox" name="photos"' + (expPreviewFilter.photos ? " checked" : "") + '> Sertakan foto bukti invoice di PDF</label>' +
+        '<div class="fin-filters__act">' +
+          '<button type="button" class="btn btn--sm btn--primary" id="fin-exp-do-search">Cari &amp; Muat Pratinjau</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="fin-preview-sheet" id="fin-exp-sheet">' + renderProgressBox(0, "Menyiapkan pratinjau laporan & foto bukti…", "Mengumpulkan transaksi…") + '</div>';
+      '<div class="fin-preview-sheet" id="fin-exp-sheet"></div>';
 
     var footHtml =
-      '<span class="muted small" id="fin-exp-preview-meta">Gunakan dialog cetak browser → Simpan sebagai PDF (A4 Landscape).</span>' +
+      '<span class="muted small" id="fin-exp-preview-meta">Atur filter lalu klik <strong>Cari &amp; Muat Pratinjau</strong>. Di dialog cetak pilih Simpan sebagai PDF (A4 Landscape).</span>' +
       '<span class="btn-row">' +
         '<button type="button" class="btn btn--sm" data-fin-close>Tutup</button>' +
-        '<button type="button" class="btn btn--sm btn--primary" id="fin-exp-do-print" disabled>Menyiapkan… 0%</button>' +
+        '<button type="button" class="btn btn--sm btn--primary" id="fin-exp-do-print" disabled>Cetak / Simpan PDF</button>' +
       '</span>';
 
     var modal = openModal("Pratinjau Keseluruhan Pengeluaran & Opname Tukang (PDF + Foto Bukti)", filterHtml, footHtml);
     var lastPrepared = { html: "", count: 0, ready: false };
     var renderSeq = 0;
 
+    function readFilters() {
+      var fltEl = modal.querySelector("#fin-exp-flt");
+      if (!fltEl) return;
+      expPreviewFilter.from = fltEl.querySelector('[name="from"]').value;
+      expPreviewFilter.to = fltEl.querySelector('[name="to"]').value;
+      expPreviewFilter.src = fltEl.querySelector('[name="src"]').value;
+      expPreviewFilter.kat = fltEl.querySelector('[name="kat"]').value;
+      expPreviewFilter.status = fltEl.querySelector('[name="status"]').value;
+      expPreviewFilter.photos = !!fltEl.querySelector('[name="photos"]').checked;
+    }
+
+    function countUniqueFiles(rows) {
+      var seen = {}, n = 0;
+      rows.forEach(function (r) {
+        (r.files || []).forEach(function (f) {
+          var fk = r.id + "::" + (f.fileId || f.url || f.name);
+          if (!seen[fk]) { seen[fk] = 1; n++; }
+        });
+      });
+      return n;
+    }
+
+    function paintReadyPrompt() {
+      readFilters();
+      var rows = filterExpenses(collectExpenses(), expPreviewFilter);
+      var nFiles = expPreviewFilter.photos ? countUniqueFiles(rows) : 0;
+      var tot = rows.reduce(function (a, r) { return a + r.nilai; }, 0);
+      var sheet = modal.querySelector("#fin-exp-sheet");
+      var printBtn = modal.querySelector("#fin-exp-do-print");
+      lastPrepared.ready = false;
+      if (printBtn) { printBtn.disabled = true; printBtn.textContent = "Cetak / Simpan PDF"; }
+      if (!sheet) return;
+      sheet.innerHTML =
+        '<div class="fin-exp-prompt">' +
+          '<p><strong>' + rows.length + ' transaksi</strong> ditemukan (Total <strong>' + F.rp(tot) + '</strong>)' +
+          (expPreviewFilter.photos ? ' · <strong>' + nFiles + ' berkas foto bukti</strong> akan dimuat.' : ' · Tanpa lampiran foto (lebih cepat).') + '</p>' +
+          '<p class="muted small" style="margin:6px 0 14px">Atur rentang tanggal, sumber dokumen, atau kategori di atas, lalu klik tombol di bawah untuk mulai memuat pratinjau &amp; PDF.</p>' +
+          '<button type="button" class="btn btn--primary" data-exp-start-load>Cari &amp; Muat Pratinjau Sekarang</button>' +
+        '</div>';
+      var startBtn = sheet.querySelector("[data-exp-start-load]");
+      if (startBtn) startBtn.addEventListener("click", refreshPreview);
+    }
+
     function refreshPreview() {
       var seq = ++renderSeq;
-      var fltEl = modal.querySelector("#fin-exp-flt");
-      if (fltEl) {
-        expPreviewFilter.from = fltEl.querySelector('[name="from"]').value;
-        expPreviewFilter.to = fltEl.querySelector('[name="to"]').value;
-        expPreviewFilter.src = fltEl.querySelector('[name="src"]').value;
-        expPreviewFilter.kat = fltEl.querySelector('[name="kat"]').value;
-        expPreviewFilter.status = fltEl.querySelector('[name="status"]').value;
-        expPreviewFilter.photos = !!fltEl.querySelector('[name="photos"]').checked;
-      }
+      readFilters();
       var rows = filterExpenses(collectExpenses(), expPreviewFilter);
       var sheet = modal.querySelector("#fin-exp-sheet");
       var printBtn = modal.querySelector("#fin-exp-do-print");
+      var searchBtn = modal.querySelector("#fin-exp-do-search");
       if (!sheet) return;
       lastPrepared.ready = false;
       if (printBtn) { printBtn.disabled = true; printBtn.textContent = "Memuat… 5%"; }
+      if (searchBtn) { searchBtn.disabled = true; searchBtn.textContent = "Memuat… 5%"; }
       sheet.innerHTML = renderProgressBox(5, "Menyiapkan pratinjau (" + rows.length + " transaksi)…", "Mengumpulkan daftar berkas bukti…");
 
       var specs = [];
@@ -789,32 +955,42 @@
         });
       }
 
-      resolveProofsWithProgress(specs, function (pct, detail) {
+      // Beri 1 tick agar browser langsung menggambar progress bar 5% sebelum mulai fetch paralel
+      setTimeout(function () {
         if (seq !== renderSeq || !sheet.isConnected) return;
-        sheet.innerHTML = renderProgressBox(pct, "Memuat pratinjau laporan & foto bukti…", detail);
-        if (printBtn) printBtn.textContent = "Memuat… " + pct + "%";
-      }, 10, 95).then(function (proofs) {
-        if (seq !== renderSeq || !sheet.isConnected) return;
-        sheet.innerHTML = renderProgressBox(98, "Menyusun tabel & layout A4…", "Hampir selesai…");
-        var bodyHtml = buildExpenseReportBody(rows, expPreviewFilter, proofs);
-        lastPrepared.html = bodyHtml;
-        lastPrepared.count = rows.length;
-        lastPrepared.ready = true;
-        var pCode = (S.project() || {}).code || "PRJ";
-        var docNo = "REKAP-BYR-" + pCode + "-" + S.today().replace(/-/g, "").slice(2);
-        sheet.innerHTML =
-          '<article class="report report--landscape" data-report-title="LAPORAN KESELURUHAN PENGELUARAN PROYEK" data-report-no="' + esc(docNo) + '" data-report-date="' + esc(S.today()) + '" data-report-sign="Dibuat oleh|Finance;Diperiksa oleh|Site Manager;Disetujui oleh|Head Finance">' +
-            bodyHtml +
-          '</article>';
-        if (window.DAReport) DAReport.decorate(sheet);
-        if (printBtn) {
-          printBtn.disabled = false;
-          printBtn.textContent = "Cetak / Simpan PDF";
-        }
-      });
+        resolveProofsWithProgress(specs, function (pct, detail) {
+          if (seq !== renderSeq || !sheet.isConnected) return;
+          sheet.innerHTML = renderProgressBox(pct, "Memuat pratinjau laporan & foto bukti…", detail);
+          if (printBtn) printBtn.textContent = "Memuat… " + pct + "%";
+          if (searchBtn) searchBtn.textContent = "Memuat… " + pct + "%";
+        }, 10, 95).then(function (proofs) {
+          if (seq !== renderSeq || !sheet.isConnected) return;
+          sheet.innerHTML = renderProgressBox(98, "Menyusun tabel & layout A4…", "Hampir selesai…");
+          var bodyHtml = buildExpenseReportBody(rows, expPreviewFilter, proofs);
+          lastPrepared.html = bodyHtml;
+          lastPrepared.count = rows.length;
+          lastPrepared.ready = true;
+          var pCode = (S.project() || {}).code || "PRJ";
+          var docNo = "REKAP-BYR-" + pCode + "-" + S.today().replace(/-/g, "").slice(2);
+          sheet.innerHTML =
+            '<article class="report report--landscape" data-report-title="LAPORAN KESELURUHAN PENGELUARAN PROYEK" data-report-no="' + esc(docNo) + '" data-report-date="' + esc(S.today()) + '" data-report-sign="Dibuat oleh|Finance;Diperiksa oleh|Site Manager;Disetujui oleh|Head Finance">' +
+              bodyHtml +
+            '</article>';
+          if (window.DAReport) DAReport.decorate(sheet);
+          if (printBtn) {
+            printBtn.disabled = false;
+            printBtn.textContent = "Cetak / Simpan PDF";
+          }
+          if (searchBtn) {
+            searchBtn.disabled = false;
+            searchBtn.textContent = "Cari & Muat Pratinjau";
+          }
+        });
+      }, 24);
     }
 
-    modal.querySelector("#fin-exp-flt").addEventListener("change", refreshPreview);
+    modal.querySelector("#fin-exp-flt").addEventListener("change", paintReadyPrompt);
+    modal.querySelector("#fin-exp-do-search").addEventListener("click", refreshPreview);
     modal.querySelector("#fin-exp-do-print").addEventListener("click", async function () {
       if (!lastPrepared.ready) return;
       var pCode = (S.project() || {}).code || "PRJ";
@@ -829,7 +1005,7 @@
         ov.close();
       }
     });
-    refreshPreview();
+    paintReadyPrompt();
   }
 
   function exportExpensesExcel() {

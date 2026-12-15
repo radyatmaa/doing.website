@@ -643,26 +643,26 @@
 
   DF.define({
     type: "BYR", title: "Pengeluaran Material, Alat & SMKK", tabLabel: "Material, Alat & SMKK (BYR)", reportTitle: "BUKTI PENGELUARAN PROYEK", page: "finance/pengeluaran/", no: "BYR-{S}-{nnn}",
-    orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false,
+    orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false, headFilters: true,
     sign: [["Dibuat oleh", "Finance"], ["Diperiksa oleh", "Team Leader"], ["Disetujui oleh", "Head"]],
     intro: "Catat pengeluaran material, alat, SMKK (K3), subkon, atau operasional proyek. Untuk upah/opname tukang gunakan tab Opname Tukang (BYT). Pengeluaran tanpa Kategori RAB tetap dihitung dalam total pengeluaran pekerjaan.",
     newLabel: "Catat pengeluaran (Material/SMKK)",
     list: [
-      { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
-      { label: "Kategori", get: function (d) {
+      { label: "Tanggal", filter: "date", val: function (d) { return String(d.data.date || "").slice(0, 10) + " " + F.dateShort(d.data.date); }, sortVal: function (d) { return String(d.data.date || ""); }, get: function (d) { return F.dateShort(d.data.date); } },
+      { label: "Kategori", filter: "select", val: function (d) { return d.data.kategori || "Umum"; }, get: function (d) {
         var k = d.data.kategori || "Umum";
         var tone = k === "SMKK (K3)" ? "info" : k === "Material" ? "ok" : k === "Alat" ? "warn" : "neutral";
         return badge(tone, k);
       } },
-      { label: "Seksi RAB", get: function (d) {
+      { label: "Seksi RAB", filter: "select", val: function (d) { return d.data.seksi || "Belum alokasi"; }, get: function (d) {
         return d.data.seksi ? esc(d.data.seksi) : badge("warn", "Belum alokasi");
       } },
-      { label: "Keterangan", get: function (d) {
+      { label: "Keterangan", filter: "text", val: function (d) { return (d.data.unconfirmed ? "Perlu Konfirmasi " : "") + (d.data.penerima || "") + " " + (d.data.noNota || "") + " " + (d.data.ket || ""); }, get: function (d) {
         var flag = d.data.unconfirmed ? badge("bad", "Perlu Konfirmasi") + " " : "";
         return flag + esc((d.data.penerima ? d.data.penerima + " — " : "") + (d.data.ket || ""));
       } },
-      { label: "Bukti", get: function (d) { var n = (d.data.bukti || []).length; return n ? badge("ok", n + " file") : '<span class="muted small">—</span>'; } },
-      { label: "Nilai", num: true, get: function (d) { return F.rp(d.data.nilai); } }
+      { label: "Bukti", filter: "select", val: function (d) { return (d.data.bukti || []).length ? "Ada bukti" : "Belum ada"; }, sortVal: function (d) { return (d.data.bukti || []).length; }, get: function (d) { var n = (d.data.bukti || []).length; return n ? badge("ok", n + " file") : '<span class="muted small">—</span>'; } },
+      { label: "Nilai", num: true, filter: "num", sortVal: function (d) { return num(d.data.nilai); }, get: function (d) { return F.rp(d.data.nilai); } }
     ],
     summary: function (d) { return (d.data.unconfirmed ? "[Perlu Konfirmasi] " : "") + (d.data.kategori || "") + " · " + F.rp(d.data.nilai); },
     meta: function (d) { return [["TANGGAL", F.date(d.data.date)], ["KATEGORI", d.data.kategori || ""], ["NO. NOTA", d.data.noNota || ""]]; },
@@ -767,17 +767,17 @@
 
   DF.define({
     type: "BYT", title: "Opname & Pengeluaran Tukang", tabLabel: "Opname Tukang (BYT)", reportTitle: "OPNAME & PEMBAYARAN TUKANG", page: "finance/pengeluaran/", no: "BYT-{S}-{nnn}",
-    orientation: "landscape", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false,
+    orientation: "landscape", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false, headFilters: true,
     sign: [["Dibuat oleh", "Site Manager / Pelaksana"], ["Diperiksa oleh", "Team Leader / Finance"], ["Disetujui oleh", "Head Finance"]],
     intro: "Pengeluaran khusus tenaga kerja / opname tukang terpisah dari material. Pilih skema Harian (OH) atau Borongan berdasarkan % progres pekerjaan, lengkap dengan potongan kasbon (tersambung otomatis ke KSB) & retensi.",
     newLabel: "Catat opname tukang",
     list: [
-      { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
-      { label: "Skema", get: function (d) { return badge(d.data.skema === "Borongan (Progres %)" ? "info" : "ok", d.data.skema === "Borongan (Progres %)" ? "Borongan (%)" : "Harian (OH)"); } },
-      { label: "Mandor / Penerima", get: function (d) { return esc(d.data.penerima || "—") + (d.data.periode ? '<br><span class="muted small">' + esc(d.data.periode) + "</span>" : ""); } },
-      { label: "Seksi RAB", get: function (d) { return d.data.seksi ? esc(d.data.seksi) : badge("warn", "Belum alokasi"); } },
-      { label: "Bukti", get: function (d) { var n = (d.data.bukti || []).length; return n ? badge("ok", n + " file") : '<span class="muted small">—</span>'; } },
-      { label: "Neto Bayar", num: true, get: function (d) { return F.rp(d.data.nilai); } }
+      { label: "Tanggal", filter: "date", val: function (d) { return String(d.data.date || "").slice(0, 10) + " " + F.dateShort(d.data.date); }, sortVal: function (d) { return String(d.data.date || ""); }, get: function (d) { return F.dateShort(d.data.date); } },
+      { label: "Skema", filter: "select", val: function (d) { return d.data.skema === "Borongan (Progres %)" ? "Borongan (%)" : "Harian (OH)"; }, get: function (d) { return badge(d.data.skema === "Borongan (Progres %)" ? "info" : "ok", d.data.skema === "Borongan (Progres %)" ? "Borongan (%)" : "Harian (OH)"); } },
+      { label: "Mandor / Penerima", filter: "text", val: function (d) { return (d.data.penerima || "") + " " + (d.data.periode || ""); }, get: function (d) { return esc(d.data.penerima || "—") + (d.data.periode ? '<br><span class="muted small">' + esc(d.data.periode) + "</span>" : ""); } },
+      { label: "Seksi RAB", filter: "select", val: function (d) { return d.data.seksi || "Belum alokasi"; }, get: function (d) { return d.data.seksi ? esc(d.data.seksi) : badge("warn", "Belum alokasi"); } },
+      { label: "Bukti", filter: "select", val: function (d) { return (d.data.bukti || []).length ? "Ada bukti" : "Belum ada"; }, sortVal: function (d) { return (d.data.bukti || []).length; }, get: function (d) { var n = (d.data.bukti || []).length; return n ? badge("ok", n + " file") : '<span class="muted small">—</span>'; } },
+      { label: "Neto Bayar", num: true, filter: "num", sortVal: function (d) { return num(d.data.nilai); }, get: function (d) { return F.rp(d.data.nilai); } }
     ],
     summary: function (d) { return (d.data.skema || "Harian") + " · " + (d.data.penerima || "") + " · " + F.rp(d.data.nilai); },
     meta: function (d) { return [["TANGGAL", F.date(d.data.date)], ["SKEMA", d.data.skema || "Harian (OH)"], ["MANDOR / PENERIMA", d.data.penerima || ""], ["PERIODE", d.data.periode || ""]]; },

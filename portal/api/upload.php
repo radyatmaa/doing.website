@@ -132,6 +132,10 @@ function da_safe_slug_prefix(string $origName): string {
 /* ==================== GET ?id=<fileId> ==================== */
 if ($method === 'GET') {
     $user = da_require_auth();
+    // Lepaskan lock sesi PHP segera agar banyak foto bukti invoice bisa diunduh paralel tanpa saling menunggu!
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
     $fileId = trim((string)($_GET['id'] ?? ''));
     if (!preg_match('/^[A-Za-z0-9_-]{4,64}$/', $fileId)) {
         da_json(['ok' => false, 'message' => 'ID berkas tidak valid.'], 400);
@@ -196,13 +200,26 @@ if ($method === 'GET') {
         $origName = $fileId;
     }
 
+    $mtime = (int)@filemtime($candidate);
+    $size = (int)@filesize($candidate);
+    $etag = '"' . $fileId . '-' . $mtime . '-' . $size . '"';
+    header('ETag: ' . $etag);
+    header('Cache-Control: private, max-age=86400, immutable');
+    if ($mtime > 0) {
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', $mtime) . ' GMT');
+    }
+    $inm = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+    if (!$forceDl && $inm !== '' && ($inm === $etag || $inm === 'W/' . $etag)) {
+        http_response_code(304);
+        exit;
+    }
+
     header('Content-Type: ' . $mime);
-    header('Content-Length: ' . (string)filesize($candidate));
+    header('Content-Length: ' . (string)$size);
     header('Content-Disposition: ' . $disp . '; filename="' . $origName . '"');
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
     header('X-Robots-Tag: noindex, nofollow, noarchive');
-    header('Cache-Control: private, max-age=3600');
     if (!$inlineSafe || $mime === 'application/pdf') {
         header("Content-Security-Policy: sandbox");
     }

@@ -406,32 +406,151 @@
     this.doc = null;
     var docs = S.docs.list({ type: this.type });
     var f = this.filter || "";
-    var shown = docs.filter(function (d) { return !f || d.status === f; });
-    var q = (this.q || "").toLowerCase();
-    if (q) shown = shown.filter(function (d) { return (d.no + " " + d.title + " " + summaryOf(sc, d, c)).toLowerCase().indexOf(q) >= 0; });
-    var canNew = !sc.create || S.atLeast(sc.create);
-    if (sc.single && docs.length) canNew = false;
+    var hf = this.hflt || (this.hflt = {});
+    var sortState = this.sortState || { col: "", dir: "desc" };
     var cols = sc.list || [
       { label: "Tanggal", get: function (d) { return F.dateShort((d.data.date || d.created).slice(0, 10)); } },
       { label: "Ringkasan", get: function (d) { return esc(summaryOf(sc, d, c)); } }
     ];
+    function stripHtml(s) { return String(s == null ? "" : s).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); }
+    function colTextVal(col, d) {
+      if (col.val) return String(col.val(d, c) == null ? "" : col.val(d, c));
+      return stripHtml(col.get(d, c));
+    }
+    function colSortVal(col, d) {
+      if (col.sortVal) return col.sortVal(d, c);
+      if (col.num) return Number(String(colTextVal(col, d)).replace(/[^\d,-]/g, "").replace(",", ".")) || 0;
+      return colTextVal(col, d).toLowerCase();
+    }
+
+    var shown = docs.filter(function (d) {
+      if (f && d.status !== f) return false;
+      if (sc.headFilters) {
+        if (hf.__no && String(d.no || "").toLowerCase().indexOf(hf.__no.toLowerCase()) < 0) return false;
+        if (hf.__status) {
+          if (hf.__status === "__unconfirmed__") { if (!(d.data && d.data.unconfirmed)) return false; }
+          else if (d.status !== hf.__status) return false;
+        }
+        if (hf.__author && String(d.authorName || d.author || "") !== hf.__author) return false;
+        for (var ci = 0; ci < cols.length; ci++) {
+          var fv = hf["c" + ci];
+          if (!fv) continue;
+          var col = cols[ci];
+          if (col.filter === "select") {
+            if (colTextVal(col, d) !== fv) return false;
+          } else if (col.filter === "num") {
+            var minV = Number(String(fv).replace(/[^\d.-]/g, ""));
+            if (!isNaN(minV) && Number(colSortVal(col, d)) < minV) return false;
+          } else {
+            if (colTextVal(col, d).toLowerCase().indexOf(fv.toLowerCase()) < 0) return false;
+          }
+        }
+      }
+      return true;
+    });
+    var q = (this.q || "").toLowerCase();
+    if (q) shown = shown.filter(function (d) { return (d.no + " " + d.title + " " + summaryOf(sc, d, c)).toLowerCase().indexOf(q) >= 0; });
+
+    if (sc.headFilters && sortState.col) {
+      var mul = sortState.dir === "asc" ? 1 : -1;
+      shown = shown.slice().sort(function (a, b) {
+        var va, vb;
+        if (sortState.col === "__no") { va = String(a.no || "").toLowerCase(); vb = String(b.no || "").toLowerCase(); }
+        else if (sortState.col === "__status") { va = String(a.status || ""); vb = String(b.status || ""); }
+        else if (sortState.col === "__author") { va = String(a.authorName || a.author || "").toLowerCase(); vb = String(b.authorName || b.author || "").toLowerCase(); }
+        else if (sortState.col.indexOf("c") === 0) {
+          var colObj = cols[+sortState.col.slice(1)];
+          va = colObj ? colSortVal(colObj, a) : "";
+          vb = colObj ? colSortVal(colObj, b) : "";
+        }
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * mul;
+        return String(va || "").localeCompare(String(vb || "")) * mul;
+      });
+    }
+
+    var hasActiveHflt = !!(sc.headFilters && Object.keys(hf).some(function (k) { return !!hf[k]; }));
+    var canNew = !sc.create || S.atLeast(sc.create);
+    if (sc.single && docs.length) canNew = false;
+
     var h = '<div class="fx-listhead"><div><h2>' + esc(sc.listTitle || sc.title) + '</h2>' + (sc.intro ? '<p class="muted small">' + esc(sc.intro) + "</p>" : "") + "</div>";
     h += '<div class="fx-tools">';
     if (docs.length > 4) h += '<input type="search" class="fx-search" placeholder="Cari nomor/isi" aria-label="Cari ' + esc(sc.title) + '" value="' + esc(this.q || "") + '">';
     if (sc.workflow !== false && docs.length) h += '<select class="fx-filter" aria-label="Saring status"><option value="">Semua status</option>' + ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"].map(function (k) { return '<option value="' + esc(k) + '"' + (f === k ? " selected" : "") + ">" + esc(S.STATUS[k][1]) + "</option>"; }).join("") + "</select>";
     if (canNew) h += '<button type="button" class="btn btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>";
     h += "</div></div>";
-    if (!shown.length) {
+
+    if (sc.headFilters && docs.length) {
+      var numCol = cols.filter(function (co) { return co.num; })[0];
+      var totShown = numCol ? shown.reduce(function (a, d) { return a + (Number(colSortVal(numCol, d)) || 0); }, 0) : 0;
+      h += '<div class="fx-hflt-bar">' +
+        '<span>Menampilkan <strong>' + shown.length + '</strong> dari <strong>' + docs.length + '</strong> dokumen' + (numCol ? ' · Total: <strong>' + F.rp(totShown) + '</strong>' : '') + '</span>' +
+        (hasActiveHflt || sortState.col ? '<button type="button" class="btn btn--sm btn--ghost" data-act="reset-hflt">Reset Filter &amp; Urutan</button>' : '') +
+      '</div>';
+    }
+
+    if (!docs.length || (!shown.length && !sc.headFilters)) {
       h += '<div class="fx-emptylist"><p>' + (docs.length ? "Tidak ada dokumen yang cocok dengan saringan ini." : "Belum ada " + esc(sc.title) + (sc.scope === "global" ? "." : " di proyek ini.")) + "</p>" +
         (canNew && !docs.length ? '<button type="button" class="btn btn--sm btn--primary" data-act="new">+ ' + esc(sc.newLabel || "Buat " + sc.title) + "</button>" : "") + "</div>";
     } else {
-      h += '<div class="table-wrap fx-tbl" data-nocompact><table class="table fx-listtable"><thead><tr><th>No. dokumen</th>' + cols.map(function (col) { return "<th" + (col.num ? ' class="num"' : "") + ">" + esc(col.label) + "</th>"; }).join("") + (sc.workflow !== false ? "<th>Status</th>" : "") + "<th>Pembuat</th><th><span class=\"sr-only\">Aksi</span></th></tr></thead><tbody>";
-      shown.forEach(function (d) {
-        h += '<tr><td><a href="#' + esc(self.type + ":" + d.id) + '"><strong>' + esc(d.no) + "</strong></a>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + "</td>" +
-          cols.map(function (col) { return "<td" + (col.num ? ' class="num"' : "") + ">" + col.get(d, c) + "</td>"; }).join("") +
-          (sc.workflow !== false ? "<td>" + statusBadge(d.status) + "</td>" : "") + '<td class="small">' + esc(d.authorName || d.author) + "</td>" +
-          '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Ubah" : "Lihat") + '</a><button type="button" class="btn btn--sm btn--ghost" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
-      });
+      var thSort = function (key, label, isNum) {
+        if (!sc.headFilters) return "<th" + (isNum ? ' class="num"' : "") + ">" + esc(label) + "</th>";
+        var active = sortState.col === key;
+        var arrow = active ? (sortState.dir === "asc" ? " ▲" : " ▼") : " ⇅";
+        return "<th" + (isNum ? ' class="num"' : "") + '><button type="button" class="fx-sortbtn' + (active ? " is-on" : "") + '" data-act="sort-col" data-sort="' + esc(key) + '">' + esc(label) + '<span class="fx-sortico">' + arrow + "</span></button></th>";
+      };
+      var filterRow = "";
+      if (sc.headFilters) {
+        var uniqVals = function (fn) {
+          var seen = {}, out = [];
+          docs.forEach(function (d) { var v = fn(d); if (v && !seen[v]) { seen[v] = 1; out.push(v); } });
+          return out.sort();
+        };
+        var authors = uniqVals(function (d) { return String(d.authorName || d.author || ""); });
+        var hasUnconf = docs.some(function (d) { return d.data && d.data.unconfirmed; });
+        filterRow = '<tr class="fx-hflt-row">' +
+          '<th><input type="search" class="fx-hflt" data-hflt="__no" placeholder="Filter no…" value="' + esc(hf.__no || "") + '"></th>' +
+          cols.map(function (col, ci) {
+            var k = "c" + ci, curV = hf[k] || "";
+            if (col.filter === "select") {
+              var opts = uniqVals(function (d) { return colTextVal(col, d); });
+              return '<th><select class="fx-hflt" data-hflt="' + k + '"><option value="">Semua</option>' + opts.map(function (ov) {
+                return '<option value="' + esc(ov) + '"' + (curV === ov ? " selected" : "") + ">" + esc(ov) + "</option>";
+              }).join("") + "</select></th>";
+            }
+            var ph = col.filter === "date" ? "tgl / bln…" : col.filter === "num" ? "min Rp…" : "Filter…";
+            return '<th><input type="search" class="fx-hflt" data-hflt="' + k + '" placeholder="' + ph + '" value="' + esc(curV) + '"></th>';
+          }).join("") +
+          (sc.workflow !== false
+            ? '<th><select class="fx-hflt" data-hflt="__status"><option value="">Semua</option>' +
+                (hasUnconf ? '<option value="__unconfirmed__"' + (hf.__status === "__unconfirmed__" ? " selected" : "") + '>Perlu Konfirmasi</option>' : '') +
+                ["draf", "diajukan", "diperiksa", "disetujui", "dikembalikan"].map(function (k) {
+                  return '<option value="' + esc(k) + '"' + (hf.__status === k ? " selected" : "") + ">" + esc(S.STATUS[k][1]) + "</option>";
+                }).join("") + "</select></th>"
+            : "") +
+          '<th><select class="fx-hflt" data-hflt="__author"><option value="">Semua</option>' + authors.map(function (au) {
+            return '<option value="' + esc(au) + '"' + (hf.__author === au ? " selected" : "") + ">" + esc(au) + "</option>";
+          }).join("") + "</select></th>" +
+          '<th>' + (hasActiveHflt ? '<button type="button" class="btn btn--sm btn--ghost" data-act="reset-hflt" style="padding:3px 7px;font-size:11px">Reset</button>' : '') + '</th>' +
+        "</tr>";
+      }
+
+      var colSpan = cols.length + (sc.workflow !== false ? 4 : 3);
+      h += '<div class="table-wrap fx-tbl" data-nocompact><table class="table fx-listtable"><thead><tr>' +
+        thSort("__no", "No. dokumen", false) +
+        cols.map(function (col, ci) { return thSort("c" + ci, col.label, col.num); }).join("") +
+        (sc.workflow !== false ? thSort("__status", "Status", false) : "") +
+        thSort("__author", "Pembuat", false) +
+        '<th><span class="sr-only">Aksi</span></th></tr>' + filterRow + "</thead><tbody>";
+      if (!shown.length) {
+        h += '<tr><td colspan="' + colSpan + '" class="muted" style="text-align:center;padding:22px">Tidak ada dokumen yang cocok dengan filter tabel di atas.</td></tr>';
+      } else {
+        shown.forEach(function (d) {
+          h += '<tr><td><a href="#' + esc(self.type + ":" + d.id) + '"><strong>' + esc(d.no) + "</strong></a>" + (d.rev ? ' <span class="muted small">rev.' + esc(d.rev) + "</span>" : "") + "</td>" +
+            cols.map(function (col) { return "<td" + (col.num ? ' class="num"' : "") + ">" + col.get(d, c) + "</td>"; }).join("") +
+            (sc.workflow !== false ? "<td>" + statusBadge(d.status) + "</td>" : "") + '<td class="small">' + esc(d.authorName || d.author) + "</td>" +
+            '<td class="fx-rowbtns"><a class="btn btn--sm" href="#' + esc(self.type + ":" + d.id) + '">' + (S.docs.perms(d).edit ? "Ubah" : "Lihat") + '</a><button type="button" class="btn btn--sm btn--ghost" data-act="pdf" data-id="' + esc(d.id) + '">PDF</button></td></tr>';
+        });
+      }
       h += "</tbody></table></div>";
       /* ponsel: daftar jadi kartu (judul = nomor + status, satu baris meta, seluruh kartu bisa diketuk); laptop tetap tabel */
       h += '<ul class="fx-cards">';
@@ -539,6 +658,22 @@
     var t = e.target;
     if (t.matches(".fx-search")) { this.q = t.value; var pos = t.selectionStart; this.list(); var n = this.el.querySelector(".fx-search"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } return; }
     if (t.matches(".fx-filter")) { this.filter = t.value; this.list(); return; }
+    if (t.matches(".fx-hflt")) {
+      var hk = t.getAttribute("data-hflt");
+      if (!hk) return;
+      this.hflt = this.hflt || {};
+      this.hflt[hk] = t.value;
+      var posH = t.tagName === "INPUT" ? t.selectionStart : null;
+      this.list();
+      var nextH = this.el.querySelector('.fx-hflt[data-hflt="' + cssEsc(hk) + '"]');
+      if (nextH) {
+        nextH.focus();
+        if (posH != null && nextH.setSelectionRange) {
+          try { nextH.setSelectionRange(posH, posH); } catch (err) {}
+        }
+      }
+      return;
+    }
     if (t.matches("[data-upload]") && isChange) { this.upload(t); return; }
     var p = t.getAttribute("data-path"); if (!p || !this.doc) return;
     var bad = t.closest && t.closest(".fx-field--bad");
@@ -684,6 +819,24 @@
     var p = b.getAttribute("data-path");
     switch (act) {
       case "new": this.go(this.type + ":new"); break;
+      case "sort-col": {
+        var sk = b.getAttribute("data-sort") || "";
+        if (!sk) break;
+        var prevS = this.sortState || { col: "", dir: "desc" };
+        if (prevS.col === sk) prevS.dir = prevS.dir === "asc" ? "desc" : "asc";
+        else { prevS.col = sk; prevS.dir = sk === "c0" ? "desc" : "asc"; }
+        this.sortState = prevS;
+        this.list();
+        break;
+      }
+      case "reset-hflt": {
+        this.hflt = {};
+        this.sortState = { col: "", dir: "desc" };
+        this.q = "";
+        this.filter = "";
+        this.list();
+        break;
+      }
       case "save": if (this.save(false)) flash(b, "Tersimpan ✓"); break;
       case "addrow": {
         this.snap("tambah baris", true);
@@ -916,6 +1069,12 @@
       ".fx-err { margin: 0; font-size: 14px; font-weight: 600; color: var(--bad); } .fx-field--bad input, .fx-field--bad select, .fx-field--bad textarea { border-color: var(--bad); outline: 1px solid var(--bad); }" +
       ".fx-errsum { margin: 0 0 12px; padding: 12px; border: 1px solid var(--bad); border-left-width: 4px; border-radius: var(--radius); background: #fff; font-weight: 600; }" +
       ".fx-extra-desk { display: inline-flex; gap: var(--s1); flex-wrap: wrap; align-items: center; }" +
+      ".fx-hflt-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; padding: 6px 10px; background: #fafafa; border: 1px solid var(--line, #e2e4e8); border-radius: var(--radius, 6px); font-size: 12.5px; color: var(--muted, #555); }" +
+      ".fx-sortbtn { appearance: none; background: transparent; border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-align: left; }" +
+      ".fx-sortbtn:hover { text-decoration: underline; } .fx-sortbtn.is-on { color: var(--ink, #111); } .fx-sortico { font-size: 10px; opacity: .55; } .fx-sortbtn.is-on .fx-sortico { opacity: 1; }" +
+      ".fx-hflt-row th { padding: 4px 6px !important; background: #f8f9fa; border-bottom: 1px solid var(--line, #d5d8de); vertical-align: middle; }" +
+      ".fx-hflt { width: 100%; min-width: 72px; padding: 4px 6px !important; font-size: 11.5px !important; min-height: 28px !important; border: 1px solid var(--line, #d5d8de); border-radius: 4px; background: #fff; color: var(--ink, #111); font-weight: 400; }" +
+      ".fx-hflt:focus { outline: none; border-color: var(--ink, #111); }" +
       ".fx-actions2, .da-cp-btn, .da-more, .fx-cards { display: none; } .fx-sec { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }" +
       "@media print { .da-cp-x { display: table-row !important; } .da-cp-btn, .da-more, .fx-actions2, .fx-next-bar { display: none !important; } .da-clamp { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important; } }" +
       "@media (max-width: 640px) {" +
