@@ -50,16 +50,17 @@
       reportTitle: "DATA VENDOR",
       intro: "Registri vendor, subkon & mandor bersama semua proyek.",
       list: [
-        { label: "Nama", get: function (d) { return "<strong>" + esc(d.data.nama || "") + "</strong>"; } },
+        { label: "Nama", get: function (d) { return "<strong>" + esc(d.data.nama || "") + "</strong>" + (d.data.kota ? '<br><span class="muted small">' + esc(d.data.kota) + "</span>" : ""); } },
         { label: "Jenis", get: function (d) { return esc(d.data.jenis || ""); } },
         { label: "Kontak", get: function (d) { return esc([d.data.kontak, d.data.telp].filter(Boolean).join(" · ")); } }
       ],
-      summary: function (d) { return (d.data.nama || "") + " · " + (d.data.jenis || ""); },
+      summary: function (d) { return [d.data.nama || "", d.data.kota || "", d.data.jenis || ""].filter(Boolean).join(" · "); },
       fields: [
         { key: "nama", label: "Nama vendor / subkon / mandor", type: "text", required: true },
         { key: "jenis", label: "Jenis", type: "select", options: ["Supplier", "Subkon", "Mandor"], default: "Supplier", required: true, meta: true, printLabel: "JENIS" },
         { key: "kontak", label: "Nama kontak (PIC)", type: "text" },
         { key: "telp", label: "Telepon / WhatsApp", type: "text" },
+        { key: "kota", label: "Kota / kabupaten", type: "text", placeholder: "mis. Jakarta Selatan, Bandung" },
         { key: "alamat", label: "Alamat", type: "textarea" },
         { key: "npwp", label: "NPWP", type: "text" },
         { key: "rekening", label: "Rekening bank", type: "text", help: "Contoh: BCA 1234567890 a.n. Nama Usaha" },

@@ -1923,6 +1923,46 @@ html.is-lang-morphing header {
   font-variant-numeric: tabular-nums;
 }
 
-
-
-
+/* ---------- Transisi slide kanan / kiri antar menu bar publik ---------- */
+@keyframes daNavSlideOutLeft {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to   { opacity: 0; transform: translate3d(-44px, 0, 0); }
+}
+@keyframes daNavSlideOutRight {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to   { opacity: 0; transform: translate3d(44px, 0, 0); }
+}
+@keyframes daNavSlideInFromRight {
+  from { opacity: 0; transform: translate3d(48px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes daNavSlideInFromLeft {
+  from { opacity: 0; transform: translate3d(-48px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+html.da-slide-out-left main {
+  animation: daNavSlideOutLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+html.da-slide-out-right main {
+  animation: daNavSlideOutRight 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+html.da-slide-in-right main {
+  animation: daNavSlideInFromRight 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+html.da-slide-in-left main {
+  animation: daNavSlideInFromLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.da-slide-out-left main,
+  html.da-slide-out-right main,
+  html.da-slide-in-right main,
+  html.da-slide-in-left main {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

@@ -44,14 +44,15 @@
   }
   function monthRange(k) { var p = k.split("-"), y = +p[0], m = +p[1]; return [k + "-01", k + "-" + pad(new Date(y, m, 0).getDate())]; }
   function overlapDays(a, b, ra, rb) { var s = a > ra ? a : ra, e = b < rb ? b : rb; return s <= e ? weekdays(s, e) : 0; }
-  /* Sama persis dengan da_user_can_payroll (api/db.php): CEO, divisi HR / Finance, atau peran kustom berwewenang payroll_view. */
+  /* Sama persis dengan da_user_can_payroll (api/db.php): CEO, divisi HR / Finance (termasuk lintas divisi), atau peran kustom berwewenang payroll_view. */
   function canSens() {
     var s = S.session() || {};
     if (S.atLeast && S.atLeast("CEO")) return true;
     var t = String(s.tier || "").trim().toLowerCase();
     if (/^(ceo|direktur|director)$/.test(t)) return true;
     if (Array.isArray(s.authorities) && s.authorities.indexOf("payroll_view") >= 0 && s.isCustomRole) return true;
-    return /^(hr|finance)$/i.test(String(s.division || "").trim());
+    var divs = (window.DAPortal && DAPortal.userDivisions) ? DAPortal.userDivisions(s) : (Array.isArray(s.divisions) && s.divisions.length ? s.divisions : [s.division || ""]);
+    return divs.some(function (d) { return /^(hr|finance)$/i.test(String(d || "").trim()); });
   }
   function kv(rows) {
     rows = rows.filter(function (r) { return r[1] !== "" && r[1] != null; });
@@ -78,8 +79,18 @@
   }
 
   /* ---------- data karyawan ---------- */
-  var JABATAN = ["Admin", "Designer / Arsitek", "Drafter", "Site Manager", "Project Manager", "Estimator / QS", "Finance", "Logistik / Purchasing", "Marketing", "Lainnya"];
-  var DIVISI = ["Desain", "Konstruksi", "Finance", "HR", "Administrasi", "Marketing", "Manajemen"];
+  var JABATAN_DEF = ["Principal Architect", "Director / CEO", "Head of Division", "Project Manager", "Site Manager", "Senior Architect", "Architect", "Junior Architect", "Interior Designer", "3D Visualizer", "BIM Modeler", "CAD Drafter", "Structural Engineer", "MEP Engineer", "QS / Estimator", "Site Engineer", "Pelaksana Lapangan", "Quality Control (QC)", "HSE / K3 Officer", "Procurement / Purchasing", "Logistik Proyek", "Finance & Accounting", "HR & GA", "Admin Proyek", "Marketing & Business Development", "Legal & Perizinan"];
+  var DIVISI_DEF = ["Desain", "Konstruksi", "Finance", "HR", "Administrasi", "Arsitektur", "Interior", "Struktur & MEP", "QS / Estimator", "Procurement / Logistik", "Project Management", "Marketing & BD", "Legal & Perizinan", "IT & Sistem", "Manajemen"];
+  function jabatanOptions() {
+    var src = (window.DAPortal && DAPortal.jobRoles) ? DAPortal.jobRoles() : JABATAN_DEF.slice();
+    if (src.indexOf("Lainnya") < 0) src = src.concat(["Lainnya"]);
+    return src;
+  }
+  function divisiOptions() {
+    var src = (window.DAPortal && DAPortal.divisions) ? DAPortal.divisions() : DIVISI_DEF.slice();
+    if (src.indexOf("Manajemen") < 0) src = src.concat(["Manajemen"]);
+    return src;
+  }
   var KEPEG = ["Tetap", "PKWT", "Freelance", "Magang"];
   function karAll() { return S.docs.list({ type: "KAR", scope: "global" }); }
   function karAktif() { return karAll().filter(function (d) { return (d.data.status || "Aktif") === "Aktif"; }); }
@@ -104,9 +115,9 @@
     fields: [
       { type: "section", label: "Data pokok" },
       { key: "nama", label: "Nama lengkap", type: "text", required: true },
-      { key: "jabatan", label: "Jabatan", type: "select", required: true, options: JABATAN },
+      { key: "jabatan", label: "Jabatan", type: "select", required: true, options: jabatanOptions },
       { key: "jabatanLain", label: "Nama jabatan", type: "text", show: function (d) { return d.data.jabatan === "Lainnya"; } },
-      { key: "divisi", label: "Divisi", type: "select", required: true, options: DIVISI },
+      { key: "divisi", label: "Divisi", type: "select", required: true, options: divisiOptions },
       { key: "kepegawaian", label: "Status kepegawaian", type: "select", required: true, options: KEPEG, default: "Tetap" },
       { key: "tglMasuk", label: "Tanggal masuk", type: "date" },
       { key: "status", label: "Status", type: "select", options: ["Aktif", "Cuti", "Keluar"], default: "Aktif" },

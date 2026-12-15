@@ -205,31 +205,40 @@ function da_user_public(array $row): array {
         }
     } catch (Throwable $e) {
     }
+    $divisions = da_user_divisions($row);
+    $primaryDiv = $divisions[0] ?? trim((string)($row['division'] ?? ''));
     return [
-        'username'       => (string)$row['username'],
-        'name'           => (string)$row['name'],
-        'tier'           => $tierStr,
-        'roleLevel'      => $roleLevel,
-        'roleIsSystem'   => $roleIsSystem,
-        'roleAuthorities'=> $roleAuths,
-        'division'       => (string)($row['division'] ?? ''),
-        'projects'       => array_values($projects),
-        'approved'       => $approved === 1,
-        'active'         => $active === 1,
-        'status'         => $status,
-        'mustChangePass' => (int)($row['must_change_pass'] ?? 0) === 1,
-        'totpEnabled'    => (int)($row['totp_enabled'] ?? 0) === 1,
-        'recoveryLeft'   => da_recovery_left($row),
-        'divisionMissing'=> $roleLevel < 5 && $roleIsSystem && trim((string)($row['division'] ?? '')) === '',
-        'showOnStudio'   => (int)($row['show_on_studio'] ?? 0) === 1,
-        'studioRole'     => (string)($row['studio_role'] ?? ''),
-        'studioBio'      => (string)($row['studio_bio'] ?? ''),
-        'studioPhoto'    => (string)($row['studio_photo'] ?? ''),
-        'navOrder'       => $navOrder,
-        'createdBy'      => (string)($row['created_by'] ?? 'sistem'),
-        'approvedBy'     => (string)($row['approved_by'] ?? ''),
-        'createdAt'      => substr((string)($row['created_at'] ?? ''), 0, 10),
-        'updatedAt'      => (string)($row['updated_at'] ?? ''),
+        'username'          => (string)$row['username'],
+        'name'              => (string)$row['name'],
+        'tier'              => $tierStr,
+        'roleLevel'         => $roleLevel,
+        'roleIsSystem'      => $roleIsSystem,
+        'roleAuthorities'   => $roleAuths,
+        'division'          => $primaryDiv,
+        'divisions'         => $divisions,
+        'projects'          => array_values($projects),
+        'approved'          => $approved === 1,
+        'active'            => $active === 1,
+        'status'            => $status,
+        'mustChangePass'    => (int)($row['must_change_pass'] ?? 0) === 1,
+        'totpEnabled'       => (int)($row['totp_enabled'] ?? 0) === 1,
+        'recoveryLeft'      => da_recovery_left($row),
+        'divisionMissing'   => $roleLevel < 5 && $roleIsSystem && empty($divisions),
+        'needsProfilePhoto' => trim((string)($row['studio_photo'] ?? '')) === '',
+        'showOnStudio'      => (int)($row['show_on_studio'] ?? 0) === 1,
+        'studioRole'        => (string)($row['studio_role'] ?? ''),
+        'studioBio'         => (string)($row['studio_bio'] ?? ''),
+        'studioPhoto'       => (string)($row['studio_photo'] ?? ''),
+        'phone'             => (string)($row['phone'] ?? ''),
+        'email'             => (string)($row['email'] ?? ''),
+        'address'           => (string)($row['address'] ?? ''),
+        'joinDate'          => (string)($row['join_date'] ?? ''),
+        'empStatus'         => (string)($row['emp_status'] ?? 'Tetap'),
+        'navOrder'          => $navOrder,
+        'createdBy'         => (string)($row['created_by'] ?? 'sistem'),
+        'approvedBy'        => (string)($row['approved_by'] ?? ''),
+        'createdAt'         => substr((string)($row['created_at'] ?? ''), 0, 10),
+        'updatedAt'         => (string)($row['updated_at'] ?? ''),
     ];
 }
 
@@ -401,18 +410,189 @@ function da_password_message(array $problems): string {
     return 'Kata sandi belum memenuhi syarat: ' . implode(', ', $problems) . '.';
 }
 
-/* ---------------- Divisi ---------------- */
+/* ---------------- Divisi & Role Pekerjaan (Dinamis + Multi-Divisi) ---------------- */
 
-const DA_DIVISIONS = ['Desain', 'Konstruksi', 'Finance', 'HR', 'Administrasi'];
+const DA_DIVISIONS = [
+    'Desain',
+    'Konstruksi',
+    'Finance',
+    'HR',
+    'Administrasi',
+    'Pengadaan & Logistik',
+    'QS & Estimator',
+    'Interior',
+    'Struktur',
+    'MEP',
+    'Marketing & CRM',
+    'Legal & Perizinan',
+    'IT & Sistem',
+    'Operasional',
+];
 
-/** Nama divisi baku (kapitalisasi dari daftar) atau '' bila tidak dikenal. */
-function da_division_norm(string $div): string {
-    foreach (DA_DIVISIONS as $d) {
-        if (strcasecmp($d, trim($div)) === 0) {
+const DA_DIVISION_DECKS_DEFAULT = [
+    'Desain'               => ['D0', 'D3', 'D10'],
+    'Konstruksi'           => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
+    'Finance'              => ['D0', 'D5', 'D6', 'D10'],
+    'HR'                   => ['D0', 'D7', 'D10'],
+    'Administrasi'         => ['D0', 'D1', 'D2', 'D8', 'D10'],
+    'Pengadaan & Logistik' => ['D0', 'D1', 'D4', 'D5', 'D10'],
+    'QS & Estimator'       => ['D0', 'D1', 'D3', 'D5', 'D6', 'D10'],
+    'Interior'             => ['D0', 'D3', 'D4', 'D10'],
+    'Struktur'             => ['D0', 'D3', 'D4', 'D10'],
+    'MEP'                  => ['D0', 'D3', 'D4', 'D10'],
+    'Marketing & CRM'      => ['D0', 'D2', 'D10'],
+    'Legal & Perizinan'    => ['D0', 'D3', 'D8', 'D10'],
+    'IT & Sistem'          => ['D0', 'D1', 'D10', 'D11'],
+    'Operasional'          => ['D0', 'D1', 'D3', 'D4', 'D5', 'D8', 'D9', 'D10'],
+];
+
+const DA_JOB_ROLES = [
+    'Principal Architect',
+    'Project Architect',
+    'Arsitek / Designer',
+    'Interior Designer',
+    'Drafter / BIM Modeler',
+    '3D Visualizer',
+    'Project Manager',
+    'Site Manager',
+    'Site Engineer',
+    'Pelaksana Lapangan',
+    'Quantity Surveyor / Estimator',
+    'Struktur Engineer',
+    'MEP Engineer',
+    'QA / QC & K3 (HSE)',
+    'Purchasing / Pengadaan',
+    'Logistik Gudang',
+    'Finance & Accounting',
+    'Admin Proyek',
+    'Admin Kantor',
+    'HR & GA',
+    'Business Development / Marketing',
+    'Legal & Perizinan',
+    'Content & Media',
+    'IT & Sistem',
+];
+
+function da_custom_divisions_raw(?PDO $db = null): array {
+    try {
+        $pdo = $db ?: da_db();
+        $raw = da_setting($pdo, 'org_divisions_json');
+        if (is_string($raw) && $raw !== '') {
+            $dec = json_decode($raw, true);
+            if (is_array($dec)) {
+                return $dec;
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    return [];
+}
+
+function da_divisions_all(?PDO $db = null): array {
+    $out = DA_DIVISIONS;
+    $seen = [];
+    foreach ($out as $d) {
+        $seen[strtolower($d)] = true;
+    }
+    foreach (da_custom_divisions_raw($db) as $item) {
+        $nm = is_array($item) ? trim((string)($item['name'] ?? '')) : trim((string)$item);
+        if ($nm !== '' && !isset($seen[strtolower($nm)])) {
+            $seen[strtolower($nm)] = true;
+            $out[] = $nm;
+        }
+    }
+    return $out;
+}
+
+function da_division_decks_map(?PDO $db = null): array {
+    $map = DA_DIVISION_DECKS_DEFAULT;
+    foreach (da_custom_divisions_raw($db) as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $nm = trim((string)($item['name'] ?? ''));
+        if ($nm === '') {
+            continue;
+        }
+        $decks = is_array($item['decks'] ?? null) ? array_values(array_unique(array_merge(['D0', 'D10'], array_map('strval', $item['decks'])))) : ['D0', 'D3', 'D10'];
+        $map[$nm] = $decks;
+    }
+    return $map;
+}
+
+function da_job_roles_all(?PDO $db = null): array {
+    $out = DA_JOB_ROLES;
+    $seen = [];
+    foreach ($out as $r) {
+        $seen[strtolower($r)] = true;
+    }
+    try {
+        $pdo = $db ?: da_db();
+        $raw = da_setting($pdo, 'org_job_roles_json');
+        if (is_string($raw) && $raw !== '') {
+            $dec = json_decode($raw, true);
+            if (is_array($dec)) {
+                foreach ($dec as $nm) {
+                    $s = trim((string)$nm);
+                    if ($s !== '' && !isset($seen[strtolower($s)])) {
+                        $seen[strtolower($s)] = true;
+                        $out[] = $s;
+                    }
+                }
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    return $out;
+}
+
+/** Nama divisi baku (kapitalisasi dari daftar bawaan + kustom) atau '' bila tidak dikenal. */
+function da_division_norm(string $div, ?PDO $db = null): string {
+    $t = trim($div);
+    if ($t === '') {
+        return '';
+    }
+    foreach (da_divisions_all($db) as $d) {
+        if (strcasecmp($d, $t) === 0) {
             return $d;
         }
     }
     return '';
+}
+
+/** Semua divisi yang dimiliki pengguna (divisi utama + multi-divisi). */
+function da_user_divisions(array $u, ?PDO $db = null): array {
+    $list = [];
+    $seen = [];
+    $add = function (string $raw) use (&$list, &$seen, $db): void {
+        $n = da_division_norm($raw, $db);
+        if ($n === '') {
+            $n = trim($raw);
+        }
+        if ($n !== '' && !isset($seen[strtolower($n)])) {
+            $seen[strtolower($n)] = true;
+            $list[] = $n;
+        }
+    };
+    $primary = trim((string)($u['division'] ?? ''));
+    if ($primary !== '') {
+        $add($primary);
+    }
+    $extra = $u['divisions'] ?? null;
+    if (!is_array($extra) && isset($u['divisions_json']) && is_string($u['divisions_json'])) {
+        $dec = json_decode($u['divisions_json'], true);
+        if (is_array($dec)) {
+            $extra = $dec;
+        }
+    }
+    if (is_array($extra)) {
+        foreach ($extra as $d) {
+            if (is_string($d)) {
+                $add($d);
+            }
+        }
+    }
+    return $list;
 }
 
 /* ---------------- TOTP (RFC 6238: SHA1, 6 digit, 30 detik) ---------------- */
@@ -1073,6 +1253,12 @@ function da_ensure_schema(PDO $db): void {
         'totp_recovery_json' => "TEXT NOT NULL DEFAULT '[]'",
         'totp_last_step'     => 'INTEGER NOT NULL DEFAULT 0',
         'session_ver'        => 'INTEGER NOT NULL DEFAULT 1',
+        'divisions_json'     => "TEXT NOT NULL DEFAULT '[]'",
+        'phone'              => "TEXT NOT NULL DEFAULT ''",
+        'email'              => "TEXT NOT NULL DEFAULT ''",
+        'address'            => "TEXT NOT NULL DEFAULT ''",
+        'join_date'          => "TEXT NOT NULL DEFAULT ''",
+        'emp_status'         => "TEXT NOT NULL DEFAULT 'Tetap'",
     ];
     foreach ($secCols as $col => $def) {
         if (!in_array($col, $userCols, true)) {
@@ -1969,27 +2155,39 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
         }
     } catch (Throwable $e) {
     }
-    $div = trim((string)($u['division'] ?? ''));
-    if ($div === '') {
+    $divs = da_user_divisions($u);
+    if (empty($divs)) {
         // Akun non-CEO tanpa divisi hanya melihat Dashboard sampai CEO mengisi divisinya.
         return $deck === 'D0';
     }
-    $map = [
-        'Desain'       => ['D0', 'D3', 'D10'],
-        'Konstruksi'   => ['D0', 'D3', 'D4', 'D5', 'D7', 'D9', 'D10'],
-        'Finance'      => ['D0', 'D5', 'D6', 'D10'],
-        'HR'           => ['D0', 'D7', 'D10'],
-        'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
-    ];
-    $allowed = $map[$div] ?? ['D0', 'D10'];
+    $map = da_division_decks_map();
+    $allowed = ['D0'];
+    $hasFinance = false;
+    foreach ($divs as $d) {
+        if (strcasecmp($d, 'Finance') === 0) {
+            $hasFinance = true;
+        }
+        $decksForDiv = $map[$d] ?? null;
+        if ($decksForDiv === null) {
+            foreach ($map as $mk => $mv) {
+                if (strcasecmp($mk, $d) === 0) {
+                    $decksForDiv = $mv;
+                    break;
+                }
+            }
+        }
+        foreach (($decksForDiv ?? ['D0', 'D10']) as $dk) {
+            $allowed[] = $dk;
+        }
+    }
     if ($lv >= 4) {
         $allowed[] = 'D11';
     }
-    if (in_array($deck, $allowed, true)) {
+    if (in_array($deck, array_values(array_unique($allowed)), true)) {
         return true;
     }
     // Finance juga terlibat memeriksa KTR / RAP / RAB
-    if (strcasecmp($div, 'Finance') === 0 && in_array($docType, ['KTR', 'RAB', 'RAP'], true)) {
+    if ($hasFinance && in_array($docType, ['KTR', 'RAB', 'RAP'], true)) {
         return true;
     }
     return false;
@@ -2000,22 +2198,31 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
 /** Field rahasia KAR: hanya untuk pengguna yang lolos da_user_can_payroll. */
 const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening', 'nik'];
 
-/** Satu aturan penggajian: CEO, peran kustom berwewenang payroll_view, atau divisi HR / Finance. */
+/** Satu aturan penggajian: CEO, peran kustom berwewenang payroll_view, atau memiliki divisi HR / Finance. */
 function da_user_can_payroll(array $u): bool {
     $lv = da_tier_level((string)($u['tier'] ?? ''));
-    $div = trim((string)($u['division'] ?? ''));
     if ($lv >= 5 || da_user_custom_authority($u, 'payroll_view')) {
         return true;
     }
-    return strcasecmp($div, 'HR') === 0 || strcasecmp($div, 'Finance') === 0;
+    foreach (da_user_divisions($u) as $d) {
+        if (strcasecmp($d, 'HR') === 0 || strcasecmp($d, 'Finance') === 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
-/** Pembukuan perusahaan (JU, COA, LKSET): CEO, peran kustom berwewenang finance_ledger, atau divisi Finance. */
+/** Pembukuan perusahaan (JU, COA, LKSET): CEO, peran kustom berwewenang finance_ledger, atau memiliki divisi Finance. */
 function da_user_is_finance(array $u): bool {
     if (da_tier_level((string)($u['tier'] ?? '')) >= 5 || da_user_custom_authority($u, 'finance_ledger')) {
         return true;
     }
-    return strcasecmp(trim((string)($u['division'] ?? '')), 'Finance') === 0;
+    foreach (da_user_divisions($u) as $d) {
+        if (strcasecmp($d, 'Finance') === 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Hak membuka/mengubah jenis dokumen (tanpa aturan penulis). GAJI dan buku besar memakai aturan khusus. */
@@ -2061,15 +2268,25 @@ function da_user_can_review_cuti(array $u, array $doc): bool {
     if ($lv >= 5) {
         return true;
     }
-    $div = trim((string)($u['division'] ?? ''));
-    if (strcasecmp($div, 'HR') === 0) {
-        return true;
+    $divs = da_user_divisions($u);
+    foreach ($divs as $d) {
+        if (strcasecmp($d, 'HR') === 0) {
+            return true;
+        }
     }
-    if ($lv < 3 || $div === '') {
+    if ($lv < 3 || empty($divs)) {
         return false;
     }
     $empDiv = da_cuti_division($doc);
-    return $empDiv !== '' && strcasecmp($empDiv, $div) === 0;
+    if ($empDiv === '') {
+        return false;
+    }
+    foreach ($divs as $d) {
+        if (strcasecmp($empDiv, $d) === 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** Boleh menerima dokumen global (_global)? Dipakai bootstrap dan unduhan lampiran. */

@@ -435,24 +435,242 @@
     stamp: stamp
   };
 
-  /* profil & tanda tangan */
-  function profile() {
-    var s = S().session(), u = s.username;
+  /* sunting profil, foto 1:1, data karyawan & tanda tangan */
+  var mandatoryProfileOpen = false;
+  function profile(opts) {
+    opts = opts || {};
+    var mandatory = !!opts.mandatory;
+    var s = (window.DAPortal && DAPortal.session) ? (DAPortal.session() || S().session()) : S().session();
+    if (!s || !s.username) return;
+    if (mandatory && mandatoryProfileOpen) return;
+    if (mandatory) mandatoryProfileOpen = true;
+    var u = s.username;
     DASign.seed();
     var sigImg = DASign.has(u) ? DASign.img(u) : null;
-    var body = '<dl class="ui-dl"><dt>Nama</dt><dd>' + esc(s.name) + "</dd><dt>Pengguna</dt><dd>" + esc(u) + "</dd><dt>Peran</dt><dd>" + esc(s.tier + (s.division ? " · " + s.division : "")) + "</dd></dl>" +
-      '<h3 class="ui-modal__h3">Tanda tangan</h3><div class="esign__img esign__img--lg">' + (sigImg ? '<img src="' + esc(sigImg) + '" alt="Tanda tangan saat ini">' : '<span class="muted">Belum ada</span>') + "</div>" +
-      (DASign.isPlaceholder(u) ? '<p class="muted small">Ini tanda tangan contoh bawaan. Ganti dengan tanda tangan Anda sebelum menandatangani dokumen sungguhan.</p>' : "");
-    modal({ title: "Profil & tanda tangan", body: body, dismiss: false,
-      buttons: [
-        { label: "Tutup", value: false },
-        { label: "Ganti kata sandi", value: "pw" },
-        { label: DASign.has(u) && !DASign.isPlaceholder(u) ? "Ganti tanda tangan" : "Buat tanda tangan", value: "sig", primary: true }
-      ] })
-      .then(function (v) {
-        if (v === "pw" && window.DAPortal && DAPortal.openChangePassword) { DAPortal.openChangePassword(); return; }
-        if (v === "sig") return DASign.pad({}).then(function (img) { if (img) { DASign.set(u, img); toast("Tanda tangan tersimpan.", "ok"); profile(); } });
-      });
+    var curPhoto = resolveUserPhoto(s);
+    var roleList = (window.DAPortal && DAPortal.jobRoles) ? DAPortal.jobRoles() : [
+      "Principal Architect", "Director / CEO", "Head of Division", "Project Manager", "Site Manager",
+      "Architect", "Interior Designer", "QS / Estimator", "Site Engineer", "Finance & Accounting", "HR & GA", "Admin Proyek"
+    ];
+    if (s.studioRole && roleList.indexOf(s.studioRole) < 0) roleList.unshift(s.studioRole);
+    var roleOpts = '<option value="">— Pilih role pekerjaan —</option>' + roleList.map(function (r) {
+      return '<option value="' + esc(r) + '"' + (r === s.studioRole ? " selected" : "") + ">" + esc(r) + "</option>";
+    }).join("") + '<option value="__other__">Lainnya (tulis manual)…</option>';
+    var empStatuses = ["Tetap", "PKWT", "Freelance", "Magang"];
+    var statusOpts = empStatuses.map(function (st) {
+      return '<option value="' + esc(st) + '"' + (st === (s.empStatus || "Tetap") ? " selected" : "") + ">" + esc(st) + "</option>";
+    }).join("");
+    var roleText = (window.DAPortal && DAPortal.roleLabel) ? DAPortal.roleLabel(s) : (s.tier + (s.division ? " · " + s.division : ""));
+
+    var alertBanner = mandatory
+      ? '<div class="form-msg form-msg--bad" role="alert" style="margin-bottom:14px"><strong>Wajib melengkapi foto profil &amp; data karyawan.</strong> Setiap jenjang akun (termasuk CEO, Head, Team Leader, dan Staff) wajib memiliki foto profil 1:1 dan data karyawan yang terhubung dengan akun.</div>'
+      : "";
+
+    var body = alertBanner +
+      '<div class="form" id="prof-form" style="gap:12px">' +
+        '<div class="field field--full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px;border:1px solid var(--line,#e2e4e8);border-radius:10px;background:var(--bg-soft,#f8f9fa)">' +
+          '<div id="prof-photo-prev" style="width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line,#d5d8de);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0">' +
+            (curPhoto ? '<img src="' + esc(curPhoto) + '" alt="Foto profil 1:1" style="width:100%;height:100%;object-fit:cover">' : '<span class="muted small">1:1</span>') +
+          '</div>' +
+          '<div style="flex:1;min-width:190px">' +
+            '<div><strong>Foto Profil 1:1</strong> <span class="badge badge--bad" style="font-size:.66rem">Wajib</span></div>' +
+            '<div class="muted small" style="margin:2px 0 8px">' + esc(u) + " · " + esc(roleText) + "</div>" +
+            '<div class="btn-row">' +
+              '<button type="button" class="btn btn--sm" id="prof-photo-btn">' + (curPhoto ? "Ganti Foto 1:1" : "Unggah Foto 1:1") + "</button>" +
+              '<input type="file" id="prof-photo-file" class="sr-only" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">' +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+        '<div class="field"><label for="prof-name">Nama lengkap *</label><input id="prof-name" type="text" maxlength="80" value="' + esc(s.name || "") + '" required></div>' +
+        '<div class="field"><label for="prof-role">Role pekerjaan / jabatan *</label><select id="prof-role">' + roleOpts + "</select></div>" +
+        '<div class="field field--full" id="prof-role-other-wrap" hidden><label for="prof-role-other">Tulis role pekerjaan</label><input id="prof-role-other" type="text" maxlength="80" placeholder="Mis. BIM Coordinator"></div>' +
+        '<div class="field"><label for="prof-phone">No. HP / WhatsApp *</label><input id="prof-phone" type="tel" maxlength="40" value="' + esc(s.phone || "") + '" placeholder="0812-xxxx-xxxx"></div>' +
+        '<div class="field"><label for="prof-email">Email aktif *</label><input id="prof-email" type="email" maxlength="120" value="' + esc(s.email || "") + '" placeholder="nama@doing-architecture.com"></div>' +
+        '<div class="field"><label for="prof-empstatus">Status kepegawaian</label><select id="prof-empstatus">' + statusOpts + "</select></div>" +
+        '<div class="field"><label for="prof-joindate">Tanggal bergabung</label><input id="prof-joindate" type="date" value="' + esc(s.joinDate || "") + '"></div>' +
+        '<div class="field field--full"><label for="prof-addr">Alamat domisili</label><input id="prof-addr" type="text" maxlength="250" value="' + esc(s.address || "") + '" placeholder="Alamat tempat tinggal saat ini"></div>' +
+        '<div class="field field--full"><label for="prof-bio">Bio singkat (opsional — tampil di halaman /studio/ bila aktif)</label><textarea id="prof-bio" rows="2" maxlength="600" placeholder="Pengalaman &amp; keahlian singkat">' + esc(s.studioBio || "") + "</textarea></div>" +
+        '<div class="field field--full" style="border-top:1px solid var(--line,#e2e4e8);padding-top:10px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<span class="label-like" style="margin:0"><strong>Tanda tangan E-Sign</strong></span>' +
+            '<button type="button" class="btn btn--sm" id="prof-sig-btn">' + (DASign.has(u) && !DASign.isPlaceholder(u) ? "Ganti Tanda Tangan" : "Buat Tanda Tangan") + "</button>" +
+          "</div>" +
+          '<div class="esign__img" id="prof-sig-prev" style="margin-top:6px;max-height:72px">' + (sigImg ? '<img src="' + esc(sigImg) + '" alt="Tanda tangan saat ini">' : '<span class="muted small">Belum ada</span>') + "</div>" +
+          (DASign.isPlaceholder(u) ? '<p class="muted small" style="margin-top:4px">Tanda tangan contoh bawaan. Ganti sebelum menandatangani dokumen sungguhan.</p>' : "") +
+        "</div>" +
+        '<p id="prof-err" class="form-msg form-msg--bad field--full" role="alert" hidden></p>' +
+      "</div>";
+
+    var draftPhoto = curPhoto;
+    var btns = [];
+    if (!mandatory) btns.push({ label: "Tutup", value: false });
+    if (!mandatory) btns.push({ label: "Ganti Kata Sandi", value: "pw" });
+    btns.push({
+      label: mandatory ? "Simpan & Lanjutkan" : "Simpan Perubahan",
+      primary: true,
+      value: async function (w, mbtn) {
+        var er = w.querySelector("#prof-err");
+        er.hidden = true;
+        var nm = w.querySelector("#prof-name").value.trim();
+        var rl = w.querySelector("#prof-role").value.trim();
+        if (rl === "__other__") rl = w.querySelector("#prof-role-other").value.trim();
+        var ph = w.querySelector("#prof-phone").value.trim();
+        var em = w.querySelector("#prof-email").value.trim();
+        var ad = w.querySelector("#prof-addr").value.trim();
+        var jd = w.querySelector("#prof-joindate").value.trim();
+        var es = w.querySelector("#prof-empstatus").value.trim();
+        var bio = w.querySelector("#prof-bio").value.trim();
+
+        if (!draftPhoto) { er.textContent = "Foto profil 1:1 wajib diunggah terlebih dahulu."; er.hidden = false; return undefined; }
+        if (nm.length < 2) { er.textContent = "Nama lengkap wajib diisi (minimal 2 karakter)."; er.hidden = false; return undefined; }
+        if (mandatory && !rl) { er.textContent = "Pilih role pekerjaan / jabatan Anda."; er.hidden = false; return undefined; }
+        if (mandatory && !ph) { er.textContent = "Nomor HP / WhatsApp wajib diisi untuk data karyawan."; er.hidden = false; return undefined; }
+
+        var oldLbl = mbtn.textContent;
+        mbtn.disabled = true; mbtn.textContent = "Menyimpan…";
+        try {
+          var res = (window.DAPortal && DAPortal.updateSelfProfile)
+            ? await DAPortal.updateSelfProfile({
+                name: nm,
+                studioPhoto: draftPhoto,
+                studioRole: rl,
+                studioBio: bio,
+                phone: ph,
+                email: em,
+                address: ad,
+                joinDate: jd,
+                empStatus: es
+              })
+            : { ok: false, message: "Modul profil belum siap." };
+          if (!res || !res.ok) {
+            er.textContent = (res && res.message) || "Gagal menyimpan profil.";
+            er.hidden = false;
+            return undefined;
+          }
+          mandatoryProfileOpen = false;
+          updateAcctDisplay();
+          toast(res.message || "Profil & data karyawan berhasil diperbarui.", "ok");
+          return true;
+        } finally {
+          mbtn.disabled = false; mbtn.textContent = oldLbl;
+        }
+      }
+    });
+
+    modal({
+      title: mandatory ? "Lengkapi Foto Profil & Data Karyawan (Wajib)" : "Sunting Profil & Tanda Tangan",
+      body: body,
+      wide: true,
+      dismiss: false,
+      buttons: btns,
+      onOpen: function (w) {
+        var rSel = w.querySelector("#prof-role");
+        var rOthWrap = w.querySelector("#prof-role-other-wrap");
+        var rOthIn = w.querySelector("#prof-role-other");
+        if (rSel && rOthWrap) {
+          rSel.addEventListener("change", function () {
+            rOthWrap.hidden = rSel.value !== "__other__";
+            if (!rOthWrap.hidden && rOthIn) rOthIn.focus();
+          });
+        }
+        var pBtn = w.querySelector("#prof-photo-btn");
+        var pFile = w.querySelector("#prof-photo-file");
+        var pPrev = w.querySelector("#prof-photo-prev");
+        var pErr = w.querySelector("#prof-err");
+        if (pBtn && pFile) {
+          pBtn.addEventListener("click", function () { pFile.value = ""; pFile.click(); });
+          pFile.addEventListener("change", async function () {
+            var f = this.files && this.files[0];
+            if (!f) return;
+            pErr.hidden = true;
+            pBtn.disabled = true; pBtn.textContent = "Memproses…";
+            try {
+              var srcFile = f;
+              if (window.DACropper && DACropper.open) {
+                var cr = await DACropper.open(f, {
+                  title: "Potong Foto Profil (1:1)",
+                  defaultRatio: "1:1",
+                  defaultGrid: "thirds",
+                  watermark: false
+                });
+                if (!cr) return;
+                srcFile = cr.file || f;
+              }
+              var uploadedUrl = "";
+              if (window.DAStore && DAStore.apiUrl && window.DAPortal && DAPortal.csrf) {
+                try {
+                  var blob = srcFile, fn = srcFile.name || "foto-profil.webp";
+                  if (window.DAImage && DAImage.compress) {
+                    var cmp = await DAImage.compress(srcFile, { preset: "tim" });
+                    if (cmp && cmp.blob) { blob = cmp.blob; fn = cmp.name || fn; }
+                  }
+                  var tok = DAPortal.csrf();
+                  var fd = new FormData();
+                  fd.append("scope", "public"); fd.append("kind", "tim"); fd.append("preset", "tim");
+                  fd.append("csrf", tok); fd.append("file", blob, fn);
+                  var upRes = await fetch(DAStore.apiUrl("upload.php"), {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "X-CSRF-Token": tok }, body: fd
+                  });
+                  var upData = await upRes.json().catch(function () { return null; });
+                  if (upRes.ok && upData && upData.ok && upData.url) uploadedUrl = upData.url;
+                } catch (eUp) {}
+              }
+              if (!uploadedUrl && window.DAPortal && DAPortal.cropSquareDataUrl) {
+                uploadedUrl = await DAPortal.cropSquareDataUrl(srcFile, 480);
+              }
+              if (!uploadedUrl) throw new Error("Gagal memproses foto profil 1:1.");
+              draftPhoto = uploadedUrl;
+              pPrev.innerHTML = '<img src="' + esc(draftPhoto) + '" alt="Foto profil 1:1" style="width:100%;height:100%;object-fit:cover">';
+              pBtn.textContent = "Ganti Foto 1:1";
+              toast("Foto 1:1 siap disimpan.", "ok");
+            } catch (err) {
+              pErr.textContent = (err && err.message) || "Gagal memproses foto 1:1.";
+              pErr.hidden = false;
+            } finally {
+              pBtn.disabled = false;
+              if (!draftPhoto) pBtn.textContent = "Unggah Foto 1:1";
+            }
+          });
+        }
+        var sigBtn = w.querySelector("#prof-sig-btn");
+        var sigPrev = w.querySelector("#prof-sig-prev");
+        if (sigBtn) {
+          sigBtn.addEventListener("click", function () {
+            DASign.pad({}).then(function (img) {
+              if (img) {
+                DASign.set(u, img);
+                if (sigPrev) sigPrev.innerHTML = '<img src="' + esc(img) + '" alt="Tanda tangan saat ini">';
+                sigBtn.textContent = "Ganti Tanda Tangan";
+                toast("Tanda tangan tersimpan.", "ok");
+              }
+            });
+          });
+        }
+      }
+    }).then(function (v) {
+      if (mandatory && v !== true) {
+        mandatoryProfileOpen = false;
+      }
+      if (v === "pw" && window.DAPortal && DAPortal.openChangePassword) {
+        DAPortal.openChangePassword();
+      }
+    });
+  }
+
+  function enforceMandatoryProfilePhoto() {
+    if (mandatoryProfileOpen) return;
+    if (document.body && document.body.getAttribute("data-page") === "login") return;
+    var s = (window.DAPortal && DAPortal.session) ? (DAPortal.session() || S().session()) : S().session();
+    if (!s || !s.username || s.mustChangePass || s.need2faSetup) return;
+    if (!resolveUserPhoto(s)) {
+      setTimeout(function () {
+        var cur = (window.DAPortal && DAPortal.session) ? (DAPortal.session() || S().session()) : S().session();
+        if (cur && cur.username && !resolveUserPhoto(cur)) {
+          profile({ mandatory: true });
+        }
+      }, 350);
+    }
   }
 
   /* ---------------- notifikasi, status sinkron, & menu akun bilah atas ---------------- */
@@ -571,7 +789,7 @@
     var rl = acct.querySelector("[data-role-label]");
     var full = acct.querySelector("[data-acct-fullname]");
     var role = acct.querySelector("[data-acct-role]");
-    var roleStr = s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—";
+    var roleStr = (window.DAPortal && DAPortal.roleLabel) ? (DAPortal.roleLabel(s) || "—") : (s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—");
     var photo = resolveUserPhoto(s);
     paintAvatar(ava, photo, s.name, s.username);
     paintAvatar(headAva, photo, s.name, s.username);
@@ -609,7 +827,7 @@
     var acct = document.createElement("div");
     acct.className = "ui-acct";
     acct.id = "ui-acct";
-    var roleText = s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—";
+    var roleText = (window.DAPortal && DAPortal.roleLabel) ? (DAPortal.roleLabel(s) || "—") : (s.tier ? (s.tier + (s.division ? " · " + s.division : "")) : "—");
     var ico = function (p) { return '<svg class="ui-mico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + "</svg>"; };
     acct.innerHTML =
       '<button type="button" class="ui-acct__btn" id="ui-acct-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ui-acct-menu" aria-label="Menu akun">' +
@@ -619,7 +837,7 @@
       "</button>" +
       '<div class="ui-acct__menu" id="ui-acct-menu" role="menu" hidden>' +
       '<div class="ui-acct__head"><div class="ui-acct__head-row"><span class="ui-acct__ava ui-acct__head-ava" aria-hidden="true">' + esc(initialsOf(s.name, s.username)) + '</span><div class="ui-acct__head-txt"><strong data-acct-fullname>' + esc(s.name || s.username || "—") + '</strong><span class="muted small" data-acct-role>' + esc(roleText) + "</span></div></div></div>" +
-      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Profil &amp; Tanda Tangan</span></button>' +
+      '<button type="button" class="ui-acct__item" role="menuitem" data-acct="profile"><span class="ui-acct__lbl">' + ico('<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>') + 'Sunting Profil &amp; Tanda Tangan</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" id="da-btn-chpass" data-acct="chpass"><span class="ui-acct__lbl">' + ico('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>') + 'Ganti Kata Sandi</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="security"><span class="ui-acct__lbl">' + ico('<path d="M12 2l8 4v6c0 5-3.4 9.4-8 10-4.6-.6-8-5-8-10V6l8-4z"/><path d="M9 12l2 2 4-4"/>') + 'Keamanan Akun (2FA)</span></button>' +
       '<button type="button" class="ui-acct__item" role="menuitem" data-acct="sync"><span class="ui-acct__lbl">' + ico('<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>') + 'Sinkronkan Sekarang</span><span class="ui-acct__badge" data-acct-pending hidden>0</span></button>' +
@@ -1127,6 +1345,7 @@
     mountBar();
     updateAcctDisplay();
     initSectionTabs();
+    enforceMandatoryProfilePhoto();
   });
   ready(initSectionTabs);
 

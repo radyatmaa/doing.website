@@ -607,14 +607,14 @@ def home(lang):
 
     <section class="section section--arch" aria-labelledby="cta">
       <div class="container grid cta-arch">
-        <div class="span-5" data-reveal>
+        <div class="span-4" data-reveal>
           <p class="eyebrow"><span class="idx-tag">03</span> {"Mulai proyek" if L else "Start a project"}</p>
           <h2 id="cta" data-cms="home.cta_title">{"Diskusikan proyek Anda" if L else "Let’s talk about your project"}</h2>
           <p class="lead" data-cms="home.cta_lead">{HOME["cta_lead"][i]}</p>
           <a class="btn btn--primary btn--lg" href="{wa(T[lang]["wa_msg"])}">{"Chat WhatsApp" if L else "Chat on WhatsApp"}</a>
         </div>
-        <div class="span-7" data-reveal style="--d:1">
-          {brief_form(d, lang)}
+        <div class="span-8" data-reveal style="--d:1">
+          {brief_form(d, lang, full=True)}
         </div>
       </div>
     </section>'''

@@ -1253,4 +1253,84 @@
       window.addEventListener("load", function () { setTimeout(restore, 60); }, { once: true });
     } catch (e) {}
   })();
+
+  /* ---------- 12. Animasi slide kanan / kiri saat berpindah menu bar publik ---------- */
+  (function () {
+    var SLIDE_KEY = "da_nav_slide";
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function navOrderIndex(pathname) {
+      var p = String(pathname || "/").toLowerCase().replace(/\/index\.html$/, "/");
+      if (!p.endsWith("/")) p += "/";
+      p = p.replace(/^\/en\//, "/");
+      if (p === "/" || p === "") return 0;
+      if (p.indexOf("/proyek/") === 0 || p.indexOf("/projects/") === 0) return 1;
+      if (p.indexOf("/layanan/") === 0 || p.indexOf("/services/") === 0) return 2;
+      if (p.indexOf("/proses/") === 0 || p.indexOf("/process/") === 0) return 3;
+      if (p.indexOf("/studio/") === 0) return 4;
+      if (p.indexOf("/jurnal/") === 0 || p.indexOf("/journal/") === 0) return 5;
+      if (p.indexOf("/kontak/") === 0 || p.indexOf("/contact/") === 0) return 6;
+      return -1;
+    }
+
+    // 1) Animasikan masuk halaman baru sesuai arah geser sebelumnya
+    if (!reduced) {
+      try {
+        var rawSlide = sessionStorage.getItem(SLIDE_KEY);
+        if (rawSlide) {
+          sessionStorage.removeItem(SLIDE_KEY);
+          var info = JSON.parse(rawSlide);
+          if (info && info.dir && (Date.now() - (info.ts || 0)) < 5000) {
+            var inCls = info.dir === "left" ? "da-slide-in-right" : "da-slide-in-left";
+            document.documentElement.classList.add(inCls);
+            var cleanIn = function () {
+              document.documentElement.classList.remove("da-slide-in-right", "da-slide-in-left");
+            };
+            var mainEl = document.querySelector("main");
+            if (mainEl) mainEl.addEventListener("animationend", cleanIn, { once: true });
+            setTimeout(cleanIn, 480);
+          }
+        }
+      } catch (e) {}
+    }
+
+    // 2) Intercept klik menu bar atas (#site-nav a & .logo) untuk animasi geser keluar
+    var navigating = false;
+    document.addEventListener("click", function (e) {
+      if (navigating || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      var a = e.target && e.target.closest ? e.target.closest("#site-nav a, .site-header .logo") : null;
+      if (!a || a.closest(".lang-switch")) return;
+      if (a.target && a.target !== "_self") return;
+      if (a.hasAttribute("download")) return;
+      var href = a.getAttribute("href");
+      if (!href || href.charAt(0) === "#" || href.indexOf("mailto:") === 0 || href.indexOf("tel:") === 0) return;
+
+      var url;
+      try { url = new URL(a.href, location.href); } catch (err) { return; }
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname && url.search === location.search) return;
+
+      var curIdx = navOrderIndex(location.pathname);
+      var nextIdx = navOrderIndex(url.pathname);
+      if (curIdx < 0 || nextIdx < 0 || curIdx === nextIdx) return;
+
+      var dir = nextIdx > curIdx ? "left" : "right";
+      if (reduced) return;
+
+      e.preventDefault();
+      navigating = true;
+      try { sessionStorage.setItem(SLIDE_KEY, JSON.stringify({ dir: dir, ts: Date.now() })); } catch (err2) {}
+      document.documentElement.classList.remove("da-slide-in-right", "da-slide-in-left");
+      document.documentElement.classList.add(dir === "left" ? "da-slide-out-left" : "da-slide-out-right");
+      setTimeout(function () {
+        location.href = url.href;
+      }, 190);
+    });
+
+    // Pastikan kelas slide-out bersih bila pengguna kembali lewat bfcache (tombol Back browser)
+    window.addEventListener("pageshow", function () {
+      navigating = false;
+      document.documentElement.classList.remove("da-slide-out-left", "da-slide-out-right");
+    });
+  })();
 })();

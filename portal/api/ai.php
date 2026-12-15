@@ -898,6 +898,9 @@ function da_validate_invoice_extraction(array $raw): array {
 
     return [
         'vendor_name'     => $vendorName,
+        'vendor_address'  => $cleanStr($raw['vendor_address'] ?? null),
+        'vendor_city'     => $cleanStr($raw['vendor_city'] ?? null),
+        'vendor_phone'    => $cleanStr($raw['vendor_phone'] ?? null),
         'date'            => $date,
         'invoice_no'      => $cleanStr($raw['invoice_no'] ?? null),
         'customer'        => $cleanStr($raw['customer'] ?? null),
@@ -915,9 +918,49 @@ function da_validate_invoice_extraction(array $raw): array {
     ];
 }
 
+function da_invoice_rate_check_and_hit(PDO $db, string $username, int $limit = 10, int $windowSec = 60): array {
+    $key = 'ai_scan_rate:' . substr(hash('sha256', strtolower(trim($username))), 0, 24);
+    $now = time();
+    $cutoff = $now - $windowSec;
+    $raw = da_setting($db, $key);
+    $times = [];
+    if (is_string($raw) && $raw !== '') {
+        $dec = json_decode($raw, true);
+        if (is_array($dec)) {
+            foreach ($dec as $ts) {
+                $ti = (int)$ts;
+                if ($ti > $cutoff && $ti <= $now + 5) {
+                    $times[] = $ti;
+                }
+            }
+        }
+    }
+    sort($times);
+    if (count($times) >= $limit) {
+        $oldest = (int)$times[0];
+        $retryAfter = max(1, ($oldest + $windowSec) - $now);
+        return ['allowed' => false, 'used' => count($times), 'limit' => $limit, 'remaining' => 0, 'retryAfter' => $retryAfter];
+    }
+    $times[] = $now;
+    da_setting_set($db, $key, (string)json_encode(array_values($times)), $user);
+    return ['allowed' => true, 'used' => count($times), 'limit' => $limit, 'remaining' => max(0, $limit - count($times)), 'retryAfter' => 0];
+}
+
 if ($action === 'extract_invoice') {
     if (!da_user_can_deck($user, 'D6') && !da_user_can_deck($user, 'D5')) {
         da_json(['ok' => false, 'message' => 'Scan Nota AI hanya tersedia untuk tim Finance (D6) atau Pengadaan (D5).'], 403);
+    }
+    // Batasi maksimal 10 foto per 1 menit per pengguna
+    $rl = da_invoice_rate_check_and_hit($db, (string)$user['username'], 10, 60);
+    if (!$rl['allowed']) {
+        header('Retry-After: ' . $rl['retryAfter']);
+        da_json([
+            'ok'          => false,
+            'rateLimited' => true,
+            'retryAfter'  => $rl['retryAfter'],
+            'limit'       => $rl['limit'],
+            'message'     => 'Batas pemindaian AI tercapai: maksimal 10 foto dalam 1 menit. Coba lagi dalam ' . $rl['retryAfter'] . ' detik.',
+        ], 429);
     }
     $b64 = trim((string)($in['imageBase64'] ?? ''));
     $mime = strtolower(trim((string)($in['mimeType'] ?? 'image/jpeg')));
@@ -948,6 +991,9 @@ if ($action === 'extract_invoice') {
         'type'       => 'OBJECT',
         'properties' => [
             'vendor_name'     => ['type' => 'STRING', 'nullable' => true],
+            'vendor_address'  => ['type' => 'STRING', 'nullable' => true, 'description' => 'Street address of the vendor/store printed on the receipt'],
+            'vendor_city'     => ['type' => 'STRING', 'nullable' => true, 'description' => 'City/kabupaten of the vendor/store (e.g. Jakarta Selatan, Bandung, Depok)'],
+            'vendor_phone'    => ['type' => 'STRING', 'nullable' => true, 'description' => 'Phone or WhatsApp number(s) of the vendor/store printed on the receipt'],
             'date'            => ['type' => 'STRING', 'nullable' => true, 'description' => 'ISO date YYYY-MM-DD'],
             'invoice_no'      => ['type' => 'STRING', 'nullable' => true],
             'customer'        => ['type' => 'STRING', 'nullable' => true],
@@ -981,12 +1027,13 @@ if ($action === 'extract_invoice') {
          . '3. Read through colored stamps (like blue/red "LUNAS" stamp) and record payment_status="LUNAS" if stamped. '
          . '4. For printed thermal receipts, merge wrapped multi-line item descriptions into a single clean item name. '
          . '5. Extract the grand total LITERALLY as written on the receipt into extracted_total (even if partially cut off); do NOT silently fabricate a different extracted_total, and mention any ambiguity in notes. '
-         . '6. Format date as YYYY-MM-DD (Indonesian dates are usually DD/MM/YYYY or DD-MM-YY). Return ONLY valid JSON matching the schema.';
+         . '6. Format date as YYYY-MM-DD (Indonesian dates are usually DD/MM/YYYY or DD-MM-YY). '
+         . '7. Extract vendor_address (alamat lengkap toko), vendor_city (kota/kabupaten toko), and vendor_phone (nomor telepon/HP/WA toko) from the header, stamp, or footer of the receipt whenever visible. Return ONLY valid JSON matching the schema.';
 
     $contents = [[
         'role'  => 'user',
         'parts' => [
-            ['text' => 'Ekstrak seluruh informasi header dan daftar item dari foto nota/invoice ini dalam JSON sesuai skema.'],
+            ['text' => 'Ekstrak seluruh informasi header (termasuk alamat, kota, dan nomor telepon toko/vendor bila tertera) dan daftar item dari foto nota/invoice ini dalam JSON sesuai skema.'],
             ['inline_data' => ['mime_type' => $mime, 'data' => $b64]],
         ],
     ]];
@@ -1015,9 +1062,10 @@ if ($action === 'extract_invoice') {
     $validated['media_resolution'] = strtolower($mediaRes);
     da_audit($db, (string)$user['username'], 'AI Scan Nota/Invoice', ($validated['vendor_name'] ?? 'Tanpa toko') . ' · ' . count($validated['items']) . ' item · Rp ' . number_format($validated['computed_total'], 0, ',', '.'));
     da_json([
-        'ok'     => true,
-        'result' => $validated,
-        'model'  => $res['model'],
+        'ok'        => true,
+        'result'    => $validated,
+        'model'     => $res['model'],
+        'rateLimit' => ['used' => $rl['used'], 'limit' => $rl['limit'], 'remaining' => $rl['remaining']],
     ]);
 }
 
