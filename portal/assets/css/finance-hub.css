@@ -886,4 +886,17 @@
   background: rgba(0, 0, 0, 0.55);
 }
 
+/* ---------- Footer aksi di dalam DAUI.modal ---------- */
+.fin-ui-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e2e4e8);
+}
+
+
 
