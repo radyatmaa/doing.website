@@ -31,6 +31,24 @@
     setTimeout(function () { var m = MOUNTS[type]; if (m && m.doc) { m.save(true); m.edit(m.doc); } }, 0);
   }
   function go(url) { if (typeof url === "string" && url) location.href = url; }
+  function toast(msg, kind) {
+    if (window.DAUI && DAUI.toast) DAUI.toast(msg, kind || "info");
+    else if (kind === "bad" || kind === "warn") console.warn(msg);
+  }
+  function canDeck(deck) {
+    if (!deck) return true;
+    var s = S.session();
+    if (!s || !window.DAPortal || !DAPortal.allowedDecks) return true;
+    try { return DAPortal.allowedDecks(s).indexOf(deck) >= 0; } catch (e) { return true; }
+  }
+  function createSafe(type, targetDeck, init, note, deckLabel) {
+    var url = DF.createFrom(type, init, note);
+    if (targetDeck && !canDeck(targetDeck)) {
+      toast("Draf " + type + " berhasil dibuat dan siap ditinjau oleh tim " + (deckLabel || targetDeck) + ".", "ok");
+      return "";
+    }
+    return url;
+  }
 
   /* kerangka laporan */
   function kv(rows) {
@@ -415,7 +433,7 @@
       { key: "syarat", label: "Syarat pembayaran", type: "text", list: ["Tunai saat barang diterima", "Tempo 7 hari", "Tempo 14 hari", "Tempo 30 hari"] },
       { type: "section", label: "Barang" },
       { key: "items", label: "Barang yang dipesan", type: "table", totals: ["jumlah"], seedLabel: "Isi dari MR", addLabel: "Tambah barang",
-        seed: function (d) { var mr = d.data.mr && S.docs.get(d.data.mr); if (!mr) { alert("Pilih MR dulu di kolom Ref. permintaan material."); return []; } return mrItems(mr); },
+        seed: function (d) { var mr = d.data.mr && S.docs.get(d.data.mr); if (!mr) { toast("Pilih MR dulu di kolom Ref. permintaan material.", "warn"); return null; } return mrItems(mr); },
         columns: [
           { key: "nama", label: "Nama barang", type: "text", width: "26%" }, { key: "sat", label: "Sat.", type: "text", width: "8%" },
           { key: "vol", label: "Volume", type: "number" }, { key: "harga", label: "Harga satuan", type: "money" },
@@ -489,7 +507,7 @@
       { key: "po", label: "Purchase Order", type: "doc", docType: "PO", required: true, where: function (d) { return d.status === "disetujui"; }, help: "Hanya PO yang sudah disetujui." },
       { key: "date", label: "Tanggal diterima", type: "date", required: true },
       { key: "items", label: "Barang diterima", type: "table", fixedRows: false, addLabel: "Tambah barang", seedLabel: "Isi dari PO",
-        seed: function (d) { var po = S.docs.get(d.data.po); if (!po) { alert("Pilih PO dulu."); return []; } return pnrRows(po, d); },
+        seed: function (d) { var po = S.docs.get(d.data.po); if (!po) { toast("Pilih PO dulu di kolom Purchase Order.", "warn"); return null; } return pnrRows(po, d); },
         columns: [
           { key: "nama", label: "Nama barang", type: "text", width: "26%" }, { key: "sat", label: "Sat.", type: "text", width: "7%" },
           { key: "volPesan", label: "Dipesan", type: "number" },
@@ -625,7 +643,7 @@
 
   DF.define({
     type: "BYR", title: "Pengeluaran Material, Alat & SMKK", tabLabel: "Material, Alat & SMKK (BYR)", reportTitle: "BUKTI PENGELUARAN PROYEK", page: "finance/pengeluaran/", no: "BYR-{S}-{nnn}",
-    orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
+    orientation: "portrait", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false,
     sign: [["Dibuat oleh", "Finance"], ["Diperiksa oleh", "Team Leader"], ["Disetujui oleh", "Head"]],
     intro: "Catat pengeluaran material, alat, SMKK (K3), subkon, atau operasional proyek. Untuk upah/opname tukang gunakan tab Opname Tukang (BYT). Pengeluaran tanpa Kategori RAB tetap dihitung dalam total pengeluaran pekerjaan.",
     newLabel: "Catat pengeluaran (Material/SMKK)",
@@ -716,12 +734,38 @@
     var kini = round(nk * pk / 100);
     return { nilaiKontrak: nk, progKum: kum, nilaiKini: kini };
   }
+  function bytOpenKasbon(nama, selfId) {
+    if (!nama) return [];
+    if (window.DAPlus && DAPlus.kasbonOpen) return DAPlus.kasbonOpen(nama, selfId);
+    var q = norm(nama);
+    var used = {};
+    ["MDR", "BYT"].forEach(function (tp) {
+      S.docs.list({ type: tp, where: function (m) { return m.id !== selfId && m.status !== "dikembalikan" && m.status !== "ditolak"; } }).forEach(function (m) {
+        ((m.data && m.data.kasbonIds) || []).forEach(function (id) { used[id] = 1; });
+      });
+    });
+    return S.docs.list({ type: "KSB", status: ["disetujui"], where: function (k) { return norm(k.data && k.data.nama) === q && !used[k.id]; } });
+  }
+  function bytMdrOverlap(d) {
+    var x = d.data || {};
+    if (x.skema !== "Borongan (Progres %)") return "";
+    var mandorQ = norm(x.penerima);
+    var wbsSet = {};
+    (x.boronganRows || []).forEach(function (r) { if (r && r.wbs) wbsSet[r.wbs] = 1; });
+    var hits = S.docs.list({ type: "MDR", where: function (m) { return m.status !== "dikembalikan" && m.status !== "ditolak"; } }).filter(function (m) {
+      var mx = m.data || {};
+      if (mandorQ && norm(mx.mandor) === mandorQ) return true;
+      return (mx.rows || []).some(function (r) { return r && r.wbs && wbsSet[r.wbs]; });
+    });
+    if (!hits.length) return "";
+    return "⚠ Perhatian: Sudah ada Opname Mandor Borongan (MDR) aktif untuk mandor/item RAB yang sama (" + hits.slice(0, 3).map(function (m) { return m.no; }).join(", ") + "). Pastikan tidak terjadi pencatatan ganda antara BYT Borongan dan MDR.";
+  }
 
   DF.define({
     type: "BYT", title: "Opname & Pengeluaran Tukang", tabLabel: "Opname Tukang (BYT)", reportTitle: "OPNAME & PEMBAYARAN TUKANG", page: "finance/pengeluaran/", no: "BYT-{S}-{nnn}",
-    orientation: "landscape", create: "Staff", approve: { check: "Team Leader", approve: "Head" },
+    orientation: "landscape", create: "Staff", approve: { check: "Team Leader", approve: "Head" }, titleField: false,
     sign: [["Dibuat oleh", "Site Manager / Pelaksana"], ["Diperiksa oleh", "Team Leader / Finance"], ["Disetujui oleh", "Head Finance"]],
-    intro: "Pengeluaran khusus tenaga kerja / opname tukang terpisah dari material. Pilih skema Harian (OH) atau Borongan berdasarkan % progres pekerjaan, lengkap dengan potongan kasbon & retensi.",
+    intro: "Pengeluaran khusus tenaga kerja / opname tukang terpisah dari material. Pilih skema Harian (OH) atau Borongan berdasarkan % progres pekerjaan, lengkap dengan potongan kasbon (tersambung otomatis ke KSB) & retensi.",
     newLabel: "Catat opname tukang",
     list: [
       { label: "Tanggal", get: function (d) { return F.dateShort(d.data.date); } },
@@ -742,14 +786,15 @@
       { key: "seksi", label: "Kategori / Seksi RAB (Cost Control)", type: "select", options: function () { return rabSections(); }, empty: "— belum dialokasikan / ikut item WBS borongan —", help: "Untuk skema Borongan, item WBS pada tabel otomatis mengalokasikan biaya ke Kategori RAB terkait." },
       { key: "abs", label: "Ref. Absensi (ABS)", type: "doc", docType: "ABS", show: function (d) { return d.data.skema !== "Borongan (Progres %)"; } },
       { key: "uph", label: "Ref. Upah Mingguan (UPH)", type: "doc", docType: "UPH", show: function (d) { return d.data.skema !== "Borongan (Progres %)"; } },
+      { key: "cekMdr", label: "Pengecekan duplikasi borongan (MDR)", type: "computed", full: true, print: false, show: function (d) { return !!(d.data.skema === "Borongan (Progres %)" && d.data.cekMdr); } },
       { type: "section", label: "Rincian pekerjaan & upah" },
       { key: "harianRows", label: "Daftar upah tukang harian (OH)", type: "table", addLabel: "Tambah tukang", seedLabel: "Isi dari ABS / UPH", totals: ["jumlah"],
         show: function (d) { return d.data.skema !== "Borongan (Progres %)"; },
-        seed: function (d) { var rows = bytHarianFromSource(d); if (!rows.length) alert("Pilih Ref. Absensi (ABS) atau Ref. Upah (UPH) terlebih dulu."); return rows; },
+        seed: function (d) { var rows = bytHarianFromSource(d); if (!rows.length) { toast("Pilih Ref. Absensi (ABS) atau Ref. Upah (UPH) terlebih dulu.", "warn"); return null; } return rows; },
         columns: [
           { key: "nama", label: "Nama tukang", type: "text", width: "26%", list: bytPekerjaNames },
           { key: "keahlian", label: "Posisi / keahlian", type: "text", width: "20%" },
-          { key: "oh", label: "OH (Hari)", type: "number" },
+          { key: "oh", label: "Hari Kerja (OH)", type: "number" },
           { key: "upah", label: "Upah / hari", type: "money" },
           { key: "lembur", label: "Lembur / bonus", type: "money" },
           { key: "jumlah", label: "Jumlah", type: "computed", format: "money", calc: function (r) { return round(num(r.oh) * num(r.upah) + num(r.lembur)); } }
@@ -761,7 +806,7 @@
           { key: "uraian", label: "Uraian pekerjaan borongan", type: "text", width: "22%" },
           { key: "sat", label: "Sat.", type: "text", width: "6%" },
           { key: "vol", label: "Vol. kontrak", type: "number" },
-          { key: "harga", label: "HS borongan", type: "money" },
+          { key: "harga", label: "Harga Satuan Borongan", type: "money" },
           { key: "nilaiKontrak", label: "Nilai kontrak", type: "computed", format: "money", calc: function (r) { return bytBoronganCalc(r).nilaiKontrak; } },
           { key: "progLalu", label: "Prog. lalu %", type: "percent" },
           { key: "progKini", label: "Prog. kini %", type: "percent" },
@@ -770,7 +815,9 @@
         ] },
       { type: "section", label: "Ringkasan, potongan & bukti" },
       { key: "bruto", label: "Total opname bruto", type: "computed", format: "money" },
-      { key: "potKasbon", label: "Potongan kasbon", type: "money" },
+      { key: "potongKsbAuto", label: "Potong kasbon (KSB) terbuka otomatis untuk penerima ini", type: "checkbox", help: "Menautkan dokumen KSB disetujui milik mandor/penerima agar tidak terpotong dua kali di Opname Mandor (MDR)." },
+      { key: "kasbonInfo", label: "Kasbon (KSB) tertaut", type: "computed", full: true, print: false, show: function (d) { return !!d.data.kasbonInfo; } },
+      { key: "potKasbon", label: "Potongan kasbon", type: "money", readonlyIf: function (d) { return !!d.data.potongKsbAuto; } },
       { key: "retensiPct", label: "Retensi mandor (%)", type: "percent", show: function (d) { return d.data.skema === "Borongan (Progres %)"; } },
       { key: "potRetensi", label: "Potongan retensi", type: "computed", format: "money", show: function (d) { return d.data.skema === "Borongan (Progres %)"; } },
       { key: "nilai", label: "Neto dibayarkan", type: "computed", format: "money" },
@@ -800,6 +847,7 @@
         }
         x.bruto = round(sum(x.harianRows, function (r) { return round(num(r.oh) * num(r.upah) + num(r.lembur)); }));
         x.potRetensi = 0;
+        x.cekMdr = "";
       } else {
         var wm = wbsItemMap();
         (x.boronganRows || []).forEach(function (r) {
@@ -811,12 +859,25 @@
         });
         x.bruto = round(sum(x.boronganRows, function (r) { return bytBoronganCalc(r).nilaiKini; }));
         x.potRetensi = round(x.bruto * num(x.retensiPct) / 100);
+        x.cekMdr = bytMdrOverlap(d);
+      }
+      var openKsbs = bytOpenKasbon(x.penerima, d.id);
+      if (x.potongKsbAuto) {
+        x.kasbonIds = openKsbs.map(function (k) { return k.id; });
+        x.potKasbon = round(sum(openKsbs, function (k) { return k.data.nilai; }));
+        x.kasbonInfo = openKsbs.length
+          ? "Otomatis melunasi " + openKsbs.length + " kasbon: " + openKsbs.map(function (k) { return k.no + " (" + F.rp(k.data.nilai) + ")"; }).join(", ")
+          : "Tidak ada kasbon (KSB) terbuka atas nama " + (x.penerima || "penerima ini") + ".";
+      } else {
+        x.kasbonIds = [];
+        x.kasbonInfo = openKsbs.length
+          ? "Tersedia " + openKsbs.length + " kasbon (KSB) disetujui belum dipotong: " + openKsbs.map(function (k) { return k.no + " (" + F.rp(k.data.nilai) + ")"; }).join(", ") + " — centang potong otomatis di atas untuk menautkannya."
+          : "";
       }
       x.nilai = Math.max(0, round(x.bruto - num(x.potKasbon) - num(x.potRetensi)));
     },
     onChange: function (d, p) {
       var x = d.data;
-      if (p === "skema") later("BYT");
       if (p === "uph" || p === "abs") {
         var had = (x.harianRows || []).length;
         x.rowsInit = false;
@@ -875,8 +936,12 @@
         footH.push([{ s: 6, h: "NETO DIBAYARKAN", c: "num" }, { h: "<strong>" + F.num(x.nilai) + "</strong>", c: "num" }, { h: "" }]);
         tbl = rtable(colsH, rowsH, footH, "Daftar Upah Tukang Harian (OH)");
       }
+      var filesHtml = (x.bukti || []).length
+        ? '<p class="report__note"><strong>Lampiran bukti (' + x.bukti.length + ' berkas):</strong> ' + x.bukti.map(function (f) { return esc(f.name || "Lampiran"); }).join(", ") + ".</p>"
+        : "";
       return head + tbl + terbilangLine(x.nilai) +
-        (x.ket ? '<div class="report__text"><strong>Catatan lapangan</strong><p>' + esc(x.ket).replace(/\n/g, "<br>") + "</p></div>" : "");
+        (x.ket ? '<div class="report__text"><strong>Catatan lapangan</strong><p>' + esc(x.ket).replace(/\n/g, "<br>") + "</p></div>" : "") +
+        filesHtml;
     }
   });
 
@@ -917,7 +982,13 @@
       if (v > 0) { breakdown.pendingTotal += v; breakdown.pendingCount++; }
     });
 
-    var byrs = docPool("BYR", inc), byts = docPool("BYT", inc), kass = docPool("KAS", inc), poPaidMap = {};
+    var byrs = docPool("BYR", inc), byts = docPool("BYT", inc), kass = docPool("KAS", inc), mdrs = docPool("MDR", inc), lbrs = docPool("LBR", inc), poPaidMap = {};
+    ["MDR", "LBR"].forEach(function (tp) {
+      S.docs.list({ type: tp, status: ["draf", "diajukan", "diperiksa"] }).forEach(function (d) {
+        var v = tp === "MDR" ? num(d.data && d.data.bruto) : num(d.data && d.data.total);
+        if (v > 0) { breakdown.pendingTotal += v; breakdown.pendingCount++; }
+      });
+    });
     byrs.forEach(function (b) {
       var x = b.data || {}, v = num(x.nilai);
       if (!v) return;
@@ -943,7 +1014,7 @@
     });
 
     byts.forEach(function (b) {
-      var x = b.data || {}, v = num(x.nilai);
+      var x = b.data || {}, v = num(x.bruto || x.nilai);
       if (!v) return;
       breakdown.tukang += v;
       if (x.skema === "Borongan (Progres %)" && (x.boronganRows || []).length) {
@@ -962,6 +1033,32 @@
         }
       }
       if (x.seksi && secs[x.seksi]) { secs[x.seksi].realisasi += v; breakdown.allocated += v; }
+      else { un.realisasi += v; breakdown.unallocated += v; }
+    });
+
+    mdrs.forEach(function (m) {
+      var x = m.data || {}, mRows = x.rows || [];
+      if (mRows.length) {
+        mRows.forEach(function (r) {
+          var v = round((num(r.volKum) - num(r.volLalu)) * num(r.harga));
+          if (!(v > 0)) return;
+          breakdown.tukang += v;
+          var it = r.wbs && byWbs[r.wbs];
+          if (it && secs[it.sec]) { secs[it.sec].realisasi += v; breakdown.allocated += v; }
+          else { un.realisasi += v; breakdown.unallocated += v; }
+        });
+      } else {
+        var vm = num(x.bruto);
+        if (vm > 0) { breakdown.tukang += vm; un.realisasi += vm; breakdown.unallocated += vm; }
+      }
+    });
+
+    lbrs.forEach(function (l) {
+      var x = l.data || {}, v = num(x.total);
+      if (!(v > 0)) return;
+      breakdown.tukang += v;
+      var it = x.wbs && byWbs[x.wbs];
+      if (it && secs[it.sec]) { secs[it.sec].realisasi += v; breakdown.allocated += v; }
       else { un.realisasi += v; breakdown.unallocated += v; }
     });
 
@@ -996,11 +1093,25 @@
     return { rows: rows, breakdown: breakdown };
   }
   function costData(opts) { return costSummary(opts).rows; }
+  function matchTerminIdx(val, idx) {
+    return val !== "" && val != null && +val === idx;
+  }
   function terminData() {
-    var invs = approved("INV");
+    var invs = approved("INV"), bils = approved("BIL");
+    var bilUsedOpn = {};
+    invs.forEach(function (d) { if (d.data && d.data.opn) bilUsedOpn[d.data.opn] = 1; });
     return terminList().map(function (t, i) {
-      var l = invs.filter(function (d) { return +d.data.termin === i; });
-      var ditagih = sum(l, function (d) { return invTagihan(d.data); }), diterima = sum(l, function (d) { return invDiterima(d.data); });
+      var li = invs.filter(function (d) { return matchTerminIdx(d.data.termin, i); });
+      var lb = bils.filter(function (d) {
+        var x = d.data || {};
+        if (x.opn && bilUsedOpn[x.opn]) return false;
+        return matchTerminIdx(x.termin, i);
+      });
+      var ditagih = sum(li, function (d) { return invTagihan(d.data); }) + sum(lb, function (d) { return num(d.data.tagihan); });
+      var diterima = sum(li, function (d) { return invDiterima(d.data); }) + sum(lb, function (d) {
+        var x = d.data || {}, net = num(x.neto) || num(x.tagihan);
+        return x.statusBayar === "Lunas" ? net : x.statusBayar === "Sebagian" ? num(x.diterima) : 0;
+      });
       return { label: "T" + t.no + " " + t.label + " (" + F.num(t.pct, 2) + "%)", nilai: t.value, ditagih: round(ditagih), diterima: round(diterima), idx: i };
     });
   }
@@ -1021,6 +1132,13 @@
     });
     docPool("BYR", inc).forEach(function (d) { if (d.data.date) row(monthKey(d.data.date)).keluar += num(d.data.nilai); });
     docPool("BYT", inc).forEach(function (d) { if (d.data.date) row(monthKey(d.data.date)).keluar += num(d.data.nilai); });
+    docPool("MDR", inc).forEach(function (d) {
+      if (d.data.date) {
+        var bayar = d.data.bayar != null ? num(d.data.bayar) : num(d.data.bruto);
+        row(monthKey(d.data.date)).keluar += bayar;
+      }
+    });
+    docPool("LBR", inc).forEach(function (d) { if (d.data.date) row(monthKey(d.data.date)).keluar += num(d.data.total); });
     docPool("KAS", inc).forEach(function (d) {
       (d.data.rows || []).forEach(function (r) { var dt = r.tgl || d.data.sampai || d.data.dari; if (dt) row(monthKey(dt)).keluar += num(r.nilai); });
     });
@@ -1163,8 +1281,8 @@
       { key: "seksi", label: "Seksi RAB", type: "select", options: rabSections, empty: "— otomatis dari LH/jadwal minggu ini —", help: "Diteruskan ke opname tukang (BYT) untuk alokasi Cost Control." },
       { key: "date", label: "Tanggal", type: "date", required: true },
       { key: "rows", label: "Daftar upah", type: "table", totals: ["jumlah"], seedLabel: "Isi dari ABS", addLabel: "Tambah orang",
-        seed: function (d) { var a = d.data.abs && S.docs.get(d.data.abs); if (!a) { alert("Pilih absensi (ABS) dulu."); return []; } return uphRowsFromAbs(a); },
-        columns: [{ key: "nama", label: "Nama", type: "text", width: "34%" }, { key: "oh", label: "Hari orang (OH)", type: "number" }, { key: "upah", label: "Upah / hari", type: "money" },
+        seed: function (d) { var a = d.data.abs && S.docs.get(d.data.abs); if (!a) { toast("Pilih absensi (ABS) dulu.", "warn"); return null; } return uphRowsFromAbs(a); },
+        columns: [{ key: "nama", label: "Nama", type: "text", width: "34%" }, { key: "oh", label: "Hari Kerja (OH)", type: "number" }, { key: "upah", label: "Upah / hari", type: "money" },
           { key: "jumlah", label: "Jumlah", type: "computed", format: "money", calc: function (r) { return round(num(r.oh) * num(r.upah)); } }] },
       { key: "total", label: "Total upah", type: "computed", format: "money", print: false }
     ],
@@ -1184,9 +1302,9 @@
       { label: "Catat opname tukang (BYT ke Finance)", show: function (d) { return d.status === "disetujui" && !uphBayar(d); },
         run: function (d) {
           var rows = (d.data.rows || []).map(function (r) { return { nama: r.nama || "", keahlian: "", oh: num(r.oh), upah: num(r.upah), lembur: 0, jumlah: round(num(r.oh) * num(r.upah)) }; });
-          return DF.createFrom("BYT", { data: { skema: "Harian (OH)", uph: d.id, abs: d.data.abs || "", seksi: uphSeksi(d), periode: "Minggu " + (d.data.week || ""), penerima: "Regu Tukang Proyek", harianRows: rows, rowsInit: true, date: today(), ket: "Pembayaran upah mingguan " + d.no }, links: [d.id] }, "Dari " + d.no);
+          return createSafe("BYT", "D6", { data: { skema: "Harian (OH)", uph: d.id, abs: d.data.abs || "", seksi: uphSeksi(d), periode: "Minggu " + (d.data.week || ""), penerima: "Regu Tukang Proyek", harianRows: rows, rowsInit: true, date: today(), ket: "Pembayaran upah mingguan " + d.no }, links: [d.id] }, "Dari " + d.no, "Finance");
         } },
-      { label: "Buka pembayaran tercatat", show: function (d) { return !!uphBayar(d); }, run: function (d) { var b = uphBayar(d); return S.href(b.type, b.id); } }
+      { label: "Buka pembayaran tercatat", show: function (d) { return !!uphBayar(d) && canDeck("D6"); }, run: function (d) { var b = uphBayar(d); return S.href(b.type, b.id); } }
     ],
     report: function (d, c) {
       var x = d.data, p = c.project || {};
@@ -1465,8 +1583,8 @@
     var totPiutang = sum(arRows, function (r) { return r.sisa; });
 
     var h = '<div class="panel__head"><h2>Ringkasan tagihan termin &amp; piutang — ' + esc((S.project() || {}).name || "") + '</h2>' +
-      '<span class="btn-row"><a class="btn btn--sm" href="' + esc(S.base() + "finance/billing/") + '">Paket Tagihan (BIL)</a>' +
-      '<a class="btn btn--sm" href="' + esc(S.base() + "finance/cost-control/") + '">Buka Cost Control →</a></span></div>';
+      '<span class="btn-row"><a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/billing/") + '">Paket Tagihan (BIL)</a>' +
+      '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/cost-control/") + '">Buka Cost Control →</a></span></div>';
     h += '<div class="grid grid-4 ops-kpi">' +
       '<div class="panel kpi"><span class="label">Total termin kontrak</span><span class="value">' + F.rp(totKontrak) + "</span></div>" +
       '<div class="panel kpi"><span class="label">Sudah ditagih (+PPN)</span><span class="value">' + F.rp(totTagih) + "</span></div>" +
@@ -1479,7 +1597,7 @@
       return [esc(t.label), F.rp(t.nilai), F.rp(t.ditagih), F.rp(t.diterima), t.diterima ? badge("ok", "Diterima") : t.ditagih ? badge("warn", "Ditagih") : badge("neutral", "Belum ditagih")];
     }), ["Total", F.rp(totKontrak), F.rp(totTagih), F.rp(totTerima), ""], [1, 2, 3]);
 
-    h += '<h3 class="ops-h2">Piutang klien belum lunas (AR Aging)</h3>';
+    h += '<h3 class="ops-h2">Piutang Klien Belum Lunas</h3>';
     if (!arRows.length) h += '<p class="muted small">Tidak ada piutang tagihan disetujui yang belum lunas.</p>';
     else h += ptable(["Dokumen", "Termin", "Jatuh tempo", "Umur piutang", "Sisa tagihan", ""], arRows.map(function (r) {
       var ag = !r.jt ? badge("neutral", "—") : r.ov <= 0 ? badge("ok", "Belum jatuh tempo") : r.ov <= 7 ? badge("warn", "Lewat " + r.ov + " hr (1–7)") : r.ov <= 30 ? badge("bad", "Lewat " + r.ov + " hr (8–30)") : badge("bad", "Lewat " + r.ov + " hr (>30)");
@@ -1496,9 +1614,9 @@
 
     var h = '<div class="panel__head"><div><h2>Cost Control — ' + esc((S.project() || {}).name || "") + '</h2>' +
       '<p class="muted small" style="margin:.2rem 0 0">Pengeluaran yang belum masuk kategori RAB tetap dihitung pada baris <strong>Belum dialokasikan</strong> dan masuk ke Total Pengeluaran Proyek.</p></div>' +
-      '<span class="btn-row"><a class="btn btn--sm" href="' + esc(S.base() + "finance/pengeluaran/") + '">Pengeluaran &amp; Opname Tukang</a>' +
-      '<a class="btn btn--sm" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek</a>' +
-      '<button type="button" class="btn btn--sm btn--primary" data-ops-act="cc-snap">Simpan snapshot (CC)</button></span></div>';
+      '<span class="btn-row"><a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/pengeluaran/") + '">Pengeluaran &amp; Opname Tukang</a>' +
+      '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek</a>' +
+      '<button type="button" class="btn btn--sm btn--primary" data-ops-act="cc-snap">Buat Arsip Laporan Biaya (PDF)</button></span></div>';
 
     h += '<div class="fin-cc-bar">' +
       '<label class="fin-cc-bar__toggle">' +
@@ -1508,33 +1626,33 @@
       '</div>';
 
     h += '<div class="grid grid-4 ops-kpi">' +
-      '<div class="panel kpi"><span class="label">RAB / RAP</span><span class="value">' + F.rp(tot.rap) + '</span><span class="muted small">RAB: ' + F.rp(tot.rab) + '</span></div>' +
+      '<div class="panel kpi"><span class="label">Anggaran RAP</span><span class="value">' + F.rp(tot.rap) + '</span><span class="muted small">Nilai RAB: ' + F.rp(tot.rab) + '</span></div>' +
       '<div class="panel kpi"><span class="label">Total Pengeluaran ' + (ccIncludePending ? "(Semua)" : "(Disetujui)") + '</span><span class="value">' + F.rp(tot.realisasi) + '</span><span class="muted small">Teralokasi ' + F.rp(br.allocated) + ' · Belum alokasi ' + F.rp(br.unallocated) + '</span></div>' +
-      '<div class="panel kpi"><span class="label">Eksposur (Realisasi + PO Terbuka)</span><span class="value">' + F.rp(tot.exposure) + '</span><span class="muted small">PO terbuka: ' + F.rp(tot.openKomitmen) + '</span></div>' +
+      '<div class="panel kpi"><span class="label">Total Terpakai + PO Berjalan</span><span class="value">' + F.rp(tot.exposure) + '</span><span class="muted small">PO berjalan: ' + F.rp(tot.openKomitmen) + '</span></div>' +
       '<div class="panel kpi"><span class="label">Sisa Anggaran RAP</span><span class="value">' + F.rp(tot.sisa) + '</span><span class="muted small">' + (tot.sisa < 0 ? badge("bad", "Melebihi RAP") : (tot.rap > 0 ? F.num(tot.exposure / tot.rap * 100, 1) + "% terserap" : "RAP belum diisi")) + '</span></div></div>';
 
     h += '<div class="grid grid-4 ops-kpi" style="margin-top:10px">' +
       '<div class="panel kpi"><span class="label">Material &amp; Alat (BYR)</span><span class="value">' + F.rp(br.materialAlat) + '</span></div>' +
-      '<div class="panel kpi"><span class="label">Opname Tukang (BYT / Upah)</span><span class="value">' + F.rp(br.tukang) + '</span></div>' +
+      '<div class="panel kpi"><span class="label">Opname Tukang, Mandor &amp; Lembur</span><span class="value">' + F.rp(br.tukang) + '</span></div>' +
       '<div class="panel kpi"><span class="label">SMKK / K3 (BYR)</span><span class="value">' + F.rp(br.smkk) + '</span></div>' +
       '<div class="panel kpi"><span class="label">Subkon, Umum &amp; Kas Kecil</span><span class="value">' + F.rp(br.subkonUmum + br.kasKecil) + '</span><span class="muted small">Kas kecil: ' + F.rp(br.kasKecil) + '</span></div></div>';
 
     h += '<h3 class="ops-h2">Rincian Cost Control per Kategori RAB</h3>';
-    h += ptable(["Kategori", "Uraian", "RAB", "RAP", "Komitmen (PO)", "PO terbuka", "Realisasi (BYR+BYT+KAS)", "Eksposur", "Sisa anggaran"], rows.map(function (r) {
+    h += ptable(["Kategori", "Uraian", "RAB", "RAP", "Komitmen (PO)", "PO berjalan", "Realisasi Biaya", "Terpakai + PO", "Sisa anggaran"], rows.map(function (r) {
       var nm = r.isUnallocated ? '<strong>' + esc(r.nama) + '</strong> ' + badge("warn", "Perlu alokasi") : esc(r.nama);
       return [esc(r.kode), nm, F.rp(r.rab), F.rp(r.rap), F.rp(r.komitmen), F.rp(r.openKomitmen), F.rp(r.realisasi), F.rp(r.exposure), (r.sisa < 0 ? badge("bad", "Melebihi") + " " : "") + F.rp(r.sisa)];
     }), ["", "Total Keseluruhan Proyek", F.rp(tot.rab), F.rp(tot.rap), F.rp(tot.komitmen), F.rp(tot.openKomitmen), F.rp(tot.realisasi), F.rp(tot.exposure), F.rp(tot.sisa)], [2, 3, 4, 5, 6, 7, 8]);
     if (!rows.length) h += '<p class="muted small">RAB proyek ini belum ada. Pengeluaran tanpa kategori tetap tampil pada baris “Belum dialokasikan ke kategori RAB”.</p>';
-    h += '<p class="muted small">Eksposur = Realisasi (BYR Material/SMKK + BYT Opname Tukang + KAS) + Komitmen PO terbuka; Sisa anggaran = RAP − Eksposur.</p>';
+    h += '<p class="muted small">Total Terpakai + PO = Realisasi (BYR Material/SMKK + BYT Opname Tukang + MDR Mandor + LBR Lembur + KAS) + Komitmen PO berjalan; Sisa anggaran = RAP − Total Terpakai.</p>';
 
     h += '<h3 class="ops-h2">Arus kas per bulan</h3>' + ptable(["Bulan", "Ditagih", "Kas masuk", "Kas keluar", "Saldo kumulatif"], kas.map(function (k) {
       return [esc(k.bulan), F.rp(k.ditagih), F.rp(k.masuk), F.rp(k.keluar), (k.saldo < 0 ? badge("bad", "Defisit") + " " : "") + F.rp(k.saldo)];
     }), null, [1, 2, 3, 4]);
 
-    /* ---- AP Aging (Hutang Supplier: PO Diterima Belum Lunas) ---- */
+    /* ---- Tagihan Supplier Belum Dibayar (PO Diterima PNR Belum Lunas) ---- */
     var apRows = [];
     approved("PO").forEach(function (po) {
-      var r = poRecv(po), totPo = num(po.data.total), recvVal = round(totPo * r.pct), paid = poPaid(po.id);
+      var r = poRecv(po), totPo = num(po.data.total), recvVal = round(totPo * r.pct), paid = poPaid(po.id, null, !ccIncludePending);
       var dueVal = r.pct > 0 ? Math.max(0, recvVal - paid) : 0;
       if (!(dueVal > 100)) return;
       var v = vendorInfo(po.data.vendor), m3 = poThreeWay(po);
@@ -1543,12 +1661,12 @@
       apRows.push({ po: po, vendor: po.data.vendor || "—", rek: v.rekening || "", syarat: po.data.syarat || "—", jt: jt, ov: ov, recvVal: recvVal, paid: paid, sisa: dueVal, m3: m3 });
     });
     apRows.sort(function (a, b) { return b.ov - a.ov; });
-    h += '<h3 class="ops-h2">Hutang supplier (AP Aging · barang sudah diterima PNR)</h3>';
-    if (!apRows.length) h += '<p class="muted small">Tidak ada hutang PO (semua barang diterima sudah lunas dibayar atau belum ada PNR).</p>';
+    h += '<h3 class="ops-h2">Tagihan Supplier Belum Dibayar (barang sudah diterima PNR)</h3>';
+    if (!apRows.length) h += '<p class="muted small">Tidak ada tagihan PO belum dibayar (semua barang diterima sudah lunas atau belum ada PNR).</p>';
     else h += ptable(["PO", "Vendor & rekening", "Syarat / est. tempo", "3-Way", "Sisa bayar", ""], apRows.map(function (r) {
       var jtBadge = r.ov > 0 ? badge("bad", "Lewat " + r.ov + " hr") : badge("neutral", F.dateShort(r.jt));
       return [docLink(r.po), "<strong>" + esc(r.vendor) + "</strong>" + (r.rek ? '<br><span class="muted small">' + esc(r.rek) + "</span>" : ""), esc(r.syarat) + "<br>" + jtBadge, badge(r.m3.k, r.m3.t), F.rp(r.sisa), '<button type="button" class="btn btn--sm btn--primary" data-ops-act="byr-from-po" data-id="' + esc(r.po.id) + '">Catat bayar</button>'];
-    }), ["Total hutang siap bayar", "", "", "", F.rp(sum(apRows, function (r) { return r.sisa; })), ""], [4]);
+    }), ["Total siap dibayar", "", "", "", F.rp(sum(apRows, function (r) { return r.sisa; })), ""], [4]);
 
     return h;
   };
@@ -1562,12 +1680,16 @@
     var h = "<h2>Pekerja aktif</h2>" + ptable(["Jenis", "Orang", "Borongan", "Upah harian (jika masuk semua)"], jj.map(function (j) { return [esc(j), String(by[j].n), String(by[j].b), F.rp(by[j].up)]; }),
       ["Total", String(kry.length), String(kry.filter(function (d) { return d.data.skema === "Borongan"; }).length), F.rp(sum(kry, function (d) { return d.data.skema === "Borongan" ? 0 : d.data.upah; }))], [1, 2, 3]);
     h += '<p class="muted small">BPJS Jasa Konstruksi: ' + jak + " dari " + kry.length + " pekerja aktif terdaftar.</p>";
-    var abs = approved("ABS"), uph = S.docs.list({ type: "UPH" });
-    var open = abs.filter(function (a) { return !uph.some(function (u) { return u.data.abs === a.id && u.status !== "dikembalikan"; }); });
-    h += '<h2 class="ops-h2">Absensi disetujui yang belum dibuat daftar upahnya</h2>' + ptable(["Absensi", "Minggu", "Total upah", ""], open.map(function (a) {
+    var abs = approved("ABS"), uph = S.docs.list({ type: "UPH" }), byt = S.docs.list({ type: "BYT" });
+    var open = abs.filter(function (a) {
+      var hasUph = uph.some(function (u) { return u.data.abs === a.id && u.status !== "dikembalikan"; });
+      var hasByt = byt.some(function (b) { return b.data.abs === a.id && b.status !== "dikembalikan" && b.status !== "ditolak"; });
+      return !hasUph && !hasByt;
+    });
+    h += '<h2 class="ops-h2">Absensi disetujui yang belum dibuat daftar upah / opname tukangnya</h2>' + ptable(["Absensi", "Minggu", "Total upah", ""], open.map(function (a) {
       return [docLink(a), String(a.data.week || ""), F.rp(a.data.totalUpah), '<button type="button" class="btn btn--sm btn--primary" data-ops-act="uph-from-abs" data-id="' + esc(a.id) + '">Buat daftar upah</button>'];
     }), null, [2]);
-    if (!open.length) h += '<p class="muted small">' + (abs.length ? "Semua absensi disetujui sudah punya daftar upah." : "Belum ada absensi disetujui — absensi dibuat di Konstruksi → Absensi.") + "</p>";
+    if (!open.length) h += '<p class="muted small">' + (abs.length ? "Semua absensi disetujui sudah masuk daftar upah (UPH) atau opname tukang (BYT)." : "Belum ada absensi disetujui — absensi dibuat di Konstruksi → Absensi.") + "</p>";
     return h;
   };
 
@@ -1618,7 +1740,10 @@
       else cd = '<span class="value">—</span><span class="muted small">Lama pemeliharaan belum diisi di Kontrak.</span>';
     } else cd = '<span class="value">Belum mulai</span><span class="muted small">Dihitung dari tanggal BA ST1 + masa pemeliharaan kontrak' + (hari ? " (" + hari + " hari)" : "") + ".</span>";
     var terms = terminList(), last = terms[terms.length - 1], ret = k ? round(num(k.data.nilai) * num(k.data.retensiPct) / 100) : 0;
-    var lastInv = last ? S.docs.list({ type: "INV", where: function (d) { return +d.data.termin === terms.length - 1 && d.status !== "dikembalikan"; } })[0] : null;
+    var lastInv = last ? (
+      S.docs.list({ type: "INV", where: function (d) { return matchTerminIdx(d.data.termin, terms.length - 1) && d.status !== "dikembalikan"; } })[0] ||
+      S.docs.list({ type: "BIL", where: function (d) { return matchTerminIdx(d.data.termin, terms.length - 1) && d.status !== "dikembalikan"; } })[0] || null
+    ) : null;
     var rc = '<span class="value">' + (ret ? F.rp(ret) : "—") + '</span><span class="muted small">' + (k ? F.num(k.data.retensiPct, 2) + "% dari nilai kontrak" : "Kontrak belum ada.") + "</span>";
     if (last) rc += '<span class="muted small">Termin terakhir: ' + esc(last.label) + " — " + F.rp(last.value) + "</span>" + (lastInv ? "<span>" + docLink(lastInv) + " " + badge(lastInv.data.statusBayar === "Lunas" ? "ok" : "warn", lastInv.data.statusBayar || "Belum") + "</span>"
       : (st2 ? '<button type="button" class="btn btn--sm btn--primary" data-ops-act="inv-retensi">Buat tagihan retensi (INV)</button>' : '<span class="muted small">Tagihan dibuat setelah BA ST2.</span>'));
@@ -1633,7 +1758,9 @@
     /* ---- Rapor Penutupan Proyek (Post-Mortem) & 1-Klik Portofolio Web ---- */
     var nilaiK = k ? num(k.data.nilai) : num(p.value);
     var costRows = costData(), totRap = sum(costRows, function (r) { return r.rap; }), totReal = sum(costRows, function (r) { return r.realisasi; });
-    if (window.DAPlus && DAPlus.actualCost) { try { var ac = DAPlus.actualCost().total; if (ac > totReal) totReal = ac; } catch (e) {} }
+    if (window.DAPlus && DAPlus.btlCalc) { try { var bc = DAPlus.btlCalc(); if (bc && bc.rapTotal > totRap) totRap = bc.rapTotal; } catch (e) {} }
+    if (window.DAPlus && DAPlus.rapl) { try { var rl = DAPlus.rapl(); if (rl && rl.total > totReal) totReal = rl.total; } catch (e) {} }
+    else if (window.DAPlus && DAPlus.actualCost) { try { var ac = DAPlus.actualCost().total; if (ac > totReal) totReal = ac; } catch (e) {} }
     var marginPlan = nilaiK > 0 && totRap > 0 ? nilaiK - totRap : null;
     var marginAct = nilaiK > 0 && totReal > 0 ? nilaiK - totReal : null;
     var marginPct = marginAct != null && nilaiK > 0 ? (marginAct / nilaiK * 100) : null;
@@ -1660,15 +1787,15 @@
     "pnr-from-po": function (id) { var po = S.docs.get(id); return DF.createFrom("PNR", { data: { po: id, date: today(), items: pnrRows(po), itemsInit: true }, links: [id] }, "Dari " + po.no); },
     "byr-from-po": function (id) {
       var po = S.docs.get(id); if (!po) return "";
-      var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), paid = poPaid(po.id), sisa = Math.max(0, recvVal - paid);
-      return DF.createFrom("BYR", { data: { kategori: "Material", po: po.id, penerima: po.data.vendor || "", nilai: sisa || tot, date: today(), ket: "Pembayaran " + po.no + " (" + Math.round(r.pct * 100) + "% diterima PNR)" }, links: [po.id] }, "Bayar " + po.no);
+      var r = poRecv(po), tot = num(po.data.total), recvVal = round(tot * r.pct), paid = poPaid(po.id, null, !ccIncludePending), sisa = Math.max(0, recvVal - paid);
+      return createSafe("BYR", "D6", { data: { kategori: "Material", po: po.id, penerima: po.data.vendor || "", nilai: sisa || tot, date: today(), ket: "Pembayaran " + po.no + " (" + Math.round(r.pct * 100) + "% diterima PNR)" }, links: [po.id] }, "Bayar " + po.no, "Finance");
     },
     "wa-inv": function (id) { var inv = S.docs.get(id); if (inv) waOpen(clientPhone(), invWaText(inv)); return ""; },
     "cc-snap": function () { return DF.createFrom("CC", { data: snapshot() }, "Snapshot cost control"); },
     "uph-from-abs": function (id) { var a = S.docs.get(id); return DF.createFrom("UPH", { data: { abs: id, week: a.data.week, seksi: weekSeksi(a.data.week), date: today(), rows: uphRowsFromAbs(a), rowsInit: true }, links: [id] }, "Dari " + a.no); },
-    "inv-retensi": function () { var n = terminList().length - 1; return DF.createFrom("INV", { data: { termin: n, date: today(), statusBayar: "Belum" } }, "Tagihan retensi"); },
-    "ba-st1": function () { var k = ktrDoc(); return DF.createFrom("BA", { data: { jenis: "ST1", date: today(), masaPemeliharaan: k ? num(k.data.pemeliharaanHari) : 90 } }, "BAST-1 dari Serah terima"); },
-    "ba-st2": function () { var st1 = S.docs.list({ type: "BA" }).filter(function (d) { return d.data.jenis === "ST1"; })[0]; return DF.createFrom("BA", { data: { jenis: "ST2", date: today(), refST1: st1 ? st1.id : "" } }, "BAST-2 dari Serah terima"); },
+    "inv-retensi": function () { var n = terminList().length - 1; return createSafe("INV", "D6", { data: { termin: n, date: today(), statusBayar: "Belum" } }, "Tagihan retensi", "Finance"); },
+    "ba-st1": function () { var k = ktrDoc(); return createSafe("BA", "D4", { data: { jenis: "ST1", date: today(), masaPemeliharaan: k ? num(k.data.pemeliharaanHari) : 90 } }, "BAST-1 dari Serah terima", "Konstruksi"); },
+    "ba-st2": function () { var st1 = S.docs.list({ type: "BA" }).filter(function (d) { return d.data.jenis === "ST1"; })[0]; return createSafe("BA", "D4", { data: { jenis: "ST2", date: today(), refST1: st1 ? st1.id : "" } }, "BAST-2 dari Serah terima", "Konstruksi"); },
     "to-portfolio": function () {
       var p = S.project() || {}; if (!p.code) return "";
       var payload = {
@@ -1697,7 +1824,7 @@
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ops-act]"); if (!b) return;
     var fn = ACTS[b.getAttribute("data-ops-act")];
-    try { go(fn(b.getAttribute("data-id"))); } catch (err) { alert(err.message); }
+    try { go(fn(b.getAttribute("data-id"))); } catch (err) { toast(err.message || "Gagal menjalankan aksi.", "bad"); }
   });
   document.addEventListener("change", function (e) {
     var cb = e.target.closest("[data-ops-cc-pending]");

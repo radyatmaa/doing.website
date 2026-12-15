@@ -289,8 +289,8 @@ if ($action === 'decide') {
 /* ---------- aksi staf ---------- */
 $user = da_require_auth();
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
-if (da_tier_level((string)$user['tier']) < 3) {
-    da_json(['ok' => false, 'message' => 'Hanya Team Leader ke atas yang dapat mengelola tautan klien.'], 403);
+if (da_tier_level((string)$user['tier']) < 3 && !da_user_custom_authority($user, 'client_portal')) {
+    da_json(['ok' => false, 'message' => 'Hanya Team Leader ke atas atau peran berwewenang Portal Klien yang dapat mengelola tautan klien.'], 403);
 }
 $loadOwn = function (string $id) use ($db, $user): array {
     $st = $db->prepare('SELECT * FROM client_links WHERE id = ? LIMIT 1');

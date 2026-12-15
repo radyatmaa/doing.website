@@ -188,10 +188,30 @@ function da_user_public(array $row): array {
     if (!is_array($navOrder)) {
         $navOrder = [];
     }
+    $tierStr = (string)$row['tier'];
+    $roleLevel = da_tier_level($tierStr);
+    $roleIsSystem = true;
+    $roleAuths = [];
+    try {
+        if (function_exists('da_role_find')) {
+            $rMeta = da_role_find(da_db(), $tierStr);
+            if ($rMeta) {
+                $roleLevel = (int)($rMeta['baseLevel'] ?? $roleLevel);
+                $roleIsSystem = !empty($rMeta['isSystem']);
+                if (!$roleIsSystem && is_array($rMeta['authorities'] ?? null)) {
+                    $roleAuths = array_values($rMeta['authorities']);
+                }
+            }
+        }
+    } catch (Throwable $e) {
+    }
     return [
         'username'       => (string)$row['username'],
         'name'           => (string)$row['name'],
-        'tier'           => (string)$row['tier'],
+        'tier'           => $tierStr,
+        'roleLevel'      => $roleLevel,
+        'roleIsSystem'   => $roleIsSystem,
+        'roleAuthorities'=> $roleAuths,
         'division'       => (string)($row['division'] ?? ''),
         'projects'       => array_values($projects),
         'approved'       => $approved === 1,
@@ -200,7 +220,7 @@ function da_user_public(array $row): array {
         'mustChangePass' => (int)($row['must_change_pass'] ?? 0) === 1,
         'totpEnabled'    => (int)($row['totp_enabled'] ?? 0) === 1,
         'recoveryLeft'   => da_recovery_left($row),
-        'divisionMissing'=> da_tier_level((string)$row['tier']) < 5 && trim((string)($row['division'] ?? '')) === '',
+        'divisionMissing'=> $roleLevel < 5 && $roleIsSystem && trim((string)($row['division'] ?? '')) === '',
         'showOnStudio'   => (int)($row['show_on_studio'] ?? 0) === 1,
         'studioRole'     => (string)($row['studio_role'] ?? ''),
         'studioBio'      => (string)($row['studio_bio'] ?? ''),
@@ -1637,12 +1657,12 @@ function da_doc_deck(string $docType): string {
     return match ($docType) {
         'VND' => 'D1',
         'LEAD', 'PNW' => 'D2',
-        'KTR', 'RAB', 'RAP', 'RPL', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK', 'BTL', 'GBR', 'MAR', 'RFI', 'HP', 'EOT' => 'D3',
-        'LH', 'ABS', 'LM', 'LB', 'OPN', 'MR', 'LPI', 'NCR', 'CCO', 'BA' => 'D4',
-        'PO', 'PNR', 'STK' => 'D5',
-        'INV', 'BYR', 'CC', 'BIL', 'KAS', 'JU', 'COA', 'LKSET' => 'D6',
+        'KTR', 'RAB', 'RAP', 'RPL', 'AHSP', 'DHSP', 'JDW', 'RPB', 'LPB', 'DOK', 'BTL', 'SPK', 'GBR', 'MAR', 'RFI', 'HP', 'EOT' => 'D3',
+        'LH', 'ABS', 'LM', 'LB', 'OPN', 'MR', 'LPI', 'K3', 'NCR', 'CCO', 'BA' => 'D4',
+        'RFQ', 'PO', 'PNR', 'STK' => 'D5',
+        'INV', 'BYR', 'BYT', 'PJK', 'CC', 'BIL', 'KAS', 'JU', 'COA', 'LKSET' => 'D6',
         'KRY', 'UPH', 'MDR', 'KSB', 'LBR', 'KAR', 'ABK', 'CUTI', 'GAJI', 'PKJ' => 'D7',
-        'SRT', 'LGL', 'IZN', 'SRP', 'LGP', 'ASET', 'KNP' => 'D8',
+        'SRT', 'LGL', 'MOM', 'IZN', 'SRP', 'LGP', 'ASET', 'KNP' => 'D8',
         'PL', 'GRS' => 'D9',
         'ART' => 'D10',
         default => 'D0',
@@ -1899,14 +1919,30 @@ function da_user_has_authority(array $u, string $authKey): bool {
     return false;
 }
 
+function da_user_custom_authority(array $u, string $authKey): bool {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 5) {
+        return true;
+    }
+    try {
+        $r = da_role_find(da_db(), (string)($u['tier'] ?? ''));
+        if ($r && !$r['isSystem']) {
+            return in_array($authKey, $r['authorities'], true);
+        }
+    } catch (Throwable $e) {
+    }
+    return false;
+}
+
 function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
-    if (da_tier_level((string)$u['tier']) >= 5) {
+    $lv = da_tier_level((string)($u['tier'] ?? ''));
+    if ($lv >= 5) {
         return true;
     }
     if ($deck === 'D0') {
         return true;
     }
-    // Cek checklist authorities peran kustom / yang disesuaikan CEO
+    // Cek checklist authorities hanya untuk peran kustom (non-sistem).
+    // Peran bawaan (Head/Team Leader/Staff) wajib tunduk pada isolasi divisi agar Head lintas divisi tidak melampaui batas dek.
     $deckAuthMap = [
         'D1'  => ['proj_view'],
         'D2'  => ['crm_leads'],
@@ -1922,17 +1958,14 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
     ];
     try {
         $role = da_role_find(da_db(), (string)($u['tier'] ?? ''));
-        if ($role) {
+        if ($role && !$role['isSystem']) {
             $needed = $deckAuthMap[$deck] ?? [];
             foreach ($needed as $k) {
                 if (in_array($k, $role['authorities'], true)) {
                     return true;
                 }
             }
-            // Jika peran kustom (bukan bawaan), ikuti checklist wewenang secara ketat
-            if (!$role['isSystem']) {
-                return false;
-            }
+            return false;
         }
     } catch (Throwable $e) {
     }
@@ -1949,6 +1982,9 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
         'Administrasi' => ['D0', 'D1', 'D2', 'D8', 'D10'],
     ];
     $allowed = $map[$div] ?? ['D0', 'D10'];
+    if ($lv >= 4) {
+        $allowed[] = 'D11';
+    }
     if (in_array($deck, $allowed, true)) {
         return true;
     }
@@ -1964,19 +2000,19 @@ function da_user_can_deck(array $u, string $deck, string $docType = ''): bool {
 /** Field rahasia KAR: hanya untuk pengguna yang lolos da_user_can_payroll. */
 const DA_KAR_SENSITIVE = ['gajiPokok', 'tunjangan', 'npwp', 'ptkp', 'bpjsTk', 'bpjsKes', 'bank', 'rekening', 'nik'];
 
-/** Satu aturan penggajian: CEO, peran berwewenang payroll_view, Head berdivisi, atau divisi HR / Finance. */
+/** Satu aturan penggajian: CEO, peran kustom berwewenang payroll_view, atau divisi HR / Finance. */
 function da_user_can_payroll(array $u): bool {
     $lv = da_tier_level((string)($u['tier'] ?? ''));
     $div = trim((string)($u['division'] ?? ''));
-    if ($lv >= 5 || da_user_has_authority($u, 'payroll_view') || ($lv === 4 && $div !== '')) {
+    if ($lv >= 5 || da_user_custom_authority($u, 'payroll_view')) {
         return true;
     }
     return strcasecmp($div, 'HR') === 0 || strcasecmp($div, 'Finance') === 0;
 }
 
-/** Pembukuan perusahaan (JU, COA, LKSET): CEO, peran berwewenang finance_ledger, atau divisi Finance. */
+/** Pembukuan perusahaan (JU, COA, LKSET): CEO, peran kustom berwewenang finance_ledger, atau divisi Finance. */
 function da_user_is_finance(array $u): bool {
-    if (da_tier_level((string)($u['tier'] ?? '')) >= 5 || da_user_has_authority($u, 'finance_ledger')) {
+    if (da_tier_level((string)($u['tier'] ?? '')) >= 5 || da_user_custom_authority($u, 'finance_ledger')) {
         return true;
     }
     return strcasecmp(trim((string)($u['division'] ?? '')), 'Finance') === 0;

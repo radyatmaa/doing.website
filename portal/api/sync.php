@@ -938,15 +938,15 @@ if (!in_array($kind, ['portofolio', 'jurnal', 'tim'], true)) {
 $action = (string)($in['action'] ?? 'publish');
 $userLv = da_tier_level((string)$user['tier']);
 $div = strtolower(trim((string)($user['division'] ?? '')));
-$isHead = $userLv >= 5 || ($userLv === 4 && $div !== '');   // Head tanpa divisi belum boleh (lihat da_user_can_deck)
+$isHead = $userLv >= 5 || ($userLv === 4 && $div !== '') || da_user_custom_authority($user, 'cms_portfolio');
 $isEditorAllowed = $isHead || ($kind === 'jurnal' && $userLv >= 2 && in_array($div, ['desain', 'administrasi', 'jurnalis'], true))
                    || ($kind === 'jurnal' && str_contains(strtolower((string)$user['tier']), 'jurnalis'));
 
 if (!da_user_can_deck($user, 'D10')) {
-    da_json(['ok' => false, 'message' => 'Divisi akun Anda belum diisi. Minta CEO mengisinya di D11.'], 403);
+    da_json(['ok' => false, 'message' => 'Akun Anda belum memiliki akses ke CMS Publik (D10).'], 403);
 }
 if (!$isEditorAllowed && !($kind === 'jurnal' && $userLv >= 2)) {
-    da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang boleh menyinkronkan bagian ini.'], 403);
+    da_json(['ok' => false, 'message' => 'Hanya CEO, Head, atau peran berwewenang Portofolio yang boleh menyinkronkan bagian ini.'], 403);
 }
 
 // Cek optimistic locking versi bila dikirim oleh klien

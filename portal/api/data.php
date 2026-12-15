@@ -341,9 +341,9 @@ da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
 /* ---------------- Helper aturan dokumen & alur persetujuan ---------------- */
 
 function da_doc_policy(string $docType): array {
-    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL', 'IZN', 'KAR', 'SRP', 'LGP', 'ASET', 'KNP', 'PKJ', 'RPL'];
+    $noWorkflow = ['VND', 'LEAD', 'KRY', 'LGL', 'IZN', 'KAR', 'SRP', 'LGP', 'ASET', 'KNP', 'PKJ', 'RPL', 'MOM', 'COA', 'LKSET'];
     if (in_array($docType, $noWorkflow, true)) {
-        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => (in_array($docType, ['LGL', 'IZN', 'PKJ', 'RPL'], true) ? 'project' : 'global')];
+        return ['workflow' => false, 'check' => 'Staff', 'approve' => 'Staff', 'scope' => (in_array($docType, ['LGL', 'IZN', 'PKJ', 'RPL', 'MOM'], true) ? 'project' : 'global')];
     }
     $highApproval = ['KTR', 'JDW', 'RPB', 'LM', 'LB', 'OPN', 'CCO', 'BA', 'BTL', 'EOT'];
     if (in_array($docType, $highApproval, true)) {
@@ -352,10 +352,13 @@ function da_doc_policy(string $docType): array {
     if ($docType === 'LPB') {
         return ['workflow' => true, 'check' => 'Head', 'approve' => 'Head', 'scope' => 'project'];
     }
+    if ($docType === 'GAJI') {
+        return ['workflow' => true, 'check' => 'Head', 'approve' => 'Head', 'scope' => 'global'];
+    }
     if (in_array($docType, ['PNR', 'RFI', 'KSB'], true)) {
         return ['workflow' => true, 'check' => 'Team Leader', 'approve' => 'Team Leader', 'scope' => 'project'];
     }
-    $scope = in_array($docType, ['PNW', 'ABK', 'CUTI', 'GAJI'], true) ? 'global' : 'project';
+    $scope = in_array($docType, ['PNW', 'ABK', 'CUTI', 'GAJI', 'JU'], true) ? 'global' : 'project';
     return ['workflow' => true, 'check' => 'Team Leader', 'approve' => 'Head', 'scope' => $scope];
 }
 
@@ -477,19 +480,21 @@ function da_mark_doc_notifs_read(PDO $db, string $username, string $docId): void
 
 function da_doc_page_path(string $type): string {
     $pages = [
-        'KTR' => 'perencanaan/kontrak/', 'RAB' => 'perencanaan/rab/', 'RAP' => 'perencanaan/rap/',
-        'DHSP' => 'perencanaan/dhsp/', 'AHSP' => 'perencanaan/ahsp/', 'JDW' => 'perencanaan/jadwal/',
+        'KTR' => 'perencanaan/kontrak/', 'RAB' => 'perencanaan/rab/', 'RAP' => 'perencanaan/rap/', 'BTL' => 'perencanaan/rap/',
+        'DHSP' => 'perencanaan/dhsp/', 'AHSP' => 'perencanaan/ahsp/', 'JDW' => 'perencanaan/jadwal/', 'SPK' => 'perencanaan/spesifikasi/',
         'RPB' => 'perencanaan/pengawasan/', 'LPB' => 'perencanaan/pengawasan/', 'DOK' => 'perencanaan/dokumen/',
         'LH' => 'konstruksi/harian/', 'ABS' => 'konstruksi/absensi/', 'LM' => 'konstruksi/mingguan/',
         'LB' => 'konstruksi/bulanan/', 'OPN' => 'konstruksi/opname/', 'MR' => 'konstruksi/material/',
         'LPI' => 'konstruksi/inspeksi/', 'K3' => 'konstruksi/inspeksi/', 'NCR' => 'konstruksi/ncr/', 'CCO' => 'konstruksi/perubahan/',
         'BA' => 'konstruksi/berita-acara/', 'LEAD' => 'crm/', 'PNW' => 'crm/', 'VND' => 'data/',
         'KRY' => 'hr/', 'UPH' => 'hr/', 'RFQ' => 'pengadaan/', 'PO' => 'pengadaan/', 'PNR' => 'pengadaan/',
-        'INV' => 'finance/', 'BYR' => 'finance/', 'CC' => 'finance/', 'SRT' => 'administrasi/',
+        'INV' => 'finance/', 'BYR' => 'finance/pengeluaran/', 'BYT' => 'finance/pengeluaran/', 'CC' => 'finance/cost-control/',
+        'PJK' => 'finance/pajak/', 'SRT' => 'administrasi/',
         'LGL' => 'administrasi/', 'MOM' => 'administrasi/', 'PL' => 'serah-terima/', 'GRS' => 'serah-terima/', 'ART' => 'jurnal/',
-        'RPL' => 'perencanaan/rapl/', 'RAPL' => 'perencanaan/rapl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
+        'RPL' => 'konstruksi/rapl/', 'RAPL' => 'konstruksi/rapl/', 'GBR' => 'perencanaan/teknik/', 'MAR' => 'perencanaan/teknik/', 'RFI' => 'perencanaan/teknik/',
         'HP' => 'perencanaan/teknik/', 'EOT' => 'perencanaan/teknik/', 'STK' => 'pengadaan/stok/', 'BIL' => 'finance/billing/',
         'KAS' => 'finance/kas-kecil/', 'MDR' => 'hr/mandor/', 'KSB' => 'hr/mandor/', 'LBR' => 'hr/mandor/', 'IZN' => 'administrasi/perizinan/',
+        'JU' => 'perusahaan/finance/jurnal/', 'COA' => 'perusahaan/finance/jurnal/', 'LKSET' => 'perusahaan/finance/laporan/',
         'KAR' => 'perusahaan/hr/karyawan/', 'ABK' => 'perusahaan/hr/absensi/', 'CUTI' => 'perusahaan/hr/absensi/', 'GAJI' => 'perusahaan/hr/gaji/',
         'SRP' => 'perusahaan/administrasi/surat/', 'LGP' => 'perusahaan/administrasi/legal/', 'ASET' => 'perusahaan/administrasi/aset/',
         'KNP' => 'perusahaan/administrasi/kontrak/', 'PKJ' => 'hr/',
@@ -720,7 +725,7 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
                     throw new RuntimeException('Jenis atau proyek dokumen tidak boleh diubah.', 400);
                 }
                 $isMine = strcasecmp((string)($existing['created_by'] ?? ($exDoc['author'] ?? '')), $user['username']) === 0;
-                $isSharedReg = in_array($docType, ['VND', 'LEAD', 'KRY', 'LGL'], true);
+                $isSharedReg = in_array($docType, ['VND', 'LEAD', 'KRY', 'LGL', 'IZN', 'MOM', 'COA', 'LKSET'], true);
                 $reqStatus = (string)($doc['status'] ?? '');
                 // GAJI: penandaan dibayar (disetujui → dibayar) lewat simpan dokumen. Hanya tglBayar yang diterima.
                 $paid = $reqStatus === 'dibayar' && $docType === 'GAJI' && $exStatus === 'disetujui' && $userLv >= 4;

@@ -458,8 +458,16 @@
       return b;
     }
 
-    var RAB_SET = { PUPR: "PUPR", DKI: "DKI", RABSENDIRI: "RABSENDIRI" };
+    var RAB_SET = { PUPR: "PUPR", DKI: "DKI", RABSENDIRI: "RABSENDIRI", PROYEK: "PROYEK" };
     var RAP_SET = { DOING: "DOING", PROYEK: "PROYEK" };
+    if (S && S.refreshAhspSets) S.refreshAhspSets();
+    ((S && S.PSETS) || []).forEach(function (k) {
+      var u = String(k || "").toUpperCase();
+      if (!u) return;
+      var meta = (S.AHSP_META || {})[k];
+      if (meta && meta.purpose === "RAP") RAP_SET[u] = k;
+      else RAB_SET[u] = k;
+    });
 
     rows.slice(1).forEach(function (o) {
       var r = o.row;
@@ -518,7 +526,7 @@
       items.push(it);
     });
 
-    // Number sections, subs & ensure ascending WBS if missing
+    // Number sections, subs & ensure ascending 4-level WBS (Seksi.Sub.Kelompok.Item) if missing
     var totalRab = 0, totalRap = 0;
     tree.forEach(function (s, si) {
       s.no = roman(si + 1);
@@ -528,8 +536,16 @@
         var bNum = 0;
         if (b.no !== "-") { subIdx++; b.no = letter(subIdx - 1); bNum = subIdx; }
         var ss = 0;
-        b.items.forEach(function (it, ii) {
-          if (!it.wbs) it.wbs = (si + 1) + "." + String(bNum).padStart(2, "0") + ".00." + String(ii + 1).padStart(2, "0");
+        var grpIdx = {}, grpSeq = 0, grpCount = {};
+        b.items.forEach(function (it) {
+          var gName = String(it.group || "").trim(), gNum = 0;
+          if (gName) {
+            var gk = gName.toLowerCase();
+            if (grpIdx[gk] == null) { grpSeq++; grpIdx[gk] = grpSeq; }
+            gNum = grpIdx[gk];
+          }
+          grpCount[gNum] = (grpCount[gNum] || 0) + 1;
+          if (!it.wbs) it.wbs = (si + 1) + "." + String(bNum).padStart(2, "0") + "." + String(gNum).padStart(2, "0") + "." + String(grpCount[gNum]).padStart(2, "0");
           ss += it.jml;
           totalRap += it.jmlRAP;
         });
@@ -884,11 +900,19 @@
               perubahan: g.perubahan || "Migrasi awal dari Drawing List Excel"
             }
           }, { project: code, pattern: "GBR-{S}-{nnn}", note: "Migrasi dari Excel", persist: false });
-          if (g.status === "disetujui") {
-            doc.status = "disetujui";
-            doc.history.push({ t: S.now(), by: (S.session() || {}).username || "system", action: "Disetujui (migrasi Excel)", note: "Status Done di Drawing List" });
-          }
           S.docs.save(doc, true);
+          if (g.status === "disetujui") {
+            try {
+              S.docs.transition(doc.id, "ajukan", "Migrasi awal dari Drawing List Excel");
+              if (S.atLeast("Head")) {
+                S.docs.transition(doc.id, "setujui", "Status Done di Drawing List Excel");
+              } else {
+                summary.drawingsPending = (summary.drawingsPending || 0) + 1;
+              }
+            } catch (e) {
+              summary.drawingsPending = (summary.drawingsPending || 0) + 1;
+            }
+          }
           summary.drawings++;
         });
         await flushStep();
@@ -896,7 +920,7 @@
     }
 
     step(98, "Memastikan sinkronisasi akhir ke server SQLite…");
-    S.audit("Migrasi paket Excel", code + " · RAB " + summary.rab + " item · AHSP " + summary.ahspRab + "/" + summary.ahspRap + " · GBR " + summary.drawings);
+    S.audit("Migrasi paket Excel", code + " · RAB " + summary.rab + " item · AHSP " + summary.ahspRab + "/" + summary.ahspRap + " · GBR " + summary.drawings + (summary.drawingsPending ? " (" + summary.drawingsPending + " menunggu persetujuan Head)" : ""));
     await flushStep();
     step(100, "Migrasi selesai & tersinkron penuh ke server!");
     return summary;

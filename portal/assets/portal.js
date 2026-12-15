@@ -119,6 +119,9 @@
       username: String(user.username),
       name: String(user.name || user.username),
       tier: String(user.tier || "Staff"),
+      roleLevel: typeof user.roleLevel === "number" ? user.roleLevel : (sameUser(prev.username, user.username) && typeof prev.roleLevel === "number" ? prev.roleLevel : undefined),
+      roleIsSystem: typeof user.roleIsSystem === "boolean" ? user.roleIsSystem : (sameUser(prev.username, user.username) && typeof prev.roleIsSystem === "boolean" ? prev.roleIsSystem : true),
+      roleAuthorities: Array.isArray(user.roleAuthorities) ? user.roleAuthorities.slice() : (sameUser(prev.username, user.username) && Array.isArray(prev.roleAuthorities) ? prev.roleAuthorities.slice() : []),
       division: String(user.division || ""),
       projects: projects,
       mustChangePass: !!user.mustChangePass,
@@ -153,30 +156,58 @@
   }
 
   /* ---------- 3. Aturan peran ---------- */
-  function rank(tier) { var i = TIERS.indexOf(tier); return i < 0 ? 99 : i; }
+  var DECK_AUTH_MAP = {
+    D1: ["proj_view"],
+    D2: ["crm_leads"],
+    D3: ["design_rab"],
+    D4: ["field_ops"],
+    D5: ["procurement"],
+    D6: ["finance_cash", "finance_ledger"],
+    D7: ["payroll_view", "field_ops"],
+    D8: ["handover_docs"],
+    D9: ["handover_docs", "field_ops"],
+    D10: ["cms_portfolio", "cms_web", "ai_config"],
+    D11: ["user_manage", "brand_config", "security_backup"]
+  };
+  function rank(tier, u) {
+    var i = TIERS.indexOf(tier);
+    if (i >= 0) return i;
+    if (u && typeof u.roleLevel === "number" && u.roleLevel > 0) return Math.max(0, 5 - u.roleLevel);
+    return 99;
+  }
+  function isCeoUser(u) { return !!u && (u.tier === "CEO" || (typeof u.roleLevel === "number" && u.roleLevel >= 5)); }
+  function isHeadUser(u) { return !!u && (u.tier === "Head" || (typeof u.roleLevel === "number" && u.roleLevel === 4)); }
   function allowedDecks(s) {
     if (!s) return [];
-    if (s.tier === "CEO") return DECKS.slice();
+    if (isCeoUser(s)) return DECKS.slice();
+    if (s.roleIsSystem === false && Array.isArray(s.roleAuthorities)) {
+      var auths = s.roleAuthorities;
+      return DECKS.filter(function (d) {
+        if (d === "D0") return true;
+        var need = DECK_AUTH_MAP[d] || [];
+        return need.some(function (k) { return auths.indexOf(k) >= 0; });
+      });
+    }
     if (!s.division) return ["D0"];   // divisi belum diisi CEO: hanya Dashboard (sama dengan da_user_can_deck)
     var own = DIV_DECKS[s.division] || [];
     var list = ["D0"].concat(own, ["D10"]);
-    if (s.tier === "Head") list.push("D11");
+    if (isHeadUser(s)) list.push("D11");
     return DECKS.filter(function (d) { return list.indexOf(d) >= 0; });
   }
   function creatableTiers(s) {
     if (!s) return [];
-    if (s.tier === "CEO") return ["CEO", "Head", "Team Leader", "Staff"];
-    if (s.tier === "Head") return ["Team Leader", "Staff"];
+    if (isCeoUser(s)) return ["CEO", "Head", "Team Leader", "Staff"];
+    if (isHeadUser(s)) return ["Team Leader", "Staff"];
     return [];
   }
   function canManage(s, target) {
     if (!s || !target || sameUser(target.username, s.username)) return false;
-    if (s.tier === "CEO") return true;
-    if (s.tier === "Head") return !!s.division && target.division === s.division && rank(target.tier) > rank(s.tier);
+    if (isCeoUser(s)) return true;
+    if (isHeadUser(s)) return !!s.division && target.division === s.division && rank(target.tier, target) > rank(s.tier, s);
     return false;
   }
   function statusOf(u) { return u.status || (u.active ? "active" : "inactive"); }
-  function activeCEOs(users) { return users.filter(function (u) { return u.tier === "CEO" && statusOf(u) === "active"; }).length; }
+  function activeCEOs(users) { return users.filter(function (u) { return isCeoUser(u) && statusOf(u) === "active"; }).length; }
   function roleLabel(s) { return s.tier + (s.division ? " · " + s.division : ""); }
 
   /* ---------- 4. Util & Toggle Sandi Terlihat ---------- */
@@ -1337,7 +1368,7 @@
       sel.parentNode.insertBefore(btn, sel.nextSibling);
       sel._pickLabel = function () {
         var o = sel.options[sel.selectedIndex], t = o ? o.textContent : "Pilih proyek";
-        btn.firstChild.textContent = o && !o.value ? "Pilih" : t.split(" · ")[0];   // mode perusahaan: tombol untuk memilih proyek
+        btn.firstChild.textContent = o && !o.value ? "Pilih proyek" : t.split(" · ")[0];   // mode perusahaan: tombol untuk memilih proyek
         btn.setAttribute("aria-label", "Proyek aktif: " + t + ". Ganti proyek");
       };
       sel._pickLabel();
@@ -2017,7 +2048,7 @@
       function paintModeBtn() {
         modeBtn.setAttribute("aria-pressed", isCompact ? "true" : "false");
         modeBtn.classList.toggle("is-on", isCompact);
-        modeBtn.innerHTML = '<span class="navmode__txt">Mode ringkas</span><span class="navmode__pill" aria-hidden="true">' + (isCompact ? "Aktif" : "Off") + "</span>";
+        modeBtn.innerHTML = '<span class="navmode__txt">Mode ringkas</span><span class="navmode__pill" aria-hidden="true">' + (isCompact ? "Aktif" : "Nonaktif") + "</span>";
         modeBtn.title = isCompact ? "Menampilkan menu & tab inti harian saja (klik untuk Mode Lengkap)" : "Sembunyikan menu & sub-tab lanjutan agar lebih fokus harian";
       }
       paintModeBtn();
@@ -2167,7 +2198,7 @@
     var root = $("#akses-app");
     if (!root || !s) return;
     bindPasswordToggles(root);
-    var isCEO = s.tier === "CEO";
+    var isCEO = isCeoUser(s);
     $all("[data-ceo-only]").forEach(function (el) { el.hidden = !isCEO; });
 
     var serverUsers = getUsers();
@@ -2202,7 +2233,7 @@
       return srv;
     }
 
-    var headNoDiv = s.tier === "Head" && !s.division;
+    var headNoDiv = isHeadUser(s) && s.roleIsSystem !== false && !s.division;
     if (!tiers.length || headNoDiv) {
       $("#user-form-panel").hidden = true;
       if (headNoDiv && root && !$("#sec-headdiv-tip")) {
@@ -2358,19 +2389,20 @@
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
         var uname = form.username.value.trim();
-        var tier = form.tier.value, div = tier === "CEO" ? "" : form.division.value;
+        var tier = form.tier.value, ceoRole = isCeoTierName(tier), div = ceoRole ? "" : form.division.value;
+        var allowedRoleNames = dynamicRoleNames(isCEO);
         if (!/^[A-Za-z0-9._-]{4,32}$/.test(uname)) { show(msg, "Nama pengguna 4–32 karakter: huruf, angka, titik, minus, garis bawah.", false); return; }
         if (serverUsers.some(function (u) { return sameUser(u.username, uname); })) { show(msg, "Nama pengguna sudah dipakai.", false); return; }
         if (!createChk.valid()) { show(msg, "Kata sandi awal belum memenuhi semua syarat.", false); form.password.focus(); return; }
-        if (tiers.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
+        if (allowedRoleNames.indexOf(tier) < 0) { show(msg, "Anda tidak boleh membuat akun dengan tingkat " + tier + ".", false); return; }
         if (!isCEO && div !== s.division) { show(msg, "Head hanya boleh membuat akun di divisinya sendiri.", false); return; }
         if (window.DASign && !newSig) { show(msg, "Tambahkan tanda tangan anggota baru dulu.", false); $("#u-sig-btn").focus(); return; }
-        if (tier === "CEO") {
+        if (ceoRole) {
           var okCeo = await (window.DAUI ? DAUI.confirm("Akun " + uname + " akan mendapat wewenang CEO yang sama dengan Anda (semua deck, semua akun). Lanjutkan?", { title: "Konfirmasi akun CEO" }) : Promise.resolve(false));
           if (!okCeo) return;
         }
 
-        var projects = tier === "CEO" ? PROJ().map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
+        var projects = ceoRole ? PROJ().map(function (p) { return p.code; }) : $all('input[name="projects"]:checked', form).map(function (c) { return c.value; });
         var fullName = form.fullname.value.trim() || uname;
         var rawPw = form.password.value;
         var showOnStudio = !!(form.showOnStudio && form.showOnStudio.checked);

@@ -98,7 +98,7 @@
           var type = (args && args.type) ? String(args.type).toLowerCase() : "";
           var load = Array.isArray(window.DA_PORTFOLIO) && window.DA_PORTFOLIO.length
             ? Promise.resolve(window.DA_PORTFOLIO)
-            : fetch("/portal/api/public-data.php?kind=portfolio&_=" + Date.now(), { cache: "no-store" })
+            : fetch("/portal/api/public-data.php?kind=portofolio&_=" + Date.now(), { cache: "no-store" })
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (j) { return (j && Array.isArray(j.items)) ? j.items : []; })
                 .catch(function () { return []; });

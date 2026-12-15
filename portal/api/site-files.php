@@ -119,15 +119,15 @@ $user = da_require_auth();
 
 if ($method === 'GET') {
     da_json(['ok' => true, 'companyProfile' => da_sf_info($manifestPath, $pdfPath), 'maxBytes' => DA_SF_MAX_BYTES,
-             'canEdit' => da_tier_level((string)$user['tier']) >= 4]);
+             'canEdit' => da_tier_level((string)$user['tier']) >= 4 || da_user_custom_authority($user, 'cms_web')]);
 }
 if ($method !== 'POST') {
     da_json(['ok' => false, 'message' => 'Metode tidak diizinkan.'], 405);
 }
 
 da_verify_csrf(isset($_POST['csrf']) ? (string)$_POST['csrf'] : null);
-if (da_tier_level((string)$user['tier']) < 4) {
-    da_json(['ok' => false, 'message' => 'Hanya CEO atau Head yang dapat mengelola company profile.'], 403);
+if (da_tier_level((string)$user['tier']) < 4 && !da_user_custom_authority($user, 'cms_web')) {
+    da_json(['ok' => false, 'message' => 'Hanya CEO, Head, atau peran berwewenang CMS Konten Web yang dapat mengelola company profile.'], 403);
 }
 $db = da_db();
 $action = (string)($_POST['action'] ?? 'upload');

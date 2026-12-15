@@ -29,8 +29,8 @@ header('Cache-Control: no-store');
 $user = da_require_auth();
 $db = da_db();
 $level = da_tier_level((string)$user['tier']);
-if ($level < 3) {
-    da_json(['ok' => false, 'message' => 'Data klien hanya untuk Team Leader, Head, dan CEO.'], 403);
+if ($level < 3 && !da_user_custom_authority($user, 'client_portal') && !da_user_custom_authority($user, 'crm_leads')) {
+    da_json(['ok' => false, 'message' => 'Data klien hanya untuk Team Leader, Head, CEO, atau peran berwewenang Portal Klien.'], 403);
 }
 $actor = (string)$user['username'];
 

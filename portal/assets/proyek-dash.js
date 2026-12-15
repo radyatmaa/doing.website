@@ -49,9 +49,21 @@
     var rfiOpen = S.docs.list({ type: "RFI", where: function (d) { return live(d) && !d.data.jawaban; } }).length;
     var holds = window.DAHold && DAHold.active ? DAHold.active().length : 0;
     var izn = S.docs.list({ type: "IZN", where: live }), iznDone = izn.filter(function (d) { return d.status === "disetujui" || /terbit|selesai|disetujui/i.test(String(d.data.status || "")); }).length;
-    var cost = null, rap = null;
-    if (window.DAPlus) { try { cost = DAPlus.actualCost().total; rap = DAPlus.rapDirect().rap; } catch (e) { cost = null; } }
-    /* Earned Value Management (EVM): BAC = RAP (cadangan Nilai Kontrak), EV = BAC × Realisasi %, CPI = EV / AC, EAC = BAC / CPI */
+    var cost = null, rap = null, btlVal = 0;
+    if (window.DAPlus) {
+      try {
+        var rl = DAPlus.rapl ? DAPlus.rapl(today) : null;
+        cost = rl ? rl.total : DAPlus.actualCost(today).total;
+        var bc = DAPlus.btlCalc ? DAPlus.btlCalc() : null;
+        rap = bc && bc.rapTotal > 0 ? bc.rapTotal : DAPlus.rapDirect().rap;
+        btlVal = bc ? num(bc.btl) : 0;
+      } catch (e) { cost = null; }
+    }
+    var canDeck = function (dk) {
+      if (!dk || !window.DAPortal || !DAPortal.allowedDecks) return true;
+      try { return DAPortal.allowedDecks(s).indexOf(dk) >= 0; } catch (e) { return true; }
+    };
+    /* Earned Value Management (EVM): BAC = RAP Total (+BTL, cadangan Nilai Kontrak), EV = BAC × Realisasi %, CPI = EV / RAPL, EAC = BAC / CPI */
     var bac = (rap && rap > 0) ? rap : value;
     var ev = hasRab && bac > 0 ? bac * (real / 100) : 0;
     var cpi = (cost != null && cost > 0 && ev > 0) ? (ev / cost) : null;
@@ -71,30 +83,49 @@
       (hasRab ? '<div class="bars" aria-label="Progres ' + esc(p.name) + '">' +
         '<div class="bar"><span>Rencana</span><span class="bar__track"><span class="bar__fill" style="width:' + Math.min(100, plan) + '%;display:block"></span></span><span class="num">' + esc(F.pct(plan, 2)) + "</span></div>" +
         '<div class="bar"><span>Realisasi</span><span class="bar__track"><span class="bar__fill bar__fill--actual" style="width:' + Math.min(100, real) + '%;display:block"></span></span><span class="num">' + esc(F.pct(real, 2)) + "</span></div></div>" +
-        '<div class="meta-row"><span>Deviasi Kurva S</span>' + devBadge + "<span>SPI</span>" + spiBadge + "<span>CPI</span>" + cpiBadge + "</div>"
+        '<div class="meta-row"><span>Deviasi Kurva S</span>' + devBadge + "<span>Ketepatan Jadwal (SPI)</span>" + spiBadge + "<span>Efisiensi Biaya (CPI)</span>" + cpiBadge + "</div>"
         : '<p class="muted small">Rencana dan realisasi muncul setelah RAB dan jadwal diisi di <a href="' + esc(S.href("RAB") || "#") + '">Perencanaan</a>.</p>') +
-      tr + '<p class="btn-row" style="margin-top:12px"><a class="btn btn--sm" href="../">Data proyek</a><a class="btn btn--sm" href="../klien/">Portal klien</a></p></article>';
+      tr + '<p class="btn-row" style="margin-top:12px"><a class="btn btn--sm" href="../">Data proyek</a><a class="btn btn--sm btn--ghost" href="../klien/">Portal klien</a></p></article>';
 
     var costPct = cost != null && rap > 0 ? cost / rap * 100 : null;
+    var lhCnt = S.docs.list({ type: "LH" }).length;
     var kpi = [
-      ["Progres vs rencana", hasRab ? F.pct(real, 1) + " / " + F.pct(plan, 1) : "—", hasRab ? "SPI " + (spi != null ? F.num(spi, 2) : "—") + " · realisasi / rencana" : "isi RAB & jadwal dulu"],
-      ["Ditagih / dibayar", tm.n ? rp(tm.billed) : "—", tm.n ? rp(tm.paid) + " sudah dibayar · " + tm.n + " tagihan disetujui" : "belum ada tagihan disetujui"],
-      ["Biaya vs RAP", cost != null ? rp(cost) : "—", cost == null ? "modul biaya tidak termuat" : rap > 0 ? F.pct(costPct, 1) + " dari RAP " + rp(rap) : "RAP belum diisi"],
-      ["EVM · CPI & proyeksi (EAC)", cpi != null ? "CPI " + F.num(cpi, 2) : "—", eac != null ? "Proyeksi akhir " + rp(eac) + " (" + (vac >= 0 ? "hemat " + rp(vac) : "tekor " + rp(-vac)) + ")" : "butuh realisasi LH & biaya aktual"],
-      ["Perlu tindakan saya", String(pending.length), pending.length ? "dokumen menunggu Anda" : "tidak ada"],
-      ["RFI terbuka", String(rfiOpen), rfiOpen ? "belum dijawab" : "semua terjawab"],
-      ["Hold point aktif", String(holds), holds ? "item RAB terkunci" : "tidak ada penahan"],
-      ["Perizinan & LH", izn.length ? iznDone + "/" + izn.length + " izin" : String(S.docs.list({ type: "LH" }).length) + " LH", String(S.docs.list({ type: "LH" }).length) + " laporan harian di proyek ini"]
+      ["Ketepatan Jadwal (SPI)", hasRab ? F.pct(real, 1) + " / " + F.pct(plan, 1) : "—", hasRab ? "SPI " + (spi != null ? F.num(spi, 2) : "—") + " · realisasi dibanding rencana" : "Isi RAB & jadwal dulu"],
+      ["Termin Ditagih / Dibayar", tm.n ? rp(tm.billed) : "—", tm.n ? rp(tm.paid) + " sudah dibayar · " + tm.n + " tagihan disetujui" : "Belum ada tagihan disetujui"],
+      ["Realisasi Biaya (RAPL)", cost != null ? rp(cost) : "—", cost == null ? "Modul biaya tidak termuat" : rap > 0 ? F.pct(costPct, 1) + " dari RAP " + rp(rap) + (btlVal ? " (+BTL)" : "") : "RAP belum diisi"],
+      ["Efisiensi Biaya (CPI) & Perkiraan Akhir", cpi != null ? "CPI " + F.num(cpi, 2) : "—", eac != null ? "Perkiraan biaya akhir " + rp(eac) + " (" + (vac >= 0 ? "hemat " + rp(vac) : "melebihi " + rp(-vac)) + ")" : "Butuh realisasi LH & biaya aktual"],
+      ["Perlu Tindakan Saya", String(pending.length), pending.length ? "Dokumen menunggu persetujuan Anda" : "Tidak ada antrean"],
+      ["Pertanyaan Teknis (RFI)", String(rfiOpen), rfiOpen ? "Menunggu jawaban teknis" : "Semua terjawab"],
+      ["Penahan Mutu (Hold Point)", String(holds), holds ? "Item pekerjaan masih ditahan" : "Tidak ada penahan"],
+      ["Laporan Harian & Perizinan", lhCnt + " LH", izn.length ? "Perizinan selesai: " + iznDone + "/" + izn.length + " izin" : "Belum ada catatan perizinan"]
     ];
     $("#pd-kpi").innerHTML = kpi.map(function (k) { return '<div class="panel kpi"><span class="label">' + esc(k[0]) + '</span><span class="value">' + esc(k[1]) + '</span><span class="muted small">' + esc(k[2]) + "</span></div>"; }).join("");
 
-    var L = [["Perencanaan", "../../perencanaan/", "RAB, RAP, jadwal, teknik"], ["Konstruksi", "../../konstruksi/", "Laporan harian, opname, mutu"], ["Pengadaan", "../../pengadaan/", "PO, penerimaan, stok"],
-      ["Finance", "../../finance/", "Tagihan, pajak, arus kas"], ["HR", "../../hr/", "Karyawan, mandor, upah"], ["Administrasi", "../../administrasi/", "Surat, legal, perizinan"],
-      ["Serah terima", "../../serah-terima/", "BAST, punch list, garansi"], ["Portal klien", "../klien/", "Tautan & WhatsApp klien"]];
+    var L = [
+      ["Perencanaan", "../../perencanaan/", "RAB, RAP, jadwal, spesifikasi", "D3"],
+      ["Konstruksi", "../../konstruksi/", "Laporan harian, opname, mutu", "D4"],
+      ["Pengadaan", "../../pengadaan/", "PO, penerimaan barang, stok", "D5"],
+      ["Finance", "../../finance/", "Tagihan, Scan Nota, Pengeluaran, Jurnal & Cost Control", "D6"],
+      ["HR Proyek", "../../hr/", "Pekerja, mandor borongan, upah", "D7"],
+      ["Administrasi", "../../administrasi/", "Surat, legal, rapat, perizinan", "D8"],
+      ["Serah terima", "../../serah-terima/", "BAST, punch list, garansi", "D9"],
+      ["Portal klien", "../klien/", "Tautan pantau & WhatsApp klien", "D0"]
+    ].filter(function (l) { return canDeck(l[3]); });
     $("#pd-links").innerHTML = L.map(function (l) { return '<a class="tile" href="' + esc(l[1]) + '"><strong>' + esc(l[0]) + "</strong><span>" + esc(l[2]) + "</span></a>"; }).join("");
 
-    $("#pd-quick").innerHTML = [["LH", "Buat laporan harian"], ["MR", "Buat permintaan material"], ["LPI", "Buat inspeksi"], ["NCR", "Buat NCR"], ["OPN", "Buat opname"], ["ABS", "Buat absensi"]]
-      .filter(function (q) { return S.href(q[0]); })
+    var quickAll = [
+      ["LH", "Buat laporan harian", "D4"],
+      ["MR", "Buat permintaan material", "D4"],
+      ["LPI", "Buat inspeksi", "D4", "Team Leader"],
+      ["NCR", "Buat temuan mutu (NCR)", "D4"],
+      ["OPN", "Buat opname", "D4", "Team Leader"],
+      ["ABS", "Buat absensi", "D4"],
+      ["BYR", "Catat pengeluaran", "D6"],
+      ["INV", "Buat tagihan termin", "D6"]
+    ];
+    $("#pd-quick").innerHTML = quickAll
+      .filter(function (q) { return canDeck(q[2]) && (!q[3] || S.atLeast(q[3])) && S.href(q[0]); })
+      .slice(0, 6)
       .map(function (q) { return '<a class="btn btn--sm" href="' + esc(S.href(q[0]) + ":new") + '">' + esc(q[1]) + "</a>"; }).join("");
 
     var ul = $("#pd-approval-list");
@@ -111,7 +142,7 @@
       return "<tr><td>" + (hr ? '<a href="' + esc(hr) + '"><strong>' + esc(d.no) + "</strong></a>" : "<strong>" + esc(d.no) + "</strong>") + "</td><td>" + esc(typeName(d.type)) + "</td><td>" + statusBadge(d.status) + '</td><td class="small">' + esc(F.time(d.updated)) + "</td></tr>";
     }).join("") + "</tbody></table></div>" : '<p class="muted">Belum ada dokumen di proyek ini. Gunakan pintasan di atas untuk membuat yang pertama.</p>';
 
-    renderFocusAndJourney({ s: s, p: p, today: today, kt: kt, value: value, hasRab: hasRab, plan: plan, real: real, spi: spi, cpi: cpi, pending: pending, tm: tm, rfiOpen: rfiOpen, holds: holds, izn: izn, iznDone: iznDone, rap: rap, cost: cost });
+    renderFocusAndJourney({ s: s, p: p, today: today, kt: kt, value: value, hasRab: hasRab, plan: plan, real: real, spi: spi, cpi: cpi, pending: pending, tm: tm, rfiOpen: rfiOpen, holds: holds, izn: izn, iznDone: iznDone, rap: rap, cost: cost, canDeck: canDeck });
     photos();
   }
 
@@ -122,7 +153,7 @@
   function renderFocusAndJourney(ctx) {
     lastCtx = ctx;
     var base = S.base ? S.base() : "../../";
-    var s = ctx.s || {}, p = ctx.p || {}, today = ctx.today;
+    var s = ctx.s || {}, p = ctx.p || {}, today = ctx.today, canDeck = ctx.canDeck || function () { return true; };
     var rabItems = DACalc.rabItems ? DACalc.rabItems() : [];
     var hasSchedule = rabItems.some(function (it) { return (it.plan || []).some(function (v) { return +v > 0; }); });
     var lhDocs = S.docs.list({ type: "LH", where: live });
@@ -168,27 +199,31 @@
     var focusEl = $("#pd-focus");
     if (focusEl) {
       var alerts = [];
-      if (ctx.pending.length) alerts.push({ pri: 1, tone: "warn", title: ctx.pending.length + " dokumen menunggu tindakan Anda", sub: "Segera periksa atau tanda tangani agar alur kerja tim tidak tertahan.", href: S.href(ctx.pending[0].type, ctx.pending[0].id) || "#pd-approval-list", cta: "Tinjau sekarang" });
-      if (overRap) alerts.push({ pri: 1, tone: "bad", title: "Total PO material melebihi pagu RAP", sub: "Kumulatif PO " + rp(poTotalAll) + " melewati pagu bahan RAP " + rp(rapMat) + ".", href: base + "pengadaan/", cta: "Cek PO" });
-      if (ctx.cpi != null && ctx.cpi < 0.9) alerts.push({ pri: 2, tone: "bad", title: "Efisiensi biaya (CPI " + F.num(ctx.cpi, 2) + ") di bawah target", sub: "Biaya aktual tumbuh lebih cepat dari progres fisik — tinjau RAPL & belanja.", href: base + "konstruksi/rapl/", cta: "Buka RAPL" });
-      if (delayedN > 0) alerts.push({ pri: 2, tone: "warn", title: delayedN + " item pekerjaan melewati jadwal rencana", sub: "Belum 100% di Laporan Harian — lakukan Auto-shift agar belanja material ikut akurat.", href: base + "perencanaan/jadwal/", cta: "Atur jadwal" });
-      if (hasSchedule && !st1 && !lhToday && (!p.stage || /konstruksi|pelaksanaan/i.test(p.stage) || lhDocs.length > 0)) {
-        alerts.push({ pri: s.division === "Konstruksi" ? 1 : 3, tone: "info", title: "Laporan Harian (LH) hari ini belum diisi", sub: "Catat progres terpasang, cuaca, dan foto lapangan hari ini.", href: base + "konstruksi/lapangan/", cta: "Isi lapangan" });
+      if (ctx.pending.length) alerts.push({ pri: 1, tone: "warn", deck: "D0", title: ctx.pending.length + " dokumen menunggu tindakan Anda", sub: "Segera periksa atau tanda tangani agar alur kerja tim tidak tertahan.", href: S.href(ctx.pending[0].type, ctx.pending[0].id) || "#pd-approval-list", cta: "Tinjau sekarang" });
+      if (overRap && canDeck("D5")) alerts.push({ pri: 1, tone: "bad", deck: "D5", title: "Total PO material melebihi pagu RAP", sub: "Kumulatif PO " + rp(poTotalAll) + " melewati pagu bahan RAP " + rp(rapMat) + ".", href: base + "pengadaan/", cta: "Cek PO" });
+      if (ctx.cpi != null && ctx.cpi < 0.9 && (canDeck("D3") || canDeck("D6"))) alerts.push({ pri: 2, tone: "bad", deck: "D3", title: "Efisiensi biaya (CPI " + F.num(ctx.cpi, 2) + ") di bawah target", sub: "Biaya aktual tumbuh lebih cepat dari progres fisik — tinjau realisasi biaya & belanja.", href: canDeck("D3") ? base + "konstruksi/rapl/" : base + "finance/cost-control/", cta: canDeck("D3") ? "Lihat Realisasi Biaya (RAPL)" : "Buka Cost Control" });
+      if (delayedN > 0 && canDeck("D3")) alerts.push({ pri: 2, tone: "warn", deck: "D3", title: delayedN + " item pekerjaan melewati jadwal rencana", sub: "Belum 100% di Laporan Harian — sesuaikan jadwal otomatis agar jadwal belanja material ikut akurat.", href: base + "perencanaan/jadwal/", cta: "Sesuaikan jadwal otomatis" });
+      if (hasSchedule && !st1 && !lhToday && canDeck("D4") && (!p.stage || /konstruksi|pelaksanaan/i.test(p.stage) || lhDocs.length > 0)) {
+        alerts.push({ pri: s.division === "Konstruksi" ? 1 : 3, tone: "info", deck: "D4", title: "Laporan Harian (LH) hari ini belum diisi", sub: "Catat progres terpasang, cuaca, dan foto lapangan hari ini.", href: base + "konstruksi/lapangan/", cta: "Isi lapangan" });
       }
-      if (mrNoPo > 0) alerts.push({ pri: s.division === "Finance" || s.division === "Konstruksi" ? 2 : 3, tone: "warn", title: mrNoPo + " MR disetujui belum dibuat PO", sub: "Material sudah diminta lapangan — segera terbitkan PO ke vendor.", href: base + "pengadaan/", cta: "Buat PO" });
-      if (poOpenRecv > 0) alerts.push({ pri: 3, tone: "info", title: poOpenRecv + " PO menunggu penerimaan barang (PNR)", sub: "Catat surat jalan saat material tiba agar stok & 3-Way Match akurat.", href: base + "pengadaan/", cta: "Catat PNR" });
-      if (ncrOpen > 0 || ctx.holds > 0) alerts.push({ pri: 2, tone: "bad", title: (ncrOpen ? ncrOpen + " NCR terbuka" : "") + (ncrOpen && ctx.holds ? " · " : "") + (ctx.holds ? ctx.holds + " Hold Point aktif" : ""), sub: "Selesaikan temuan mutu / inspeksi sebelum melanjutkan pekerjaan berikutnya.", href: ncrOpen ? base + "konstruksi/ncr/" : base + "perencanaan/teknik/", cta: "Tindak lanjuti" });
-      if (ctx.rfiOpen > 0) alerts.push({ pri: 3, tone: "warn", title: ctx.rfiOpen + " RFI teknis belum dijawab", sub: "Klarifikasi gambar/spesifikasi agar pekerjaan lapangan tidak berhenti.", href: base + "perencanaan/teknik/", cta: "Jawab RFI" });
-      if (!ctx.hasRab) alerts.push({ pri: 2, tone: "info", title: "Mulai perencanaan: susun RAB & Kontrak proyek", sub: "RAB menjadi sumber otomatis untuk RAP, Kurva S, breakdown material, dan opname.", href: base + "perencanaan/rab/", cta: "Susun RAB" });
-      else if (!hasSchedule) alerts.push({ pri: 2, tone: "info", title: "Jadwal & Kurva S proyek belum diisi", sub: "Isi bobot mingguan per WBS agar kalender harian & jadwal belanja material aktif.", href: base + "perencanaan/jadwal/", cta: "Isi jadwal" });
-      if (plOpen > 0 || grsOpen > 0) alerts.push({ pri: 3, tone: "warn", title: (plOpen ? plOpen + " punch list" : "") + (plOpen && grsOpen ? " & " : "") + (grsOpen ? grsOpen + " komplain garansi" : "") + " masih terbuka", sub: "Tuntaskan sebelum penerbitan BAST / pencairan retensi.", href: base + "serah-terima/", cta: "Buka serah terima" });
+      if (mrNoPo > 0 && canDeck("D5")) alerts.push({ pri: s.division === "Finance" || s.division === "Konstruksi" ? 2 : 3, tone: "warn", deck: "D5", title: mrNoPo + " MR disetujui belum dibuat PO", sub: "Material sudah diminta lapangan — segera terbitkan PO ke vendor.", href: base + "pengadaan/", cta: "Buat PO" });
+      if (poOpenRecv > 0 && canDeck("D5")) alerts.push({ pri: 3, tone: "info", deck: "D5", title: poOpenRecv + " PO menunggu penerimaan barang (PNR)", sub: "Catat surat jalan saat material tiba agar stok & 3-Way Match akurat.", href: base + "pengadaan/", cta: "Catat PNR" });
+      if ((ncrOpen > 0 || ctx.holds > 0) && (canDeck("D4") || canDeck("D3"))) alerts.push({ pri: 2, tone: "bad", deck: "D4", title: (ncrOpen ? ncrOpen + " NCR terbuka" : "") + (ncrOpen && ctx.holds ? " · " : "") + (ctx.holds ? ctx.holds + " Hold Point aktif" : ""), sub: "Selesaikan temuan mutu / inspeksi sebelum melanjutkan pekerjaan berikutnya.", href: ncrOpen && canDeck("D4") ? base + "konstruksi/ncr/" : base + "perencanaan/teknik/", cta: "Tindak lanjuti" });
+      if (ctx.rfiOpen > 0 && canDeck("D3")) alerts.push({ pri: 3, tone: "warn", deck: "D3", title: ctx.rfiOpen + " RFI teknis belum dijawab", sub: "Klarifikasi gambar/spesifikasi agar pekerjaan lapangan tidak berhenti.", href: base + "perencanaan/teknik/", cta: "Jawab RFI" });
+      if (!ctx.hasRab && canDeck("D3")) alerts.push({ pri: 2, tone: "info", deck: "D3", title: "Mulai perencanaan: susun RAB & Kontrak proyek", sub: "RAB menjadi sumber otomatis untuk RAP, Kurva S, breakdown material, dan opname.", href: base + "perencanaan/rab/", cta: "Susun RAB" });
+      else if (!hasSchedule && canDeck("D3")) alerts.push({ pri: 2, tone: "info", deck: "D3", title: "Jadwal & Kurva S proyek belum diisi", sub: "Isi bobot mingguan per WBS agar kalender harian & jadwal belanja material aktif.", href: base + "perencanaan/jadwal/", cta: "Isi jadwal" });
+      if ((plOpen > 0 || grsOpen > 0) && canDeck("D9")) alerts.push({ pri: 3, tone: "warn", deck: "D9", title: (plOpen ? plOpen + " punch list" : "") + (plOpen && grsOpen ? " & " : "") + (grsOpen ? grsOpen + " komplain garansi" : "") + " masih terbuka", sub: "Tuntaskan sebelum penerbitan BAST / pencairan retensi.", href: base + "serah-terima/", cta: "Buka serah terima" });
 
       alerts.sort(function (a, b) { return a.pri - b.pri; });
       var roleTag = (s.tier || "") + (s.division ? " · " + s.division : "");
+      var focusBtns = [];
+      if (canDeck("D4")) focusBtns.push('<a class="btn btn--sm btn--primary" href="' + esc(base + "konstruksi/lapangan/") + '">Input lapangan</a>');
+      if (canDeck("D3")) focusBtns.push('<a class="btn btn--sm" href="' + esc(base + "perencanaan/kalender/#belanja") + '">Belanja material</a>');
+      if (!canDeck("D4") && canDeck("D6")) focusBtns.push('<a class="btn btn--sm btn--primary" href="' + esc(base + "finance/pengeluaran/") + '">Pengeluaran</a>');
       focusEl.hidden = false;
       focusEl.innerHTML =
         '<div class="panel__head"><div><p class="pd-eyebrow">Fokus hari ini · ' + esc(roleTag) + '</p><h2>' + (alerts.length ? alerts.length + " hal perlu perhatian di proyek ini" : "Operasional proyek hari ini terkendali") + '</h2></div>' +
-        '<span class="btn-row"><a class="btn btn--sm btn--primary" href="' + esc(base + "konstruksi/lapangan/") + '">Input lapangan</a><a class="btn btn--sm" href="' + esc(base + "perencanaan/kalender/#belanja") + '">Belanja material</a></span></div>' +
+        (focusBtns.length ? '<span class="btn-row">' + focusBtns.join("") + "</span>" : "") + '</div>' +
         (alerts.length
           ? '<ul class="pd-focus__list">' + alerts.slice(0, 5).map(function (a) {
               return '<li class="pd-focus__item"><span class="pd-dot pd-dot--' + a.tone + '" aria-hidden="true"></span><div class="pd-focus__body"><strong>' + esc(a.title) + '</strong><span class="muted small">' + esc(a.sub) + '</span></div><a class="btn btn--sm" href="' + esc(a.href) + '">' + esc(a.cta) + "</a></li>";
@@ -231,11 +266,12 @@
         ]
       },
       {
-        no: "05", title: "Pengadaan & Biaya", sub: "MR, PO, PNR, Termin",
+        no: "05", title: "Pengadaan & Biaya", sub: "MR, PO, PNR, Finance",
         checks: [
           { ok: pos.length > 0 && mrNoPo === 0 && !overRap, label: "Belanja material (Kalender → MR → PO)", detail: pos.length + " PO" + (mrNoPo ? " · " + mrNoPo + " MR belum PO" : "") + (overRap ? " · Over RAP" : ""), href: base + "perencanaan/kalender/#belanja", cta: "Ringkasan belanja" },
           { ok: pnrs.length > 0 && poOpenRecv === 0, label: "Penerimaan barang (PNR) & 3-Way Match", detail: pnrs.length + " PNR" + (poOpenRecv ? " · " + poOpenRecv + " PO belum penuh" : ""), href: base + "pengadaan/", cta: "Pengadaan" },
-          { ok: ctx.tm.n > 0 && (ctx.cpi == null || ctx.cpi >= 0.95), label: "Penagihan termin & kontrol biaya (EVM)", detail: ctx.tm.n + " tagihan · " + (ctx.cpi != null ? "CPI " + F.num(ctx.cpi, 2) : "CPI —"), href: base + "finance/", cta: "Finance proyek" }
+          { ok: ctx.tm.n > 0, label: "Tagihan termin & Scan Nota AI", detail: ctx.tm.n + " tagihan disetujui · dibayar " + rp(ctx.tm.paid), href: base + "finance/", cta: "Tagihan & Scan Nota" },
+          { ok: ctx.cpi == null || ctx.cpi >= 0.95, label: "Pengeluaran & kontrol biaya (Cost Control)", detail: (ctx.cost != null ? rp(ctx.cost) : "—") + " · " + (ctx.cpi != null ? "CPI " + F.num(ctx.cpi, 2) : "CPI —"), href: base + "finance/cost-control/", cta: "Cost Control" }
         ]
       },
       {

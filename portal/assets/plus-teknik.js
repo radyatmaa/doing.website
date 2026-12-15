@@ -489,7 +489,7 @@
     var lh = S.docs.list({ type: "LH", status: ["disetujui"] }).sort(function (a, b) { return String(b.data.date || "").localeCompare(String(a.data.date || "")); });
     var bills = S.docs.list({ type: "BIL", where: function (d) { return d.status === "disetujui"; } }).concat(S.docs.list({ type: "INV", where: function (d) { return d.status === "disetujui"; } }));
     var termin = P.terminList().map(function (tm, i) {
-      var b = bills.filter(function (x) { return +x.data.termin === i; })[0];
+      var b = bills.filter(function (x) { return x.data && x.data.termin !== "" && x.data.termin != null && +x.data.termin === i; })[0];
       return { no: tm.no, label: tm.label, pct: tm.pct, value: tm.value, syarat: tm.syarat || "", status: b ? (b.data.statusBayar === "Lunas" ? "Lunas" : "Ditagihkan") : "Belum", jatuhTempo: b ? b.data.jatuhTempo || "" : "" };
     });
     var gbrAppr = S.docs.list({ type: "GBR", status: ["disetujui"] }).filter(function (d) { return !gbrSupersededBy(d); });

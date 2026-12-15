@@ -8,7 +8,7 @@ import build_portal as bp
 bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 
 D3_SUBNAV = bp.SUBNAV["D3"]
-SCRIPTS = ["assets/d3-umum.js"]
+SCRIPTS = ["assets/plus-biaya.js", "assets/d3-umum.js"]
 STYLES = ["assets/css/d3-umum.css"]
 
 def page(folder, title, intro, body):

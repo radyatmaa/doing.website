@@ -14,9 +14,16 @@
 
   var TYPE_NAME = {
     KTR: "Kontrak", RAB: "RAB", RAP: "RAP", DHSP: "DHSP", AHSP: "AHSP", JDW: "Jadwal", RPB: "Rencana pengawasan", LPB: "Laporan pengawasan",
+    SPK: "Spesifikasi teknik", GBR: "Register gambar", MAR: "Persetujuan material (MAR)", RFI: "Request for Information (RFI)", HP: "Hold Point", EOT: "Perpanjangan waktu (EOT)",
     DOK: "Dokumen", LH: "Laporan harian", ABS: "Absensi", LM: "Laporan mingguan", LB: "Laporan bulanan", OPN: "Opname", MR: "Permintaan material",
-    LPI: "Inspeksi", NCR: "NCR", CCO: "Perubahan (CCO)", BA: "Berita acara", PO: "Purchase order", PNR: "Penerimaan material", INV: "Tagihan",
-    BYR: "Pengeluaran", KRY: "Tenaga kerja", PKJ: "Pekerja proyek", KAR: "Karyawan", ABK: "Absensi karyawan", CUTI: "Cuti", GAJI: "Penggajian", SRP: "Surat perusahaan", LGP: "Legalitas", ASET: "Aset", KNP: "Kontrak perusahaan", UPH: "Upah mingguan", VND: "Vendor", LEAD: "Lead", PNW: "Penawaran", SRT: "Surat", LGL: "Legal",
+    LPI: "Inspeksi", NCR: "NCR", CCO: "Perubahan (CCO)", BA: "Berita acara", K3: "K3 / Keselamatan (SMKK)", RPL: "Realisasi manual (RPL)",
+    RFQ: "Perbandingan harga (RFQ)", PO: "Purchase order", PNR: "Penerimaan material", STK: "Stok opname material",
+    INV: "Tagihan", BIL: "Tagihan proyek (BIL)", CC: "Cost Control", BYR: "Pengeluaran", BYT: "Opname tukang (BYT)", PJK: "Pajak proyek",
+    KAS: "Kas kecil (KAS)", MDR: "Opname mandor (MDR)", KSB: "Kasbon (KSB)", LBR: "Lembur (LBR)",
+    JU: "Jurnal umum (JU)", COA: "Daftar akun (COA)", LKSET: "Pengaturan laporan keuangan",
+    KRY: "Tenaga kerja", PKJ: "Pekerja proyek", KAR: "Karyawan", ABK: "Absensi karyawan", CUTI: "Cuti", GAJI: "Penggajian",
+    SRP: "Surat perusahaan", LGP: "Legalitas", ASET: "Aset", KNP: "Kontrak perusahaan", UPH: "Upah mingguan", VND: "Vendor",
+    LEAD: "Lead", PNW: "Penawaran", SRT: "Surat", LGL: "Legal", MOM: "Risalah rapat (MOM)", IZN: "Perizinan (IZN)",
     PL: "Punch list", GRS: "Garansi/cacat", ART: "Artikel"
   };
   function typeName(t) { return (DF && DF.schema(t) && DF.schema(t).title) || TYPE_NAME[t] || t; }
@@ -238,16 +245,16 @@
     var t = n <= 0 ? "Hari ini" : n + " hari lalu";
     return badge(n > 3 ? "warn" : "ok", t);
   }
-  function openProject(code) { if (!S.projects.get(code)) { DAUI.toast("Proyek tidak ada di daftar Anda.", "warn"); return; } S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.href = "../proyek/dashboard/"; }
+  function openProject(code, href) { if (!S.projects.get(code)) { DAUI.toast("Proyek tidak ada di daftar Anda.", "warn"); return; } S.setCurrent(code); S.audit("Ganti proyek aktif", code); location.href = href || "../proyek/dashboard/"; }
 
   function renderCompanyFocus(ps, t) {
     var el = $("#dash-focus"); if (!el) return;
-    var s = S.session() || {}, roleTag = (s.tier || "") + (s.division ? " · " + s.division : "");
+    var s = S.session() || {}, isCEO = S.atLeast("CEO"), roleTag = (s.tier || "") + (s.division ? " · " + s.division : "");
     var items = [];
     var pendProjs = (ps || []).filter(function (p) { return p.pending > 0; });
     if (t && t.pending > 0) {
       var firstP = pendProjs[0];
-      items.push({ tone: "warn", title: t.pending + " dokumen menunggu persetujuan lintas proyek", sub: pendProjs.slice(0, 3).map(function (p) { return p.code + " (" + p.pending + ")"; }).join(" · "), proj: firstP ? firstP.code : "", href: "../proyek/dashboard/", cta: firstP ? "Buka " + firstP.code : "Tinjau" });
+      items.push({ tone: "warn", title: t.pending + " dokumen menunggu persetujuan lintas proyek", sub: pendProjs.slice(0, 3).map(function (p) { return p.code + " (" + p.pending + ")"; }).join(" · "), proj: firstP ? firstP.code : "", href: "../proyek/dashboard/#pd-approval-list", cta: firstP ? "Buka " + firstP.code : "Tinjau" });
     }
     if (t && t.overdue > 0) {
       items.push({ tone: "bad", title: "Piutang termin jatuh tempo: " + rp(t.overdue), sub: "Total piutang berjalan " + rp(t.outstanding || t.overdue) + " — cek penagihan ke klien.", href: "../perusahaan/finance/", cta: "Cek finance" });
@@ -261,16 +268,16 @@
       items.push({ tone: "bad", title: holdProjs.length + " proyek memiliki Hold Point aktif / RFI terbuka", sub: holdProjs.slice(0, 4).map(function (p) { return p.code + " (" + (p.holdActive ? p.holdActive + " hold" : "") + (p.holdActive && p.rfiOpen ? ", " : "") + (p.rfiOpen ? p.rfiOpen + " RFI" : "") + ")"; }).join(" · "), proj: holdProjs[0].code, href: "../proyek/dashboard/", cta: "Periksa " + holdProjs[0].code });
     }
     var pendingAcct = $("#approval-list") ? $("#approval-list").children.length : 0;
-    if (s.tier === "CEO" && pendingAcct > 0) {
+    if (isCEO && pendingAcct > 0) {
       items.push({ tone: "warn", title: pendingAcct + " akun baru menunggu persetujuan CEO", sub: "Tinjau dan aktifkan akun tim di bawah halaman ini.", href: "#dash-appr-panel", cta: "Tinjau akun" });
     }
     // Pintasan aksi sesuai peran
     var curCode = (S.current && !(S.companyMode && S.companyMode())) ? S.current() : "";
     var acts = [];
     if (curCode) acts.push('<a class="btn btn--sm btn--primary" href="../proyek/dashboard/">Proyek aktif (' + esc(curCode) + ")</a>");
-    if (s.tier === "CEO" || s.division === "Konstruksi") acts.push('<a class="btn btn--sm" href="../konstruksi/lapangan/">Input lapangan</a>');
-    if (s.tier === "CEO" || s.division === "Administrasi") acts.push('<a class="btn btn--sm" href="../crm/#LEAD:new">+ Lead baru</a>');
-    if (s.tier === "CEO" || s.division === "Finance") acts.push('<a class="btn btn--sm" href="../perusahaan/finance/">Finance kantor</a>');
+    if (isCEO || s.division === "Konstruksi") acts.push('<a class="btn btn--sm" href="../konstruksi/lapangan/">Input lapangan</a>');
+    if (isCEO || s.division === "Administrasi") acts.push('<a class="btn btn--sm" href="../crm/#LEAD:new">+ Lead baru</a>');
+    if (isCEO || s.division === "Finance") acts.push('<a class="btn btn--sm" href="../perusahaan/finance/">Finance kantor</a>');
     if (!acts.length) acts.push('<a class="btn btn--sm btn--primary" href="../proyek/">Daftar proyek</a>');
 
     el.hidden = false;
@@ -279,7 +286,7 @@
       (items.length
         ? '<ul class="core-focus__list">' + items.slice(0, 5).map(function (it) {
             var btn = it.proj
-              ? '<button type="button" class="btn btn--sm" data-open="' + esc(it.proj) + '">' + esc(it.cta) + "</button>"
+              ? '<button type="button" class="btn btn--sm" data-open="' + esc(it.proj) + '"' + (it.href ? ' data-href="' + esc(it.href) + '"' : "") + ">" + esc(it.cta) + "</button>"
               : '<a class="btn btn--sm" href="' + esc(it.href) + '">' + esc(it.cta) + "</a>";
             return '<li class="core-focus__item"><span class="core-dot core-dot--' + it.tone + '" aria-hidden="true"></span><div class="core-focus__body"><strong>' + esc(it.title) + '</strong><span class="muted small">' + esc(it.sub) + "</span></div>" + btn + "</li>";
           }).join("") + "</ul>"
@@ -324,7 +331,7 @@
       }).join("") + "</tbody></table></div>";
   }
   function projAllowed(p, s) {
-    if (s.tier === "CEO") return true;
+    if (S.atLeast("CEO")) return true;
     var u = (S.load("da_users", []) || []).filter(function (x) { return x.username === s.username; })[0] || {};
     return !u.projects || !u.projects.length || u.projects.indexOf(p.code) >= 0 || p.createdBy === s.username || p.code === S.current();
   }
@@ -335,7 +342,7 @@
   }
   function syncApprovalEmpty() {
     var ul = $("#approval-list"), e = $("#dash-appr-empty"), pn = $("#dash-appr-panel"); if (!ul) return;
-    var s = S.session(); if (pn) pn.hidden = !(s && s.tier === "CEO");
+    var s = S.session(); if (pn) pn.hidden = !(s && S.atLeast("CEO"));
     if (e) e.hidden = ul.children.length > 0;
     var c = $("#approval-count"); if (c) { var n = ul.children.length; c.textContent = n + " item"; c.className = "badge badge--" + (n ? "warn" : "ok"); }
   }
@@ -351,7 +358,7 @@
   }
   function initDash() {
     $("#dash-app").addEventListener("click", function (e) {
-      var b = e.target.closest("[data-open]"); if (b) openProject(b.getAttribute("data-open"));
+      var b = e.target.closest("[data-open]"); if (b) openProject(b.getAttribute("data-open"), b.getAttribute("data-href"));
     });
     var ul = $("#approval-list");
     if (ul && window.MutationObserver) new MutationObserver(syncApprovalEmpty).observe(ul, { childList: true });
@@ -480,7 +487,7 @@
                     opts.map(function (o) { return '<option value="' + esc(o) + '"' + (o === st ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") +
                   '</select> ' +
                   '<button type="button" class="btn btn--sm" data-wl-act="tolead" data-id="' + esc(it.id) + '">Salin ke LEAD</button> ' +
-                  '<button type="button" class="btn btn--sm" data-wl-act="delete" data-id="' + esc(it.id) + '">Hapus</button>';
+                  '<button type="button" class="btn btn--sm btn--danger" data-wl-act="delete" data-id="' + esc(it.id) + '">Hapus</button>';
               return '<tr data-wl-id="' + esc(it.id) + '"' + (deleted ? ' style="opacity:.68"' : "") + ">" +
                 "<td>" + esc(F.dateShort(String(it.created_at || it.createdAt || it.date || "").slice(0, 10)) || "—") + "</td>" +
                 "<td><strong>" + esc(it.nama || it.name || "—") + "</strong>" + (sumberStr ? '<br><span class="muted small">' + esc(sumberStr) + "</span>" : "") + "</td>" +
@@ -689,7 +696,7 @@
     });
   }
   function initStore() {
-    var m = $("#bk-msg"), isCEO = S.session().tier === "CEO";
+    var m = $("#bk-msg"), isCEO = S.atLeast("CEO");
     renderStore();
     $("#bk-download").addEventListener("click", function () {
       var data = {}; lsKeys().forEach(function (k) { if (isSafeBackupKey(k)) data[k] = localStorage.getItem(k); });

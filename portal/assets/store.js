@@ -72,8 +72,16 @@
     if (!s || s.demo || !s.username) return { username: "", name: "", tier: "", division: "", projects: [] };
     return s;
   }
-  function rank(tier) { var i = TIERS.indexOf(tier); return i < 0 ? 99 : i; }
-  function atLeast(tier, s) { return rank((s || session()).tier) <= rank(tier); }   // atLeast("Head") → Head atau CEO
+  function rank(tier, s) {
+    var i = TIERS.indexOf(tier);
+    if (i >= 0) return i;
+    var u = s || session();
+    if (u && u.tier === tier && typeof u.roleLevel === "number" && u.roleLevel > 0) {
+      return Math.max(0, 5 - u.roleLevel);
+    }
+    return 99;
+  }
+  function atLeast(tier, s) { var u = s || session(); return rank(u.tier, u) <= rank(tier); }   // atLeast("Head") → Head atau CEO
   function users() { return (load("da_users", []) || []).filter(function (u) { return (u.status || (u.active ? "active" : "inactive")) === "active"; }); }
 
   function audit(action, detail) {
@@ -762,6 +770,32 @@
     });
   }
 
+  /* Muat data & dokumen proyek tertentu ke cache lokal tanpa mengganti proyek aktif / tanpa menggusur proyek aktif. */
+  function loadProject(code) {
+    if (!code || code === CO_MODE || !window.fetch || !session().username) return Promise.resolve(null);
+    return fetch(apiUrl("data.php?action=bootstrap&project=" + encodeURIComponent(code) + "&_=" + Date.now()), {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    }).then(function (res) {
+      var ct = res.headers.get("content-type") || "";
+      if (ct.indexOf("application/json") < 0) return null;
+      return res.json().then(function (data) {
+        if (!res.ok || !data || data.ok === false) return null;
+        if (data.projectData && typeof data.projectData === "object") {
+          var prefix = "da_pd:" + code + ":";
+          Object.keys(data.projectData).forEach(function (k) {
+            if (data.projectData[k] != null) save(prefix + k, data.projectData[k]);
+          });
+        }
+        if (Array.isArray(data.docsProject)) save("da_docs:" + code, data.docsProject);
+        hydrated[code] = true;
+        return data;
+      });
+    }).catch(function () { return null; });
+  }
+
   function sync(opts) {
     opts = opts || {};
     if (!session().username || !getCsrf()) return Promise.resolve({ ok: false, unauthenticated: true });
@@ -1313,9 +1347,12 @@
       return true;
     }).sort(function (a, b) { return (b.updated || "").localeCompare(a.updated || ""); });
   }
-  function docGet(id, scope) {
-    var hit = allDocs(scope || "project").filter(function (d) { return d.id === id; })[0];
-    if (!hit && !scope) hit = allDocs("global").filter(function (d) { return d.id === id; })[0];
+  function docGet(id, scopeOrProject) {
+    if (scopeOrProject && scopeOrProject !== "project" && scopeOrProject !== "global") {
+      return allDocs("project", scopeOrProject).filter(function (d) { return d.id === id; })[0] || null;
+    }
+    var hit = allDocs(scopeOrProject || "project").filter(function (d) { return d.id === id; })[0];
+    if (!hit && !scopeOrProject) hit = allDocs("global").filter(function (d) { return d.id === id; })[0];
     return hit || null;
   }
   function nextNo(type, pattern, scope, code) {
@@ -1401,7 +1438,7 @@
   function perms(d) {
     var s = session(), sc = (window.DAForms && DAForms.schema(d.type)) || {};
     var ap = Object.assign({ check: "Team Leader", approve: "Head" }, sc.approve || {});
-    var mine = sameUser(d.author, s.username), ceo = s.tier === "CEO";
+    var mine = sameUser(d.author, s.username), ceo = atLeast("CEO");
     var authorTier = ((load("da_users", []) || []).filter(function (u) { return sameUser(u.username, d.author); })[0] || {}).tier || "Staff";
     var higher = rank(s.tier) < rank(authorTier) || ceo;
     var editable = ["draf", "dikembalikan", "aktif"].indexOf(d.status) >= 0;
@@ -1477,8 +1514,11 @@
     }).map(function (u) { return u.username; });
   }
   function docHref(d) {
-    var m = location.pathname.match(/\/portal\/(.+)$/);
-    var page = m ? m[1].replace(/index\.html$/, "") : "";
+    var page = PAGES[d.type];
+    if (!page) {
+      var m = location.pathname.match(/\/portal\/(.+)$/);
+      page = m ? m[1].replace(/index\.html$/, "") : "";
+    }
     return page + "#" + d.type + ":" + d.id;
   }
   function transitionNotify(d, action) {
@@ -2143,8 +2183,26 @@
         var dt = (d.data && d.data.date) || "";
         return !upTo || dt <= upTo;
       });
+      var kas = docList({ type: "KAS", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && (d.data.sampai || d.data.dari || d.data.date)) || "";
+        return !upTo || dt <= upTo;
+      });
+      var mdr = docList({ type: "MDR", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        return !upTo || dt <= upTo;
+      });
+      var lbr = docList({ type: "LBR", project: opts.project }).filter(function (d) {
+        if (!okStatus(d)) return false;
+        var dt = (d.data && d.data.date) || "";
+        return !upTo || dt <= upTo;
+      });
       var costSum = byr.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0) +
-        byt.reduce(function (a, d) { return a + (+(d.data && d.data.nilai) || 0); }, 0);
+        byt.reduce(function (a, d) { return a + (+(d.data && (d.data.bruto || d.data.nilai)) || 0); }, 0) +
+        kas.reduce(function (a, d) { return a + (+(d.data && d.data.keluar) || 0); }, 0) +
+        mdr.reduce(function (a, d) { return a + (+(d.data && d.data.bruto) || 0); }, 0) +
+        lbr.reduce(function (a, d) { return a + (+(d.data && d.data.total) || 0); }, 0);
 
       var items = calc.rabItems(opts.rab), byWbs = {}, total = 0;
       items.forEach(function (it) {
@@ -2289,7 +2347,7 @@
     // proyek
     STAGES: STAGES, TYPES: TYPES, SCOPES: SCOPES,
     projects: { list: projList, get: projGet, create: projCreate, update: projUpdate, remove: projRemove, suggestCode: suggestCode },
-    current: currentCode, setCurrent: setCurrent, companyMode: companyMode, project: function () { return projGet(currentCode()); },
+    current: currentCode, setCurrent: setCurrent, loadProject: loadProject, companyMode: companyMode, project: function () { return projGet(currentCode()); },
     ready: ready, data: data, setData: setData, resetData: resetData, isEdited: isEdited, hasBase: hasBase,
     // dokumen
     STATUS: STATUS, ACTIONS: ACTIONS,

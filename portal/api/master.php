@@ -376,9 +376,14 @@ function da_master_op(PDO $db, array $user, array $op, int $userLv, string $now)
            ->execute([$id, 'pending', $kind, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $me, $now]);
         da_audit($db, $me, 'Usulkan ' . ($kind === 'baru' ? 'material baru' : 'harga baru'), (string)($row['name'] ?? ''));
         $text = 'Usulan ' . ($kind === 'baru' ? 'material baru' : 'harga baru') . ': ' . mb_substr((string)($row['name'] ?? ''), 0, 80);
-        foreach ($db->query('SELECT username, tier FROM users WHERE approved = 1 AND active = 1')->fetchAll() as $u) {
+        foreach ($db->query('SELECT * FROM users WHERE approved = 1 AND active = 1')->fetchAll() as $row) {
+            $u = da_user_public($row);
             if (da_tier_level((string)$u['tier']) >= 3) {
-                da_insert_notif($db, (string)$u['username'], $user, $text, 'perencanaan/harga/#usulan', 'approval', ['id' => $id, 'type' => 'HRG', 'project' => '_global']);
+                if (da_user_can_deck($u, 'D3')) {
+                    da_insert_notif($db, (string)$u['username'], $user, $text, 'perencanaan/harga/#usulan', 'approval', ['id' => $id, 'type' => 'HRG', 'project' => '_global']);
+                } elseif (da_user_can_deck($u, 'D1')) {
+                    da_insert_notif($db, (string)$u['username'], $user, $text, 'data/harga/#usulan', 'approval', ['id' => $id, 'type' => 'HRG', 'project' => '_global']);
+                }
             }
         }
         return ['ok' => true, 'id' => $id, 'proposals' => da_proposals_list($db)];
@@ -410,8 +415,18 @@ function da_master_op(PDO $db, array $user, array $op, int $userLv, string $now)
         $db->prepare('UPDATE master_proposals SET status = ?, data_json = ?, reviewed_by = ?, reviewed_at = ?, note = ? WHERE id = ?')
            ->execute([$approve ? 'approved' : 'rejected', json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $me, $now, $note, $id]);
         da_audit($db, $me, ($approve ? 'Setujui' : 'Tolak') . ' usulan harga', $id, $note !== '' ? ['note' => $note] : []);
+        $creatorSt = $db->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
+        $creatorSt->execute([(string)$r['created_by']]);
+        $creatorRow = $creatorSt->fetch();
+        $creatorLink = 'perencanaan/harga/#usulan';
+        if ($creatorRow) {
+            $cu = da_user_public($creatorRow);
+            if (!da_user_can_deck($cu, 'D3') && da_user_can_deck($cu, 'D1')) {
+                $creatorLink = 'data/harga/#usulan';
+            }
+        }
         da_insert_notif($db, (string)$r['created_by'], $user, 'Usulan harga ' . ($approve ? 'disetujui' : 'ditolak') . ': ' . mb_substr((string)($d['row']['name'] ?? ''), 0, 80),
-                        'perencanaan/harga/#usulan', 'approval', ['id' => $id, 'type' => 'HRG', 'project' => '_global']);
+                        $creatorLink, 'approval', ['id' => $id, 'type' => 'HRG', 'project' => '_global']);
         return ['ok' => true, 'id' => $id, 'code' => $code, 'proposals' => da_proposals_list($db)];
     }
 

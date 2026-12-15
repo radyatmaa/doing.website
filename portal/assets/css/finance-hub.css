@@ -134,12 +134,12 @@
 
 .fin-kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
   margin-bottom: var(--s2);
 }
 .fin-kpis--4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
 }
 .fin-kpi {
   background: var(--surface);
@@ -158,7 +158,7 @@
 }
 .fin-kpi--dark .fin-kpi__label,
 .fin-kpi--dark .fin-kpi__sub {
-  color: rgba(255, 255, 255, .72);
+  color: rgba(255, 255, 255, .74);
 }
 .fin-kpi--warn {
   background: #fffaf0;
@@ -172,11 +172,13 @@
   font-weight: 600;
 }
 .fin-kpi__val {
-  font-size: 18px;
+  font-size: clamp(15.5px, 1.4vw, 18.5px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
-  word-break: break-word;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fin-kpi__sub {
   font-size: 12px;
@@ -381,6 +383,7 @@
 .fin-modal__body {
   padding: 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   flex: 1;
   background: var(--surface);
 }
@@ -536,7 +539,17 @@
   }
   .fin-kpis,
   .fin-kpis--4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .fin-kpi--dark {
+    grid-column: 1 / -1;
+  }
+  .fin-kpi {
+    padding: 12px;
+  }
+  .fin-kpi__val {
+    font-size: 16px;
   }
   .fin-modal {
     padding: 8px;
@@ -545,8 +558,12 @@
     padding: 12px;
   }
   .fin-tabs__btn {
-    min-height: 42px;
+    min-height: 44px;
     flex: 1;
     justify-content: center;
+  }
+  .fin-proof-btn {
+    min-height: 44px;
+    padding: 8px 12px;
   }
 }

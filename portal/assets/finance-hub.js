@@ -135,12 +135,50 @@
       });
     });
 
+    S.docs.list({ type: "MDR", where: liveDoc }).forEach(function (d) {
+      var x = d.data || {};
+      var v = x.bayar != null ? round(x.bayar) : round(x.bruto);
+      if (!v) return;
+      var firstW = (x.rows || []).filter(function (r) { return r && r.wbs && wbsSec[r.wbs]; })[0];
+      var sec = firstW ? wbsSec[firstW.wbs] : "";
+      out.push({
+        id: d.id, type: "MDR", no: d.no, date: String(x.date || "").slice(0, 10),
+        sumber: "Mandor Borongan (MDR)",
+        jenis: "Opname Tukang", kategori: "Mandor Borongan (MDR)",
+        skema: "Borongan (%)",
+        seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan",
+        unallocated: !sec,
+        penerima: x.mandor || "Mandor",
+        noNota: x.kontrakNo || "",
+        uraian: "Opname mandor borongan" + (x.kontrakNo ? " (" + x.kontrakNo + ")" : ""),
+        nilai: v, bruto: round(x.bruto || v),
+        status: d.status, files: collectFiles(d)
+      });
+    });
+
+    S.docs.list({ type: "LBR", where: liveDoc }).forEach(function (d) {
+      var x = d.data || {}, v = round(x.total);
+      if (!v) return;
+      var sec = (x.wbs && wbsSec[x.wbs]) || "";
+      out.push({
+        id: d.id, type: "LBR", no: d.no, date: String(x.date || "").slice(0, 10),
+        sumber: "Lembur (LBR)",
+        jenis: "Opname Tukang", kategori: "Lembur (LBR)",
+        skema: "Harian (OH)",
+        seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan",
+        unallocated: !sec,
+        penerima: "Tenaga Proyek",
+        noNota: "",
+        uraian: x.pekerjaan || "Upah lembur lapangan",
+        nilai: v, status: d.status, files: collectFiles(d)
+      });
+    });
+
     out.sort(function (a, b) { return (a.date || "").localeCompare(b.date || "") || a.no.localeCompare(b.no); });
     return out;
   }
 
   function collectJournalRows() {
-    var secMap = rabSecMap(), wbsSec = wbsSecMap();
     var rows = [];
     function liveDoc(d) { return d.status !== "dikembalikan" && d.status !== "ditolak"; }
 
@@ -183,12 +221,18 @@
       });
     });
 
-    // 2. Pengeluaran (Kredit): BYR, BYT, KAS
+    // 2. Pengeluaran (Kredit): BYR, BYT, KAS, MDR, LBR (sumber tunggal dari collectExpenses agar selaras)
     collectExpenses().forEach(function (ex) {
+      var isLabor = ex.type === "BYT" || ex.type === "MDR" || ex.type === "LBR";
+      var jenisLbl = ex.type === "BYT" ? "Opname Tukang"
+        : ex.type === "MDR" ? "Opname Mandor"
+        : ex.type === "LBR" ? "Upah Lembur"
+        : ex.type === "KAS" ? "Kas Kecil"
+        : (ex.kategori === "SMKK (K3)" ? "SMKK (K3)" : "Pengeluaran");
       rows.push({
         id: ex.id, type: ex.type, no: ex.no, date: ex.date,
-        jenis: ex.type === "BYT" ? "Opname Tukang" : ex.type === "KAS" ? "Kas Kecil" : (ex.kategori === "SMKK (K3)" ? "SMKK (K3)" : "Pengeluaran"),
-        katGroup: ex.type === "BYT" ? "tukang" : ex.type === "KAS" ? "kas" : (ex.kategori === "SMKK (K3)" ? "smkk" : "byr"),
+        jenis: jenisLbl,
+        katGroup: isLabor ? "tukang" : ex.type === "KAS" ? "kas" : (ex.kategori === "SMKK (K3)" ? "smkk" : "byr"),
         kategori: ex.kategori,
         seksi: ex.seksi, seksiLabel: ex.seksiLabel, unallocated: ex.unallocated,
         pihak: ex.penerima,
@@ -199,32 +243,7 @@
       });
     });
 
-    // 3. Mandor borongan (MDR), Lembur (LBR), Kasbon (KSB)
-    S.docs.list({ type: "MDR", where: liveDoc }).forEach(function (d) {
-      var x = d.data || {}, v = round(x.bayar || x.bruto);
-      if (!v) return;
-      var firstW = (x.rows || []).filter(function (r) { return r && r.wbs && wbsSec[r.wbs]; })[0];
-      var sec = firstW ? wbsSec[firstW.wbs] : "";
-      rows.push({
-        id: d.id, type: "MDR", no: d.no, date: String(x.date || "").slice(0, 10),
-        jenis: "Opname Mandor", katGroup: "tukang", kategori: "Mandor Borongan (MDR)",
-        seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan", unallocated: !sec,
-        pihak: x.mandor || "Mandor", uraian: "Pembayaran opname mandor borongan",
-        debit: 0, kredit: v, status: d.status, files: collectFiles(d)
-      });
-    });
-    S.docs.list({ type: "LBR", where: liveDoc }).forEach(function (d) {
-      var x = d.data || {}, v = round(x.total);
-      if (!v) return;
-      var sec = (x.wbs && wbsSec[x.wbs]) || "";
-      rows.push({
-        id: d.id, type: "LBR", no: d.no, date: String(x.date || "").slice(0, 10),
-        jenis: "Upah Lembur", katGroup: "tukang", kategori: "Lembur (LBR)",
-        seksi: sec, seksiLabel: sec ? (secMap[sec] || sec) : "Belum dialokasikan", unallocated: !sec,
-        pihak: "Tenaga Proyek", uraian: x.pekerjaan || "Upah lembur lapangan",
-        debit: 0, kredit: v, status: d.status, files: collectFiles(d)
-      });
-    });
+    // 3. Kasbon (KSB — uang muka kas keluar)
     S.docs.list({ type: "KSB", where: liveDoc }).forEach(function (d) {
       var x = d.data || {}, v = round(x.nilai);
       if (!v) return;
@@ -232,7 +251,7 @@
         id: d.id, type: "KSB", no: d.no, date: String(x.date || "").slice(0, 10),
         jenis: "Kasbon", katGroup: "tukang", kategori: "Kasbon Tukang (KSB)",
         seksi: "", seksiLabel: "Uang Muka / Kasbon",
-        pihak: x.penerima || x.nama || "Pekerja", uraian: x.ket || "Kasbon pekerja",
+        pihak: x.penerima || x.nama || "Pekerja", uraian: x.alasan || x.ket || "Kasbon pekerja",
         debit: 0, kredit: v, status: d.status, files: collectFiles(d)
       });
     });
@@ -251,9 +270,15 @@
   }
 
   /* =========================================================
-     Modal Helper & Proof Viewer
+     Modal Helper & Proof Viewer (memakai DAUI.modal bila tersedia)
      ========================================================= */
+  var activeFinModal = null;
   function closeModal() {
+    if (activeFinModal && activeFinModal.close) {
+      var ref = activeFinModal;
+      activeFinModal = null;
+      ref.close();
+    }
     var m = document.getElementById("fin-hub-modal");
     if (m) m.remove();
     document.body.style.overflow = "";
@@ -261,6 +286,17 @@
   function openModal(title, bodyHtml, footHtml, opts) {
     closeModal();
     opts = opts || {};
+    if (window.DAUI && DAUI.modal) {
+      var m = DAUI.modal({
+        title: title,
+        xl: !opts.sm,
+        wide: !!opts.sm,
+        body: '<div class="fin-ui-body">' + bodyHtml + '</div>',
+        foot: footHtml || ""
+      });
+      activeFinModal = m;
+      return m.el;
+    }
     var wrap = document.createElement("div");
     wrap.id = "fin-hub-modal";
     wrap.className = "fin-modal";
@@ -298,7 +334,7 @@
         }).join("") + '</div>'
       : '<p class="muted">Dokumen ini belum memiliki lampiran foto atau PDF bukti invoice.</p>');
     var footHtml =
-      '<a class="btn btn--sm" href="' + esc(docHref(row.type, row.id)) + '">Buka Dokumen Sumber (' + esc(row.no) + ') →</a>' +
+      '<a class="btn btn--sm btn--ghost" href="' + esc(docHref(row.type, row.id)) + '">Buka Dokumen Sumber (' + esc(row.no) + ') →</a>' +
       '<button type="button" class="btn btn--sm btn--primary" data-fin-close>Selesai</button>';
     var modal = openModal("Bukti Invoice — " + row.no, bodyHtml, footHtml, { sm: files.length <= 1 });
 
@@ -351,19 +387,22 @@
     var root = document.querySelector('[data-fin="tagihan-tabs"]');
     if (!root) return;
     var panes = document.querySelectorAll("[data-fin-pane]");
+    var tabBtns = Array.prototype.slice.call(root.querySelectorAll("[data-fin-tab]"));
     function setTab(name, updateHash) {
       var active = name === "scan" ? "scan" : "tagihan";
-      root.querySelectorAll("[data-fin-tab]").forEach(function (b) {
+      tabBtns.forEach(function (b) {
         var on = b.getAttribute("data-fin-tab") === active;
         b.classList.toggle("is-active", on);
         b.setAttribute("aria-selected", on ? "true" : "false");
+        b.setAttribute("tabindex", on ? "0" : "-1");
       });
       panes.forEach(function (p) {
         p.hidden = p.getAttribute("data-fin-pane") !== active;
       });
       if (updateHash) {
         var want = active === "scan" ? "#scan" : "#INV";
-        if (location.hash !== want && !/^#INV:/.test(location.hash)) {
+        var keepInvEdit = active === "tagihan" && /^#INV:/.test(location.hash);
+        if (location.hash !== want && !keepInvEdit) {
           try { history.replaceState(null, "", want); } catch (e) { location.hash = want; }
         }
       }
@@ -372,6 +411,16 @@
       var b = e.target.closest("[data-fin-tab]");
       if (!b) return;
       setTab(b.getAttribute("data-fin-tab"), true);
+    });
+    root.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+      var cur = e.target.closest("[data-fin-tab]");
+      if (!cur || tabBtns.length < 2) return;
+      e.preventDefault();
+      var idx = tabBtns.indexOf(cur);
+      var next = e.key === "Home" ? 0 : e.key === "End" ? tabBtns.length - 1 : (idx + (e.key === "ArrowRight" ? 1 : -1) + tabBtns.length) % tabBtns.length;
+      tabBtns[next].focus();
+      setTab(tabBtns[next].getAttribute("data-fin-tab"), true);
     });
     function syncFromHash() {
       var h = decodeURIComponent(location.hash || "").toLowerCase();
@@ -398,9 +447,9 @@
       if (r.status === "disetujui") totApproved += r.nilai;
       else { totPending += r.nilai; cntPending++; }
       if (r.unallocated) { totUnalloc += r.nilai; cntUnalloc++; }
-      if (r.type === "BYT" || r.kategori === "Upah") {
+      if (r.type === "BYT" || r.type === "MDR" || r.type === "LBR" || r.kategori === "Upah") {
         totTukang += r.nilai;
-        if (r.skema === "Borongan (%)") totTukangB += r.nilai; else totTukangH += r.nilai;
+        if (r.skema === "Borongan (%)" || r.type === "MDR") totTukangB += r.nilai; else totTukangH += r.nilai;
       } else if (r.kategori === "SMKK (K3)") totSmkk += r.nilai;
       else if (r.kategori === "Material" || r.kategori === "Alat") totMatAlat += r.nilai;
       else totOther += r.nilai;
@@ -411,19 +460,20 @@
         '<div class="fin-hub__head">' +
           '<div>' +
             '<h2>Ringkasan Pengeluaran Proyek — ' + esc((S.project() || {}).name || "") + '</h2>' +
-            '<p>Material &amp; SMKK (BYR) dipisahkan dari Opname Tukang (BYT). Pengeluaran tanpa Kategori RAB tetap masuk ke Total Pengeluaran Pekerjaan.</p>' +
+            '<p>Mencakup Material &amp; SMKK (BYR), Opname Tukang (BYT), Mandor (MDR), Lembur (LBR), dan Kas Kecil (KAS). Pengeluaran tanpa Kategori RAB tetap masuk ke Total Pengeluaran Pekerjaan.</p>' +
           '</div>' +
           '<div class="fin-hub__actions">' +
-            '<a class="btn btn--sm" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI →</a>' +
-            '<a class="btn btn--sm" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek</a>' +
-            '<button type="button" class="btn btn--sm" data-fin-exp-xlsx>Ekspor Excel</button>' +
-            '<button type="button" class="btn btn--sm btn--primary" data-fin-exp-pdf>Pratinjau &amp; Cetak PDF Keseluruhan</button>' +
+            '<a class="btn btn--sm btn--primary" href="#BYR:new">+ Catat Pengeluaran</a>' +
+            '<button type="button" class="btn btn--sm" data-fin-exp-pdf>Pratinjau &amp; Cetak PDF</button>' +
+            '<button type="button" class="btn btn--sm btn--ghost" data-fin-exp-xlsx>Ekspor Excel</button>' +
+            '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI →</a>' +
+            '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/jurnal/") + '">Jurnal Proyek</a>' +
           '</div>' +
         '</div>' +
         '<div class="fin-kpis">' +
           '<div class="fin-kpi fin-kpi--dark"><span class="fin-kpi__label">Total Pengeluaran Pekerjaan</span><span class="fin-kpi__val">' + F.rp(totAll) + '</span><span class="fin-kpi__sub">Disetujui ' + F.rp(totApproved) + (cntPending ? ' · Proses ' + cntPending + ' dok (' + F.rp(totPending) + ')' : '') + '</span></div>' +
           '<div class="fin-kpi"><span class="fin-kpi__label">Material &amp; Alat (BYR)</span><span class="fin-kpi__val">' + F.rp(totMatAlat) + '</span><span class="fin-kpi__sub">Pembelian material &amp; sewa alat</span></div>' +
-          '<div class="fin-kpi"><span class="fin-kpi__label">Opname Tukang (BYT)</span><span class="fin-kpi__val">' + F.rp(totTukang) + '</span><span class="fin-kpi__sub">Harian ' + F.rp(totTukangH) + ' · Borongan ' + F.rp(totTukangB) + '</span></div>' +
+          '<div class="fin-kpi"><span class="fin-kpi__label">Opname Tukang, Mandor &amp; Lembur</span><span class="fin-kpi__val">' + F.rp(totTukang) + '</span><span class="fin-kpi__sub">Harian &amp; lembur ' + F.rp(totTukangH) + ' · Borongan ' + F.rp(totTukangB) + '</span></div>' +
           '<div class="fin-kpi"><span class="fin-kpi__label">SMKK (K3) &amp; Lainnya</span><span class="fin-kpi__val">' + F.rp(totSmkk + totOther) + '</span><span class="fin-kpi__sub">SMKK: ' + F.rp(totSmkk) + ' · Subkon/Umum/Kas: ' + F.rp(totOther) + '</span></div>' +
           '<div class="fin-kpi' + (cntUnalloc ? ' fin-kpi--warn' : '') + '"><span class="fin-kpi__label">Belum Masuk Kategori RAB</span><span class="fin-kpi__val">' + F.rp(totUnalloc) + '</span><span class="fin-kpi__sub">' + (cntUnalloc ? cntUnalloc + ' transaksi · tetap dihitung di total' : 'Semua sudah teralokasi ke RAB') + '</span></div>' +
         '</div>' +
@@ -526,9 +576,11 @@
         '<label>Dari Tanggal<input type="date" name="from" value="' + esc(expPreviewFilter.from) + '"></label>' +
         '<label>Sampai Tanggal<input type="date" name="to" value="' + esc(expPreviewFilter.to) + '"></label>' +
         '<label>Sumber Dokumen<select name="src">' +
-          '<option value="all"' + (expPreviewFilter.src === "all" ? " selected" : "") + '>Semua (BYR + BYT + KAS)</option>' +
+          '<option value="all"' + (expPreviewFilter.src === "all" ? " selected" : "") + '>Semua (BYR + BYT + KAS + MDR + LBR)</option>' +
           '<option value="BYR"' + (expPreviewFilter.src === "BYR" ? " selected" : "") + '>Material, Alat &amp; SMKK (BYR)</option>' +
           '<option value="BYT"' + (expPreviewFilter.src === "BYT" ? " selected" : "") + '>Opname Tukang (BYT)</option>' +
+          '<option value="MDR"' + (expPreviewFilter.src === "MDR" ? " selected" : "") + '>Mandor Borongan (MDR)</option>' +
+          '<option value="LBR"' + (expPreviewFilter.src === "LBR" ? " selected" : "") + '>Lembur (LBR)</option>' +
           '<option value="KAS"' + (expPreviewFilter.src === "KAS" ? " selected" : "") + '>Kas Kecil (KAS)</option>' +
         '</select></label>' +
         '<label>Jenis / Kategori<select name="kat">' +
@@ -700,10 +752,10 @@
             '<p>Buku harian transaksi proyek kronologis per tanggal: pemasukan termin (Debit), pengeluaran material/SMKK/opname tukang/kas kecil (Kredit), saldo berjalan, dan bukti invoice.</p>' +
           '</div>' +
           '<div class="fin-hub__actions">' +
-            '<a class="btn btn--sm" href="' + esc(S.base() + "finance/pengeluaran/") + '">+ Catat Pengeluaran</a>' +
-            '<a class="btn btn--sm" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI</a>' +
-            '<button type="button" class="btn btn--sm" data-fin-jrn-xlsx>Ekspor Excel</button>' +
             '<button type="button" class="btn btn--sm btn--primary" data-fin-jrn-pdf>Cetak / Simpan PDF</button>' +
+            '<a class="btn btn--sm" href="' + esc(S.base() + "finance/pengeluaran/") + '">+ Catat Pengeluaran</a>' +
+            '<button type="button" class="btn btn--sm btn--ghost" data-fin-jrn-xlsx>Ekspor Excel</button>' +
+            '<a class="btn btn--sm btn--ghost" href="' + esc(S.base() + "finance/#scan") + '">Scan Nota AI</a>' +
           '</div>' +
         '</div>' +
         '<div class="fin-kpis fin-kpis--4">' +

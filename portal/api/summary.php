@@ -123,7 +123,13 @@ function sm_cost_by_project(array $byr, array $kas, array $mdr, array $lbr, arra
             }
         }
     };
-    $add($byr, 'nilai'); $add($byt, 'nilai'); $add($kas, 'keluar'); $add($mdr, 'bruto'); $add($lbr, 'total');
+    $add($byr, 'nilai'); $add($kas, 'keluar'); $add($mdr, 'bruto'); $add($lbr, 'total');
+    foreach ($byt as $d) {
+        if (sm_approved($d)) {
+            $v = sm_num($d['data']['bruto'] ?? 0) > 0 ? sm_num($d['data']['bruto']) : sm_num($d['data']['nilai'] ?? 0);
+            $c[$d['project']] = ($c[$d['project']] ?? 0) + $v;
+        }
+    }
     return $c;
 }
 
@@ -293,9 +299,28 @@ function sm_action_finance(PDO $db, array $user, array $projects): array {
         $mk = substr($b['paidDate'], 0, 7);
         if ($b['paid'] > 0 && isset($months[$mk])) { $months[$mk]['in'] += $b['paid']; }
     }
-    foreach (array_merge($docs['BYR'], $docs['BYT']) as $d) {
+    foreach ($docs['BYR'] as $d) {
         $mk = substr(sm_date($d['data']['date'] ?? ''), 0, 7);
         if (sm_approved($d) && isset($months[$mk])) { $months[$mk]['out'] += sm_num($d['data']['nilai'] ?? 0); }
+    }
+    foreach ($docs['BYT'] as $d) {
+        $mk = substr(sm_date($d['data']['date'] ?? ''), 0, 7);
+        if (sm_approved($d) && isset($months[$mk])) { $months[$mk]['out'] += sm_num($d['data']['nilai'] ?? 0); }
+    }
+    foreach ($docs['KAS'] as $d) {
+        $mk = substr(sm_date($d['data']['sampai'] ?? ($d['data']['dari'] ?? ($d['data']['date'] ?? ''))), 0, 7);
+        if (sm_approved($d) && isset($months[$mk])) { $months[$mk]['out'] += sm_num($d['data']['keluar'] ?? 0); }
+    }
+    foreach ($docs['MDR'] as $d) {
+        $mk = substr(sm_date($d['data']['date'] ?? ''), 0, 7);
+        if (sm_approved($d) && isset($months[$mk])) {
+            $bayar = array_key_exists('bayar', $d['data']) ? sm_num($d['data']['bayar']) : sm_num($d['data']['bruto'] ?? 0);
+            $months[$mk]['out'] += $bayar;
+        }
+    }
+    foreach ($docs['LBR'] as $d) {
+        $mk = substr(sm_date($d['data']['date'] ?? ''), 0, 7);
+        if (sm_approved($d) && isset($months[$mk])) { $months[$mk]['out'] += sm_num($d['data']['total'] ?? 0); }
     }
     usort($recv, fn($a, $b) => [$b['overdue'], $a['due'] ?? '9999'] <=> [$a['overdue'], $b['due'] ?? '9999']);
     $tot = ['billed' => 0.0, 'paid' => 0.0, 'outstanding' => 0.0, 'overdue' => 0.0, 'cost' => 0.0];
@@ -305,7 +330,7 @@ function sm_action_finance(PDO $db, array $user, array $projects): array {
 }
 
 function sm_action_hr(PDO $db, array $user, array $projects): array {
-    $docs = sm_docs($db, ['KRY', 'PKJ', 'UPH', 'MDR', 'KSB', 'LBR'], array_keys($projects));
+    $docs = sm_docs($db, ['KRY', 'PKJ', 'UPH', 'BYT', 'MDR', 'KSB', 'LBR'], array_keys($projects));
     // PKJ = pekerja proyek (per proyek, sudah difilter akses); KRY = registri global lama
     $pkj = array_values(array_filter($docs['PKJ'], fn($d) => sm_live($d) && $d['project'] !== '_global'));
     $kry = array_merge(array_values(array_filter($docs['KRY'], 'sm_live')), $pkj);
@@ -317,19 +342,25 @@ function sm_action_hr(PDO $db, array $user, array $projects): array {
         $j = sm_str($d['data']['jenis'] ?? '') ?: 'Lainnya';
         $byJenis[$j] = ($byJenis[$j] ?? 0) + ($st === 'Aktif' ? 1 : 0);
     }
-    // kasbon yang sudah dipakai MDR (di semua proyek, bukan yang dikembalikan)
+    // kasbon yang sudah dipakai MDR atau BYT (di semua proyek, bukan yang dikembalikan)
     $used = [];
-    foreach ($docs['MDR'] as $d) {
+    foreach (array_merge($docs['MDR'], $docs['BYT']) as $d) {
         if (sm_live($d)) { foreach ((array)($d['data']['kasbonIds'] ?? []) as $id) { $used[(string)$id] = true; } }
     }
     $per = [];
     foreach ($projects as $code => $p) {
-        $per[$code] = sm_proj_meta($code, $p) + ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
+        $per[$code] = sm_proj_meta($code, $p) + ['uph' => 0.0, 'byt' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
     }
     foreach ($pkj as $d) {
         if (isset($per[$d['project']]) && (sm_str($d['data']['statusKerja'] ?? '') ?: 'Aktif') === 'Aktif') { $per[$d['project']]['workers']++; }
     }
     foreach ($docs['UPH'] as $d) { if (sm_approved($d) && isset($per[$d['project']])) { $per[$d['project']]['uph'] += sm_num($d['data']['total'] ?? ($d['data']['totalUpah'] ?? 0)); } }
+    foreach ($docs['BYT'] as $d) {
+        if (sm_approved($d) && isset($per[$d['project']])) {
+            $v = sm_num($d['data']['bruto'] ?? 0) > 0 ? sm_num($d['data']['bruto']) : sm_num($d['data']['nilai'] ?? 0);
+            $per[$d['project']]['byt'] += $v;
+        }
+    }
     foreach ($docs['MDR'] as $d) { if (sm_approved($d) && isset($per[$d['project']])) { $per[$d['project']]['mandorBayar'] += sm_num($d['data']['bayar'] ?? 0); } }
     foreach ($docs['LBR'] as $d) { if (sm_approved($d) && isset($per[$d['project']])) { $per[$d['project']]['lembur'] += sm_num($d['data']['total'] ?? 0); } }
     foreach ($docs['KSB'] as $d) {
@@ -338,7 +369,7 @@ function sm_action_hr(PDO $db, array $user, array $projects): array {
             $per[$d['project']]['kasbonOpen'] += sm_num($d['data']['nilai'] ?? 0);
         }
     }
-    $tot = ['uph' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
+    $tot = ['uph' => 0.0, 'byt' => 0.0, 'mandorBayar' => 0.0, 'kasbonOpenCount' => 0, 'kasbonOpen' => 0.0, 'lembur' => 0.0, 'workers' => 0];
     foreach ($per as $r) { foreach ($tot as $k => $_) { $tot[$k] += $r[$k]; } }
     return ['ok' => true, 'generated' => da_now(),
             'employees' => ['total' => count($kry), 'active' => $aktif, 'byJenis' => (object)$byJenis],

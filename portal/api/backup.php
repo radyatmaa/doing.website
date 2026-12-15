@@ -486,8 +486,8 @@ if (PHP_SAPI === 'cli') {
 da_api_headers('application/json; charset=utf-8');
 header('Referrer-Policy: no-referrer');
 $user = da_require_auth();
-if (da_tier_level((string)$user['tier']) < 5) {
-    da_json(['ok' => false, 'message' => 'Cadangan hanya untuk CEO.'], 403);
+if (da_tier_level((string)$user['tier']) < 5 && !da_user_custom_authority($user, 'security_backup')) {
+    da_json(['ok' => false, 'message' => 'Cadangan hanya untuk CEO atau peran berwewenang Keamanan & Cadangan.'], 403);
 }
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
