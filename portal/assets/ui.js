@@ -893,6 +893,7 @@
         ["Perencanaan — Ringkasan & Perkiraan Tenaga Kerja", "Ikhtisar kontrak, RAB, jadwal, kelengkapan & estimasi tukang", "perencanaan/", "D3", "proyek", "", "perencanaan ringkasan tenaga kerja estimasi tukang"],
         ["Kontrak & Termin (KTR)", "Nilai kontrak, pasal, retensi & jadwal termin", "perencanaan/kontrak/", "D3", "proyek", "", "ktr kontrak spk termin retensi pemeliharaan"],
         ["RAB (Rencana Anggaran Biaya)", "WBS pekerjaan, volume, AHSP, harga kontrak & pembanding baseline", "perencanaan/rab/", "D3", "proyek", "", "rab boq anggaran biaya kontrak wbs baseline"],
+        ["Backup Volume & Pemecahan Volume (QTO)", "Pecah volume pekerjaan RAB (P×L×T, pengurang bukaan) tersinkron otomatis ke RAB", "perencanaan/volume/", "D3", "proyek", "", "backup volume pemecahan qto dimensi panjang lebar tinggi bukaan rab"],
         ["RAP (Rencana Anggaran Pelaksanaan)", "Target biaya pelaksanaan, BTL & margin", "perencanaan/rap/", "D3", "proyek", "", "rap margin biaya pelaksanaan btl overhead"],
         ["Spesifikasi Teknik & Kelas Material (RKS)", "Sinkron uraian RAB, material AHSP & pilih kelas material A–D", "perencanaan/spesifikasi/", "D3", "proyek", "", "spesifikasi teknik rks kelas material merek a b c d sni"],
         ["Jadwal & Kurva S (JDW + Baseline)", "Bobot mingguan, jadwal massal Sub/Kelompok, dependensi FS & baseline", "perencanaan/jadwal/", "D3", "proyek", "", "jdw jadwal kurva s gantt kritis prasyarat autoshift baseline kunci"],

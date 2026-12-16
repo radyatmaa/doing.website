@@ -1808,7 +1808,14 @@
       h += '<div class="dc-rab-grid">';
       h += '<label class="dc-rab-field"><span>Kelompok (Sub Detail)</span>' + (ro ? '<span class="small">' + esc(it.group || "—") + "</span>" : '<input class="dc-in" list="' + dlId + '" data-f="group" value="' + esc(it.group || "") + '" placeholder="mis. PEK. KOLOM 15x15" aria-label="Kelompok pekerjaan">') + "</label>";
       h += '<label class="dc-rab-field"><span>Satuan</span>' + (ro ? '<span class="small">' + esc(it.unit || "—") + "</span>" : unitSelect(it.unit, 'data-f="unit"', "Satuan")) + "</label>";
-      h += '<label class="dc-rab-field"><span>Volume</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
+      var bvAll = S.data("vol_backup");
+      var bvEntry = bvAll && bvAll.byWbs && bvAll.byWbs[it.wbs];
+      var bvCount = (bvEntry && Array.isArray(bvEntry.rows)) ? bvEntry.rows.length : 0;
+      var bvHref = "../volume/#wbs=" + encodeURIComponent(it.wbs);
+      var bvLink = bvCount
+        ? '<a class="dc-lnk" href="' + bvHref + '" title="Buka &amp; sunting pemecahan volume (' + bvCount + ' baris tersinkron ke RAB)" style="font-size:11px;font-weight:600;margin-left:6px">📐 Backup (' + bvCount + ') ↗</a>'
+        : '<a class="dc-lnk muted" href="' + bvHref + '" title="Pecah perhitungan volume pekerjaan ini di tabel Backup Volume" style="font-size:11px;margin-left:6px">+ Pecah vol</a>';
+      h += '<label class="dc-rab-field"><span>Volume ' + bvLink + '</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
       h += '<label class="dc-rab-field"><span>Harga Satuan (Rp)</span>' + (ro ? '<span class="small num">' + nf(it.hs) + "</span>" : inp("hs", it.hs, "dc-n", 1, "Harga satuan", "0")) + "</label>";
       h += '<div class="dc-rab-field dc-rab-field--wide"><span>Analisa AHSP (sinkron satuan, HS &amp; RAP)</span><div class="dc-rab-ahsp-row">' +
         (ro ? '<span class="small">' + esc((st === "PUPR" ? "" : SETSHORT[st] + " ") + (a || "—")) + "</span>"

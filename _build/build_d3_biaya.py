@@ -60,4 +60,14 @@ bp.shell("D3", "perencanaan/spesifikasi", "Spesifikasi Teknik &amp; Kelas Materi
          "Tersinkron otomatis dengan uraian pekerjaan RAB dan daftar material di AHSP. Pilih kelas mutu material (A–D) dari Master Data perusahaan, sunting spesifikasi teknis (RKS), lalu terbitkan sebagai dokumen laporan PDF resmi.",
          _spek_body, scripts=["assets/xlsx.js", "assets/master-import.js", "assets/spek-seed.js", "assets/spektek.js"],
          styles=["assets/css/d3-biaya.css", "assets/css/spektek.css"], subnav=D3_SUBNAV, doc_title="Spesifikasi Teknik")
+
+# Backup Volume / Pemecahan Volume Pekerjaan (QTO tersinkron langsung ke Volume RAB)
+_bv_body = '''      <div class="dc bv-wrap" data-bv="proyek">
+        <div data-bv-root><p class="muted">Memuat daftar pekerjaan RAB &amp; tabel pemecahan volume…</p></div>
+      </div>
+      <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
+bp.shell("D3", "perencanaan/volume", "Backup Volume &amp; Pemecahan Pekerjaan (QTO)",
+         "Tentukan jenis pekerjaan di RAB, lalu pecah perhitungan volumenya per lokasi/area, dimensi (P×L×T, segitiga, trapesium, lingkaran), dan pengurang bukaan (−) di sini. Total volume tersinkron otomatis ke kolom Volume RAB.",
+         _bv_body, scripts=["assets/xlsx.js", "assets/backup-volume.js"],
+         styles=["assets/css/d3-biaya.css", "assets/css/backup-volume.css"], subnav=D3_SUBNAV, doc_title="Backup Volume")
 print("D3 biaya selesai")
