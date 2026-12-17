@@ -951,18 +951,27 @@
       function buildSpekNavHtml() {
         var nq = navQ.trim().toLowerCase(), nh = "";
         rab.forEach(function (sec) {
-          var sk = String(sec.no || ""), matched = [];
+          var sk = String(sec.no || ""), secCnt = 0, secBody = "";
           (sec.subs || []).forEach(function (sub) {
+            var subCnt = 0, subBody = "", lastG = "";
             (sub.items || []).forEach(function (it) {
-              if (!nq || (it.wbs + " " + nm(it) + " " + sec.name).toLowerCase().indexOf(nq) >= 0) matched.push(it);
+              var gName = String(it.group || "").trim();
+              if (nq && (it.wbs + " " + nm(it) + " " + gName + " " + (sub.name || "") + " " + sec.name).toLowerCase().indexOf(nq) < 0) return;
+              subCnt++; secCnt++;
+              if (gName !== lastG) {
+                lastG = gName;
+                if (gName) subBody += '<button type="button" class="dc-np-grp" data-act="jump-wbs" data-sec="' + esc(sk) + '" data-wbs="' + esc(it.wbs) + '"><span>▸ ' + esc(gName) + '</span></button>';
+              }
+              subBody += '<button type="button" class="dc-np-item" data-act="jump-wbs" data-sec="' + esc(sk) + '" data-wbs="' + esc(it.wbs) + '" title="' + esc(it.wbs + " — " + nm(it)) + '">' +
+                '<span class="dc-np-wbs">' + esc(it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(it)) + '</span></button>';
             });
+            if (subCnt) {
+              if (sub.no && sub.no !== "-") secBody += '<button type="button" class="dc-np-sub" data-act="jump-sec" data-sec="' + esc(sk) + '"><span>' + esc(sub.no + ". " + (sub.name || "")) + '</span><span class="muted">' + subCnt + '</span></button>';
+              secBody += subBody;
+            }
           });
-          if (nq && !matched.length) return;
-          nh += '<button type="button" class="dc-np-sec" data-act="jump-sec" data-sec="' + esc(sk) + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + matched.length + '</span></button>';
-          matched.forEach(function (it) {
-            nh += '<button type="button" class="dc-np-item" data-act="jump-wbs" data-sec="' + esc(sk) + '" data-wbs="' + esc(it.wbs) + '" title="' + esc(it.wbs + " — " + nm(it)) + '">' +
-              '<span class="dc-np-wbs">' + esc(it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(it)) + '</span></button>';
-          });
+          if (nq && !secCnt) return;
+          nh += '<button type="button" class="dc-np-sec" data-act="jump-sec" data-sec="' + esc(sk) + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + secCnt + '</span></button>' + secBody;
         });
         return nh || '<p class="muted small" style="padding:10px;text-align:center">Tidak ada pekerjaan cocok.</p>';
       }

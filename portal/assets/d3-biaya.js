@@ -952,6 +952,41 @@
       return pre + ({ PUPR: "Acuan standar PUPR Cipta Karya untuk RAB.", DKI: "Acuan Pemprov DKI Jakarta untuk RAB.", RABSENDIRI: "Analisa penawaran RAB milik perusahaan.", DOING: "Analisa biaya pelaksanaan internal untuk RAP (overhead bawaan 0%).", PROYEK: "Analisa khusus buatan sendiri untuk proyek ini." }[set] || "");
     }
 
+    var ahspShowNav = true, ahspNavQ = "";
+    function buildAhspNavHtml() {
+      var nq = ahspNavQ.trim().toLowerCase(), curMode = modeOf(set), nh = "";
+      (R || []).forEach(function (sec) {
+        var secCnt = 0, secBody = "";
+        (sec.subs || []).forEach(function (sub) {
+          var subCnt = 0, subBody = "", lastG = "";
+          (sub.items || []).forEach(function (it) {
+            var gName = String(it.group || "").trim();
+            var cCode = curMode === "RAP" ? rapCode(it) : (it.ahsp || "");
+            var cSet = curMode === "RAP" ? setRap(it) : setRab(it);
+            if (nq && (it.wbs + " " + nm(it) + " " + gName + " " + (sub.name || "") + " " + sec.name + " " + cCode).toLowerCase().indexOf(nq) < 0) return;
+            subCnt++; secCnt++;
+            if (gName !== lastG) {
+              lastG = gName;
+              if (gName) subBody += '<div class="dc-np-grp"><span>▸ ' + esc(gName) + '</span></div>';
+            }
+            var hasA = !!(cCode && (AS[cSet] || {})[cCode]);
+            subBody += '<button type="button" class="dc-np-item' + (cur && cur === cCode && set === cSet ? " is-active" : "") + '" data-act="ahsp-nav-go" data-set="' + esc(cSet) + '" data-code="' + esc(cCode) + '" data-wbs="' + esc(it.wbs) + '" title="' + esc(it.wbs + " — " + nm(it) + (cCode ? " (AHSP " + cCode + ")" : " (Belum pilih AHSP)")) + '">' +
+              '<span class="dc-np-wbs">' + esc(it.wbs) + '</span>' +
+              '<span class="dc-np-nm">' + esc(nm(it)) + '</span>' +
+              '<span class="dc-np-tag">' + esc(hasA ? cCode : (cCode ? cCode + "?" : "—")) + '</span>' +
+            '</button>';
+          });
+          if (subCnt) {
+            if (sub.no && sub.no !== "-") secBody += '<div class="dc-np-sub"><span>' + esc(sub.no + ". " + (sub.name || "")) + '</span><span class="muted">' + subCnt + '</span></div>';
+            secBody += subBody;
+          }
+        });
+        if (nq && !secCnt) return;
+        nh += '<div class="dc-np-sec"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + secCnt + '</span></div>' + secBody;
+      });
+      return nh || '<p class="muted small" style="padding:12px;text-align:center">Belum ada item RAB atau tidak ada yang cocok.</p>';
+    }
+
     function list() {
       MDC = {};
       var ro = !canEdit(), U = usageMap(set, R), s = aq.trim().toLowerCase(), D = A(), curMode = modeOf(set);
@@ -973,7 +1008,8 @@
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
 
       h += '<div class="dc-tools" style="margin-bottom:10px">' +
-        '<input type="search" class="dc-in dc-q" placeholder="Cari kode atau uraian analisa…" aria-label="Cari analisa" value="' + esc(aq) + '" style="min-width:240px">' +
+        '<input type="search" class="dc-in dc-q" placeholder="Cari kode atau uraian analisa…" aria-label="Cari analisa" value="' + esc(aq) + '" style="min-width:220px">' +
+        (!MM && (R || []).length ? '<button type="button" class="btn btn--sm" data-act="toggle-ahsp-nav">' + (ahspShowNav ? "Sembunyikan Nav" : "☰ Navigasi RAB") + "</button>" : "") +
         '<div class="dc-pills">' +
           '<button type="button" class="dc-pill' + (!af ? " is-on" : "") + '" data-act="af" data-v="">Semua (' + nf(allCodes.length) + ")</button>" +
           (!MM ? '<button type="button" class="dc-pill' + (af === "used" ? " is-on" : "") + '" data-act="af" data-v="used">Dipakai (' + nf(cntUsed) + ")</button>" : "") +
@@ -1000,6 +1036,18 @@
         h += '<div class="dc-tools">' + ioBar(false, !allCodes.length) + "</div>";
       }
 
+      var useNav = !MM && (R || []).length > 0;
+      if (useNav) {
+        h += '<div class="dc-rab-shell' + (ahspShowNav ? "" : " is-no-nav") + '">' +
+          '<aside class="dc-navpane" aria-label="Navigasi pekerjaan RAB untuk AHSP">' +
+            '<div class="dc-navpane__head">' +
+              '<strong><span>Daftar Pekerjaan (RAB)</span><span class="muted">' + allItems(R).length + '</span></strong>' +
+              '<input type="search" class="dc-navpane__q" data-ahsp-navq placeholder="Cari Kategori / Sub / WBS…" value="' + esc(ahspNavQ) + '">' +
+            '</div>' +
+            '<div class="dc-navpane__list" data-ahsp-navlist>' + buildAhspNavHtml() + '</div>' +
+          '</aside><div class="dc-rab-main">';
+      }
+
       h += '<div class="dc-twrap"><table class="dc-table"><thead><tr>' + (ro ? "" : '<th style="width:34px"><span class="sr-only">Pilih</span></th>') +
         '<th>Kode</th><th>Uraian Pekerjaan</th><th>Sat</th><th class="num">HSP ' + curMode + ' (Rp)</th><th>Pasangan ' + otherLbl + "</th><th>Dipakai</th><th>Aksi</th></tr></thead><tbody>";
       if (!cs.length) h += '<tr><td colspan="8" class="dc-empty">' + (allCodes.length ? "Tidak ada analisa yang cocok." : (MM ? "Belum ada analisa di set ini." : "Belum ada analisa di set ini — klik + Panggil dari Master atau buat baru.")) + "</td></tr>";
@@ -1019,6 +1067,7 @@
           td('<a class="btn btn--sm" href="' + lk + '">' + (ro ? "Buka" : "Sunting") + "</a>" + (!ro && masterDiff(a, set, c) === "diff" ? ' <button type="button" class="btn btn--sm" data-act="upd" data-c="' + esc(c) + '">Update master</button>' : ""), "ctr") + "</tr>";
       });
       h += "</tbody></table></div>";
+      if (useNav) h += '</div></div>';
       msg = ""; ed.innerHTML = h; saver(set).bind($("[data-bar]", ed)); fillSrc();
       var qi = $(".dc-q", ed); if (document.activeElement === document.body && aq) { qi.focus(); qi.setSelectionRange(aq.length, aq.length); }
     }
@@ -1464,6 +1513,12 @@
     }
     ed.addEventListener("input", function (e) {
       var t = e.target;
+      if (t.hasAttribute("data-ahsp-navq")) {
+        ahspNavQ = t.value;
+        var nl = $("[data-ahsp-navlist]", ed);
+        if (nl) nl.innerHTML = buildAhspNavHtml();
+        return;
+      }
       if (t.classList.contains("dc-q")) { aq = t.value; list(); return; }
       if (t.hasAttribute("data-h")) { var f = t.getAttribute("data-h"); A()[cur][f] = f === "ohPct" ? num(t.value) : t.value; paintA(); saver(set).mark(); return; }
       if (t.getAttribute("data-k") === "koef") { var tr = t.closest("tr"); A()[cur].groups[+tr.dataset.g].rows[+tr.dataset.r].koef = t.value === "" ? 0 : num(t.value); paintA(); saver(set).mark(); return; }
@@ -1489,6 +1544,16 @@
       var g = function (k) { var x = $('[data-a="' + k + '"]', ed); return x ? x.value.trim() : ""; };
       if (act === "save") sv.save(true);
       else if (act === "reset") sv.reset(function () { load(); route(); });
+      else if (act === "toggle-ahsp-nav") { ahspShowNav = !ahspShowNav; list(); }
+      else if (act === "ahsp-nav-go") {
+        var gs = b.getAttribute("data-set"), gc = b.getAttribute("data-code"), gw = b.getAttribute("data-wbs");
+        if (gc && (AS[gs] || {})[gc]) {
+          sv.flush();
+          location.hash = "#" + gs + ":" + encodeURIComponent(gc);
+        } else {
+          toast("Pekerjaan " + gw + (gc ? " merujuk kode " + gc + " yang belum ada di set " + gs : " belum memiliki kode AHSP di RAB") + ". Pilih atau buat AHSP di RAB atau di sini.", "info");
+        }
+      }
       else if (act === "toggle-ahsp-viz" && cur) { ahspShowViz = !ahspShowViz; detail(cur); }
       else if (act === "guide" && cur) {
         if (!window.DADetailGuide) { tell("Modul panduan visual belum termuat. Muat ulang halaman."); return; }
@@ -1773,17 +1838,20 @@
 
     DAUI.modal({
       title: "AHSP " + mode + " — " + esc(item.wbs || "") + " " + esc(nm(item) || ""),
-      wide: true,
+      xl: true,
       dismiss: null,
       body:
-        '<div class="dc-ahpop-grid">' +
+        '<div class="dc-ahpop-bar">' +
+          '<div class="dc-ahpop-tabs" style="border:0">' +
+            '<button type="button" class="dc-ahpop-tab" data-ahp-tab="pick">1. Pilih Kode AHSP</button>' +
+            '<button type="button" class="dc-ahpop-tab" data-ahp-tab="edit">2. Buat / Sunting AHSP</button>' +
+            '<button type="button" class="dc-ahpop-tab" data-ahp-tab="apply">3. Terapkan HSP</button>' +
+          '</div>' +
+          '<button type="button" class="btn btn--sm btn--ghost" data-ahp-act="toggle-viz">Sembunyikan Visual</button>' +
+        '</div>' +
+        '<div class="dc-ahpop-grid" data-ahp-grid>' +
           '<div class="dc-ahpop-viz" data-ahp-viz></div>' +
           '<div class="dc-ahpop-main">' +
-            '<div class="dc-ahpop-tabs">' +
-              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="pick">1. Pilih Kode AHSP</button>' +
-              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="edit">2. Buat / Sunting AHSP</button>' +
-              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="apply">3. Terapkan HSP</button>' +
-            '</div>' +
             '<div data-ahp-body></div>' +
           '</div>' +
         '</div>',
@@ -1861,7 +1929,7 @@
               '</div>';
             }).join("");
             bodyHost.innerHTML =
-              '<div style="display:grid;grid-template-columns:1fr 1fr 0.7fr 0.7fr;gap:6px;margin-bottom:8px">' +
+              '<div class="dc-ahpop-meta">' +
                 '<label class="small">Set AHSP<select class="dc-in" style="min-height:32px;font-size:12px" data-ef="set"' + (ro ? " disabled" : "") + '>' + setOpts2 + '</select></label>' +
                 '<label class="small">Kode AHSP<input class="dc-in" style="min-height:32px;font-size:12px" data-ef="code" value="' + esc(draftCode) + '" placeholder="Mis. A.4.1.1"' + (ro ? " disabled" : "") + '></label>' +
                 '<label class="small">Satuan' + (ro ? '<p>' + esc(draft.unit) + '</p>' : unitSelect(draft.unit, 'data-ef="unit" style="min-height:32px;font-size:12px"', "Satuan")) + '</label>' +
@@ -1945,7 +2013,13 @@
           var ab = ev.target.closest("[data-ahp-act]");
           if (!ab) return;
           var a = ab.getAttribute("data-ahp-act");
-          if (a === "pick-apply") {
+          if (a === "toggle-viz") {
+            var gr = $("[data-ahp-grid]", w);
+            if (gr) {
+              var hidden = gr.classList.toggle("is-no-viz");
+              ab.textContent = hidden ? "📐 Tampilkan Visual" : "Sembunyikan Visual";
+            }
+          } else if (a === "pick-apply") {
             var cc = ab.getAttribute("data-c");
             if (opts.onApplied) opts.onApplied(curSet, cc, AS[curSet][cc]);
             closeModal(true);
@@ -2282,20 +2356,27 @@
     function buildRabNavHtml() {
       var nq = navQ.trim().toLowerCase(), nh = "";
       rab.forEach(function (sec, si) {
-        var matchedIts = [];
+        var secCnt = 0, secBody = "";
         (sec.subs || []).forEach(function (sub, bi) {
+          var subCnt = 0, subBody = "", lastG = "";
           (sub.items || []).forEach(function (it, ii) {
-            if (!nq || itemQ(it).indexOf(nq) >= 0 || (sec.no + " " + sec.name).toLowerCase().indexOf(nq) >= 0) {
-              matchedIts.push({ it: it, bi: bi, ii: ii });
+            var gName = String(it.group || "").trim();
+            if (nq && (itemQ(it) + " " + (sub.name || "") + " " + sec.no + " " + sec.name).toLowerCase().indexOf(nq) < 0) return;
+            subCnt++; secCnt++;
+            if (gName !== lastG) {
+              lastG = gName;
+              if (gName) subBody += '<button type="button" class="dc-np-grp" data-act="nav-item" data-si="' + si + '" data-bi="' + bi + '" data-ii="' + ii + '"><span>▸ ' + esc(gName) + '</span></button>';
             }
+            subBody += '<button type="button" class="dc-np-item" data-act="nav-item" data-si="' + si + '" data-bi="' + bi + '" data-ii="' + ii + '" title="' + esc(it.wbs + " — " + nm(it)) + '">' +
+              '<span class="dc-np-wbs">' + esc(it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(it)) + '</span></button>';
           });
+          if (subCnt) {
+            if (sub.no && sub.no !== "-") secBody += '<button type="button" class="dc-np-sub" data-act="nav-sec" data-si="' + si + '"><span>' + esc(sub.no + ". " + (sub.name || "")) + '</span><span class="muted">' + subCnt + '</span></button>';
+            secBody += subBody;
+          }
         });
-        if (nq && !matchedIts.length) return;
-        nh += '<button type="button" class="dc-np-sec" data-act="nav-sec" data-si="' + si + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + matchedIts.length + '</span></button>';
-        matchedIts.forEach(function (m) {
-          nh += '<button type="button" class="dc-np-item" data-act="nav-item" data-si="' + si + '" data-bi="' + m.bi + '" data-ii="' + m.ii + '" title="' + esc(m.it.wbs + " — " + nm(m.it)) + '">' +
-            '<span class="dc-np-wbs">' + esc(m.it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(m.it)) + '</span></button>';
-        });
+        if (nq && !secCnt) return;
+        nh += '<button type="button" class="dc-np-sec" data-act="nav-sec" data-si="' + si + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + secCnt + '</span></button>' + secBody;
       });
       return nh || '<p class="muted small" style="padding:12px;text-align:center">Tidak ada pekerjaan cocok.</p>';
     }
@@ -2356,29 +2437,7 @@
           (bl.lockedBy ? " oleh " + esc(bl.lockedBy) : "") + ") · Selisih CCO/revisi: <strong>" + (bDiff >= 0 ? "+" : "−") + rp(Math.abs(bDiff)) +
           " (" + (bDiff >= 0 ? "+" : "−") + nf(Math.abs(bPct), 1) + "%)</strong> · <a href=\"../jadwal/\">Lihat Kurva S Baseline</a></p>";
       }
-      if (rab.length) h += '<details class="dc-rekap"><summary>Rekapitulasi per seksi</summary><table class="dc-table"><thead><tr><th>No</th><th>Uraian</th><th class="num">Jumlah (Rp)</th><th class="num">Bobot %</th></tr></thead><tbody>' +
-        rab.map(function (s) { return "<tr>" + td(esc(s.no), "ctr") + td(esc(s.name)) + td(nf(s.total, 2), "num") + td(tot ? nf(s.total / tot * 100, 3) : "0", "num") + "</tr>"; }).join("") + "</tbody></table></details>";
-      if (rab.length) {
-        var lb = calcLaborEstimate(rab, AS, H);
-        h += '<details class="dc-rekap"><summary>Perkiraan Tenaga Kerja (Koefisien AHSP RAB · ' + nf(lb.totalOh, 1) + " OH · ~" + nf(lb.avgWorkers, 1) + " org/hari)</summary>";
-        if (!lb.rows.length) {
-          h += '<p class="muted small" style="margin:8px 0 0">Belum ada pekerjaan dengan kode AHSP RAB yang memuat komponen Tenaga Kerja. Pilih kode AHSP pada item RAB agar estimasi tenaga kerja terhitung otomatis.</p>';
-        } else {
-          h += '<div class="dc-labor-kpis" style="margin-top:10px">' +
-            '<div class="dc-labor-kpi"><span>Total kebutuhan</span><strong>' + nf(lb.totalOh, 1) + " OH</strong></div>" +
-            '<div class="dc-labor-kpi"><span>Rata-rata (' + lb.weeks + " mgg · " + lb.dpw + ' hr/mgg)</span><strong>' + nf(lb.avgWorkers, 1) + " org/hari</strong></div>" +
-            '<div class="dc-labor-kpi"><span>Perkiraan puncak' + (lb.peakW ? " (M" + lb.peakW + ")" : "") + '</span><strong>' + nf(lb.peakWorkers, 1) + " org/hari</strong></div>" +
-            '<div class="dc-labor-kpi"><span>Estimasi biaya upah</span><strong>' + rp(lb.totalCost) + "</strong></div>" +
-            "</div>" +
-            '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>Jenis Tenaga Kerja</th><th class="num">Total OH</th><th class="num">Rata-rata / hari</th><th class="num">Estimasi Upah</th></tr></thead><tbody>' +
-            lb.rows.map(function (r) {
-              return "<tr>" + td(esc(r.name) + (r.code ? ' <span class="muted small">(' + esc(r.code) + ")</span>" : "")) + td(nf(r.oh, 2), "num") + td(nf(r.avgDay, 1) + " org", "num") + td(rp(r.cost), "num") + "</tr>";
-            }).join("") +
-            '</tbody></table></div><p class="muted small" style="margin:8px 0 0">Terhitung dari ' + nf(lb.matchedItems) + " dari " + nf(lb.totalItems) + ' item RAB yang terhubung ke AHSP. Atur jumlah hari kerja (5/6/7) di <a href="../">Dashboard Perencanaan</a>.</p>';
-        }
-        h += "</details>";
-      }
-      h += '<p class="muted small">Kurva S dan laporan harian memakai RAB ini: perubahan volume atau harga ikut mengubah bobot item di <a href="../jadwal/">Jadwal &amp; Kurva S</a> dan <a href="../../konstruksi/harian/">laporan harian</a>. Spesifikasi teknis &amp; kelas material (A–D) dikelola di <a href="../spesifikasi/">Spesifikasi Teknik</a>.</p>';
+      h += '<p class="muted small">Lihat ringkasan kategori di tab <a href="../rekapitulasi/">Rekapitulasi</a>, estimasi pekerja di tab <a href="../tenaga-kerja/">Perkiraan Tenaga Kerja</a>, dan kelas mutu di <a href="../spesifikasi/">Spesifikasi Teknik</a>.</p>';
       if (!(touched || sv.dirty || S.isEdited("rab"))) h += warnHtml(chk);
       if (canEdit()) h += '<p><a class="btn btn--primary btn--sm" href="#RAB:new" data-act="newdoc">Buat dokumen RAB (persetujuan &amp; PDF)</a></p>';
       el.innerHTML = h;
@@ -2965,14 +3024,50 @@
     }
     function agg(its) { var a = { rab: 0, rapl: 0 }; its.forEach(function (it) { var r = +it.jml || 0, p = +it.jmlRAP || 0; if (isFinite(r)) a.rab += r; if (isFinite(p)) a.rapl += p; }); a.mar = a.rab - a.rapl; a.mp = a.rab ? a.mar / a.rab * 100 : 0; return a; }
     function aggCells(a) { return td(nf(a.rab), "num") + td("", "") + td("", "") + td("", "") + td("", "") + td(nf(a.rapl), "num") + td(nf(a.mar), "num") + td(a.rab ? nf(a.mp, 1) + "%" : "", "num") + td("", "") + td("", "") + td("", ""); }
+    var rapShowNav = true, rapNavQ = "";
+    function buildRapNavHtml() {
+      var nq = rapNavQ.trim().toLowerCase(), nh = "";
+      rab.forEach(function (sec, si) {
+        var secCnt = 0, secBody = "";
+        (sec.subs || []).forEach(function (sub, bi) {
+          var subCnt = 0, subBody = "", lastG = "";
+          (sub.items || []).forEach(function (it, ii) {
+            var gName = String(it.group || "").trim();
+            if (nq && (it.wbs + " " + nm(it) + " " + gName + " " + (sub.name || "") + " " + sec.name + " " + rapCode(it)).toLowerCase().indexOf(nq) < 0) return;
+            subCnt++; secCnt++;
+            if (gName !== lastG) {
+              lastG = gName;
+              if (gName) subBody += '<button type="button" class="dc-np-grp" data-go="' + esc(it.wbs) + '"><span>▸ ' + esc(gName) + '</span></button>';
+            }
+            subBody += '<button type="button" class="dc-np-item" data-go="' + esc(it.wbs) + '" title="' + esc(it.wbs + " — " + nm(it)) + '">' +
+              '<span class="dc-np-wbs">' + esc(it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(it)) + '</span></button>';
+          });
+          if (subCnt) {
+            if (sub.no && sub.no !== "-") secBody += '<div class="dc-np-sub"><span>' + esc(sub.no + ". " + (sub.name || "")) + '</span><span class="muted">' + subCnt + '</span></div>';
+            secBody += subBody;
+          }
+        });
+        if (nq && !secCnt) return;
+        nh += '<div class="dc-np-sec"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + secCnt + '</span></div>' + secBody;
+      });
+      return nh || '<p class="muted small" style="padding:12px;text-align:center">Tidak ada pekerjaan cocok.</p>';
+    }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div><div data-sum></div>';
-      h += '<div class="dc-tools"><input type="search" class="dc-q dc-in" placeholder="Cari kode WBS, uraian, kode AHSP…" aria-label="Cari item" value="' + esc(q) + '"><select class="dc-in dc-f" aria-label="Saring status"><option value="">Semua status</option><option value="Rugi">Rugi</option><option value="Tipis">Tipis</option><option value="Margin 0">Margin 0</option><option value="OK">OK</option></select></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAP = anggaran pelaksanaan internal (rahasia, tidak untuk klien).</strong> Harga mengacu AHSP perusahaan sendiri: AHSP Pelaksanaan DA atau Analisis sendiri. RAP total = biaya langsung item + biaya tidak langsung (bagian bawah). Biaya nyata di lapangan dibandingkan di <a href="../../konstruksi/rapl/">RAPL</a>.</p></div>';
-      h += '<p class="muted small">Isi HS material dan HS jasa RAP per item; HS RAP = material + jasa, Jumlah RAP = Vol × HS RAP, Margin = Jumlah RAB − Jumlah RAP. Kolom acuan AHSP hanya pembanding netral (biaya langsung analisa, tanpa overhead), bukan biaya proyek.</p>';
-      if (!ro && rab.length) h += '<p><button type="button" class="btn btn--sm" data-act="rapall">Terapkan AHSP doing ke RAP (semua item)</button> <span class="muted small">Mengisi HS material (bahan) dan HS jasa (tenaga + peralatan) dari analisa yang dipilih per item; dikonfirmasi dulu. Kode bawaan = kode AHSP di RAB.</span></p>';
+      h += '<div class="dc-tools"><input type="search" class="dc-q dc-in" placeholder="Cari kode WBS, uraian, kode AHSP…" aria-label="Cari item" value="' + esc(q) + '"><select class="dc-in dc-f" aria-label="Saring status"><option value="">Semua status</option><option value="Rugi">Rugi</option><option value="Tipis">Tipis</option><option value="Margin 0">Margin 0</option><option value="OK">OK</option></select>' +
+        (rab.length ? '<button type="button" class="btn btn--sm" data-act="toggle-rap-nav">' + (rapShowNav ? "Sembunyikan Nav" : "☰ Navigasi RAP") + "</button>" : "") + '</div>';
+      h += '<div class="dc-card dc-role" style="padding:11px 14px"><p class="small"><strong>RAP = anggaran pelaksanaan internal (rahasia, tidak untuk klien).</strong> Klik ikon <strong>📐</strong> pada kolom AHSP RAP untuk membuka Pop-Up AHSP RAP dengan visualisasi. Biaya nyata di lapangan dibandingkan di <a href="../../konstruksi/rapl/">RAPL</a>.</p></div>';
+      if (!ro && rab.length) h += '<p><button type="button" class="btn btn--sm" data-act="rapall">Terapkan AHSP doing ke RAP (semua item)</button> <span class="muted small">Mengisi HS material (bahan) dan HS jasa (tenaga + peralatan) dari analisa yang dipilih per item.</span></p>';
       if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong; isi dulu di <a href="../rab/">RAB</a>.</p>';
       else {
+        h += '<div class="dc-rab-shell' + (rapShowNav ? "" : " is-no-nav") + '">' +
+          '<aside class="dc-navpane" aria-label="Navigasi pekerjaan RAP">' +
+            '<div class="dc-navpane__head">' +
+              '<strong><span>Navigasi RAP</span><span class="muted">' + allItems(rab).length + ' item</span></strong>' +
+              '<input type="search" class="dc-navpane__q" data-rap-navq placeholder="Lompat ke pekerjaan…" value="' + esc(rapNavQ) + '">' +
+            '</div>' +
+            '<div class="dc-navpane__list" data-rap-navlist>' + buildRapNavHtml() + '</div>' +
+          '</aside><div class="dc-rab-main">';
         h += '<div class="dc-twrap"><table class="dc-table dc-rap"><thead><tr><th>Kode WBS</th><th>Uraian</th><th>Sat</th><th class="num">Vol</th><th class="num">HS RAB</th><th class="num">Jumlah RAB</th><th>AHSP RAP (set · kode)</th><th class="num">HS material RAP</th><th class="num">HS jasa RAP</th><th class="num">HS RAP</th><th class="num">Jumlah RAP</th><th class="num">Margin (RAB−RAP)</th><th class="num">Margin %</th><th class="num">Acuan AHSP (HS)</th><th class="num">RAP vs acuan %</th><th>Status</th></tr></thead><tbody>';
         rab.forEach(function (s, si) {
           var its = []; s.subs.forEach(function (b) { b.items.forEach(function (it) { its.push(it); }); });
@@ -2996,7 +3091,7 @@
             });
           });
         });
-        h += "</tbody></table></div>";
+        h += "</tbody></table></div></div></div>";
       }
       if (!Object.keys(AS.DOING).length && !Object.keys(AS.PROYEK).length) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>');
       h += '<section class="dc-card dc-btl" data-btl>' + btlHtml() + "</section>";
@@ -3043,6 +3138,12 @@
     });
     ed.addEventListener("input", function (e) {
       var t = e.target;
+      if (t.hasAttribute("data-rap-navq")) {
+        rapNavQ = t.value;
+        var nl = $("[data-rap-navlist]", ed);
+        if (nl) nl.innerHTML = buildRapNavHtml();
+        return;
+      }
       if (t.classList.contains("dc-q")) { q = t.value; filter(); return; }
       if (btlInput(t)) return;
       var f = t.getAttribute("data-f"); if (!f) return;
@@ -3062,11 +3163,15 @@
       if (go) {
         e.preventDefault(); var pos = findWbs(rab, go.getAttribute("data-go")); if (!pos) return;
         q = ""; fs = ""; var qi = $(".dc-q", ed), fi = $(".dc-f", ed); if (qi) qi.value = ""; if (fi) fi.value = ""; filter();
-        var tr = $('tr.dc-item[data-s="' + pos[0] + '"][data-b="' + pos[1] + '"][data-i="' + pos[2] + '"]', ed); tr.classList.add("is-hl"); tr.scrollIntoView({ block: "center" }); return;
+        $$("tr.dc-item.is-hl", ed).forEach(function (x) { x.classList.remove("is-hl"); });
+        var tr = $('tr.dc-item[data-s="' + pos[0] + '"][data-b="' + pos[1] + '"][data-i="' + pos[2] + '"]', ed);
+        if (tr) { tr.classList.add("is-hl"); tr.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        return;
       }
       var b = e.target.closest("[data-act]"); if (!b) return; var act = b.getAttribute("data-act");
       if (act === "newdoc") { sv.flush(); return; }
       e.preventDefault();
+      if (act === "toggle-rap-nav") { rapShowNav = !rapShowNav; render(); return; }
       if (/^(oh|sm)(add|del|seed)$/.test(act) && bt && canEdit()) { btlAct(act, b); return; }
       if (act === "save") { sv.save(true); bsv.flush(); } else if (act === "reset") sv.reset(function () { load(); render(); });
       else if (act === "rap-ahsp-pop") {
@@ -3523,6 +3628,220 @@
     sc.report = dhspReport; FM.define(sc);
   })();
 
+  /* =====================================================
+     REKAPITULASI RAB (Tab tersendiri: perencanaan/rekapitulasi/)
+     ===================================================== */
+  function startRekap(root, ed) {
+    var detailMode = "sub"; // "sec" | "sub"
+    function render() {
+      var proj = S.current(), rab = S.data("rab", proj) || [], p = S.project() || {};
+      C.recalcRab(rab);
+      var tot = C.rabTotal(rab), rd = round10k(tot), nItems = allItems(rab).length;
+      var totRap = 0;
+      allItems(rab).forEach(function (it) { totRap += (+it.jmlRAP || 0); });
+      var margin = tot - totRap, mp = tot > 0 ? (margin / tot * 100) : 0;
+      var area = +p.area || 0;
+
+      var h = '<div class="dc-kpis">' +
+        '<div class="dc-kpi"><span>Total RAB</span><strong>Rp ' + nf(tot, 2) + '</strong></div>' +
+        '<div class="dc-kpi"><span>Pembulatan (Rp 10.000)</span><strong>' + rp(rd) + '</strong></div>' +
+        '<div class="dc-kpi"><span>Total RAP Langsung</span><strong>' + rp(totRap) + '</strong></div>' +
+        '<div class="dc-kpi"><span>Margin Kotor (RAB−RAP)</span><strong>' + rp(margin) + (tot ? ' (' + nf(mp, 1) + '%)' : '') + '</strong></div>' +
+        '<div class="dc-kpi"><span>Harga / m²' + (area ? ' (' + nf(area, 1) + ' m²)' : '') + '</span><strong>' + (area ? rp(tot / area) : "—") + '</strong></div>' +
+      '</div>';
+      h += '<p class="small"><em>Terbilang: ' + esc(cap(F.terbilang(rd))) + '</em></p>';
+      h += '<div class="dc-tools">' +
+        '<div class="dc-pills">' +
+          '<button type="button" class="dc-pill' + (detailMode === "sec" ? " is-on" : "") + '" data-rk="sec">Ringkas per Kategori (' + rab.length + ')</button>' +
+          '<button type="button" class="dc-pill' + (detailMode === "sub" ? " is-on" : "") + '" data-rk="sub">Rinci per Sub Kategori</button>' +
+        '</div>' +
+        '<span class="dc-spacer"></span>' +
+        '<a class="btn btn--sm" href="../rab/">← Sunting di RAB</a>' +
+        '<button type="button" class="btn btn--sm" data-rk="xlsx"' + (rab.length ? "" : " disabled") + '>Ekspor Excel</button>' +
+        '<button type="button" class="btn btn--sm btn--primary" data-rk="pdf"' + (rab.length ? "" : " disabled") + '>Cetak / PDF</button>' +
+      '</div>';
+
+      if (!rab.length) {
+        h += '<p class="fx-emptylist">RAB masih kosong. Tambahkan kategori &amp; pekerjaan di <a href="../rab/">halaman RAB</a>.</p>';
+      } else {
+        h += '<div class="dc-twrap"><table class="dc-table"><thead><tr><th style="width:60px" class="ctr">No</th><th>Kategori / Sub Kategori Pekerjaan</th><th class="num">Jml Item</th><th class="num">Jumlah RAB (Rp)</th><th class="num">Bobot %</th><th class="num">RAP Langsung (Rp)</th><th class="num">Selisih (Rp)</th></tr></thead><tbody>';
+        rab.forEach(function (sec) {
+          var sIts = []; (sec.subs || []).forEach(function (b) { sIts = sIts.concat(b.items || []); });
+          var sRap = sIts.reduce(function (a, it) { return a + (+it.jmlRAP || 0); }, 0);
+          var sBob = tot ? (sec.total / tot * 100) : 0;
+          h += '<tr class="dc-ag dc-ag-sec">' + td(esc(sec.no), "ctr") + td("<strong>" + esc(sec.name) + "</strong>") + td(nf(sIts.length), "num") +
+            td("<strong>" + nf(sec.total, 2) + "</strong>", "num") + td("<strong>" + nf(sBob, 3) + "%</strong>", "num") +
+            td(nf(sRap, 2), "num") + td(nf(sec.total - sRap, 2), "num") + "</tr>";
+          if (detailMode === "sub") {
+            (sec.subs || []).forEach(function (sub) {
+              if (sub.no === "-" && sec.subs.length === 1) return;
+              var bRap = (sub.items || []).reduce(function (a, it) { return a + (+it.jmlRAP || 0); }, 0);
+              var bBob = tot ? (sub.total / tot * 100) : 0;
+              h += '<tr>' + td(esc(sub.no === "-" ? "—" : sub.no), "ctr") +
+                td('<span style="padding-left:14px">' + esc(sub.no === "-" ? "(Langsung di bawah kategori)" : sub.name) + '</span>') +
+                td(nf((sub.items || []).length), "num") + td(nf(sub.total, 2), "num") + td(nf(bBob, 3) + "%", "num") +
+                td(nf(bRap, 2), "num") + td(nf(sub.total - bRap, 2), "num") + "</tr>";
+            });
+          }
+        });
+        h += '</tbody><tfoot>' +
+          '<tr class="dc-subt"><td colspan="2"><strong>TOTAL REKAPITULASI (' + nItems + ' item)</strong></td><td class="num"><strong>' + nf(nItems) + '</strong></td><td class="num"><strong>' + nf(tot, 2) + '</strong></td><td class="num"><strong>100,000%</strong></td><td class="num"><strong>' + nf(totRap, 2) + '</strong></td><td class="num"><strong>' + nf(margin, 2) + '</strong></td></tr>' +
+          '<tr class="dc-subt"><td colspan="3"><strong>PEMBULATAN (Rp 10.000)</strong></td><td class="num"><strong>' + rp(rd) + '</strong></td><td colspan="3" class="small"><em>' + esc(cap(F.terbilang(rd))) + '</em></td></tr>' +
+        '</tfoot></table></div>';
+      }
+      ed.innerHTML = h;
+    }
+
+    ed.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-rk]"); if (!b) return;
+      var a = b.getAttribute("data-rk");
+      if (a === "sec" || a === "sub") { detailMode = a; render(); return; }
+      var proj = S.current(), rab = S.data("rab", proj) || [], p = S.project() || {};
+      C.recalcRab(rab);
+      var tot = C.rabTotal(rab), rd = round10k(tot);
+      if (a === "xlsx") {
+        var rows = [["No", "Kategori / Sub Kategori", "Jml Item", "Jumlah RAB (Rp)", "Bobot %", "RAP Langsung (Rp)", "Selisih (Rp)"]];
+        rab.forEach(function (sec) {
+          var sIts = []; (sec.subs || []).forEach(function (sb) { sIts = sIts.concat(sb.items || []); });
+          var sRap = sIts.reduce(function (ac, it) { return ac + (+it.jmlRAP || 0); }, 0);
+          rows.push([sec.no, sec.name, sIts.length, sec.total, tot ? r4(sec.total / tot * 100) : 0, sRap, sec.total - sRap]);
+          if (detailMode === "sub") {
+            (sec.subs || []).forEach(function (sb) {
+              if (sb.no === "-" && sec.subs.length === 1) return;
+              var bRap = (sb.items || []).reduce(function (ac, it) { return ac + (+it.jmlRAP || 0); }, 0);
+              rows.push(["  " + sb.no, "  " + (sb.name || "(Langsung)"), (sb.items || []).length, sb.total, tot ? r4(sb.total / tot * 100) : 0, bRap, sb.total - bRap]);
+            });
+          }
+        });
+        rows.push(["", "TOTAL RAB", allItems(rab).length, tot, 100, "", ""]);
+        rows.push(["", "PEMBULATAN (Rp 10.000)", "", rd, "", "", ""]);
+        if (window.DAXlsx && DAXlsx.download) DAXlsx.download("Rekapitulasi-RAB-" + (p.code || "PROYEK") + "-" + S.today() + ".xlsx", [{ name: "Rekapitulasi", rows: rows }]);
+        return;
+      }
+      if (a === "pdf") {
+        var old = document.getElementById("rk-print-host"); if (old) old.remove();
+        var host = document.createElement("div"); host.id = "rk-print-host"; host.className = "bv-print-host";
+        var art = document.createElement("article"); art.className = "report";
+        art.setAttribute("data-report-title", "REKAPITULASI RENCANA ANGGARAN BIAYA (RAB)");
+        art.setAttribute("data-report-no", "REKAP-" + (p.code || "PRJ") + "-" + S.today().replace(/-/g, "").slice(2));
+        art.setAttribute("data-report-date", S.today());
+        art.setAttribute("data-report-meta", "PROYEK|" + (p.name || p.code || "") + ";TOTAL RAB|" + rp(rd));
+        art.setAttribute("data-report-sign", "Disusun oleh|QS / Estimator;Diperiksa oleh|Team Leader / PM;Disetujui oleh|Head / Klien");
+        var trs = rab.map(function (sec) {
+          var sBob = tot ? (sec.total / tot * 100) : 0;
+          var sh = '<tr><td class="ctr"><strong>' + esc(sec.no) + '</strong></td><td><strong>' + esc(sec.name) + '</strong></td><td class="num"><strong>' + nf(sec.total, 2) + '</strong></td><td class="num"><strong>' + nf(sBob, 3) + '%</strong></td></tr>';
+          if (detailMode === "sub") {
+            (sec.subs || []).forEach(function (sb) {
+              if (sb.no === "-" && sec.subs.length === 1) return;
+              sh += '<tr><td class="ctr">' + esc(sb.no) + '</td><td style="padding-left:16px">' + esc(sb.name || "") + '</td><td class="num">' + nf(sb.total, 2) + '</td><td class="num">' + nf(tot ? sb.total / tot * 100 : 0, 3) + '%</td></tr>';
+            });
+          }
+          return sh;
+        }).join("");
+        art.innerHTML = '<div class="rtable-wrap"><table class="rtable"><thead><tr><th style="width:10%">No</th><th>Uraian Kategori Pekerjaan</th><th style="width:24%" class="num">Jumlah (Rp)</th><th style="width:14%" class="num">Bobot %</th></tr></thead><tbody>' + trs + '</tbody><tfoot><tr><td colspan="2" class="num"><strong>TOTAL</strong></td><td class="num"><strong>' + nf(tot, 2) + '</strong></td><td class="num"><strong>100,000%</strong></td></tr><tr><td colspan="2" class="num"><strong>PEMBULATAN (Rp 10.000)</strong></td><td class="num"><strong>' + rp(rd) + '</strong></td><td></td></tr></tfoot></table></div><p class="report__note"><em>Terbilang: ' + esc(cap(F.terbilang(rd))) + '</em></p>';
+        host.appendChild(art); document.body.appendChild(host);
+        if (window.DAReport) { DAReport.decorate(host); DAReport.print(art); } else window.print();
+      }
+    });
+    S.on("data", function (e) { if (e && e.key === "rab") render(); });
+    S.on("project", render);
+    render();
+    return {};
+  }
+
+  /* =====================================================
+     PERKIRAAN TENAGA KERJA (Tab tersendiri: perencanaan/tenaga-kerja/)
+     ===================================================== */
+  function startTenagaKerja(root, ed) {
+    function render() {
+      var proj = S.current(), rab = S.data("rab", proj) || [], AS = ahspSets(proj), H = S.harga(proj), p = S.project() || {};
+      var lb = calcLaborEstimate(rab, AS, H);
+
+      var h = '<div class="dc-kpis">' +
+        '<div class="dc-kpi"><span>Total Kebutuhan Tenaga</span><strong>' + nf(lb.totalOh, 1) + ' OH</strong></div>' +
+        '<div class="dc-kpi"><span>Rata-rata (' + lb.weeks + ' mgg · ' + lb.dpw + ' hr/mgg)</span><strong>' + nf(lb.avgWorkers, 1) + ' org/hari</strong></div>' +
+        '<div class="dc-kpi"><span>Perkiraan Puncak' + (lb.peakW ? ' (W' + lb.peakW + ')' : '') + '</span><strong>' + nf(lb.peakWorkers, 1) + ' org/hari</strong></div>' +
+        '<div class="dc-kpi"><span>Estimasi Biaya Upah</span><strong>' + rp(lb.totalCost) + '</strong></div>' +
+      '</div>';
+
+      h += '<div class="dc-tools">' +
+        '<span class="muted small">Terhitung otomatis dari <strong>' + nf(lb.matchedItems) + ' / ' + nf(lb.totalItems) + '</strong> item RAB yang memiliki koefisien Tenaga Kerja di AHSP.</span>' +
+        '<span class="dc-spacer"></span>' +
+        '<a class="btn btn--sm" href="../">Atur Hari Kerja (5/6/7) ↗</a>' +
+        '<button type="button" class="btn btn--sm" data-tk="xlsx"' + (lb.rows.length ? "" : " disabled") + '>Ekspor Excel</button>' +
+      '</div>';
+
+      if (!lb.rows.length) {
+        h += '<p class="fx-emptylist">Belum ada pekerjaan di RAB dengan kode AHSP yang memuat komponen Tenaga Kerja. Pilih kode AHSP di <a href="../rab/">RAB</a> agar perkiraan tenaga kerja terhitung otomatis.</p>';
+      } else {
+        h += '<h3 class="dc-h3">A. Rekapitulasi per Jenis Tenaga Kerja</h3>' +
+          '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>No</th><th>Jenis Tenaga Kerja</th><th>Kode</th><th class="num">Total OH</th><th class="num">Rata-rata / Hari</th><th class="num">Estimasi Upah (Rp)</th></tr></thead><tbody>' +
+          lb.rows.map(function (r, idx) {
+            return '<tr>' + td(idx + 1, "ctr") + td("<strong>" + esc(r.name) + "</strong>") + td(esc(r.code || "—"), "ctr") +
+              td(nf(r.oh, 2), "num") + td(nf(r.avgDay, 1) + " org", "num") + td(rp(r.cost), "num") + '</tr>';
+          }).join("") +
+          '</tbody><tfoot><tr class="dc-subt"><td colspan="3"><strong>TOTAL TENAGA KERJA</strong></td><td class="num"><strong>' + nf(lb.totalOh, 2) + ' OH</strong></td><td class="num"><strong>' + nf(lb.avgWorkers, 1) + ' org/hari</strong></td><td class="num"><strong>' + rp(lb.totalCost) + '</strong></td></tr></tfoot></table></div>';
+
+        // Breakdown per 4 tingkat RAB (Kategori -> Sub -> Kelompok -> Pekerjaan)
+        var bRows = "";
+        rab.forEach(function (sec) {
+          var sOh = 0, sCost = 0, secBody = "";
+          (sec.subs || []).forEach(function (sub) {
+            var subBody = "", lastG = "";
+            (sub.items || []).forEach(function (it) {
+              var vol = +it.vol || 0;
+              var st = setRab(it), a = it.ahsp && ((AS[st] || {})[it.ahsp] || (AS.PUPR || {})[it.ahsp] || (AS.PROYEK || {})[it.ahsp]);
+              if (!a || !(vol > 0)) return;
+              var iOh = 0, iCost = 0;
+              (a.groups || []).forEach(function (g) {
+                if (C.dhspGroup(g.name) !== "upah") return;
+                (g.rows || []).forEach(function (r) {
+                  var k = +r.koef || 0; if (!(k > 0)) return;
+                  var pr = 0; ((H && H.upah) || []).forEach(function (x) { if (r.code && x.code === r.code) pr = +x.price || 0; });
+                  if (!pr) pr = +r.price || 0;
+                  iOh += vol * k; iCost += vol * k * pr;
+                });
+              });
+              if (!(iOh > 0)) return;
+              sOh += iOh; sCost += iCost;
+              var gName = String(it.group || "").trim();
+              if (gName !== lastG) { lastG = gName; if (gName) subBody += '<tr class="dc-ag dc-ag-grp"><td></td><td colspan="5">▸ ' + esc(gName) + '</td></tr>'; }
+              subBody += '<tr>' + td(esc(it.wbs), "dc-w") + td(esc(nm(it))) + td(esc(it.ahsp || ""), "ctr") + td(nf(vol, 2) + " " + esc(it.unit || ""), "num") + td(nf(iOh, 2) + " OH", "num") + td(rp(iCost), "num") + '</tr>';
+            });
+            if (subBody) {
+              if (sub.no && sub.no !== "-") secBody += '<tr class="dc-ag"><td class="ctr">' + esc(sub.no) + '</td><td colspan="5">' + esc(sub.name || "") + '</td></tr>';
+              secBody += subBody;
+            }
+          });
+          if (secBody) {
+            bRows += '<tr class="dc-ag dc-ag-sec"><td class="ctr">' + esc(sec.no) + '</td><td colspan="3"><strong>' + esc(sec.name) + '</strong></td><td class="num"><strong>' + nf(sOh, 2) + ' OH</strong></td><td class="num"><strong>' + rp(sCost) + '</strong></td></tr>' + secBody;
+          }
+        });
+        if (bRows) {
+          h += '<h3 class="dc-h3">B. Rincian Kebutuhan Tenaga Kerja per Pekerjaan RAB (4 Tingkat)</h3>' +
+            '<div class="dc-twrap"><table class="dc-table"><thead><tr><th>WBS</th><th>Uraian Pekerjaan</th><th class="ctr">AHSP</th><th class="num">Volume</th><th class="num">Total OH</th><th class="num">Estimasi Upah</th></tr></thead><tbody>' + bRows + '</tbody></table></div>';
+        }
+      }
+      ed.innerHTML = h;
+    }
+
+    ed.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tk]"); if (!b) return;
+      if (b.getAttribute("data-tk") === "xlsx") {
+        var proj = S.current(), rab = S.data("rab", proj) || [], AS = ahspSets(proj), H = S.harga(proj), p = S.project() || {};
+        var lb = calcLaborEstimate(rab, AS, H);
+        var rows = [["No", "Jenis Tenaga Kerja", "Kode", "Total OH", "Rata-rata / Hari (org)", "Estimasi Upah (Rp)"]];
+        lb.rows.forEach(function (r, idx) { rows.push([idx + 1, r.name, r.code || "", r2(r.oh), r2(r.avgDay), r2(r.cost)]); });
+        rows.push(["", "TOTAL", "", r2(lb.totalOh), r2(lb.avgWorkers), r2(lb.totalCost)]);
+        if (window.DAXlsx && DAXlsx.download) DAXlsx.download("Perkiraan-Tenaga-Kerja-" + (p.code || "PROYEK") + "-" + S.today() + ".xlsx", [{ name: "Tenaga_Kerja", rows: rows }]);
+      }
+    });
+    S.on("data", function (e) { if (e && (e.key === "rab" || e.key === "weeks")) render(); });
+    S.on("project", render);
+    render();
+    return {};
+  }
+
   /* ---------------- inisialisasi halaman ---------------- */
   var started = false;
   function init() {
@@ -3530,7 +3849,7 @@
     var root = $("[data-d3]"); if (!root || started) return; started = true;
     var key = root.getAttribute("data-d3"), ed = $('[data-dc="editor"]', root);
     if (key === "ahsp-master") { MM = true; key = "ahsp"; }
-    var mod = { rab: startRab, rap: startRap, rapl: startRapl, dhsp: startDhsp, harga: startHarga, ahsp: startAhsp }[key](root, ed);
+    var mod = { rab: startRab, rap: startRap, rapl: startRapl, dhsp: startDhsp, harga: startHarga, ahsp: startAhsp, rekap: startRekap, tenagakerja: startTenagaKerja }[key](root, ed);
     root.addEventListener("click", function (e) {
       var b = e.target.closest("[data-io]"); if (!b || b.disabled || !mod || !mod.io || b.closest(".dc-docs")) return;
       e.preventDefault();
