@@ -714,7 +714,7 @@
         Sinkron Uraian Pekerjaan RAB + Material dari AHSP + Kelas A–D
      ========================================================= */
   function startProject(root) {
-    var proj = S.current() || "", rab = [], AS = {}, master = [], state = { defaultKelas: "B", items: {} }, q = "", secFlt = "all", statusFlt = "all", collapsedSecs = {}, dirty = false, saveTimer = null;
+    var proj = S.current() || "", rab = [], AS = {}, master = [], state = { defaultKelas: "B", items: {} }, q = "", secFlt = "all", statusFlt = "all", collapsedSecs = {}, showNav = true, navQ = "", dirty = false, saveTimer = null;
     function canEdit() { return S.atLeast("Team Leader"); }
 
     function ahspSetsForProj() {
@@ -948,9 +948,28 @@
         return '<option value="' + esc(sec.no) + '"' + (secFlt === String(sec.no) ? " selected" : "") + ">" + esc(sec.no + ". " + sec.name) + "</option>";
       }).join("");
 
+      function buildSpekNavHtml() {
+        var nq = navQ.trim().toLowerCase(), nh = "";
+        rab.forEach(function (sec) {
+          var sk = String(sec.no || ""), matched = [];
+          (sec.subs || []).forEach(function (sub) {
+            (sub.items || []).forEach(function (it) {
+              if (!nq || (it.wbs + " " + nm(it) + " " + sec.name).toLowerCase().indexOf(nq) >= 0) matched.push(it);
+            });
+          });
+          if (nq && !matched.length) return;
+          nh += '<button type="button" class="dc-np-sec" data-act="jump-sec" data-sec="' + esc(sk) + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + matched.length + '</span></button>';
+          matched.forEach(function (it) {
+            nh += '<button type="button" class="dc-np-item" data-act="jump-wbs" data-sec="' + esc(sk) + '" data-wbs="' + esc(it.wbs) + '" title="' + esc(it.wbs + " — " + nm(it)) + '">' +
+              '<span class="dc-np-wbs">' + esc(it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(it)) + '</span></button>';
+          });
+        });
+        return nh || '<p class="muted small" style="padding:10px;text-align:center">Tidak ada pekerjaan cocok.</p>';
+      }
+
       h += '<div class="st-bar">' +
         '<div class="st-bar__group">' +
-          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, kelompok, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:230px">' +
+          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, kelompok, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:210px">' +
           '<select class="dc-in" data-st="sec" aria-label="Filter kategori">' + secFilterOpts + "</select>" +
           '<select class="dc-in" data-st="status" aria-label="Filter status pengisian">' +
             '<option value="all"' + (statusFlt === "all" ? " selected" : "") + ">Semua Status</option>" +
@@ -961,7 +980,8 @@
             '<option value="C"' + (statusFlt === "C" ? " selected" : "") + ">Kelas C</option>" +
             '<option value="D"' + (statusFlt === "D" ? " selected" : "") + ">Kelas D (Red Flag)</option>" +
           "</select>" +
-          (rab.length ? '<button type="button" class="btn btn--sm" data-act="toggle-all-secs">' + (allCollapsed ? "▾ Buka Semua Kategori" : "▴ Tutup Semua Kategori") + "</button>" : "") +
+          (rab.length ? '<button type="button" class="btn btn--sm" data-act="toggle-nav">' + (showNav ? "Sembunyikan Nav" : "☰ Tampilkan Nav") + "</button>" : "") +
+          (rab.length ? '<button type="button" class="btn btn--sm" data-act="toggle-all-secs">' + (allCollapsed ? "▾ Buka Semua" : "▴ Tutup Semua") + "</button>" : "") +
         "</div>" +
         (!ro && totalMats ? '<div class="st-bar__group"><span class="muted small">Kelas massal:</span><div class="st-cls-pick">' +
           ["A", "B", "C", "D"].map(function (c) {
@@ -970,18 +990,18 @@
         "</div></div>" : "") +
         "</div>";
 
-      if (rab.length > 1) {
-        h += '<nav class="st-catnav" aria-label="Lompat ke kategori Spesifikasi Teknik">' +
-          '<span class="st-catnav__lbl">Navigasi Kategori:</span>' +
-          rab.map(function (sec) {
-            return '<button type="button" class="st-catnav__btn" data-act="jump-sec" data-sec="' + esc(sec.no) + '">' + esc(sec.no + ". " + sec.name) + "</button>";
-          }).join("") +
-        "</nav>";
-      }
-
       if (!rab.length) {
         h += '<p class="fx-emptylist">Belum ada uraian pekerjaan di RAB proyek ini. Tambahkan pekerjaan di <a href="../rab/">halaman RAB</a> terlebih dahulu — daftar pekerjaan di sini otomatis tersinkron.</p>';
       } else {
+        h += '<div class="st-shell' + (showNav ? "" : " is-no-nav") + '">' +
+          '<aside class="st-navpane" aria-label="Navigasi Spesifikasi Teknik">' +
+            '<div class="st-navpane__head">' +
+              '<strong><span>Navigasi Spektek</span><span class="muted">' + nf(totalWork) + ' item</span></strong>' +
+              '<input type="search" class="dc-navpane__q" data-st="navq" placeholder="Lompat ke pekerjaan…" value="' + esc(navQ) + '">' +
+            '</div>' +
+            '<div class="st-navpane__list" data-st-navlist>' + buildSpekNavHtml() + '</div>' +
+          '</aside>' +
+          '<div class="st-main">';
         var shownSecs = 0;
         rab.forEach(function (sec) {
           var secKey = String(sec.no || "");
@@ -1104,16 +1124,22 @@
           }
         });
         if (!shownSecs) h += '<p class="fx-emptylist">Tidak ada pekerjaan atau material yang cocok dengan filter / pencarian.</p>';
+        h += '</div></div>';
       }
 
-      var keepFocus = document.activeElement && document.activeElement.getAttribute("data-st") === "q";
+      var actEl = document.activeElement;
+      var keepFocus = actEl && (actEl.getAttribute("data-st") === "q" || actEl.getAttribute("data-st") === "navq") ? actEl.getAttribute("data-st") : "";
       root.innerHTML = h;
-      if (keepFocus) { var qi = $('[data-st="q"]', root); if (qi) { qi.focus(); qi.setSelectionRange(q.length, q.length); } }
+      if (keepFocus) {
+        var qi = $('[data-st="' + keepFocus + '"]', root);
+        if (qi) { qi.focus(); var val = qi.value || ""; try { qi.setSelectionRange(val.length, val.length); } catch (e) {} }
+      }
     }
 
     root.addEventListener("input", function (e) {
       var t = e.target;
       if (t.getAttribute("data-st") === "q") { q = t.value; render(); return; }
+      if (t.getAttribute("data-st") === "navq") { navQ = t.value; render(); return; }
       if (t.hasAttribute("data-wnote")) {
         var wbs = t.getAttribute("data-wnote");
         ensureRec(wbs).note = t.value;
@@ -1161,6 +1187,7 @@
     root.addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]"); if (!b) return;
       var act = b.getAttribute("data-act");
+      if (act === "toggle-nav") { showNav = !showNav; render(); return; }
       if (act === "toggle-sec") {
         var sk = b.getAttribute("data-sec");
         collapsedSecs[sk] = !collapsedSecs[sk];
@@ -1181,6 +1208,17 @@
         render();
         var el = document.getElementById("st-sec-" + jsk);
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (act === "jump-wbs") {
+        var jsk2 = b.getAttribute("data-sec"), jw = b.getAttribute("data-wbs");
+        if (secFlt !== "all" && secFlt !== jsk2) secFlt = "all";
+        if (statusFlt !== "all") statusFlt = "all";
+        collapsedSecs[jsk2] = false;
+        render();
+        $$(".st-work.is-hl", root).forEach(function (x) { x.classList.remove("is-hl"); });
+        var wEl = $('.st-work[data-wbs="' + (window.CSS && CSS.escape ? CSS.escape(jw) : jw) + '"]', root);
+        if (wEl) { wEl.classList.add("is-hl"); wEl.scrollIntoView({ behavior: "smooth", block: "center" }); }
         return;
       }
       if (act === "save") { saveNow(true); return; }
