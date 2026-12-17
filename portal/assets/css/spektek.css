@@ -75,10 +75,29 @@
 /* ---- Project Spesifikasi Teknik (Synced with RAB + AHSP Materials) ---- */
 .st-sec { border: 1px solid var(--line, #ddd); border-radius: 8px; overflow: hidden; background: #fff; }
 .st-sechead {
-  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
-  background: #f2f2f0; border-bottom: 1px solid var(--line, #ddd);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px;
+  background: #f2f2f0; border-bottom: 1px solid var(--line, #ddd); cursor: pointer; user-select: none;
+  width: 100%; border-left: 0; border-right: 0; border-top: 0; text-align: left; font: inherit; color: #111;
 }
-.st-sechead strong { font-size: 14px; letter-spacing: .02em; }
+.st-sechead:hover { background: #e9e9e5; }
+.st-sechead strong { font-size: 13.5px; letter-spacing: .02em; }
+.st-sechead__meta { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #555; font-weight: 500; }
+.st-sec.is-collapsed .st-sechead { border-bottom: 0; }
+.st-sec.is-collapsed .st-secbody { display: none; }
+.st-catnav {
+  position: sticky; top: 56px; z-index: 12;
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto;
+  padding: 8px 12px; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(6px);
+  border: 1px solid var(--line, #ddd); border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.04);
+}
+.st-catnav__lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #666; white-space: nowrap; margin-right: 4px; }
+.st-catnav__btn {
+  appearance: none; border: 1px solid #d4d4d8; background: #fff; color: #222;
+  font: inherit; font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 99px;
+  cursor: pointer; white-space: nowrap; transition: background .12s, color .12s;
+}
+.st-catnav__btn:hover { background: #111; color: #fff; border-color: #111; }
+.st-catnav__btn.is-done { border-color: #111; }
 .st-subhead {
   padding: 9px 16px; background: #fafaf9; border-bottom: 1px solid var(--line, #e5e5e2);
   font-size: 13px; font-weight: 700; color: #333; display: flex; align-items: center; gap: 8px;

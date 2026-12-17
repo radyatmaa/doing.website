@@ -561,9 +561,22 @@
     if (!atLeast("Head")) throw new Error("Hanya CEO dan Head yang bisa mengubah proyek.");
     var l = projList(), i = l.findIndex(function (p) { return p.code === code; });
     if (i < 0) throw new Error("Proyek tidak ditemukan.");
+    var prevStart = l[i].start, prevWeeks = +l[i].weeks || 0;
     delete patch.code; l[i] = Object.assign(l[i], patch); save("da_projects", l);
     audit("Ubah proyek", code); emit("projects", l);
     queueMutation("save_project", { code: code, project: l[i] });
+    // Sinkron 2 arah: jika tanggal mulai / durasi proyek berubah di Dashboard/Data Proyek, perbarui jadwal & Kurva S
+    if ((l[i].start && l[i].start !== prevStart) || (+l[i].weeks > 0 && +l[i].weeks !== prevWeeks)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(l[i].start || "")) {
+        var newWks = weeksFrom(l[i].start, l[i].weeks || 12);
+        var wkKey = "da_pd:" + code + ":weeks";
+        if (save(wkKey, newWks)) {
+          delete memSeed[code + "|weeks"];
+          queueMutation("save_project_data", { project: code, key: "weeks", data: newWks });
+          emit("data", { key: "weeks", code: code });
+        }
+      }
+    }
     return l[i];
   }
   function projRemove(code) {
@@ -1297,6 +1310,17 @@
       audit("Ubah data " + key, code);
       queueMutation("save_project_data", { project: code, key: key, data: val });
       emit("data", { key: key, code: code });
+      // Sinkron 2 arah: ubah tanggal mulai / durasi di Jadwal & Kurva S → perbarui data proyek di Dashboard
+      if (key === "weeks" && Array.isArray(val) && val.length && val[0] && /^\d{4}-\d{2}-\d{2}$/.test(val[0].start || "")) {
+        var pl = projList(), pi = pl.findIndex(function (p) { return p.code === code; });
+        if (pi >= 0 && (pl[pi].start !== val[0].start || +pl[pi].weeks !== val.length)) {
+          pl[pi].start = val[0].start;
+          pl[pi].weeks = val.length;
+          save("da_projects", pl);
+          queueMutation("save_project", { code: code, project: pl[pi] });
+          emit("projects", pl);
+        }
+      }
       if (window.DAUndo) DAUndo.push({ label: "Ubah " + key.toUpperCase(),
         undo: function () {
           if (prev === undefined) { del(k); queueMutation("reset_project_data", { project: code, key: key }); }

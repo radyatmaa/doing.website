@@ -1,12 +1,13 @@
 /* =========================================================
    do/ing architecture — Backup Volume / Pemecahan Volume Pekerjaan (D3)
-   Flow:
-     1) Jenis & item pekerjaan ditentukan di RAB (S.data("rab")).
-     2) Di halaman ini (perencanaan/volume/), tiap item WBS dipecah ke
-        tabel perhitungan dimensi (Lokasi, Rumus/Bentuk, +/-, Jml, P, L, T).
-     3) Total volume hasil pemecahan tersinkron otomatis ke kolom Volume RAB
-        (dan otomatis memperbarui RAP, Kurva S, Breakdown Material, & Tenaga Kerja).
-   Disimpan pada S.data("vol_backup") → tersinkron otomatis ke SQLite project_data.
+   v2:
+     - Daftar RAB di ATAS (collapsible + hide kategori + filter & prev/next)
+     - Ruang kerja Backup Volume di BAWAH (full-width):
+       * Kiri: Panduan Visual Parametrik & Koefisien (DADetailGuide)
+       * Kanan: Tabel Pemecahan Volume yang lega
+     - Perbaikan sinkronisasi: edit disimpan di memori lokal tanpa
+       re-render paksa saat mengetik; debounce simpan & sinkron ke RAB
+       secara senyap agar kursor tidak pernah melompat / terputus.
    ========================================================= */
 (function () {
   "use strict";
@@ -65,7 +66,6 @@
       var rad = p / 2;
       vol = jml * Math.PI * rad * rad * (hasT ? t : 1);
     } else {
-      // persegi / standar: kosong dianggap 1 asalkan minimal 1 dimensi atau jml diisi
       if (!hasP && !hasL && !hasT) {
         vol = hasVal(row.jml) ? jml : 0;
       } else {
@@ -138,14 +138,9 @@
   function loadStore() {
     var raw = S.data("vol_backup");
     if (raw && typeof raw === "object" && raw.byWbs && typeof raw.byWbs === "object") {
-      return raw;
+      return S.clone ? S.clone(raw) : JSON.parse(JSON.stringify(raw));
     }
     return { updated: "", byWbs: {} };
-  }
-
-  function saveStore(bv) {
-    bv.updated = S.now ? S.now() : new Date().toISOString();
-    S.setData("vol_backup", bv);
   }
 
   function ensureEntry(bv, wbs) {
@@ -157,7 +152,6 @@
     return bv.byWbs[wbs];
   }
 
-  /* Recalculate RAB totals & bobot cleanly whenever volume changes */
   function recalcRabTree(rab) {
     var grand = 0;
     rab.forEach(function (sec) {
@@ -178,58 +172,6 @@
       });
     });
     return grand;
-  }
-
-  function syncWbsToRab(wbs, bv, silent) {
-    var entry = bv.byWbs[wbs];
-    if (!entry || !entry.rows || !entry.rows.length) return false;
-    var tot = calcEntryTotals(entry);
-    var rab = S.clone ? S.clone(rabSecs()) : JSON.parse(JSON.stringify(rabSecs()));
-    var changed = false;
-    rab.forEach(function (sec) {
-      (sec.subs || []).forEach(function (sub) {
-        (sub.items || []).forEach(function (it) {
-          if (it && String(it.wbs) === String(wbs)) {
-            if (Math.abs(num(it.vol) - tot.net) > 0.00005) {
-              it.vol = tot.net;
-              changed = true;
-            }
-          }
-        });
-      });
-    });
-    if (changed) {
-      recalcRabTree(rab);
-      S.setData("rab", rab);
-      if (!silent && window.DAUI && DAUI.toast) {
-        DAUI.toast("Volume " + wbs + " disinkronkan ke RAB: " + nf(tot.net, 2), "ok");
-      }
-    }
-    return changed;
-  }
-
-  function syncAllToRab(bv) {
-    var rab = S.clone ? S.clone(rabSecs()) : JSON.parse(JSON.stringify(rabSecs()));
-    var count = 0;
-    rab.forEach(function (sec) {
-      (sec.subs || []).forEach(function (sub) {
-        (sub.items || []).forEach(function (it) {
-          if (!it || !it.wbs) return;
-          var en = bv.byWbs[it.wbs];
-          if (!en || !en.rows || !en.rows.length || en.sync === false) return;
-          var tot = calcEntryTotals(en);
-          if (Math.abs(num(it.vol) - tot.net) > 0.00005) {
-            it.vol = tot.net;
-            count++;
-          }
-        });
-      });
-    });
-    if (count > 0) {
-      recalcRabTree(rab);
-      S.setData("rab", rab);
-    }
-    return count;
   }
 
   /* ---------- 3. Ekspor Excel & Cetak PDF Resmi ---------- */
@@ -347,7 +289,7 @@
     }
   }
 
-  /* ---------- 4. Antarmuka Utama Backup Volume ---------- */
+  /* ---------- 4. Antarmuka Utama Backup Volume v2 ---------- */
   function readHashWbs() {
     var h = decodeURIComponent(location.hash || "").replace(/^#/, "");
     if (!h) return "";
@@ -360,40 +302,199 @@
       selectedWbs: readHashWbs(),
       q: "",
       sec: "all",
-      mode: "all" // all | has | empty
+      mode: "all",
+      rabCollapsed: false,
+      showViz: true,
+      collapsedSecs: {}
     };
-    var syncTimer = null;
 
-    function scheduleSaveAndSync(bv, wbs, doSync) {
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(function () {
-        saveStore(bv);
-        if (doSync) syncWbsToRab(wbs, bv, true);
-        updateLiveSummary(bv, wbs);
-      }, 260);
+    var localBv = loadStore();
+    var dirty = false;
+    var saveTimer = null;
+    var isLocalMutation = false;
+    var guideApi = null;
+    var activeHs = 0;
+
+    function setSaveStatus(text, cls) {
+      var el = root.querySelector("[data-bv-save-pill]");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "bv-save-pill" + (cls ? " " + cls : "");
     }
 
-    function updateLiveSummary(bv, wbs) {
-      var en = bv.byWbs[wbs];
+    function persistLocal(doSyncRab, showToast) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      isLocalMutation = true;
+      try {
+        localBv.updated = S.now ? S.now() : new Date().toISOString();
+        S.setData("vol_backup", S.clone ? S.clone(localBv) : JSON.parse(JSON.stringify(localBv)));
+        dirty = false;
+        var wbs = state.selectedWbs;
+        var en = localBv.byWbs[wbs];
+        var didSync = false;
+        if (doSyncRab && en && en.rows && en.rows.length) {
+          didSync = syncWbsToRabLocal(wbs, showToast);
+        }
+        setSaveStatus(didSync || (en && en.sync !== false && en.rows && en.rows.length) ? "Tersimpan & tersinkron ke RAB ✓" : "Tersimpan ✓", "is-ok");
+      } finally {
+        setTimeout(function () { isLocalMutation = false; }, 120);
+      }
+    }
+
+    function syncWbsToRabLocal(wbs, showToast) {
+      var entry = localBv.byWbs[wbs];
+      if (!entry || !entry.rows || !entry.rows.length) return false;
+      var tot = calcEntryTotals(entry);
+      var rab = S.clone ? S.clone(rabSecs()) : JSON.parse(JSON.stringify(rabSecs()));
+      var changed = false;
+      rab.forEach(function (sec) {
+        (sec.subs || []).forEach(function (sub) {
+          (sub.items || []).forEach(function (it) {
+            if (it && String(it.wbs) === String(wbs)) {
+              if (Math.abs(num(it.vol) - tot.net) > 0.00005) {
+                it.vol = tot.net;
+                changed = true;
+              }
+            }
+          });
+        });
+      });
+      if (changed) {
+        recalcRabTree(rab);
+        S.setData("rab", rab);
+        var rabVolEl = root.querySelector("[data-bv-rab-vol]");
+        if (rabVolEl) rabVolEl.textContent = nf(tot.net, 3);
+        if (showToast && window.DAUI && DAUI.toast) {
+          DAUI.toast("Volume " + wbs + " disinkronkan ke RAB: " + nf(tot.net, 2), "ok");
+        }
+      }
+      return changed;
+    }
+
+    function syncAllToRabLocal() {
+      isLocalMutation = true;
+      var count = 0;
+      try {
+        var rab = S.clone ? S.clone(rabSecs()) : JSON.parse(JSON.stringify(rabSecs()));
+        rab.forEach(function (sec) {
+          (sec.subs || []).forEach(function (sub) {
+            (sub.items || []).forEach(function (it) {
+              if (!it || !it.wbs) return;
+              var en = localBv.byWbs[it.wbs];
+              if (!en || !en.rows || !en.rows.length || en.sync === false) return;
+              var tot = calcEntryTotals(en);
+              if (Math.abs(num(it.vol) - tot.net) > 0.00005) {
+                it.vol = tot.net;
+                count++;
+              }
+            });
+          });
+        });
+        if (count > 0) {
+          recalcRabTree(rab);
+          S.setData("rab", rab);
+        }
+      } finally {
+        setTimeout(function () { isLocalMutation = false; }, 120);
+      }
+      return count;
+    }
+
+    function scheduleDebouncedSave(wbs) {
+      dirty = true;
+      setSaveStatus("Menyimpan otomatis…", "is-dirty");
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        var en = localBv.byWbs[wbs];
+        persistLocal(!!(en && en.sync !== false), false);
+      }, 1100);
+    }
+
+    function updateLiveSummary(wbs) {
+      var en = localBv.byWbs[wbs];
       var tot = calcEntryTotals(en);
       var netEl = root.querySelector("[data-bv-net]");
       var plusEl = root.querySelector("[data-bv-plus]");
       var minusEl = root.querySelector("[data-bv-minus]");
+      var valEl = root.querySelector("[data-bv-rab-rp]");
       if (netEl) netEl.textContent = nf(tot.net, 3);
       if (plusEl) plusEl.textContent = nf(tot.plus, 3);
       if (minusEl) minusEl.textContent = nf(tot.minus, 3);
+      if (valEl) valEl.textContent = F.rp(r2(tot.net * activeHs));
       var itemInList = root.querySelector('[data-bv-pick="' + (window.CSS && CSS.escape ? CSS.escape(wbs) : wbs) + '"] [data-bv-item-vol]');
       if (itemInList) itemInList.textContent = nf(tot.net, 2);
       var syncBadge = root.querySelector("[data-bv-sync-badge]");
       if (syncBadge && en && en.sync !== false) {
         syncBadge.className = "badge badge--ok";
-        syncBadge.textContent = "✓ Tersinkron ke RAB";
+        syncBadge.textContent = "✓ Auto-sinkron RAB";
       }
+    }
+
+    function mountGuide(activeItem) {
+      var host = root.querySelector("[data-bv-viz-host]");
+      if (!host || !window.DADetailGuide) return;
+      guideApi = window.DADetailGuide.mount(host, {
+        mode: "bv",
+        itemName: activeItem.name,
+        itemUnit: activeItem.unit,
+        onInsertRows: function (rows, tpl) {
+          if (!canEdit()) return;
+          var en = ensureEntry(localBv, state.selectedWbs);
+          (rows || []).forEach(function (r) {
+            en.rows.push(Object.assign({ id: uid(), lokasi: "", bentuk: "persegi", sign: 1, jml: 1, p: "", l: "", t: "", catatan: "" }, r));
+          });
+          persistLocal(en.sync !== false, false);
+          renderWorkspaceOnly();
+          if (window.DAUI && DAUI.toast) DAUI.toast((rows || []).length + " baris dari panduan " + tpl.name + " ditambahkan.", "ok");
+        }
+      });
+    }
+
+    function buildTableRowsHtml(entry, activeItem, ro) {
+      if (!entry.rows.length) {
+        return '<tr><td colspan="' + (ro ? 10 : 11) + '" class="muted" style="text-align:center;padding:30px 16px">' +
+          'Belum ada tabel pemecahan volume untuk <strong>' + esc(activeItem.wbs + " — " + activeItem.name) + '</strong>.<br>' +
+          '<span class="small">Volume RAB saat ini: <strong>' + nf(activeItem.vol, 2) + ' ' + esc(activeItem.unit || "") + '</strong>. Gunakan <strong>Panduan Visual di kiri</strong> atau klik <strong>+ Tambah Baris</strong> di atas.</span>' +
+        '</td></tr>';
+      }
+      return entry.rows.map(function (r, idx) {
+        var rv = calcRowVol(r);
+        var isNeg = Number(r.sign) === -1;
+        var sh = r.bentuk || "persegi";
+        var shapeOpts = SHAPES.map(function (s) {
+          return '<option value="' + s.v + '"' + (s.v === sh ? " selected" : "") + '>' + esc(s.l) + '</option>';
+        }).join("");
+        return '<tr data-bv-row="' + idx + '"' + (isNeg ? ' class="bv-row--neg"' : "") + '>' +
+          '<td class="ctr muted small">' + (idx + 1) + '</td>' +
+          '<td><input type="text" class="bv-in" data-bf="lokasi" value="' + esc(r.lokasi || "") + '" placeholder="Mis. Lt.1 R.Tamu / As A-B"' + (ro ? " disabled" : "") + '></td>' +
+          '<td><select class="bv-in" data-bf="bentuk"' + (ro ? " disabled" : "") + '>' + shapeOpts + '</select></td>' +
+          '<td class="ctr"><button type="button" class="bv-sign' + (isNeg ? " is-neg" : "") + '" data-bv-act="toggle-sign" title="Klik untuk ganti Tambah (+) / Pengurang (−)"' + (ro ? " disabled" : "") + '>' + (isNeg ? "−" : "+") + '</button></td>' +
+          '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="jml" value="' + esc(r.jml != null ? r.jml : 1) + '" placeholder="1"' + (ro ? " disabled" : "") + '></td>' +
+          '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="p" value="' + esc(r.p != null ? r.p : "") + '" placeholder="' + (sh === "lingkaran" ? "Dia." : sh === "trapesium" ? "Atas a" : sh === "manual" ? "Nilai" : "P") + '"' + (ro ? " disabled" : "") + '></td>' +
+          '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="l" value="' + esc(r.l != null ? r.l : "") + '" placeholder="' + (sh === "trapesium" ? "Bawah b" : "L") + '"' + (ro || sh === "lingkaran" || sh === "manual" ? " disabled" : "") + '></td>' +
+          '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="t" value="' + esc(r.t != null ? r.t : "") + '" placeholder="T / Tbl"' + (ro || sh === "manual" ? " disabled" : "") + '></td>' +
+          '<td class="num bv-sub"><strong data-bv-row-vol>' + nf(rv, 3) + '</strong><div class="bv-sub__fm" data-bv-row-fm>' + esc(rowFormulaText(r)) + '</div></td>' +
+          '<td><input type="text" class="bv-in" data-bf="catatan" value="' + esc(r.catatan || "") + '" placeholder="Ref. Gbr / Ket."' + (ro ? " disabled" : "") + '></td>' +
+          (ro ? "" : '<td class="ctr bv-row-ops"><button type="button" class="dc-x" data-bv-act="dup-row" title="Duplikat baris">❐</button><button type="button" class="dc-x" data-bv-act="del-row" title="Hapus baris">×</button></td>') +
+        '</tr>';
+      }).join("");
+    }
+
+    function renderWorkspaceOnly() {
+      var items = flattenRabItems();
+      var activeItem = items.filter(function (x) { return x.wbs === state.selectedWbs; })[0];
+      if (!activeItem) { render(); return; }
+      activeHs = activeItem.hs;
+      var ro = !canEdit();
+      var entry = ensureEntry(localBv, activeItem.wbs);
+      var tbody = root.querySelector("[data-bv-tbody]");
+      if (tbody) tbody.innerHTML = buildTableRowsHtml(entry, activeItem, ro);
+      updateLiveSummary(activeItem.wbs);
     }
 
     function render() {
       var items = flattenRabItems();
-      var bv = loadStore();
       var secs = rabSecs();
       var ro = !canEdit();
 
@@ -407,17 +508,17 @@
         return;
       }
 
-      // Pilih item aktif
-      var activeItem = items.filter(function (x) { return x.wbs === state.selectedWbs; })[0];
-      if (!activeItem) {
-        activeItem = items[0];
-        state.selectedWbs = activeItem.wbs;
+      var activeIdx = -1;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].wbs === state.selectedWbs) { activeIdx = i; break; }
       }
+      if (activeIdx < 0) { activeIdx = 0; state.selectedWbs = items[0].wbs; }
+      var activeItem = items[activeIdx];
+      activeHs = activeItem.hs;
 
-      // Hitung KPI global
       var nBacked = 0, nTotalRows = 0, nDiff = 0;
       items.forEach(function (it) {
-        var en = bv.byWbs[it.wbs];
+        var en = localBv.byWbs[it.wbs];
         if (en && en.rows && en.rows.length) {
           nBacked++;
           nTotalRows += en.rows.length;
@@ -426,10 +527,9 @@
         }
       });
 
-      // Filter daftar kiri
       var filtered = items.filter(function (it) {
         if (state.sec !== "all" && it.secNo !== state.sec) return false;
-        var en = bv.byWbs[it.wbs];
+        var en = localBv.byWbs[it.wbs];
         var hasRows = !!(en && en.rows && en.rows.length);
         if (state.mode === "has" && !hasRows) return false;
         if (state.mode === "empty" && hasRows) return false;
@@ -441,28 +541,28 @@
         return true;
       });
 
-      // Render daftar kiri (dikelompokkan per Kategori & Sub-Kategori RAB)
-      var listHtml = "";
-      var lastSec = "", lastSub = "";
+      // Kelompokkan daftar RAB per Kategori (bisa di-hide/collapse)
+      var grouped = [], gMap = {};
       filtered.forEach(function (it) {
-        var secKey = it.secNo + "|" + it.secName;
-        if (secKey !== lastSec) {
-          lastSec = secKey;
-          lastSub = "";
-          listHtml += '<div class="bv-list__sec">' + esc(it.secNo + ". " + it.secName) + '</div>';
+        var k = it.secNo + "|" + it.secName;
+        if (!gMap[k]) {
+          gMap[k] = { key: k, no: it.secNo, name: it.secName, items: [] };
+          grouped.push(gMap[k]);
         }
-        var subKey = it.subNo + "|" + it.subName;
-        if (it.subNo !== "-" && subKey !== lastSub) {
-          lastSub = subKey;
-          listHtml += '<div class="bv-list__sub">' + esc(it.subNo + " · " + it.subName) + '</div>';
-        }
-        var en = bv.byWbs[it.wbs];
-        var cnt = (en && en.rows) ? en.rows.length : 0;
-        var tot = calcEntryTotals(en);
-        var isDiff = cnt > 0 && Math.abs(tot.net - it.vol) > 0.001;
-        var isSel = it.wbs === activeItem.wbs;
-        listHtml +=
-          '<button type="button" class="bv-item' + (isSel ? " is-active" : "") + '" data-bv-pick="' + esc(it.wbs) + '">' +
+        gMap[k].items.push(it);
+      });
+
+      var allCollapsed = grouped.length > 0 && grouped.every(function (g) { return !!state.collapsedSecs[g.key]; });
+
+      var rabListHtml = grouped.length ? grouped.map(function (g) {
+        var isCol = !!state.collapsedSecs[g.key];
+        var cards = g.items.map(function (it) {
+          var en = localBv.byWbs[it.wbs];
+          var cnt = (en && en.rows) ? en.rows.length : 0;
+          var tot = calcEntryTotals(en);
+          var isDiff = cnt > 0 && Math.abs(tot.net - it.vol) > 0.001;
+          var isSel = it.wbs === activeItem.wbs;
+          return '<button type="button" class="bv-item' + (isSel ? " is-active" : "") + '" data-bv-pick="' + esc(it.wbs) + '">' +
             '<div class="bv-item__top">' +
               '<span class="bv-item__wbs">' + esc(it.wbs) + '</span>' +
               (cnt
@@ -471,51 +571,28 @@
             '</div>' +
             '<div class="bv-item__nm">' + esc(it.name) + '</div>' +
             '<div class="bv-item__meta">' +
-              '<span>' + esc(it.group || it.secNo) + '</span>' +
+              '<span>' + esc(it.group || (it.subNo !== "-" ? it.subNo + " " + it.subName : it.secNo)) + '</span>' +
               '<strong><span data-bv-item-vol>' + nf(it.vol, 2) + '</span> ' + esc(it.unit || "") + '</strong>' +
             '</div>' +
           '</button>';
-      });
-      if (!filtered.length) {
-        listHtml = '<p class="muted small" style="padding:16px;text-align:center">Tidak ada pekerjaan RAB yang cocok dengan filter.</p>';
-      }
+        }).join("");
+        return '<div class="bv-cat-blk">' +
+          '<button type="button" class="bv-cat-hdr" data-bv-cat="' + esc(g.key) + '">' +
+            '<span>' + (isCol ? "▸ " : "▾ ") + esc(g.no + ". " + g.name) + '</span>' +
+            '<span class="bv-cat-hdr__cnt">' + g.items.length + ' pekerjaan</span>' +
+          '</button>' +
+          '<div class="bv-cat-body' + (isCol ? " is-collapsed" : "") + '"><div class="bv-rab-grid">' + cards + '</div></div>' +
+        '</div>';
+      }).join("") : '<p class="muted small" style="padding:18px;text-align:center">Tidak ada pekerjaan RAB yang cocok dengan filter.</p>';
 
-      // Render panel kanan (tabel pemecahan volume item terpilih)
-      var entry = ensureEntry(bv, activeItem.wbs);
+      var entry = ensureEntry(localBv, activeItem.wbs);
       var tot = calcEntryTotals(entry);
       var isDiffNow = entry.rows.length > 0 && Math.abs(tot.net - activeItem.vol) > 0.001;
       var syncStatusHtml = !entry.rows.length
-        ? '<span class="badge badge--neutral">Belum ada pemecahan (pakai input manual RAB)</span>'
+        ? '<span class="badge badge--neutral">Belum dipecah (manual RAB)</span>'
         : isDiffNow
           ? '<span class="badge badge--warn" data-bv-sync-badge>Belum tersinkron ke RAB</span>'
-          : '<span class="badge badge--ok" data-bv-sync-badge>✓ Tersinkron ke RAB</span>';
-
-      var rowsHtml = entry.rows.length
-        ? entry.rows.map(function (r, idx) {
-            var rv = calcRowVol(r);
-            var isNeg = Number(r.sign) === -1;
-            var sh = r.bentuk || "persegi";
-            var shapeOpts = SHAPES.map(function (s) {
-              return '<option value="' + s.v + '"' + (s.v === sh ? " selected" : "") + '>' + esc(s.l) + '</option>';
-            }).join("");
-            return '<tr data-bv-row="' + idx + '"' + (isNeg ? ' class="bv-row--neg"' : "") + '>' +
-              '<td class="ctr muted small">' + (idx + 1) + '</td>' +
-              '<td><input type="text" class="bv-in" data-bf="lokasi" value="' + esc(r.lokasi || "") + '" placeholder="Mis. Lt.1 R.Tamu / As A-B"' + (ro ? " disabled" : "") + '></td>' +
-              '<td><select class="bv-in" data-bf="bentuk"' + (ro ? " disabled" : "") + '>' + shapeOpts + '</select></td>' +
-              '<td class="ctr"><button type="button" class="bv-sign' + (isNeg ? " is-neg" : "") + '" data-bv-act="toggle-sign" title="Klik untuk ganti Tambah (+) / Pengurang (−)"' + (ro ? " disabled" : "") + '>' + (isNeg ? "−" : "+") + '</button></td>' +
-              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="jml" value="' + esc(r.jml != null ? r.jml : 1) + '" placeholder="1"' + (ro ? " disabled" : "") + '></td>' +
-              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="p" value="' + esc(r.p != null ? r.p : "") + '" placeholder="' + (sh === "lingkaran" ? "Dia." : sh === "trapesium" ? "Atas a" : sh === "manual" ? "Nilai" : "P") + '"' + (ro ? " disabled" : "") + '></td>' +
-              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="l" value="' + esc(r.l != null ? r.l : "") + '" placeholder="' + (sh === "trapesium" ? "Bawah b" : "L") + '"' + (ro || sh === "lingkaran" || sh === "manual" ? " disabled" : "") + '></td>' +
-              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-bf="t" value="' + esc(r.t != null ? r.t : "") + '" placeholder="T / Tbl"' + (ro || sh === "manual" ? " disabled" : "") + '></td>' +
-              '<td class="num bv-sub"><strong data-bv-row-vol>' + nf(rv, 3) + '</strong><div class="bv-sub__fm" data-bv-row-fm>' + esc(rowFormulaText(r)) + '</div></td>' +
-              '<td><input type="text" class="bv-in" data-bf="catatan" value="' + esc(r.catatan || "") + '" placeholder="Ref. Gbr / Ket."' + (ro ? " disabled" : "") + '></td>' +
-              (ro ? "" : '<td class="ctr bv-row-ops"><button type="button" class="dc-x" data-bv-act="dup-row" title="Duplikat baris">❐</button><button type="button" class="dc-x" data-bv-act="del-row" title="Hapus baris">×</button></td>') +
-            '</tr>';
-          }).join("")
-        : '<tr><td colspan="' + (ro ? 10 : 11) + '" class="muted" style="text-align:center;padding:28px 16px">' +
-            'Belum ada tabel pemecahan volume untuk <strong>' + esc(activeItem.wbs + " — " + activeItem.name) + '</strong>.<br>' +
-            '<span class="small">Volume saat ini di RAB: <strong>' + nf(activeItem.vol, 2) + ' ' + esc(activeItem.unit || "") + '</strong> (input manual). Klik <strong>+ Tambah Baris Perhitungan</strong> untuk mulai memecah volume.</span>' +
-          '</td></tr>';
+          : '<span class="badge badge--ok" data-bv-sync-badge>✓ Auto-sinkron RAB</span>';
 
       var secOpts = '<option value="all">Semua Kategori RAB</option>' + secs.map(function (s) {
         return '<option value="' + esc(s.no) + '"' + (state.sec === s.no ? " selected" : "") + '>' + esc(s.no + ". " + s.name) + '</option>';
@@ -526,7 +603,7 @@
           '<div class="bv-kpis">' +
             '<div class="bv-kpi"><span class="bv-kpi__lbl">Total Item RAB</span><strong class="bv-kpi__val">' + items.length + '</strong><span class="bv-kpi__sub">Sumber pekerjaan dari RAB</span></div>' +
             '<div class="bv-kpi"><span class="bv-kpi__lbl">Sudah Dipecah (Backup)</span><strong class="bv-kpi__val">' + nBacked + ' / ' + items.length + '</strong><span class="bv-kpi__sub">' + nTotalRows + ' baris perhitungan dimensi</span></div>' +
-            '<div class="bv-kpi' + (nDiff ? " bv-kpi--warn" : "") + '"><span class="bv-kpi__lbl">Status Sinkron RAB</span><strong class="bv-kpi__val">' + (nDiff ? nDiff + " perlu sinkron" : "Tersinkron ✓") + '</strong><span class="bv-kpi__sub">Otomatis update RAB, RAP &amp; Kurva S</span></div>' +
+            '<div class="bv-kpi' + (nDiff ? " bv-kpi--warn" : "") + '"><span class="bv-kpi__lbl">Status Sinkron RAB</span><strong class="bv-kpi__val">' + (nDiff ? nDiff + " perlu sinkron" : "Tersinkron ✓") + '</strong><span class="bv-kpi__sub">Update RAB, RAP, Kurva S &amp; Material</span></div>' +
           '</div>' +
           '<div class="bv-top__acts">' +
             '<a class="btn btn--sm btn--ghost" href="../rab/">← Kembali ke RAB</a>' +
@@ -536,19 +613,38 @@
           '</div>' +
         '</div>' +
 
-        '<div class="bv-layout">' +
-          '<aside class="bv-side" aria-label="Daftar pekerjaan RAB">' +
-            '<div class="bv-side__head">' +
-              '<strong>1. Pilih Pekerjaan dari RAB</strong>' +
-              '<input type="search" class="bv-in" data-bv-flt="q" placeholder="Cari WBS / uraian…" value="' + esc(state.q) + '">' +
+        /* ===== TOP: DAFTAR PEKERJAAN RAB ===== */
+        '<section class="bv-picker" aria-label="Daftar pekerjaan RAB">' +
+          '<div class="bv-picker__bar">' +
+            '<div class="bv-picker__title">' +
+              '<strong>1. Daftar Pekerjaan RAB</strong>' +
+              '<span class="badge badge--neutral">Aktif: ' + esc(activeItem.wbs) + ' (' + (activeIdx + 1) + '/' + items.length + ')</span>' +
+            '</div>' +
+            '<div class="btn-row">' +
+              '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="prev-item"' + (activeIdx <= 0 ? " disabled" : "") + '>‹ Sebelumnya</button>' +
+              '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="next-item"' + (activeIdx >= items.length - 1 ? " disabled" : "") + '>Berikutnya ›</button>' +
+              (!state.rabCollapsed ? '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="toggle-all-cats">' + (allCollapsed ? "Buka Semua Kategori" : "Tutup Semua Kategori") + '</button>' : "") +
+              '<button type="button" class="btn btn--sm" data-bv-act="toggle-rab">' + (state.rabCollapsed ? "▾ Tampilkan Daftar RAB" : "▴ Ciutkan Daftar RAB") + '</button>' +
+            '</div>' +
+          '</div>' +
+          (state.rabCollapsed ? "" :
+            '<div class="bv-picker__filters">' +
+              '<input type="search" class="bv-in bv-in-q" data-bv-flt="q" placeholder="Cari WBS, kategori, atau uraian pekerjaan…" value="' + esc(state.q) + '">' +
               '<select class="bv-in" data-bv-flt="sec">' + secOpts + '</select>' +
               '<div class="bv-seg">' +
-                '<button type="button" class="bv-seg__btn' + (state.mode === "all" ? " is-on" : "") + '" data-bv-mode="all">Semua</button>' +
+                '<button type="button" class="bv-seg__btn' + (state.mode === "all" ? " is-on" : "") + '" data-bv-mode="all">Semua (' + items.length + ')</button>' +
                 '<button type="button" class="bv-seg__btn' + (state.mode === "has" ? " is-on" : "") + '" data-bv-mode="has">Ada Backup (' + nBacked + ')</button>' +
                 '<button type="button" class="bv-seg__btn' + (state.mode === "empty" ? " is-on" : "") + '" data-bv-mode="empty">Manual</button>' +
               '</div>' +
             '</div>' +
-            '<div class="bv-list">' + listHtml + '</div>' +
+            '<div class="bv-rab-scroll">' + rabListHtml + '</div>'
+          ) +
+        '</section>' +
+
+        /* ===== BOTTOM: WORKSPACE FULL-WIDTH (KIRI VISUAL + KANAN TABEL LEGA) ===== */
+        '<div class="bv-workspace' + (state.showViz ? "" : " is-no-viz") + '">' +
+          '<aside class="bv-viz" aria-label="Visualisasi item dan koefisien volume">' +
+            '<div data-bv-viz-host></div>' +
           '</aside>' +
 
           '<section class="bv-main" aria-label="Tabel pemecahan volume">' +
@@ -558,42 +654,44 @@
                 '<h2 class="bv-head__title"><span class="bv-wbs-pill">' + esc(activeItem.wbs) + '</span> ' + esc(activeItem.name) + '</h2>' +
                 '<div class="bv-head__meta">' +
                   '<span>Satuan: <strong>' + esc(activeItem.unit || "—") + '</strong></span>' +
-                  '<span>Harga Satuan RAB: <strong>' + F.rp(activeItem.hs) + '</strong></span>' +
-                  '<span>Volume RAB saat ini: <strong>' + nf(activeItem.vol, 3) + ' ' + esc(activeItem.unit || "") + '</strong></span>' +
+                  '<span>HS RAB: <strong>' + F.rp(activeItem.hs) + '</strong></span>' +
+                  '<span>Volume RAB: <strong data-bv-rab-vol>' + nf(activeItem.vol, 3) + '</strong> ' + esc(activeItem.unit || "") + '</span>' +
                   syncStatusHtml +
                 '</div>' +
               '</div>' +
               '<div class="bv-head__acts">' +
+                '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="toggle-viz">' + (state.showViz ? "Sembunyikan Visual" : "📐 Tampilkan Visual") + '</button>' +
                 '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="print-one"' + (entry.rows.length ? "" : " disabled") + '>PDF Item Ini</button>' +
-                (!ro && isDiffNow ? '<button type="button" class="btn btn--sm btn--primary" data-bv-act="sync-one">Terapkan ke RAB (' + nf(tot.net, 2) + ')</button>' : "") +
+                (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-bv-act="save-now">Simpan &amp; Sinkron RAB</button>' : "") +
               '</div>' +
             '</div>' +
 
             '<div class="bv-toolbar">' +
               '<div class="btn-row">' +
-                (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-bv-act="add-row">+ Tambah Baris Perhitungan</button>' : "") +
-                (!ro ? '<button type="button" class="btn btn--sm" data-bv-act="add-neg">+ Tambah Pengurang (−)</button>' : "") +
+                (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-bv-act="add-row">+ Tambah Baris</button>' : "") +
+                (!ro ? '<button type="button" class="btn btn--sm" data-bv-act="add-neg">+ Pengurang (−)</button>' : "") +
                 (!ro && entry.rows.length ? '<button type="button" class="btn btn--sm btn--ghost" data-bv-act="clear-item">Kosongkan</button>' : "") +
+                '<span class="bv-save-pill' + (dirty ? " is-dirty" : " is-ok") + '" data-bv-save-pill>' + (dirty ? "Belum tersimpan…" : "Tersimpan ✓") + '</span>' +
               '</div>' +
-              (!ro ? '<label class="bv-auto-chk"><input type="checkbox" data-bv-auto' + (entry.sync !== false ? " checked" : "") + '> Auto-sinkron angka ke Volume RAB</label>' : "") +
+              (!ro ? '<label class="bv-auto-chk"><input type="checkbox" data-bv-auto' + (entry.sync !== false ? " checked" : "") + '> Auto-sinkron saat selesai ketik</label>' : "") +
             '</div>' +
 
             '<div class="bv-tbl-wrap">' +
-              '<table class="bv-table">' +
+              '<table class="bv-table" data-no-tnav="1">' +
                 '<thead><tr>' +
                   '<th style="width:36px" class="ctr">No</th>' +
-                  '<th style="min-width:170px">Lokasi / Area / Keterangan</th>' +
-                  '<th style="min-width:140px">Rumus / Bentuk</th>' +
-                  '<th style="width:44px" class="ctr">+/−</th>' +
-                  '<th style="width:68px" class="num">Jml</th>' +
-                  '<th style="width:82px" class="num">P / a / D</th>' +
-                  '<th style="width:82px" class="num">L / b</th>' +
-                  '<th style="width:82px" class="num">T / Tebal</th>' +
-                  '<th style="width:116px" class="num">Volume (' + esc(activeItem.unit || "") + ')</th>' +
-                  '<th style="min-width:120px">Catatan / Gbr</th>' +
-                  (ro ? "" : '<th style="width:62px" class="ctr">Aksi</th>') +
+                  '<th style="min-width:210px">Lokasi / Area / Keterangan</th>' +
+                  '<th style="min-width:155px">Rumus / Bentuk</th>' +
+                  '<th style="width:46px" class="ctr">+/−</th>' +
+                  '<th style="width:76px" class="num">Jml</th>' +
+                  '<th style="width:92px" class="num">P / a / D</th>' +
+                  '<th style="width:92px" class="num">L / b</th>' +
+                  '<th style="width:92px" class="num">T / Tebal</th>' +
+                  '<th style="width:124px" class="num">Volume (' + esc(activeItem.unit || "") + ')</th>' +
+                  '<th style="min-width:140px">Catatan / Gbr</th>' +
+                  (ro ? "" : '<th style="width:66px" class="ctr">Aksi</th>') +
                 '</tr></thead>' +
-                '<tbody>' + rowsHtml + '</tbody>' +
+                '<tbody data-bv-tbody>' + buildTableRowsHtml(entry, activeItem, ro) + '</tbody>' +
                 '<tfoot>' +
                   '<tr>' +
                     '<td colspan="8" class="num">' +
@@ -601,21 +699,31 @@
                       '<strong>TOTAL VOLUME BERSIH</strong>' +
                     '</td>' +
                     '<td class="num bv-net-cell"><strong data-bv-net>' + nf(tot.net, 3) + '</strong> ' + esc(activeItem.unit || "") + '</td>' +
-                    '<td colspan="' + (ro ? 1 : 2) + '" class="small muted">Nilai RAB: <strong>' + F.rp(r2(tot.net * activeItem.hs)) + '</strong></td>' +
+                    '<td colspan="' + (ro ? 1 : 2) + '" class="small muted">Nilai RAB: <strong data-bv-rab-rp>' + F.rp(r2(tot.net * activeItem.hs)) + '</strong></td>' +
                   '</tr>' +
                 '</tfoot>' +
               '</table>' +
             '</div>' +
 
-            '<p class="muted small" style="margin:10px 0 0">Tip: Kolom dimensi (P, L, T) yang dikosongkan otomatis dihitung sebagai 1 (mis. untuk <code>m²</code> cukup isi P &amp; L; untuk <code>m¹</code> cukup isi P; untuk <code>bh</code>/<code>titik</code> cukup isi Jml). Gunakan tombol <strong>+/−</strong> untuk mengurangi bukaan pintu, jendela, atau void.</p>' +
+            '<p class="muted small" style="margin:10px 0 0">Tip: Ketik langsung tanpa khawatir kursor terpotong — penyimpanan berjalan otomatis setelah selesai mengetik atau saat menekan <strong>Simpan &amp; Sinkron RAB</strong>. Gunakan <strong>Panduan Visual di kiri</strong> untuk mengecek bentuk &amp; koefisien lalu masukkan langsung ke tabel.</p>' +
           '</section>' +
         '</div>';
+
+      mountGuide(activeItem);
     }
 
-    // Delegated Events
+    // Delegated Click Events
     root.addEventListener("click", function (e) {
+      var catBtn = e.target.closest("[data-bv-cat]");
+      if (catBtn) {
+        var ck = catBtn.getAttribute("data-bv-cat");
+        state.collapsedSecs[ck] = !state.collapsedSecs[ck];
+        render();
+        return;
+      }
       var pick = e.target.closest("[data-bv-pick]");
       if (pick) {
+        if (dirty) persistLocal(true, false);
         state.selectedWbs = pick.getAttribute("data-bv-pick");
         try { history.replaceState(null, "", "#wbs=" + encodeURIComponent(state.selectedWbs)); } catch (err) {}
         render();
@@ -630,10 +738,32 @@
       var actBtn = e.target.closest("[data-bv-act]");
       if (!actBtn) return;
       var act = actBtn.getAttribute("data-bv-act");
-      var bv = loadStore();
       var wbs = state.selectedWbs;
-      var entry = ensureEntry(bv, wbs);
+      var entry = ensureEntry(localBv, wbs);
 
+      if (act === "toggle-rab") { state.rabCollapsed = !state.rabCollapsed; render(); return; }
+      if (act === "toggle-viz") { state.showViz = !state.showViz; render(); return; }
+      if (act === "toggle-all-cats") {
+        var secsAll = rabSecs();
+        var keys = secsAll.map(function (s) { return s.no + "|" + s.name; });
+        var anyOpen = keys.some(function (k) { return !state.collapsedSecs[k]; });
+        keys.forEach(function (k) { state.collapsedSecs[k] = anyOpen; });
+        render();
+        return;
+      }
+      if (act === "prev-item" || act === "next-item") {
+        if (dirty) persistLocal(true, false);
+        var items = flattenRabItems();
+        var idx = -1;
+        for (var i = 0; i < items.length; i++) if (items[i].wbs === wbs) { idx = i; break; }
+        var next = act === "prev-item" ? idx - 1 : idx + 1;
+        if (items[next]) {
+          state.selectedWbs = items[next].wbs;
+          try { history.replaceState(null, "", "#wbs=" + encodeURIComponent(state.selectedWbs)); } catch (err) {}
+          render();
+        }
+        return;
+      }
       if (act === "add-row" || act === "add-neg") {
         entry.rows.push({
           id: uid(),
@@ -642,8 +772,8 @@
           sign: act === "add-neg" ? -1 : 1,
           jml: 1, p: "", l: "", t: "", catatan: ""
         });
-        saveStore(bv);
-        render();
+        persistLocal(false, false);
+        renderWorkspaceOnly();
         var lastIn = root.querySelector('.bv-table tbody tr:last-child input[data-bf="lokasi"]');
         if (lastIn) try { lastIn.focus(); } catch (err) {}
         return;
@@ -651,12 +781,11 @@
       if (act === "toggle-sign") {
         var tr = actBtn.closest("tr[data-bv-row]");
         if (!tr) return;
-        var idx = +tr.getAttribute("data-bv-row");
-        if (!entry.rows[idx]) return;
-        entry.rows[idx].sign = Number(entry.rows[idx].sign) === -1 ? 1 : -1;
-        saveStore(bv);
-        if (entry.sync !== false) syncWbsToRab(wbs, bv, true);
-        render();
+        var idxS = +tr.getAttribute("data-bv-row");
+        if (!entry.rows[idxS]) return;
+        entry.rows[idxS].sign = Number(entry.rows[idxS].sign) === -1 ? 1 : -1;
+        persistLocal(entry.sync !== false, false);
+        renderWorkspaceOnly();
         return;
       }
       if (act === "dup-row") {
@@ -666,9 +795,8 @@
         if (!entry.rows[idxD]) return;
         var copy = Object.assign({}, entry.rows[idxD], { id: uid() });
         entry.rows.splice(idxD + 1, 0, copy);
-        saveStore(bv);
-        if (entry.sync !== false) syncWbsToRab(wbs, bv, true);
-        render();
+        persistLocal(entry.sync !== false, false);
+        renderWorkspaceOnly();
         return;
       }
       if (act === "del-row") {
@@ -676,52 +804,59 @@
         if (!trR) return;
         var idxR = +trR.getAttribute("data-bv-row");
         entry.rows.splice(idxR, 1);
-        saveStore(bv);
-        if (entry.sync !== false && entry.rows.length) syncWbsToRab(wbs, bv, true);
-        render();
+        persistLocal(entry.sync !== false && entry.rows.length > 0, false);
+        renderWorkspaceOnly();
         return;
       }
       if (act === "clear-item") {
         entry.rows = [];
-        saveStore(bv);
-        render();
+        persistLocal(false, false);
+        renderWorkspaceOnly();
         if (window.DAUI && DAUI.toast) DAUI.toast("Baris perhitungan untuk " + wbs + " dikosongkan. Volume di RAB tidak dihapus.", "info");
         return;
       }
-      if (act === "sync-one") {
-        syncWbsToRab(wbs, bv, false);
+      if (act === "save-now") {
+        persistLocal(true, true);
         render();
         return;
       }
       if (act === "sync-all") {
-        var n = syncAllToRab(bv);
+        if (dirty) persistLocal(false, false);
+        var n = syncAllToRabLocal();
         if (window.DAUI && DAUI.toast) DAUI.toast(n ? (n + " item RAB diperbarui dari Backup Volume.") : "Semua item RAB sudah tersinkron dengan Backup Volume.", "ok");
         render();
         return;
       }
       if (act === "export-xlsx") {
-        exportExcel(flattenRabItems(), bv);
+        if (dirty) persistLocal(false, false);
+        exportExcel(flattenRabItems(), localBv);
         return;
       }
       if (act === "print-all") {
-        printBackupPdf(flattenRabItems(), bv, null);
+        if (dirty) persistLocal(false, false);
+        printBackupPdf(flattenRabItems(), localBv, null);
         return;
       }
       if (act === "print-one") {
-        printBackupPdf(flattenRabItems(), bv, wbs);
+        if (dirty) persistLocal(false, false);
+        printBackupPdf(flattenRabItems(), localBv, wbs);
         return;
       }
     });
 
+    // Live input — ZERO re-render, instant math, smooth typing
+    var qTimer = null;
     root.addEventListener("input", function (e) {
       var t = e.target;
-      var flt = t.getAttribute("data-bv-flt");
-      if (flt === "q") {
+      if (t.getAttribute("data-bv-flt") === "q") {
         state.q = t.value;
         var pos = t.selectionStart;
-        render();
-        var qIn = root.querySelector('[data-bv-flt="q"]');
-        if (qIn) { qIn.focus(); try { qIn.setSelectionRange(pos, pos); } catch (err) {} }
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function () {
+          render();
+          var qIn = root.querySelector('[data-bv-flt="q"]');
+          if (qIn) { qIn.focus(); try { qIn.setSelectionRange(pos, pos); } catch (err) {} }
+        }, 180);
         return;
       }
       var bf = t.getAttribute("data-bf");
@@ -729,71 +864,82 @@
       var tr = t.closest("tr[data-bv-row]");
       if (!tr) return;
       var idx = +tr.getAttribute("data-bv-row");
-      var bv = loadStore();
-      var entry = ensureEntry(bv, state.selectedWbs);
+      var entry = ensureEntry(localBv, state.selectedWbs);
       var row = entry.rows[idx];
       if (!row) return;
       row[bf] = t.value;
 
-      // Update angka baris secara langsung tanpa re-render penuh agar kursor tidak lompat
       var v = calcRowVol(row);
       var rvEl = tr.querySelector("[data-bv-row-vol]");
       var fmEl = tr.querySelector("[data-bv-row-fm]");
       if (rvEl) rvEl.textContent = nf(v, 3);
       if (fmEl) fmEl.textContent = rowFormulaText(row);
-      updateLiveSummary(bv, state.selectedWbs);
-      scheduleSaveAndSync(bv, state.selectedWbs, entry.sync !== false);
+      updateLiveSummary(state.selectedWbs);
+      if (guideApi && guideApi.previewGeometryRow) guideApi.previewGeometryRow(row);
+      scheduleDebouncedSave(state.selectedWbs);
+    });
+
+    root.addEventListener("focusin", function (e) {
+      var tr = e.target.closest && e.target.closest("tr[data-bv-row]");
+      if (!tr || !guideApi || !guideApi.previewGeometryRow) return;
+      var idx = +tr.getAttribute("data-bv-row");
+      var en = localBv.byWbs[state.selectedWbs];
+      if (en && en.rows && en.rows[idx]) guideApi.previewGeometryRow(en.rows[idx]);
     });
 
     root.addEventListener("change", function (e) {
       var t = e.target;
-      var flt = t.getAttribute("data-bv-flt");
-      if (flt === "sec") {
+      if (t.getAttribute("data-bv-flt") === "sec") {
         state.sec = t.value;
         render();
         return;
       }
       if (t.hasAttribute("data-bv-auto")) {
-        var bv = loadStore();
-        var entry = ensureEntry(bv, state.selectedWbs);
+        var entry = ensureEntry(localBv, state.selectedWbs);
         entry.sync = !!t.checked;
-        saveStore(bv);
-        if (entry.sync && entry.rows.length) syncWbsToRab(state.selectedWbs, bv, false);
-        render();
+        persistLocal(entry.sync && entry.rows.length > 0, false);
         return;
       }
       if (t.getAttribute("data-bf") === "bentuk") {
         var tr = t.closest("tr[data-bv-row]");
         if (!tr) return;
         var idx = +tr.getAttribute("data-bv-row");
-        var bv2 = loadStore();
-        var en2 = ensureEntry(bv2, state.selectedWbs);
+        var en2 = ensureEntry(localBv, state.selectedWbs);
         if (en2.rows[idx]) {
           en2.rows[idx].bentuk = t.value;
-          saveStore(bv2);
-          if (en2.sync !== false) syncWbsToRab(state.selectedWbs, bv2, true);
-          render();
+          persistLocal(en2.sync !== false, false);
+          renderWorkspaceOnly();
         }
       }
     });
 
+    window.addEventListener("beforeunload", function () { if (dirty) persistLocal(true, false); });
+    window.addEventListener("da:before-project-switch", function () { if (dirty) persistLocal(true, false); });
+
     window.addEventListener("hashchange", function () {
       var hw = readHashWbs();
       if (hw && hw !== state.selectedWbs) {
+        if (dirty) persistLocal(true, false);
         state.selectedWbs = hw;
         render();
       }
     });
 
-    S.on("project", render);
-    S.on("sync", render);
+    S.on("project", function () {
+      localBv = loadStore();
+      dirty = false;
+      render();
+    });
+    // PENTING: Jangan re-render paksa saat S.on("sync") atau S.on("data") jika pengguna sedang mengetik!
     S.on("data", function (ev) {
+      if (isLocalMutation || dirty) return;
+      if (root.contains(document.activeElement) && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT" || document.activeElement.tagName === "TEXTAREA")) return;
       if (ev && (ev.key === "rab" || ev.key === "vol_backup")) {
-        // Jangan re-render penuh saat pengguna sedang mengetik di dalam input baris
-        if (root.contains(document.activeElement) && document.activeElement.hasAttribute("data-bf")) return;
+        localBv = loadStore();
         render();
       }
     });
+
     render();
   }
 
@@ -801,19 +947,25 @@
   window.DABackupVol = {
     calcRowVol: calcRowVol,
     calcEntryTotals: calcEntryTotals,
+    countForWbs: function (wbs) {
+      var raw = S.data("vol_backup");
+      var en = raw && raw.byWbs && raw.byWbs[wbs];
+      return (en && Array.isArray(en.rows)) ? en.rows.length : 0;
+    },
     summaryForWbs: function (wbs) {
-      var bv = loadStore();
-      var en = bv.byWbs && bv.byWbs[wbs];
-      if (!en || !en.rows || !en.rows.length) return null;
+      var raw = S.data("vol_backup");
+      var en = raw && raw.byWbs && raw.byWbs[wbs];
+      if (!en || !Array.isArray(en.rows) || !en.rows.length) return null;
       return calcEntryTotals(en);
     }
   };
 
-  function init() {
+  function boot() {
     var root = document.querySelector("[data-bv-root]");
     if (!root) return;
-    S.ready().then(function () { mount(root); });
+    if (S.ready) S.ready().then(function () { mount(root); });
+    else mount(root);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();

@@ -1020,12 +1020,13 @@
     var qLow = String(J.fltQ || "").trim().toLowerCase();
     var filtering = !!(J.fltSec || J.fltSub || qLow || J.fltUnsched);
 
-    var h = '<section class="panel d3-waktu"><div class="panel__head"><h2>Waktu pelaksanaan</h2></div>' +
+    var h = '<section class="panel d3-waktu"><div class="panel__head"><h2>Waktu pelaksanaan</h2><span class="badge badge--ok" title="Tanggal mulai, tanggal selesai, dan durasi minggu tersinkron 2 arah dengan Data Proyek di Dashboard">⇄ Sinkron 2 arah dengan Data Proyek</span></div>' +
       '<div class="d3-wform"><label>Tanggal mulai (MC0 / W0)<input type="date" class="input" data-d3f="start" value="' + esc(w0) + '"' + dis + "></label>" +
+      '<label>Tanggal selesai (Akhir W' + n + ')<input type="date" class="input" data-d3f="end" value="' + esc(wl ? wl.end : "") + '"' + dis + "></label>" +
       '<label>Jumlah minggu<input type="number" inputmode="numeric" class="input" data-d3f="weeks" min="' + Math.max(1, used) + '" max="260" value="' + n + '"' + dis + "></label>" +
       '<div class="btn-row"><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="1"' + dis + '>+ 1 minggu</button><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="4"' + dis + '>+ 4 minggu</button><button type="button" class="btn btn--sm" data-d3act="wkadd" data-n="-1"' + (edit && n > Math.max(1, used) ? "" : " disabled") + ">− 1 minggu</button></div></div>" +
       (w0 ? '<p class="small">MC0 (progres 0%) = <strong>' + esc(F.date(w0)) + "</strong>. W1 = " + esc(F.dateShort(wks[0].start)) + " – " + esc(F.dateShort(wks[0].end)) + " (7 hari pertama sejak mulai), W2 = " + (wks[1] ? esc(F.dateShort(wks[1].start)) + " – " + esc(F.dateShort(wks[1].end)) : "—") + ", dan seterusnya. Selesai W" + n + ": <strong>" + esc(F.date(wl.end)) + "</strong>.</p>" : "") +
-      '<p class="muted small">Ubah tanggal mulai, maka tanggal semua minggu ikut bergeser; rencana bobot per minggu tidak berubah. Minggu yang sudah berisi rencana (sampai W' + used + ") tidak bisa dihapus.</p></section>";
+      '<p class="muted small">Ubah tanggal mulai, tanggal selesai, atau jumlah minggu di sini — perubahan otomatis menyinkronkan tanggal proyek di Dashboard/Daftar Proyek, begitu pula sebaliknya. Minggu yang sudah berisi rencana (sampai W' + used + ") tidak bisa dihapus.</p></section>";
     h += '<section class="panel"><div class="panel__head"><h2>Kurva S</h2></div><div id="d3-viz"></div><div id="d3-secs"></div></section>';
     h += '<section class="panel"><div class="panel__head"><h2>Editor rencana mingguan (Kategori › Sub Kategori › Kelompok)</h2><div class="btn-row"><button type="button" class="btn btn--sm btn--primary" data-d3act="autoshift"' + dis + '>Auto-shift dependensi</button><button type="button" class="btn btn--sm" data-d3act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-d3act="closeall">Tutup semua</button></div></div>' +
       '<p class="muted small">Atur jadwal per item, atau gunakan kontrol <strong>Jadwal Massal</strong> pada baris <strong>Sub Kategori</strong> / <strong>Kelompok Pekerjaan</strong> (mis. <em>PEK. KOLOM 15x15</em>) untuk menyebar bobot banyak item sekaligus. Jalur kritis ditandai <strong>Kritis</strong> (' + nCrit + ' item).' + (nConf ? ' ' + badge("bad", nConf + " bentrok urutan prasyarat") : "") + (edit ? "" : " Peran Anda hanya dapat melihat.") + '</p>' +
@@ -1282,7 +1283,15 @@
         return;
       }
       var f = e.target.getAttribute && e.target.getAttribute("data-d3f"); if (!f) return;
-      var sIn = root.querySelector('[data-d3f="start"]'), nIn = root.querySelector('[data-d3f="weeks"]');
+      var sIn = root.querySelector('[data-d3f="start"]'), eIn = root.querySelector('[data-d3f="end"]'), nIn = root.querySelector('[data-d3f="weeks"]');
+      if (f === "end" && sIn && sIn.value && eIn && eIn.value) {
+        var d0 = new Date(sIn.value + "T00:00:00"), d1 = new Date(eIn.value + "T00:00:00");
+        var diffDays = Math.round((d1 - d0) / 86400000) + 1;
+        if (diffDays < 1) { msg("Tanggal selesai harus setelah tanggal mulai.", true); renderJadwal(root); return; }
+        var calcW = Math.max(1, Math.min(260, Math.ceil(diffDays / 7)));
+        setWeeks(sIn.value, calcW);
+        return;
+      }
       setWeeks(sIn.value, Math.max(1, Math.min(260, Math.round(+nIn.value || nW()))));
     });
     root.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("d3-sec")) J.open[d.getAttribute("data-sec")] = d.open; }, true);
@@ -1417,6 +1426,7 @@
         renderJadwal(jd);
       }, 400);
       S.on("data", function (e) { if (!J.self && e && (e.key === "rab" || e.key === "weeks")) rj(); });
+      S.on("projects", function () { if (!J.self) rj(); });
       S.on("docs", function (d) { if (d && d.type === "LH" || d && d.removed) rj(); });
     }
     if (dk) {

@@ -189,6 +189,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <link rel="stylesheet" href="{P}assets/css/nav.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/security.css?v={V}">
   <link rel="stylesheet" href="{P}assets/css/cropper.css?v={V}">
+  <link rel="stylesheet" href="{P}assets/css/table-nav.css?v={V}">
 {css}  <script src="{P}assets/store.js?v={V}" defer></script>
   <script src="{P}assets/ui.js?v={V}" defer></script>
   <script src="{P}assets/cropper.js?v={V}" defer></script>
@@ -196,6 +197,7 @@ def shell(code, folder, title, intro, body, scripts=(), subnav=None, doc_title=N
   <script src="{P}assets/report.js?v={V}" defer></script>
   <script src="{P}assets/forms.js?v={V}" defer></script>
   <script src="{P}assets/topbar.js?v={V}" defer></script>
+  <script src="{P}assets/table-nav.js?v={V}" defer></script>
 {extra}</head>
 <body data-deck="{code}" data-base="{P}" data-scope="{"perusahaan" if grp == "Perusahaan" else "proyek"}"{f' data-min-tier="{min_tier}"' if min_tier else ""}{f' data-libs="{" ".join(libs)}"' if libs else ""}>
   <a class="skip-link" href="#isi">Langsung ke isi</a>

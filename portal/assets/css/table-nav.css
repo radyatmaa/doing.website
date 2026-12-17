@@ -1,0 +1,233 @@
+/* =========================================================
+   do/ing architecture — Universal Table & Category Navigator
+   Berlaku di seluruh halaman Portal (Perencanaan, Konstruksi,
+   Finance, Pengadaan, Perusahaan):
+     - Search bar tabel otomatis
+     - Hide / Collapse per kategori tabel + Tutup/Buka Semua
+     - Floating Nav Panel (Daftar Isi Kategori) + Ke Atas ↑
+   ========================================================= */
+.tnav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  background: #fafaf8;
+  border: 1px solid var(--line, #e2e4e8);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.tnav-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+  flex-wrap: wrap;
+}
+.tnav-bar__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tnav-q {
+  width: 240px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 12px;
+}
+.tnav-q:focus {
+  outline: none;
+  border-color: #111;
+}
+.tnav-cnt {
+  font-size: 11.5px;
+  color: #666;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tnav-btn {
+  appearance: none;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tnav-btn:hover {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+
+/* Clickable category rows inside tables */
+tr.tnav-cat-row {
+  cursor: pointer;
+  user-select: none;
+}
+tr.tnav-cat-row:hover td,
+tr.tnav-cat-row:hover th {
+  filter: brightness(0.97);
+}
+.tnav-chev {
+  display: inline-block;
+  width: 14px;
+  font-size: 11px;
+  color: #555;
+  margin-right: 4px;
+  transition: transform 0.12s ease;
+}
+tr.tnav-hidden-cat,
+tr.tnav-hidden-q {
+  display: none !important;
+}
+
+/* Floating Nav Panel Trigger + Back-to-Top */
+.tnav-fab-wrap {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+.tnav-fab {
+  appearance: none;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 13px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tnav-fab--light {
+  background: #fff;
+  color: #111;
+  border-color: #d1d5db;
+}
+.tnav-fab:hover {
+  transform: translateY(-1px);
+}
+
+/* Slide-over Nav Panel Drawer */
+.tnav-drawer {
+  position: fixed;
+  right: 18px;
+  bottom: 66px;
+  width: 310px;
+  max-width: calc(100vw - 32px);
+  max-height: 68vh;
+  z-index: 66;
+  background: #fff;
+  border: 1px solid #111;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tnav-drawer.is-open {
+  display: flex;
+}
+.tnav-drawer__head {
+  padding: 10px 12px;
+  background: #111;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.tnav-drawer__close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.tnav-drawer__tools {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fafaf8;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tnav-drawer__list {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tnav-navitem {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #111;
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.tnav-navitem:hover {
+  background: #f3f4f6;
+}
+.tnav-navitem__sub {
+  font-size: 10.5px;
+  color: #666;
+  white-space: nowrap;
+}
+
+@media print {
+  .tnav-bar,
+  .tnav-fab-wrap,
+  .tnav-drawer {
+    display: none !important;
+  }
+}
+@media (max-width: 640px) {
+  .tnav-fab-wrap {
+    right: 12px;
+    bottom: 12px;
+  }
+  .tnav-drawer {
+    right: 12px;
+    bottom: 60px;
+  }
+}
