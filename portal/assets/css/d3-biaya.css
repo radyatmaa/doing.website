@@ -441,4 +441,237 @@ tr.dc-add td { background: #fafafa; }
   .dc-bar .fx-act-sep { display: none; }
 }
 
+/* =========================================================
+   v3: AHSP Split Layout (Kiri Visualisasi, Kanan Input Data),
+       RAB Left NavPane + Slim Cards, & AHSP Pop-up Hub
+   ========================================================= */
+.dc-ahsp-split {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dc-ahsp-split.is-no-viz {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dc-ahsp-split.is-no-viz .dc-ahsp-viz {
+  display: none;
+}
+.dc-ahsp-viz {
+  background: #fff;
+  border: 1px solid var(--line, #e2e4e8);
+  border-radius: 8px;
+  padding: 12px;
+  position: sticky;
+  top: 66px;
+}
+.dc-ahsp-form {
+  min-width: 0;
+}
+
+/* Left Sticky NavPane (RAB & Shared) */
+.dc-rab-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dc-rab-shell.is-no-nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dc-rab-shell.is-no-nav .dc-navpane {
+  display: none;
+}
+.dc-navpane {
+  background: #fff;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 8px;
+  overflow: hidden;
+  position: sticky;
+  top: 64px;
+  max-height: calc(100vh - 86px);
+  display: flex;
+  flex-direction: column;
+}
+.dc-navpane__head {
+  padding: 9px 11px;
+  background: #f6f6f4;
+  border-bottom: 1px solid var(--line, #e2e4e8);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dc-navpane__head strong {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #111;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dc-navpane__q {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  background: #fff;
+}
+.dc-navpane__list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 4px 0;
+}
+.dc-np-sec {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: #f3f4f6;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  color: #111;
+  cursor: pointer;
+}
+.dc-np-sec:hover { background: #e8e9ec; }
+.dc-np-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-bottom: 1px solid #f2f2f0;
+  padding: 5px 10px 5px 14px;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  color: #333;
+  cursor: pointer;
+}
+.dc-np-item:hover { background: #f6f6f4; color: #111; }
+.dc-np-item.is-active { background: #111; color: #fff; }
+.dc-np-item.is-active .dc-np-wbs { color: rgba(255,255,255,0.75); }
+.dc-np-wbs {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #666;
+  flex: none;
+}
+.dc-np-nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+.dc-rab-main { min-width: 0; }
+
+/* Slimmer, denser RAB Cards */
+.dc-rab-list { gap: 7px; padding: 9px 11px; }
+.dc-rab-card { padding: 8px 11px; gap: 7px; border-radius: 7px; }
+.dc-rab-card__top { gap: 6px; }
+.dc-rab-card .dc-in { min-height: 31px; padding: 4px 7px; font-size: 12.5px; }
+.dc-rab-wbs { font-size: 11px; padding: 2px 6px; }
+.dc-rab-jml { font-size: 13.5px; }
+.dc-rab-grid { grid-template-columns: 1.1fr 0.65fr 0.95fr 0.95fr 1.65fr; gap: 6px 8px; }
+.dc-rab-field--wide { grid-column: auto; }
+.dc-rab-field > span { font-size: 10px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.dc-rab-ahsp-row { gap: 4px; }
+.dc-rab-ahsp-row .dc-ss { width: 72px !important; min-width: 72px !important; font-size: 11.5px; }
+.dc-mini-btn {
+  appearance: none;
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.dc-mini-btn:hover { background: #111; color: #fff; border-color: #111; }
+.dc-mini-btn--pri { background: #111; color: #fff; border-color: #111; }
+.dc-mini-btn--pri:hover { background: #333; }
+
+/* AHSP Pop-up Hub (from RAB & RAP) */
+.dc-ahpop-grid {
+  display: grid;
+  grid-template-columns: 325px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.dc-ahpop-viz {
+  border: 1px solid var(--line, #e2e4e8);
+  border-radius: 7px;
+  padding: 10px;
+  background: #fff;
+}
+.dc-ahpop-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dc-ahpop-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line, #ddd);
+}
+.dc-ahpop-tab {
+  appearance: none;
+  border: 0;
+  border-bottom: 2.5px solid transparent;
+  background: transparent;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #555;
+  cursor: pointer;
+}
+.dc-ahpop-tab.is-on {
+  color: #111;
+  border-bottom-color: #111;
+}
+.dc-ahpop-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  border: 1px solid var(--line, #e2e4e8);
+  border-radius: 6px;
+}
+.dc-ahpop-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 54px 96px auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px;
+  border-bottom: 1px solid #eceef2;
+  font-size: 12px;
+}
+.dc-ahpop-row:hover { background: #f8f9fa; }
+.dc-ahpop-row:last-child { border-bottom: 0; }
+
+@media (max-width: 1060px) {
+  .dc-ahsp-split, .dc-rab-shell, .dc-ahpop-grid { grid-template-columns: 1fr; }
+  .dc-ahsp-viz, .dc-navpane { position: static; max-height: none; }
+  .dc-navpane__list { max-height: 220px; }
+  .dc-rab-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .dc-rab-grid { grid-template-columns: 1fr 1fr; }
+  .dc-ahpop-row { grid-template-columns: 1fr auto; }
+}
+
 

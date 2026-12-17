@@ -1027,6 +1027,34 @@
       dl.innerHTML = Object.keys(AS[sl.value] || {}).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[sl.value][c].name) + "</option>"; }).join("");
     }
 
+    var ahspShowViz = true;
+    function applyGuideRowsToAhsp(aTarget, rows, tpl, svObj) {
+      var added = 0;
+      ensure(aTarget);
+      (rows || []).forEach(function (r) {
+        if (!r || !(r.koef > 0)) return;
+        var gi = r.ahspGroup === "upah" ? 0 : r.ahspGroup === "sewa" ? 2 : 1;
+        var grp = aTarget.groups[gi];
+        if (!grp) return;
+        var gk = GK[gi];
+        var pool = (H && H[gk]) || [];
+        var low = String(r.label || "").toLowerCase();
+        var matched = pool.filter(function (x) {
+          var xn = String(x.name || "").toLowerCase();
+          return xn && (xn.indexOf(low.split(" ")[0]) >= 0 && low.split(" ").slice(0, 2).every(function (tk) { return tk.length < 3 || xn.indexOf(tk) >= 0; }));
+        })[0];
+        var rCode = matched ? matched.code : ("G-" + tpl.id.toUpperCase().slice(0, 3) + "-" + (grp.rows.length + 1));
+        var rName = matched ? matched.name : r.label;
+        var rUnit = matched ? (matched.unit || r.unit) : r.unit;
+        var rPrice = matched ? (+matched.price || 0) : 0;
+        var existing = grp.rows.filter(function (x) { return String(x.name || "").toLowerCase() === String(rName).toLowerCase(); })[0];
+        if (existing) existing.koef = r.koef;
+        else grp.rows.push({ code: rCode, name: rName, unit: rUnit, koef: r.koef, price: rPrice });
+        added++;
+      });
+      if (added && svObj) svObj.mark();
+      return added;
+    }
     function detail(code) {
       MDC = {};
       var a = A()[code]; cur = code; ensure(a);
@@ -1042,7 +1070,7 @@
         (isEmptyA(a) ? badge("warn", "Belum berisi koefisien") : "") +
         (MM ? "" : '<span class="muted small">Dipakai: ' + esc(usageTxt(uu) || "belum ada") + "</span>") +
         (a.src ? srcBadge(a, set) + diffBadge(masterDiff(a, set, code)) : "") +
-        '<button type="button" class="btn btn--sm" data-act="guide" title="Buka panduan gambar parametrik &amp; pecah koefisien (kusen, beton, dinding, dll.)">📐 Panduan Visual &amp; Koefisien</button>' +
+        '<button type="button" class="btn btn--sm" data-act="toggle-ahsp-viz">' + (ahspShowViz ? "Sembunyikan Visual" : "📐 Tampilkan Visual") + "</button>" +
         (!ro && masterDiff(a, set, code) === "diff" ? '<button type="button" class="btn btn--sm" data-act="upd" data-c="' + esc(code) + '">Perbarui dari master</button>' : "") + "</div>";
 
       if (!MM) {
@@ -1057,6 +1085,9 @@
       }
 
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
+      h += '<div class="dc-ahsp-split' + (ahspShowViz ? "" : " is-no-viz") + '">' +
+        '<aside class="dc-ahsp-viz" aria-label="Visualisasi &amp; koefisien parametrik"><div data-ahsp-viz></div></aside>' +
+        '<div class="dc-ahsp-form">';
       h += '<div class="dc-grid2"><label class="dc-w2">Uraian pekerjaan' + (ro ? "<p>" + esc(a.name) + "</p>" : '<input class="dc-in" data-h="name" value="' + esc(a.name) + '">') + "</label>" +
         '<label>Satuan' + (ro ? "<p>" + esc(a.unit) + "</p>" : unitSelect(a.unit, 'data-h="unit"', "Satuan")) + "</label>" +
         '<label>Biaya umum &amp; keuntungan (%)' + (ro ? "<p>" + esc(a.ohPct) + "%</p>" : '<input class="dc-in" type="number" inputmode="decimal" step="any" min="0" data-h="ohPct" value="' + esc(a.ohPct) + '">') + "</label></div>";
@@ -1082,7 +1113,23 @@
         '<span class="dc-spacer"></span><button type="button" class="btn btn--sm btn--danger" data-act="delA">Hapus analisa ini</button></div>';
       h += MM ? '<p class="muted small">Harga komponen mengikuti harga dasar master (Jakarta, kota bawaan). Proyek memakai harga proyeknya sendiri setelah memanggil analisa ini.</p>' :
         '<p class="muted small">Harga komponen mengikuti <a href="../harga/">Bahan, Jasa &amp; Sewa</a> proyek. Item yang memakai kode ini: lihat <a href="../rab/">RAB</a> dan <a href="../rap/">RAP</a>.</p>';
+      h += '</div></div>';
       msg = ""; ed.innerHTML = h; saver(set).bind($("[data-bar]", ed)); paintA();
+      var vizHost = $("[data-ahsp-viz]", ed);
+      if (vizHost && window.DADetailGuide) {
+        window.DADetailGuide.mount(vizHost, {
+          mode: "ahsp",
+          itemName: a.name || "",
+          itemUnit: a.unit || "",
+          onApplyAhsp: canEdit() ? function (rows, tpl) {
+            var nAdd = applyGuideRowsToAhsp(A()[cur], rows, tpl, saver(set));
+            if (nAdd) {
+              detail(cur);
+              toast(nAdd + " komponen koefisien dari panduan " + tpl.name + " dimasukkan ke AHSP " + cur + ".", "ok");
+            }
+          } : null
+        });
+      }
     }
     function itemsFor(kind) {
       var out = []; allItems(R).forEach(function (it) {
@@ -1442,6 +1489,7 @@
       var g = function (k) { var x = $('[data-a="' + k + '"]', ed); return x ? x.value.trim() : ""; };
       if (act === "save") sv.save(true);
       else if (act === "reset") sv.reset(function () { load(); route(); });
+      else if (act === "toggle-ahsp-viz" && cur) { ahspShowViz = !ahspShowViz; detail(cur); }
       else if (act === "guide" && cur) {
         if (!window.DADetailGuide) { tell("Modul panduan visual belum termuat. Muat ulang halaman."); return; }
         var aCur = A()[cur];
@@ -1684,10 +1732,313 @@
   }
 
   /* =====================================================
+     POP-UP HUB AHSP (dipakai langsung dari RAB & RAP):
+       - Kiri: Visualisasi Parametrik & Koefisien (DADetailGuide)
+       - Kanan: 3 Tab (Pilih Kode AHSP | Buat/Sunting AHSP | Terapkan HSP)
+     ===================================================== */
+  function openAhspHubModal(opts) {
+    var mode = opts.mode || "RAB"; // "RAB" | "RAP"
+    var item = opts.item || {};
+    var AS = opts.AS || {};
+    var H = opts.H || {};
+    var projCode = opts.projCode || S.current();
+    var sets = opts.sets || (mode === "RAP" ? RAPLIST : RABLIST);
+    var curSet = opts.initSet && sets.indexOf(opts.initSet) >= 0 ? opts.initSet : sets[0];
+    var curCode = opts.initCode || "";
+    var tab = opts.initTab || (curCode && (AS[curSet] || {})[curCode] ? "edit" : "pick");
+    var qPick = "";
+    var ro = !canEdit();
+
+    function ensureObj(a) {
+      if (!a.groups || !a.groups.length) {
+        a.groups = [
+          { name: "TENAGA KERJA", rows: [] },
+          { name: "BAHAN", rows: [] },
+          { name: "PERALATAN", rows: [] }
+        ];
+      }
+      while (a.groups.length < 3) a.groups.push({ name: ["TENAGA KERJA", "BAHAN", "PERALATAN"][a.groups.length], rows: [] });
+      a.groups.forEach(function (g) { if (!Array.isArray(g.rows)) g.rows = []; });
+      if (a.ohPct == null) a.ohPct = mode === "RAP" ? 0 : 10;
+      return a;
+    }
+
+    // Draft AHSP object untuk tab Buat/Sunting
+    var existing = curCode && AS[curSet] && AS[curSet][curCode] ? AS[curSet][curCode] : null;
+    var draft = existing
+      ? ensureObj(S.clone(existing))
+      : ensureObj({ name: nm(item) || "", unit: item.unit || "m²", ohPct: mode === "RAP" ? 0 : 10, groups: [] });
+    var draftCode = existing ? curCode : (curCode || ((mode === "RAP" ? "RAP." : "A.") + String(item.wbs || "NEW").replace(/[^A-Za-z0-9.]/g, "")));
+    var draftSet = curSet;
+
+    DAUI.modal({
+      title: "AHSP " + mode + " — " + esc(item.wbs || "") + " " + esc(nm(item) || ""),
+      wide: true,
+      dismiss: null,
+      body:
+        '<div class="dc-ahpop-grid">' +
+          '<div class="dc-ahpop-viz" data-ahp-viz></div>' +
+          '<div class="dc-ahpop-main">' +
+            '<div class="dc-ahpop-tabs">' +
+              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="pick">1. Pilih Kode AHSP</button>' +
+              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="edit">2. Buat / Sunting AHSP</button>' +
+              '<button type="button" class="dc-ahpop-tab" data-ahp-tab="apply">3. Terapkan HSP</button>' +
+            '</div>' +
+            '<div data-ahp-body></div>' +
+          '</div>' +
+        '</div>',
+      onOpen: function (w, closeModal) {
+        var vizHost = $("[data-ahp-viz]", w);
+        var bodyHost = $("[data-ahp-body]", w);
+
+        function paintTabs() {
+          $$("[data-ahp-tab]", w).forEach(function (b) {
+            b.classList.toggle("is-on", b.getAttribute("data-ahp-tab") === tab);
+          });
+        }
+
+        function rowPriceLocal(gi, r) {
+          var k = GK[gi], arr = (H && H[k]) || [];
+          for (var i = 0; i < arr.length; i++) {
+            if (r.code && arr[i].code === r.code) return +arr[i].price || 0;
+          }
+          return +r.price || 0;
+        }
+
+        function renderTab() {
+          paintTabs();
+          if (tab === "pick") {
+            var setOpts = sets.map(function (st) {
+              return '<option value="' + esc(st) + '"' + (st === curSet ? " selected" : "") + ">" + esc(SETTAB[st] || st) + " (" + Object.keys(AS[st] || {}).length + ")</option>";
+            }).join("");
+            var pool = AS[curSet] || {};
+            var s = qPick.trim().toLowerCase();
+            var codes = Object.keys(pool).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).filter(function (c) {
+              if (!s) return true;
+              return (c + " " + (pool[c].name || "") + " " + (pool[c].unit || "")).toLowerCase().indexOf(s) >= 0;
+            });
+            var rows = codes.slice(0, 80).map(function (c) {
+              var a = pool[c], p = C.ahspPrice(a, H).total;
+              return '<div class="dc-ahpop-row">' +
+                '<strong>' + esc(c) + '</strong>' +
+                '<span>' + esc(a.name || "") + '</span>' +
+                '<span class="muted ctr">' + esc(a.unit || "") + '</span>' +
+                '<strong class="num">' + rp(p) + '</strong>' +
+                '<div class="btn-row">' +
+                  '<button type="button" class="dc-mini-btn" data-ahp-act="edit-this" data-c="' + esc(c) + '">Sunting</button>' +
+                  '<button type="button" class="dc-mini-btn dc-mini-btn--pri" data-ahp-act="pick-apply" data-c="' + esc(c) + '">Pilih &amp; Terapkan</button>' +
+                '</div>' +
+              '</div>';
+            }).join("") || '<p class="muted small" style="padding:16px;text-align:center">Tidak ada AHSP yang cocok di set ini. Klik tab <strong>Buat / Sunting AHSP</strong> untuk membuat baru.</p>';
+            bodyHost.innerHTML =
+              '<div class="dc-tools" style="margin-bottom:8px">' +
+                '<select class="dc-in" data-ahp-f="pickset" style="width:auto">' + setOpts + '</select>' +
+                '<input type="search" class="dc-in" data-ahp-f="pickq" placeholder="Cari kode atau uraian AHSP…" value="' + esc(qPick) + '" style="flex:1">' +
+              '</div>' +
+              '<div class="dc-ahpop-list">' + rows + '</div>' +
+              (codes.length > 80 ? '<p class="muted small">Menampilkan 80 dari ' + codes.length + ' AHSP. Persempit pencarian.</p>' : '');
+          } else if (tab === "edit") {
+            var setOpts2 = sets.map(function (st) {
+              return '<option value="' + esc(st) + '"' + (st === draftSet ? " selected" : "") + ">" + esc(SETTAB[st] || st) + "</option>";
+            }).join("");
+            var pr = C.ahspPrice(draft, H);
+            var gHtml = draft.groups.map(function (g, gi) {
+              var k = GK[gi];
+              var trs = g.rows.length ? g.rows.map(function (r, ri) {
+                var px = rowPriceLocal(gi, r);
+                return '<tr data-eg="' + gi + '" data-er="' + ri + '">' +
+                  '<td>' + esc(r.name || "") + ' <span class="muted small">' + esc(r.code || "") + '</span></td>' +
+                  '<td class="ctr">' + esc(r.unit || "") + '</td>' +
+                  '<td class="num"><input type="number" step="any" min="0" class="dc-in dc-n" style="min-width:74px;width:78px;padding:3px 6px;min-height:28px" data-ek="koef" value="' + esc(r.koef == null ? "" : r.koef) + '"' + (ro ? " disabled" : "") + '></td>' +
+                  '<td class="num"><input type="number" step="any" min="0" class="dc-in dc-n" style="min-width:86px;width:90px;padding:3px 6px;min-height:28px" data-ek="price" value="' + esc(px) + '"' + (ro ? " disabled" : "") + '></td>' +
+                  '<td class="num"><strong>' + nf(r2((+r.koef || 0) * px), 0) + '</strong></td>' +
+                  (ro ? '' : '<td class="ctr"><button type="button" class="dc-x" style="width:24px;height:24px" data-ahp-act="delr">×</button></td>') +
+                '</tr>';
+              }).join("") : '<tr><td colspan="6" class="muted small" style="text-align:center;padding:8px">Belum ada komponen.</td></tr>';
+              return '<div style="margin-bottom:8px"><strong style="font-size:11.5px;text-transform:uppercase">' + letter(gi) + ". " + esc(g.name) + '</strong>' +
+                '<div class="dc-twrap" style="margin:4px 0"><table class="dc-table" data-no-tnav="1"><thead><tr><th>Komponen</th><th>Sat</th><th class="num">Koef</th><th class="num">Harga</th><th class="num">Jumlah</th>' + (ro ? '' : '<th></th>') + '</tr></thead><tbody>' + trs + '</tbody></table></div>' +
+                (!ro ? '<div class="dc-pick" style="margin:0"><input type="search" class="dc-in" style="min-height:30px;font-size:12px" data-epick="' + gi + '" placeholder="+ Cari ' + esc(GNAME[k].toLowerCase()) + ' dari Bahan/Jasa/Sewa…"><ul class="dc-pickres" data-eres="' + gi + '"></ul></div>' : '') +
+              '</div>';
+            }).join("");
+            bodyHost.innerHTML =
+              '<div style="display:grid;grid-template-columns:1fr 1fr 0.7fr 0.7fr;gap:6px;margin-bottom:8px">' +
+                '<label class="small">Set AHSP<select class="dc-in" style="min-height:32px;font-size:12px" data-ef="set"' + (ro ? " disabled" : "") + '>' + setOpts2 + '</select></label>' +
+                '<label class="small">Kode AHSP<input class="dc-in" style="min-height:32px;font-size:12px" data-ef="code" value="' + esc(draftCode) + '" placeholder="Mis. A.4.1.1"' + (ro ? " disabled" : "") + '></label>' +
+                '<label class="small">Satuan' + (ro ? '<p>' + esc(draft.unit) + '</p>' : unitSelect(draft.unit, 'data-ef="unit" style="min-height:32px;font-size:12px"', "Satuan")) + '</label>' +
+                '<label class="small">OH (%)<input type="number" step="any" min="0" class="dc-in" style="min-height:32px;font-size:12px" data-ef="ohPct" value="' + esc(draft.ohPct) + '"' + (ro ? " disabled" : "") + '></label>' +
+              '</div>' +
+              '<label class="small" style="display:block;margin-bottom:8px">Uraian Analisa AHSP<input class="dc-in" style="min-height:32px;font-size:12.5px;width:100%" data-ef="name" value="' + esc(draft.name) + '"' + (ro ? " disabled" : "") + '></label>' +
+              '<div style="max-height:36vh;overflow-y:auto;padding-right:2px">' + gHtml + '</div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f5f5f3;border-radius:6px;margin-top:6px">' +
+                '<div><span class="small muted">Harga Satuan Pekerjaan (F):</span> <strong style="font-size:15px" data-ahp-total>' + rp(pr.total) + '</strong></div>' +
+                (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-ahp-act="save-apply">Simpan AHSP &amp; Terapkan ke Item</button>' : '') +
+              '</div>';
+          } else {
+            // Tab 3: Apply HSP
+            var aObj = (AS[draftSet] || {})[draftCode] || draft;
+            var pNew = C.ahspPrice(aObj, H);
+            var spNew = rapSplit(aObj, H);
+            var curHs = mode === "RAP" ? (+item.hsRAP || 0) : (+item.hs || 0);
+            var newHs = Math.round(mode === "RAP" ? (spNew.hsMaterial + spNew.hsJasa) : pNew.total);
+            var delta = (newHs - curHs) * (+item.vol || 0);
+            bodyHost.innerHTML =
+              '<div class="dc-card" style="margin:0">' +
+                '<p class="small" style="margin:0 0 8px">Terapkan analisa <strong>' + esc(draftCode) + '</strong> (' + esc(SETTAB[draftSet] || draftSet) + ') ke item <strong>' + esc(item.wbs || "") + ' — ' + esc(nm(item) || "") + '</strong>.</p>' +
+                '<table class="dc-table dc-table--kv" data-no-tnav="1"><tbody>' +
+                  '<tr><th>HS ' + mode + ' Saat Ini</th><td class="num">' + rp(curHs) + '</td></tr>' +
+                  '<tr><th>HSP Hasil Analisa AHSP</th><td class="num"><strong>' + rp(newHs) + '</strong>' + (mode === "RAP" ? ' <span class="muted small">(Mat ' + nf(spNew.hsMaterial) + ' + Jasa ' + nf(spNew.hsJasa) + ')</span>' : '') + '</td></tr>' +
+                  '<tr><th>Selisih Nilai (Vol ' + nf(item.vol, 2) + ' ' + esc(item.unit || "") + ')</th><td class="num"><strong>' + (delta >= 0 ? "+" : "−") + rp(Math.abs(delta)) + '</strong></td></tr>' +
+                '</tbody></table>' +
+                '<div class="btn-row" style="margin-top:12px">' +
+                  (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-ahp-act="apply-one">Terapkan ke Item Ini</button>' : '') +
+                  (!ro && opts.onApplyAll ? '<button type="button" class="btn btn--sm" data-ahp-act="apply-all">Terapkan ke Semua Item Berkode ' + esc(draftCode) + '</button>' : '') +
+                  '<a class="btn btn--sm btn--ghost" href="../ahsp/#' + esc(draftSet) + ":" + encodeURIComponent(draftCode) + '">Buka di Halaman AHSP ↗</a>' +
+                '</div>' +
+              '</div>';
+          }
+        }
+
+        function saveDraftToSet() {
+          var c = String(draftCode || "").trim();
+          if (!c) { tell("Isi kode AHSP terlebih dahulu."); return false; }
+          AS[draftSet] = AS[draftSet] || {};
+          AS[draftSet][c] = S.clone(draft);
+          S.setAhsp(draftSet, AS[draftSet], projCode);
+          return c;
+        }
+
+        if (vizHost && window.DADetailGuide) {
+          window.DADetailGuide.mount(vizHost, {
+            mode: "ahsp",
+            itemName: draft.name || nm(item) || "",
+            itemUnit: draft.unit || item.unit || "",
+            onApplyAhsp: !ro ? function (rows, tpl) {
+              ensureObj(draft);
+              var nAdd = 0;
+              (rows || []).forEach(function (r) {
+                if (!r || !(r.koef > 0)) return;
+                var gi = r.ahspGroup === "upah" ? 0 : r.ahspGroup === "sewa" ? 2 : 1;
+                var grp = draft.groups[gi], gk = GK[gi], pool = (H && H[gk]) || [];
+                var low = String(r.label || "").toLowerCase();
+                var matched = pool.filter(function (x) {
+                  var xn = String(x.name || "").toLowerCase();
+                  return xn && xn.indexOf(low.split(" ")[0]) >= 0;
+                })[0];
+                var nmR = matched ? matched.name : r.label;
+                var ex = grp.rows.filter(function (x) { return String(x.name || "").toLowerCase() === String(nmR).toLowerCase(); })[0];
+                if (ex) ex.koef = r.koef;
+                else grp.rows.push({ code: matched ? matched.code : ("G-" + tpl.id.toUpperCase().slice(0, 3) + "-" + (grp.rows.length + 1)), name: nmR, unit: matched ? (matched.unit || r.unit) : r.unit, koef: r.koef, price: matched ? (+matched.price || 0) : 0 });
+                nAdd++;
+              });
+              if (nAdd) {
+                tab = "edit";
+                renderTab();
+                toast(nAdd + " koefisien dari visualisasi " + tpl.name + " dimasukkan ke AHSP.", "ok");
+              }
+            } : null
+          });
+        }
+
+        w.addEventListener("click", function (ev) {
+          var tbBtn = ev.target.closest("[data-ahp-tab]");
+          if (tbBtn) { tab = tbBtn.getAttribute("data-ahp-tab"); renderTab(); return; }
+          var ab = ev.target.closest("[data-ahp-act]");
+          if (!ab) return;
+          var a = ab.getAttribute("data-ahp-act");
+          if (a === "pick-apply") {
+            var cc = ab.getAttribute("data-c");
+            if (opts.onApplied) opts.onApplied(curSet, cc, AS[curSet][cc]);
+            closeModal(true);
+          } else if (a === "edit-this") {
+            var cc2 = ab.getAttribute("data-c");
+            draftSet = curSet; draftCode = cc2; draft = ensureObj(S.clone(AS[curSet][cc2]));
+            tab = "edit"; renderTab();
+          } else if (a === "delr") {
+            var tr = ab.closest("tr");
+            draft.groups[+tr.dataset.eg].rows.splice(+tr.dataset.er, 1);
+            renderTab();
+          } else if (a === "addc") {
+            var gi = +ab.getAttribute("data-g"), idx = +ab.getAttribute("data-i");
+            var r0 = ((H && H[GK[gi]]) || [])[idx];
+            if (r0) { draft.groups[gi].rows.push({ code: r0.code, name: r0.name, unit: r0.unit || "", koef: 1, price: +r0.price || 0 }); renderTab(); }
+          } else if (a === "save-apply") {
+            var savedCode = saveDraftToSet();
+            if (!savedCode) return;
+            if (opts.onApplied) opts.onApplied(draftSet, savedCode, AS[draftSet][savedCode]);
+            toast("AHSP " + savedCode + " disimpan & diterapkan.", "ok");
+            closeModal(true);
+          } else if (a === "apply-one") {
+            var savedC = (AS[draftSet] && AS[draftSet][draftCode]) ? draftCode : saveDraftToSet();
+            if (!savedC) return;
+            if (opts.onApplied) opts.onApplied(draftSet, savedC, AS[draftSet][savedC]);
+            toast("HSP dari AHSP " + savedC + " diterapkan.", "ok");
+            closeModal(true);
+          } else if (a === "apply-all" && opts.onApplyAll) {
+            var savedC2 = (AS[draftSet] && AS[draftSet][draftCode]) ? draftCode : saveDraftToSet();
+            if (!savedC2) return;
+            opts.onApplyAll(draftSet, savedC2, AS[draftSet][savedC2]);
+            closeModal(true);
+          }
+        });
+
+        w.addEventListener("input", function (ev) {
+          var t = ev.target;
+          if (t.getAttribute("data-ahp-f") === "pickq") {
+            qPick = t.value;
+            var pos = t.selectionStart;
+            renderTab();
+            var qi = $('[data-ahp-f="pickq"]', w);
+            if (qi) { qi.focus(); try { qi.setSelectionRange(pos, pos); } catch (e) {} }
+            return;
+          }
+          var ef = t.getAttribute("data-ef");
+          if (ef) {
+            if (ef === "code") draftCode = t.value;
+            else if (ef === "ohPct") draft.ohPct = num(t.value);
+            else draft[ef] = t.value;
+            var totEl = $("[data-ahp-total]", w);
+            if (totEl) totEl.textContent = rp(C.ahspPrice(draft, H).total);
+            return;
+          }
+          var ek = t.getAttribute("data-ek");
+          if (ek) {
+            var tr = t.closest("tr");
+            var row = draft.groups[+tr.dataset.eg].rows[+tr.dataset.er];
+            if (row) {
+              row[ek] = num(t.value);
+              var totEl2 = $("[data-ahp-total]", w);
+              if (totEl2) totEl2.textContent = rp(C.ahspPrice(draft, H).total);
+              var cells = tr.cells;
+              if (cells && cells[4]) cells[4].innerHTML = "<strong>" + nf(r2((+row.koef || 0) * (+row.price || rowPriceLocal(+tr.dataset.eg, row))), 0) + "</strong>";
+            }
+            return;
+          }
+          if (t.hasAttribute("data-epick")) {
+            var gi = +t.getAttribute("data-epick"), k = GK[gi], s = t.value.trim().toLowerCase(), ul = $('[data-eres="' + gi + '"]', w), rows = (H && H[k]) || [], out = [];
+            if (s) rows.forEach(function (r, i) { if (out.length < 18 && (r.code + " " + r.name).toLowerCase().indexOf(s) >= 0) out.push(i); });
+            ul.innerHTML = !s ? "" : out.length ? out.map(function (i) { var r = rows[i]; return '<li><button type="button" data-ahp-act="addc" data-g="' + gi + '" data-i="' + i + '"><strong>' + esc(r.code) + "</strong> " + esc(r.name) + ' <span class="muted">' + esc(r.unit || "") + " · Rp " + nf(r.price, 0) + "</span></button></li>"; }).join("") :
+              '<li class="muted small">Tidak ditemukan di Bahan/Jasa/Sewa.</li>';
+          }
+        });
+
+        w.addEventListener("change", function (ev) {
+          var t = ev.target;
+          if (t.getAttribute("data-ahp-f") === "pickset") { curSet = t.value; renderTab(); }
+          else if (t.getAttribute("data-ef") === "set") { draftSet = t.value; }
+          else if (t.getAttribute("data-ef") === "unit") { draft.unit = t.value; }
+        });
+
+        renderTab();
+      },
+      buttons: [{ label: "Tutup", value: false }]
+    });
+  }
+
+  /* =====================================================
      RAB — editor bertingkat
      ===================================================== */
   function startRab(root, ed) {
-    var rab, AS, H, open = [], q = "", msg = "", touched = false, chk = [], RABDEF = "PUPR";
+    var rab, AS, H, open = [], q = "", msg = "", touched = false, chk = [], RABDEF = "PUPR", showNav = true, navQ = "";
     try { var rd0 = localStorage.getItem("da_rabset"); if (RABSET[rd0] && rd0 !== "PROYEK") RABDEF = rd0; } catch (e) { }
     var sv = mk("rab", function () { C.recalcRab(rab); return rab; }, { del: {
       label: "Hapus RAB", done: "RAB proyek dihapus.",
@@ -1867,13 +2218,12 @@
       var bvAll = S.data("vol_backup");
       var bvEntry = bvAll && bvAll.byWbs && bvAll.byWbs[it.wbs];
       var bvCount = (bvEntry && Array.isArray(bvEntry.rows)) ? bvEntry.rows.length : 0;
-      var bvHref = "../volume/#wbs=" + encodeURIComponent(it.wbs);
-      var bvLink = bvCount
-        ? '<a class="dc-lnk" href="' + bvHref + '" title="Buka &amp; sunting pemecahan volume (' + bvCount + ' baris tersinkron ke RAB)" style="font-size:11px;font-weight:600;margin-left:6px">📐 Backup (' + bvCount + ') ↗</a>'
-        : '<a class="dc-lnk muted" href="' + bvHref + '" title="Pecah perhitungan volume pekerjaan ini di tabel Backup Volume" style="font-size:11px;margin-left:6px">+ Pecah vol</a>';
-      h += '<label class="dc-rab-field"><span>Volume ' + bvLink + '</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
+      var bvBtn = '<button type="button" class="dc-mini-btn' + (bvCount ? " dc-mini-btn--pri" : "") + '" data-act="bv-pop" title="Pecah perhitungan volume via Pop-Up (atau buka panel Backup Volume)">' + (bvCount ? "📐 " + bvCount + " brs" : "+ Pecah") + '</button>';
+      h += '<label class="dc-rab-field"><span>Volume ' + bvBtn + '</span>' + (ro ? '<span class="small num">' + nf(it.vol, 2) + "</span>" : inp("vol", it.vol, "dc-n", 1, "Volume", "0")) + "</label>";
       h += '<label class="dc-rab-field"><span>Harga Satuan (Rp)</span>' + (ro ? '<span class="small num">' + nf(it.hs) + "</span>" : inp("hs", it.hs, "dc-n", 1, "Harga satuan", "0")) + "</label>";
-      h += '<div class="dc-rab-field dc-rab-field--wide"><span>Analisa AHSP (sinkron satuan, HS &amp; RAP)</span><div class="dc-rab-ahsp-row">' +
+      h += '<div class="dc-rab-field dc-rab-field--wide"><span>Analisa AHSP ' +
+        (!ro ? '<span style="display:inline-flex;gap:3px"><button type="button" class="dc-mini-btn" data-act="ahsp-pop" title="Pilih atau sunting kode AHSP via Pop-Up dengan visualisasi">Pilih/Edit</button><button type="button" class="dc-mini-btn" data-act="ahsp-new" title="Buat AHSP baru langsung dari item RAB ini">+ Buat</button>' + (a && AS[st][a] ? '<button type="button" class="dc-mini-btn dc-mini-btn--pri" data-act="ahsp-apply" title="Terapkan HSP AHSP ke item RAB ini">↧ Apply</button>' : '') + '</span>' : '') +
+        '</span><div class="dc-rab-ahsp-row">' +
         (ro ? '<span class="small">' + esc((st === "PUPR" ? "" : SETSHORT[st] + " ") + (a || "—")) + "</span>"
           : '<select class="dc-in dc-ss" data-f="ahspSet" aria-label="Set AHSP">' + RABOPT(st) + '</select><input class="dc-in" list="dl-ahsp-' + st + '" data-f="ahsp" value="' + esc(a || "") + '" placeholder="Kode AHSP" aria-label="Kode AHSP">') +
         (a && AS[st][a] ? ' <a class="dc-lnk" href="' + ahHref(st, a) + '" title="Buka analisa ' + esc(a) + " di " + esc(SETTAB[st]) + '">↗</a>' : "") +
@@ -1929,20 +2279,53 @@
       if (!ro) h += '<div class="dc-addsub"><input class="dc-in" data-a="subname" placeholder="Nama sub kategori baru (mis. PEKERJAAN KOLOM & BALOK PRAKTIS)" aria-label="Nama sub kategori baru"><button type="button" class="btn btn--sm" data-act="subadd">+ Sub Kategori</button></div>';
       return h + "</div></section>";
     }
+    function buildRabNavHtml() {
+      var nq = navQ.trim().toLowerCase(), nh = "";
+      rab.forEach(function (sec, si) {
+        var matchedIts = [];
+        (sec.subs || []).forEach(function (sub, bi) {
+          (sub.items || []).forEach(function (it, ii) {
+            if (!nq || itemQ(it).indexOf(nq) >= 0 || (sec.no + " " + sec.name).toLowerCase().indexOf(nq) >= 0) {
+              matchedIts.push({ it: it, bi: bi, ii: ii });
+            }
+          });
+        });
+        if (nq && !matchedIts.length) return;
+        nh += '<button type="button" class="dc-np-sec" data-act="nav-sec" data-si="' + si + '"><span>' + esc(sec.no + ". " + sec.name) + '</span><span class="muted">' + matchedIts.length + '</span></button>';
+        matchedIts.forEach(function (m) {
+          nh += '<button type="button" class="dc-np-item" data-act="nav-item" data-si="' + si + '" data-bi="' + m.bi + '" data-ii="' + m.ii + '" title="' + esc(m.it.wbs + " — " + nm(m.it)) + '">' +
+            '<span class="dc-np-wbs">' + esc(m.it.wbs) + '</span><span class="dc-np-nm">' + esc(nm(m.it)) + '</span></button>';
+        });
+      });
+      return nh || '<p class="muted small" style="padding:12px;text-align:center">Tidak ada pekerjaan cocok.</p>';
+    }
     function render() {
       var ro = !canEdit(), h = '<div data-bar></div>';
-      h += '<div class="dc-card dc-role"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Struktur 4 tingkat: <strong>Kategori Pekerjaan</strong> (I, II…) → <strong>Sub Kategori</strong> (A, B…) → <strong>Kelompok / Sub Detail</strong> (mis. PEK. KOLOM 15×15) → <strong>Uraian Pekerjaan</strong>. Urutan &amp; kode WBS otomatis tersinkron ke <a href="../rap/">RAP</a>, <a href="../jadwal/">Jadwal</a>, dan <a href="../spesifikasi/">Spesifikasi Teknik (A–D)</a>.</p>' +
-        (ro ? "" : '<label class="dc-inl">Set AHSP bawaan untuk item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + RABDEFLIST.map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
-        '<p class="muted small">Tip: Tarik ikon <strong>⋮⋮</strong> untuk mengatur urutan (kode WBS otomatis diurutkan kecil → besar dari atas ke bawah), atau klik <strong>⇄</strong> untuk pindah kategori / sub kategori / kelompok.</p></div><div data-sum></div>';
+      h += '<div class="dc-card dc-role" style="padding:11px 14px"><p class="small"><strong>RAB = harga kontrak/tender untuk klien.</strong> Struktur 4 tingkat: Kategori → Sub Kategori → Kelompok → Pekerjaan. Klik <strong>+ Pecah</strong> untuk Backup Volume Pop-Up, atau <strong>Pilih/Edit / + Buat</strong> untuk AHSP Pop-Up dengan visualisasi.</p>' +
+        (ro ? "" : '<label class="dc-inl" style="margin:4px 0 0">Set AHSP bawaan item baru <select class="dc-in" data-rabdef aria-label="Set AHSP bawaan item baru">' + RABDEFLIST.map(function (k) { return '<option value="' + k + '"' + (RABDEF === k ? " selected" : "") + ">" + esc(SETTAB[k]) + "</option>"; }).join("") + "</select></label>") +
+        '</div><div data-sum></div>';
       if (msg) h += '<p class="dc-msg" role="status">' + esc(msg) + "</p>";
       h += '<div class="dc-tools">' + ioBar(true, !rab.length) + "</div>";
-      h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS, kelompok, uraian, kode AHSP…" aria-label="Cari item RAB" value="' + esc(q) + '"><button type="button" class="btn btn--sm" data-act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-act="closeall">Tutup semua</button>' +
-        (!ro && rab.length ? '<button type="button" class="btn btn--sm" data-act="renumwbs" title="Urutkan ulang seluruh kode WBS dari kecil ke besar">Urutkan Kode WBS</button>' : "") +
-        '<a class="btn btn--sm" href="../spesifikasi/">Spesifikasi Teknik (A–D) ↗</a></div>';
+      h += '<div class="dc-tools"><input type="search" class="dc-in dc-q" placeholder="Cari kode WBS, kelompok, uraian, kode AHSP…" aria-label="Cari item RAB" value="' + esc(q) + '">' +
+        '<button type="button" class="btn btn--sm" data-act="toggle-nav">' + (showNav ? "Sembunyikan Nav" : "☰ Tampilkan Nav") + "</button>" +
+        '<button type="button" class="btn btn--sm" data-act="openall">Buka semua</button><button type="button" class="btn btn--sm" data-act="closeall">Tutup semua</button>' +
+        (!ro && rab.length ? '<button type="button" class="btn btn--sm" data-act="renumwbs" title="Urutkan ulang seluruh kode WBS dari kecil ke besar">Urutkan WBS</button>' : "") +
+        '<a class="btn btn--sm" href="../volume/">Backup Volume ↗</a>' +
+        '<a class="btn btn--sm" href="../spesifikasi/">Spesifikasi Teknik ↗</a></div>';
+      h += '<div class="dc-rab-shell' + (showNav && rab.length ? "" : " is-no-nav") + '">' +
+        '<aside class="dc-navpane" aria-label="Navigasi pekerjaan RAB">' +
+          '<div class="dc-navpane__head">' +
+            '<strong><span>Navigasi RAB</span><span class="muted">' + allItems(rab).length + ' item</span></strong>' +
+            '<input type="search" class="dc-navpane__q" data-rab-navq placeholder="Lompat ke pekerjaan…" value="' + esc(navQ) + '">' +
+          '</div>' +
+          '<div class="dc-navpane__list" data-rab-navlist>' + buildRabNavHtml() + '</div>' +
+        '</aside>' +
+        '<div class="dc-rab-main">';
       if (!rab.length) h += '<p class="fx-emptylist">RAB masih kosong.' + (ro ? "" : " Mulai dengan menambah kategori pekerjaan pertama di bawah.") + "</p>";
       rab.forEach(function (sec, si) { h += secHtml(sec, si); });
       if (!ro) h += '<div class="dc-addsec"><input class="dc-in" data-a="secname" placeholder="Nama kategori pekerjaan baru (mis. PEKERJAAN PERSIAPAN)" aria-label="Nama kategori pekerjaan baru"><button type="button" class="btn btn--primary" data-act="secadd">+ Kategori Pekerjaan</button></div>';
-      if (!totalAhsp(AS)) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>') ;
+      if (!totalAhsp(AS)) h += emptyAhspHint(' <a href="../ahsp/">Buka AHSP proyek</a>');
+      h += '</div></div>';
       RABLIST.forEach(function (st) { h += '<datalist id="dl-ahsp-' + st + '">' + Object.keys(AS[st]).sort(function (a, b) { return codeKey(a) < codeKey(b) ? -1 : 1; }).map(function (c) { return '<option value="' + esc(c) + '">' + esc(AS[st][c].name) + (AS[st][c].unit ? " (" + esc(AS[st][c].unit) + ")" : "") + "</option>"; }).join("") + "</datalist>"; });
       ed.innerHTML = h; sv.bind($("[data-bar]", ed)); paint(); filter();
     }
@@ -2188,6 +2571,12 @@
 
     ed.addEventListener("input", function (e) {
       var t = e.target;
+      if (t.hasAttribute("data-rab-navq")) {
+        navQ = t.value;
+        var nl = $("[data-rab-navlist]", ed);
+        if (nl) nl.innerHTML = buildRabNavHtml();
+        return;
+      }
       if (t.classList.contains("dc-q")) { q = t.value; filter(); return; }
       var f = t.getAttribute("data-f"), L;
       if (f || t.hasAttribute("data-sf") || t.hasAttribute("data-bf")) touched = true;
@@ -2277,6 +2666,93 @@
         case "tgl": var i = open.indexOf(L.sec); if (i >= 0) open.splice(i, 1); else open.push(L.sec); b.textContent = i >= 0 ? "▸" : "▾"; b.setAttribute("aria-expanded", i < 0); $(".dc-secbody", b.closest(".dc-sec")).hidden = i >= 0; break;
         case "openall": open = rab.slice(); render(); break;
         case "closeall": open = []; render(); break;
+        case "toggle-nav": showNav = !showNav; render(); break;
+        case "nav-sec": {
+          var nsi = +b.getAttribute("data-si"), nsc = rab[nsi];
+          if (nsc) {
+            if (open.indexOf(nsc) < 0) { open.push(nsc); render(); }
+            var seEl = $$(".dc-sec", ed)[nsi];
+            if (seEl) seEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          break;
+        }
+        case "nav-item": {
+          var isi = +b.getAttribute("data-si"), ibi = +b.getAttribute("data-bi"), iii = +b.getAttribute("data-ii");
+          var isc = rab[isi];
+          if (isc) {
+            if (open.indexOf(isc) < 0) { open.push(isc); render(); }
+            $$(".dc-item.is-hl", ed).forEach(function (x) { x.classList.remove("is-hl"); });
+            var seEl2 = $$(".dc-sec", ed)[isi];
+            var card2 = seEl2 && seEl2.querySelectorAll(".dc-sub")[ibi] && seEl2.querySelectorAll(".dc-sub")[ibi].querySelectorAll(".dc-item")[iii];
+            if (card2) { card2.classList.add("is-hl"); card2.scrollIntoView({ behavior: "smooth", block: "center" }); }
+          }
+          break;
+        }
+        case "bv-pop": {
+          if (!L.it) break;
+          if (window.DABackupVol && window.DABackupVol.openPopup) {
+            window.DABackupVol.openPopup(L.it, function (newVol, rowCount) {
+              if (rowCount > 0) {
+                L.it.vol = newVol;
+                touched = true;
+                C.recalcRab(rab);
+                sv.mark();
+                sv.save(false);
+                render();
+                toast("Volume " + L.it.wbs + " diperbarui dari Backup Volume: " + nf(newVol, 3), "ok");
+              } else {
+                render();
+              }
+            });
+          } else {
+            location.href = "../volume/#wbs=" + encodeURIComponent(L.it.wbs);
+          }
+          break;
+        }
+        case "ahsp-pop":
+        case "ahsp-new":
+        case "ahsp-apply": {
+          if (!L.it) break;
+          var initT = act === "ahsp-new" ? "edit" : (act === "ahsp-apply" ? "apply" : (L.it.ahsp && (AS[setRab(L.it)] || {})[L.it.ahsp] ? "edit" : "pick"));
+          openAhspHubModal({
+            mode: "RAB",
+            item: L.it,
+            AS: AS,
+            H: H,
+            projCode: sv.projectCode,
+            sets: RABLIST,
+            initSet: setRab(L.it),
+            initCode: act === "ahsp-new" ? "" : (L.it.ahsp || ""),
+            initTab: initT,
+            onApplied: function (newSet, newCode, aObj) {
+              L.it.ahspSet = newSet;
+              L.it.ahsp = newCode;
+              if (aObj && aObj.unit) L.it.unit = aObj.unit;
+              ensureRapAhsp(newCode, newSet);
+              var pNew = Math.round(hspOf(newCode, newSet));
+              if (pNew > 0) setHs(L.it, pNew);
+              touched = true;
+              C.recalcRab(rab);
+              sv.mark();
+              render();
+            },
+            onApplyAll: function (newSet, newCode, aObj) {
+              var pAll = Math.round(hspOf(newCode, newSet)), cnt = 0;
+              allItems(rab).forEach(function (it2) {
+                if (it2 === L.it || (it2.ahsp === newCode && setRab(it2) === newSet)) {
+                  it2.ahspSet = newSet; it2.ahsp = newCode;
+                  if (aObj && aObj.unit) it2.unit = aObj.unit;
+                  if (pAll > 0) setHs(it2, pAll);
+                  cnt++;
+                }
+              });
+              ensureRapAhsp(newCode, newSet);
+              touched = true; C.recalcRab(rab); sv.mark(); render();
+              toast("HSP " + newCode + " diterapkan ke " + cnt + " item RAB.", "ok");
+            }
+          });
+          break;
+        }
         case "renumwbs": {
           var runRenum = function () {
             var chN = renumber(true);
@@ -2454,6 +2930,7 @@
       var st = setRap(it), code = rapCode(it), ok = !!(AS[st] || {})[code];
       if (ro) return td(esc((st === "PROYEK" ? "Sendiri " : "Doing ") + (code || "—")), "ctr");
       return '<td class="dc-ahc"><select class="dc-in dc-ss" data-f="ahspRapSet" aria-label="Set AHSP RAP">' + RAPOPT(st) + '</select><input class="dc-in dc-s" list="dl-rap-' + st + '" data-f="ahspRap" value="' + esc(code) + '" aria-label="Kode AHSP RAP">' +
+        ' <button type="button" class="dc-x" data-act="rap-ahsp-pop" title="Pilih / Buat / Sunting AHSP RAP via Pop-Up dengan visualisasi" aria-label="Buka Pop-Up AHSP RAP">📐</button>' +
         ' <button type="button" class="dc-x" data-act="rapone" title="Terapkan AHSP ini ke HS material/jasa RAP item ini" aria-label="Terapkan AHSP ke RAP">↧</button>' + (ok ? ' <a class="dc-lnk" href="../ahsp/#' + st + ":" + encodeURIComponent(code) + '" title="Buka analisa">↗</a>' : "") + "</td>";
     }
     function applyOne(it) {
@@ -2592,6 +3069,46 @@
       e.preventDefault();
       if (/^(oh|sm)(add|del|seed)$/.test(act) && bt && canEdit()) { btlAct(act, b); return; }
       if (act === "save") { sv.save(true); bsv.flush(); } else if (act === "reset") sv.reset(function () { load(); render(); });
+      else if (act === "rap-ahsp-pop") {
+        var trP = b.closest("tr"), itP = rab[+trP.dataset.s].subs[+trP.dataset.b].items[+trP.dataset.i];
+        openAhspHubModal({
+          mode: "RAP",
+          item: itP,
+          AS: AS,
+          H: H,
+          projCode: sv.projectCode,
+          sets: RAPLIST,
+          initSet: setRap(itP),
+          initCode: rapCode(itP),
+          initTab: rapCode(itP) && (AS[setRap(itP)] || {})[rapCode(itP)] ? "edit" : "pick",
+          onApplied: function (newSet, newCode, aObj) {
+            itP.ahspRapSet = newSet;
+            itP.ahspRap = newCode;
+            var spP = aObj && !isEmptyA(aObj) ? rapSplit(aObj, H) : null;
+            if (spP && isFinite(spP.hsMaterial) && isFinite(spP.hsJasa)) {
+              itP.hsMaterial = spP.hsMaterial;
+              itP.hsJasa = spP.hsJasa;
+            }
+            touched = true;
+            C.recalcRab(rab);
+            sv.mark();
+            render();
+          },
+          onApplyAll: function (newSet, newCode, aObj) {
+            var spA = aObj && !isEmptyA(aObj) ? rapSplit(aObj, H) : null, cnt = 0;
+            if (!spA) return;
+            allItems(rab).forEach(function (it2) {
+              if (it2 === itP || (rapCode(it2) === newCode && setRap(it2) === newSet)) {
+                it2.ahspRapSet = newSet; it2.ahspRap = newCode;
+                it2.hsMaterial = spA.hsMaterial; it2.hsJasa = spA.hsJasa;
+                cnt++;
+              }
+            });
+            touched = true; C.recalcRab(rab); sv.mark(); render();
+            toast("AHSP RAP " + newCode + " diterapkan ke " + cnt + " item RAP.", "ok");
+          }
+        });
+      }
       else if (act === "rapone") {
         var tr = b.closest("tr"), it = rab[+tr.dataset.s].subs[+tr.dataset.b].items[+tr.dataset.i];
         var a1 = (AS[setRap(it)] || {})[rapCode(it)], sp1 = a1 && !isEmptyA(a1) ? rapSplit(a1, H) : null;

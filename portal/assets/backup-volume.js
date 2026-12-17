@@ -943,10 +943,153 @@
     render();
   }
 
-  /* Export helper agar halaman RAB (d3-biaya.js) bisa menampilkan badge jumlah baris Backup Volume */
+  /* ---------- 5. Pop-up Pecah Volume langsung dari halaman RAB ---------- */
+  function openPopup(item, onApplied) {
+    if (!item || !item.wbs || !window.DAUI || !DAUI.modal) return;
+    var bv = loadStore();
+    var entry = ensureEntry(bv, item.wbs);
+    var ro = !canEdit();
+    var wbs = String(item.wbs);
+    var fullHref = "../volume/#wbs=" + encodeURIComponent(wbs);
+
+    DAUI.modal({
+      title: "Pecah Volume (Backup) — " + wbs,
+      wide: true,
+      dismiss: null,
+      body:
+        '<div class="bv-pop-head">' +
+          '<div><strong>' + esc(item.name || "") + '</strong> <span class="muted small">(' + esc(item.unit || "—") + ' · Vol RAB saat ini: ' + nf(item.vol, 3) + ')</span></div>' +
+          '<a class="btn btn--sm btn--ghost" href="' + fullHref + '">Buka Panel Pecah Volume Penuh ↗</a>' +
+        '</div>' +
+        '<div class="bv-pop-grid">' +
+          '<div class="bv-pop-viz" data-bvp-viz></div>' +
+          '<div class="bv-pop-main">' +
+            '<div class="btn-row" style="margin-bottom:8px">' +
+              (!ro ? '<button type="button" class="btn btn--sm btn--primary" data-bvp-act="add">+ Tambah Baris</button>' : '') +
+              (!ro ? '<button type="button" class="btn btn--sm" data-bvp-act="neg">+ Pengurang (−)</button>' : '') +
+              '<span class="muted small" style="margin-left:auto">Total Bersih: <strong data-bvp-net style="font-size:14px;color:#111">' + nf(calcEntryTotals(entry).net, 3) + '</strong> ' + esc(item.unit || "") + '</span>' +
+            '</div>' +
+            '<div class="bv-tbl-wrap" style="max-height:52vh;overflow:auto">' +
+              '<table class="bv-table" data-no-tnav="1"><thead><tr>' +
+                '<th style="width:28px" class="ctr">#</th>' +
+                '<th style="min-width:140px">Lokasi / Ket.</th>' +
+                '<th style="min-width:120px">Rumus</th>' +
+                '<th style="width:38px" class="ctr">+/−</th>' +
+                '<th style="width:60px" class="num">Jml</th>' +
+                '<th style="width:72px" class="num">P/a/D</th>' +
+                '<th style="width:72px" class="num">L/b</th>' +
+                '<th style="width:72px" class="num">T</th>' +
+                '<th style="width:94px" class="num">Vol</th>' +
+                (ro ? '' : '<th style="width:46px" class="ctr"></th>') +
+              '</tr></thead><tbody data-bvp-tb></tbody></table>' +
+            '</div>' +
+          '</div>' +
+        '</div>',
+      onOpen: function (w) {
+        var tb = w.querySelector("[data-bvp-tb]");
+        var netEl = w.querySelector("[data-bvp-net]");
+        var vizHost = w.querySelector("[data-bvp-viz]");
+        var guide = null;
+
+        function refreshNet() {
+          var t = calcEntryTotals(entry);
+          if (netEl) netEl.textContent = nf(t.net, 3);
+        }
+        function drawRows() {
+          if (!entry.rows.length) {
+            tb.innerHTML = '<tr><td colspan="' + (ro ? 9 : 10) + '" class="muted small" style="text-align:center;padding:20px">Belum ada baris pemecahan. Gunakan <strong>Panduan Visual di kiri</strong> atau klik <strong>+ Tambah Baris</strong>.</td></tr>';
+            refreshNet();
+            return;
+          }
+          tb.innerHTML = entry.rows.map(function (r, idx) {
+            var isNeg = Number(r.sign) === -1, sh = r.bentuk || "persegi";
+            var opts = SHAPES.map(function (s) { return '<option value="' + s.v + '"' + (s.v === sh ? " selected" : "") + '>' + esc(s.l) + '</option>'; }).join("");
+            return '<tr data-bvp-r="' + idx + '"' + (isNeg ? ' class="bv-row--neg"' : "") + '>' +
+              '<td class="ctr muted small">' + (idx + 1) + '</td>' +
+              '<td><input type="text" class="bv-in" data-pf="lokasi" value="' + esc(r.lokasi || "") + '" placeholder="Lokasi…"' + (ro ? " disabled" : "") + '></td>' +
+              '<td><select class="bv-in" data-pf="bentuk"' + (ro ? " disabled" : "") + '>' + opts + '</select></td>' +
+              '<td class="ctr"><button type="button" class="bv-sign' + (isNeg ? " is-neg" : "") + '" data-bvp-act="sign"' + (ro ? " disabled" : "") + '>' + (isNeg ? "−" : "+") + '</button></td>' +
+              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-pf="jml" value="' + esc(r.jml != null ? r.jml : 1) + '"' + (ro ? " disabled" : "") + '></td>' +
+              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-pf="p" value="' + esc(r.p != null ? r.p : "") + '"' + (ro ? " disabled" : "") + '></td>' +
+              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-pf="l" value="' + esc(r.l != null ? r.l : "") + '"' + (ro || sh === "lingkaran" || sh === "manual" ? " disabled" : "") + '></td>' +
+              '<td><input type="number" step="any" min="0" class="bv-in bv-num" data-pf="t" value="' + esc(r.t != null ? r.t : "") + '"' + (ro || sh === "manual" ? " disabled" : "") + '></td>' +
+              '<td class="num"><strong data-bvp-rv>' + nf(calcRowVol(r), 3) + '</strong></td>' +
+              (ro ? "" : '<td class="ctr"><button type="button" class="dc-x" data-bvp-act="del" title="Hapus">×</button></td>') +
+            '</tr>';
+          }).join("");
+          refreshNet();
+        }
+
+        if (vizHost && window.DADetailGuide) {
+          guide = window.DADetailGuide.mount(vizHost, {
+            mode: "bv",
+            itemName: item.name || "",
+            itemUnit: item.unit || "",
+            onInsertRows: !ro ? function (rows) {
+              (rows || []).forEach(function (r) {
+                entry.rows.push(Object.assign({ id: uid(), lokasi: "", bentuk: "persegi", sign: 1, jml: 1, p: "", l: "", t: "", catatan: "" }, r));
+              });
+              drawRows();
+            } : null
+          });
+        }
+
+        w.addEventListener("click", function (ev) {
+          var b = ev.target.closest("[data-bvp-act]"); if (!b) return;
+          var a = b.getAttribute("data-bvp-act");
+          if (a === "add" || a === "neg") {
+            entry.rows.push({ id: uid(), lokasi: a === "neg" ? "Pengurang bukaan" : "", bentuk: "persegi", sign: a === "neg" ? -1 : 1, jml: 1, p: "", l: "", t: "", catatan: "" });
+            drawRows();
+          } else if (a === "sign") {
+            var idx = +b.closest("tr").getAttribute("data-bvp-r");
+            if (entry.rows[idx]) { entry.rows[idx].sign = Number(entry.rows[idx].sign) === -1 ? 1 : -1; drawRows(); }
+          } else if (a === "del") {
+            var idx2 = +b.closest("tr").getAttribute("data-bvp-r");
+            entry.rows.splice(idx2, 1); drawRows();
+          }
+        });
+        w.addEventListener("input", function (ev) {
+          var t = ev.target, pf = t.getAttribute && t.getAttribute("data-pf"); if (!pf) return;
+          var tr = t.closest("tr"); if (!tr) return;
+          var row = entry.rows[+tr.getAttribute("data-bvp-r")]; if (!row) return;
+          row[pf] = t.value;
+          var rv = tr.querySelector("[data-bvp-rv]");
+          if (rv) rv.textContent = nf(calcRowVol(row), 3);
+          refreshNet();
+          if (guide && guide.previewGeometryRow) guide.previewGeometryRow(row);
+        });
+        w.addEventListener("change", function (ev) {
+          var t = ev.target;
+          if (t.getAttribute && t.getAttribute("data-pf") === "bentuk") {
+            var tr = t.closest("tr"); if (!tr) return;
+            var row = entry.rows[+tr.getAttribute("data-bvp-r")];
+            if (row) { row.bentuk = t.value; drawRows(); }
+          }
+        });
+        drawRows();
+      },
+      buttons: [
+        { label: "Batal", value: false },
+        {
+          label: "Simpan & Terapkan ke RAB",
+          primary: true,
+          value: function () {
+            bv.updated = S.now ? S.now() : new Date().toISOString();
+            S.setData("vol_backup", bv);
+            var tot = calcEntryTotals(entry);
+            if (typeof onApplied === "function") onApplied(tot.net, entry.rows.length);
+            return true;
+          }
+        }
+      ]
+    });
+  }
+
+  /* Export helper agar halaman RAB (d3-biaya.js) bisa menampilkan badge & pop-up Backup Volume */
   window.DABackupVol = {
     calcRowVol: calcRowVol,
     calcEntryTotals: calcEntryTotals,
+    openPopup: openPopup,
     countForWbs: function (wbs) {
       var raw = S.data("vol_backup");
       var en = raw && raw.byWbs && raw.byWbs[wbs];

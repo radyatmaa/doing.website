@@ -11,7 +11,7 @@ bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 D3_SUBNAV = bp.SUBNAV["D3"]
 
 SCRIPTS = ["assets/xlsx.js", "assets/master-import.js", "assets/d3-biaya.js"]
-STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css", "assets/css/detail-guide.css"]
+STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css", "assets/css/detail-guide.css", "assets/css/backup-volume.css"]
 PLUS = ["assets/plus-biaya.js"]   # BTL (RAP) dan RAPL
 
 
@@ -31,9 +31,11 @@ def page(key, folder, title, intro, doc_type, extra=(), libs=(), after="", subna
 
 
 page("rab", "perencanaan/rab", "Rencana Anggaran Biaya (RAB)",
-     "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR Cipta Karya, Jakarta) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB")
+     "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR Cipta Karya, Jakarta) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB",
+     extra=["assets/detail-guide.js", "assets/backup-volume.js"])
 page("rap", "perencanaan/rap", "Rencana Anggaran Pelaksanaan (RAP)",
-     "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP", PLUS)
+     "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP",
+     extra=["assets/detail-guide.js"] + PLUS)
 # RAPL ada di menu Konstruksi (realisasi lapangan); hak akses tetap deck D3 karena memuat angka RAP.
 page("rapl", "konstruksi/rapl", "Realisasi lapangan (RAPL)",
      "Biaya nyata di lapangan per item dan seksi WBS dari dokumen yang disetujui (pembelian, upah, mandor, lembur, kas kecil, pembayaran) dan realisasi manual, dibandingkan dengan RAB dan RAP.", "RPL", PLUS, subnav=bp.SUBNAV["D4"])
