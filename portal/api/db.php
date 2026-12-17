@@ -64,6 +64,13 @@ function da_session_start(): void {
     session_start();
 }
 
+/** Lepas kunci file sesi PHP secepat mungkin setelah auth/CSRF selesai agar request paralel tidak saling mengantre. */
+function da_session_close(): void {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+}
+
 function da_now(): string {
     return gmdate('Y-m-d\TH:i:s.000\Z');
 }
@@ -342,17 +349,256 @@ function da_bump_session(PDO $db, string $username, bool $keepCurrent = false): 
     return $ver;
 }
 
+/* ---------------- Driver Basis Data (MySQL/MariaDB + SQLite fallback) ---------------- */
+
+const DA_SCHEMA_VER = 2;
+
+function da_db_driver(?PDO $db = null): string {
+    if ($db instanceof PDO) {
+        try {
+            $d = strtolower((string)$db->getAttribute(PDO::ATTR_DRIVER_NAME));
+            if ($d !== '') {
+                return $d;
+            }
+        } catch (Throwable $e) {
+        }
+    }
+    return da_db_config()['driver'];
+}
+
+function da_db_is_mysql(?PDO $db = null): bool {
+    return da_db_driver($db) === 'mysql';
+}
+
+function da_sql_insert_ignore(PDO $db): string {
+    return da_db_is_mysql($db) ? 'INSERT IGNORE INTO' : 'INSERT OR IGNORE INTO';
+}
+
+function da_sql_nocase(PDO $db): string {
+    return da_db_is_mysql($db) ? '' : 'COLLATE NOCASE';
+}
+
+function da_sql_for_update(PDO $db): string {
+    return da_db_is_mysql($db) ? ' FOR UPDATE' : '';
+}
+
+function da_table_exists(PDO $db, string $table): bool {
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+        return false;
+    }
+    if (da_db_is_mysql($db)) {
+        $st = $db->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? LIMIT 1');
+        $st->execute([$table]);
+        return $st->fetchColumn() !== false;
+    }
+    $st = $db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    $st->execute([$table]);
+    return $st->fetchColumn() !== false;
+}
+
+function da_table_columns(PDO $db, string $table): array {
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) {
+        return [];
+    }
+    if (da_db_is_mysql($db)) {
+        $rows = $db->query('SHOW COLUMNS FROM `' . $table . '`')->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(static fn(array $r): string => (string)($r['Field'] ?? ''), $rows);
+    }
+    $rows = $db->query('PRAGMA table_info(' . $table . ')')->fetchAll(PDO::FETCH_ASSOC);
+    return array_map(static fn(array $r): string => (string)($r['name'] ?? ''), $rows);
+}
+
+function da_is_transient_db_lock(Throwable $e): bool {
+    $msg = strtolower($e->getMessage());
+    if (str_contains($msg, 'database is locked') || str_contains($msg, 'sqlite_busy') || str_contains($msg, 'database table is locked')) {
+        return true;
+    }
+    if (str_contains($msg, 'deadlock found') || str_contains($msg, 'lock wait timeout exceeded')) {
+        return true;
+    }
+    if ($e instanceof PDOException && is_array($e->errorInfo ?? null)) {
+        $driverCode = (int)($e->errorInfo[1] ?? 0);
+        if (in_array($driverCode, [1205, 1213, 5, 6], true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function da_tx_begin(PDO $db): void {
+    if (da_db_is_mysql($db)) {
+        if (!$db->inTransaction()) {
+            $db->beginTransaction();
+        }
+        return;
+    }
+    $lastErr = null;
+    for ($i = 0; $i < 6; $i++) {
+        try {
+            $db->exec('BEGIN IMMEDIATE');
+            return;
+        } catch (Throwable $e) {
+            $lastErr = $e;
+            if (!da_is_transient_db_lock($e) || $i === 5) {
+                throw $e;
+            }
+            usleep(random_int(15000, 60000) * ($i + 1));
+        }
+    }
+    if ($lastErr instanceof Throwable) {
+        throw $lastErr;
+    }
+}
+
+function da_tx_commit(PDO $db): void {
+    if (da_db_is_mysql($db)) {
+        if ($db->inTransaction()) {
+            $db->commit();
+        }
+        return;
+    }
+    if ($db->inTransaction()) {
+        $db->exec('COMMIT');
+    }
+}
+
+function da_tx_rollback(PDO $db): void {
+    if (!$db->inTransaction()) {
+        return;
+    }
+    if (da_db_is_mysql($db)) {
+        $db->rollBack();
+        return;
+    }
+    $db->exec('ROLLBACK');
+}
+
+/** Jalankan callback dengan retry otomatis saat terjadi deadlock MySQL (1213/1205) atau SQLITE_BUSY. */
+function da_db_retry(PDO $db, callable $fn, int $maxAttempts = 5): mixed {
+    $attempt = 0;
+    while (true) {
+        $attempt++;
+        try {
+            return $fn($db);
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) {
+                try {
+                    da_tx_rollback($db);
+                } catch (Throwable $ignore) {
+                }
+            }
+            if ($attempt >= $maxAttempts || !da_is_transient_db_lock($e)) {
+                throw $e;
+            }
+            usleep(random_int(15000, 50000) * $attempt);
+        }
+    }
+}
+
+/**
+ * Baca konfigurasi basis data.
+ * Prioritas:
+ *   1. Env DA_DB_DRIVER=mysql (+ DA_MYSQL_HOST/PORT/DB/USER/PASS) atau DA_DB_DSN
+ *   2. Berkas rahasia di luar public_html: <induk public_html>/.doing-secrets/db-config.php
+ *   3. Berkas di folder data permanen: <da_data_dir()>/db-config.php
+ *   4. Cadangan lokal (gitignored + terblokir .htaccess): portal/api/data/db-config.php
+ *   5. Bawaan: SQLite WAL (aman untuk deploy tanpa konfigurasi MySQL).
+ */
+function da_db_config(): array {
+    static $cfg = null;
+    if ($cfg !== null) {
+        return $cfg;
+    }
+    require_once __DIR__ . '/paths.php';
+
+    $envDriver = strtolower(trim((string)(getenv('DA_DB_DRIVER') ?: '')));
+    $envDsn = trim((string)(getenv('DA_DB_DSN') ?: ''));
+    $envDb = trim((string)(getenv('DA_MYSQL_DB') ?: ''));
+    if ($envDriver === 'mysql' || ($envDsn !== '' && str_starts_with(strtolower($envDsn), 'mysql:')) || $envDb !== '') {
+        return $cfg = [
+            'driver'   => 'mysql',
+            'source'   => 'env',
+            'dsn'      => $envDsn,
+            'host'     => trim((string)(getenv('DA_MYSQL_HOST') ?: '127.0.0.1')),
+            'port'     => (int)(getenv('DA_MYSQL_PORT') ?: 3306),
+            'socket'   => trim((string)(getenv('DA_MYSQL_SOCKET') ?: '')),
+            'database' => $envDb,
+            'username' => trim((string)(getenv('DA_MYSQL_USER') ?: '')),
+            'password' => (string)(getenv('DA_MYSQL_PASS') ?: ''),
+            'charset'  => trim((string)(getenv('DA_MYSQL_CHARSET') ?: 'utf8mb4')),
+        ];
+    }
+
+    $candidates = [];
+    $parent = dirname(da_site_root());
+    if ($parent !== '' && $parent !== '/') {
+        $candidates[] = [$parent . '/.doing-secrets/db-config.php', 'secrets'];
+    }
+    $candidates[] = [da_data_dir() . '/db-config.php', 'data_dir'];
+    $candidates[] = [__DIR__ . '/data/db-config.php', 'inside'];
+
+    foreach ($candidates as [$path, $src]) {
+        if (is_file($path) && is_readable($path)) {
+            $loaded = include $path;
+            if (is_array($loaded) && strtolower((string)($loaded['driver'] ?? '')) === 'mysql'
+                && (!empty($loaded['database']) || !empty($loaded['dsn']))) {
+                return $cfg = [
+                    'driver'   => 'mysql',
+                    'source'   => $src,
+                    'path'     => $path,
+                    'dsn'      => trim((string)($loaded['dsn'] ?? '')),
+                    'host'     => trim((string)($loaded['host'] ?? '127.0.0.1')),
+                    'port'     => (int)($loaded['port'] ?? 3306),
+                    'socket'   => trim((string)($loaded['socket'] ?? '')),
+                    'database' => trim((string)($loaded['database'] ?? '')),
+                    'username' => trim((string)($loaded['username'] ?? '')),
+                    'password' => (string)($loaded['password'] ?? ''),
+                    'charset'  => trim((string)($loaded['charset'] ?? 'utf8mb4')),
+                ];
+            }
+        }
+    }
+
+    return $cfg = ['driver' => 'sqlite', 'source' => 'default'];
+}
+
+function da_db_connect_mysql(array $c): PDO {
+    $dsn = (string)($c['dsn'] ?? '');
+    if ($dsn === '') {
+        $charset = $c['charset'] !== '' ? $c['charset'] : 'utf8mb4';
+        if (!empty($c['socket'])) {
+            $dsn = sprintf('mysql:unix_socket=%s;dbname=%s;charset=%s', $c['socket'], $c['database'], $charset);
+        } else {
+            $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $c['host'], (int)$c['port'], $c['database'], $charset);
+        }
+    }
+    $opts = [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_PERSISTENT         => false,
+        PDO::ATTR_TIMEOUT            => 5,
+    ];
+    if (defined('PDO::MYSQL_ATTR_INIT_COMMAND')) {
+        $opts[PDO::MYSQL_ATTR_INIT_COMMAND] = "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci";
+    }
+    $pdo = new PDO($dsn, (string)$c['username'], (string)$c['password'], $opts);
+    $pdo->exec("SET SESSION innodb_lock_wait_timeout = 15");
+    $pdo->exec("SET SESSION sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
+    return $pdo;
+}
+
 /* ---------------- Pengaturan perusahaan (tabel settings) ---------------- */
 
 function da_setting(PDO $db, string $key, ?string $default = null): ?string {
-    $st = $db->prepare('SELECT value FROM settings WHERE key = ?');
+    $st = $db->prepare('SELECT value FROM settings WHERE `key` = ?');
     $st->execute([$key]);
     $v = $st->fetchColumn();
     return $v === false ? $default : (string)$v;
 }
 
 function da_setting_set(PDO $db, string $key, string $value, string $actor = 'sistem'): void {
-    $db->prepare('REPLACE INTO settings (key, value, updated_by, updated_at) VALUES (?, ?, ?, ?)')
+    $db->prepare('REPLACE INTO settings (`key`, value, updated_by, updated_at) VALUES (?, ?, ?, ?)')
        ->execute([$key, $value, $actor, da_now()]);
 }
 
@@ -776,15 +1022,21 @@ function da_trust_remember(PDO $db, string $username): string {
     $exp = $now + DA_TRUST_DAYS * 86400;
     $db->prepare('INSERT INTO trusted_devices (id, username, token_hash, label, created_at, last_used, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
        ->execute([$id, $username, hash('sha256', $token), da_device_label(), $now, $now, $exp]);
-    // Batasi 10 perangkat per akun (yang paling lama tidak dipakai dibuang).
-    $db->prepare('DELETE FROM trusted_devices WHERE username = ? AND id NOT IN (SELECT id FROM trusted_devices WHERE username = ? ORDER BY last_used DESC LIMIT 10)')
-       ->execute([$username, $username]);
+    // Batasi 10 perangkat per akun (yang paling lama tidak dipakai dibuang — kompatibel MySQL & SQLite).
+    $keepIds = $db->prepare('SELECT id FROM trusted_devices WHERE username = ? ORDER BY last_used DESC LIMIT 10');
+    $keepIds->execute([$username]);
+    $keep = array_column($keepIds->fetchAll(PDO::FETCH_ASSOC), 'id');
+    if (count($keep) === 10) {
+        $ph = implode(',', array_fill(0, count($keep), '?'));
+        $db->prepare("DELETE FROM trusted_devices WHERE username = ? AND id NOT IN ($ph)")
+           ->execute(array_merge([$username], $keep));
+    }
     da_trust_cookie_set($username, $id . '.' . $token, $exp);
     $_SESSION['da_trust_id'] = $id;
     return $id;
 }
 
-/** Id perangkat tepercaya bila cookie browser ini sah untuk $username, atau ''. Memperpanjang masa ingat. */
+/** Id perangkat tepercaya bila cookie browser ini sah untuk $username, atau ''. Memperpanjang masa ingat (maks. 1 write/jam). */
 function da_trust_check(PDO $db, string $username): string {
     $raw = (string)($_COOKIE[da_trust_cookie_name($username)] ?? '');
     if (!preg_match('/^(dv-[a-f0-9]{12})\.([A-Za-z0-9_-]{30,60})$/', $raw, $m)) {
@@ -798,9 +1050,11 @@ function da_trust_check(PDO $db, string $username): string {
         return '';
     }
     $now = time();
-    $exp = $now + DA_TRUST_DAYS * 86400;
-    $db->prepare('UPDATE trusted_devices SET last_used = ?, expires_at = ? WHERE id = ?')->execute([$now, $exp, $row['id']]);
-    da_trust_cookie_set($username, $raw, $exp);
+    if ($now - (int)($row['last_used'] ?? 0) > 3600) {
+        $exp = $now + DA_TRUST_DAYS * 86400;
+        $db->prepare('UPDATE trusted_devices SET last_used = ?, expires_at = ? WHERE id = ?')->execute([$now, $exp, $row['id']]);
+        da_trust_cookie_set($username, $raw, $exp);
+    }
     return (string)$row['id'];
 }
 
@@ -855,40 +1109,43 @@ function da_acct_fail(PDO $db, string $username, string $reason = 'Login gagal')
         $db->prepare('DELETE FROM login_locks WHERE locked_until < ? AND window_start < ? AND last_lock < ?')
            ->execute([$now, $now - 86400, $now - 86400]);
     }
-    $db->exec('BEGIN IMMEDIATE');
+    $lockFor = 0;
+    $lockCount = 0;
     try {
-        $st = $db->prepare('SELECT * FROM login_locks WHERE ukey = ?');
-        $st->execute([$key]);
-        $r = $st->fetch() ?: ['fails' => 0, 'window_start' => $now, 'locked_until' => 0, 'lock_count' => 0, 'last_lock' => 0];
-        $fails = (int)$r['fails'];
-        $winStart = (int)$r['window_start'];
-        if ($now - $winStart > DA_ACCT_WINDOW) {
-            $fails = 0;
-            $winStart = $now;
-        }
-        $fails++;
-        $lockFor = 0;
-        $lockCount = (int)$r['lock_count'];
-        $lastLock = (int)$r['last_lock'];
-        $lockedUntil = (int)$r['locked_until'];
-        if ($fails >= DA_ACCT_MAX_FAILS) {
-            if ($now - $lastLock > 86400) {
-                $lockCount = 0;   // eskalasi direset setelah 24 jam tanpa kunci
+        [$lockFor, $lockCount] = da_db_retry($db, static function (PDO $db) use ($key, $now): array {
+            da_tx_begin($db);
+            $st = $db->prepare('SELECT * FROM login_locks WHERE ukey = ?' . da_sql_for_update($db));
+            $st->execute([$key]);
+            $r = $st->fetch() ?: ['fails' => 0, 'window_start' => $now, 'locked_until' => 0, 'lock_count' => 0, 'last_lock' => 0];
+            $fails = (int)$r['fails'];
+            $winStart = (int)$r['window_start'];
+            if ($now - $winStart > DA_ACCT_WINDOW) {
+                $fails = 0;
+                $winStart = $now;
             }
-            $lockCount++;
-            $lockFor = min(86400, DA_ACCT_LOCK_BASE * (2 ** ($lockCount - 1)));
-            $lockedUntil = $now + $lockFor;
-            $lastLock = $now;
-            $fails = 0;
-            $winStart = $now;
-        }
-        $db->prepare('REPLACE INTO login_locks (ukey, fails, window_start, locked_until, lock_count, last_lock) VALUES (?, ?, ?, ?, ?, ?)')
-           ->execute([$key, $fails, $winStart, $lockedUntil, $lockCount, $lastLock]);
-        $db->exec('COMMIT');
+            $fails++;
+            $lf = 0;
+            $lc = (int)$r['lock_count'];
+            $lastLock = (int)$r['last_lock'];
+            $lockedUntil = (int)$r['locked_until'];
+            if ($fails >= DA_ACCT_MAX_FAILS) {
+                if ($now - $lastLock > 86400) {
+                    $lc = 0;   // eskalasi direset setelah 24 jam tanpa kunci
+                }
+                $lc++;
+                $lf = min(86400, DA_ACCT_LOCK_BASE * (2 ** ($lc - 1)));
+                $lockedUntil = $now + $lf;
+                $lastLock = $now;
+                $fails = 0;
+                $winStart = $now;
+            }
+            $db->prepare('REPLACE INTO login_locks (ukey, fails, window_start, locked_until, lock_count, last_lock) VALUES (?, ?, ?, ?, ?, ?)')
+               ->execute([$key, $fails, $winStart, $lockedUntil, $lc, $lastLock]);
+            da_tx_commit($db);
+            return [$lf, $lc];
+        });
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
+        da_tx_rollback($db);
         return 0;
     }
     if ($lockFor > 0) {
@@ -945,30 +1202,30 @@ function da_rate_limit(PDO $db, string $bucket, int $max, int $windowSec): bool 
     if (random_int(1, 20) === 1) {
         $db->prepare('DELETE FROM rate_limits WHERE reset_at < ?')->execute([$now]);
     }
-    $db->exec('BEGIN IMMEDIATE');
     try {
-        $st = $db->prepare('SELECT count, reset_at FROM rate_limits WHERE key_hash = ?');
-        $st->execute([$keyHash]);
-        $row = $st->fetch();
-        if (!$row || (int)$row['reset_at'] <= $now) {
-            $up = $db->prepare('REPLACE INTO rate_limits (key_hash, count, reset_at) VALUES (?, 1, ?)');
-            $up->execute([$keyHash, $now + $windowSec]);
-            $db->exec('COMMIT');
+        return (bool)da_db_retry($db, static function (PDO $db) use ($keyHash, $now, $max, $windowSec): bool {
+            da_tx_begin($db);
+            $st = $db->prepare('SELECT count, reset_at FROM rate_limits WHERE key_hash = ?' . da_sql_for_update($db));
+            $st->execute([$keyHash]);
+            $row = $st->fetch();
+            if (!$row || (int)$row['reset_at'] <= $now) {
+                $up = $db->prepare('REPLACE INTO rate_limits (key_hash, count, reset_at) VALUES (?, 1, ?)');
+                $up->execute([$keyHash, $now + $windowSec]);
+                da_tx_commit($db);
+                return true;
+            }
+            $count = (int)$row['count'];
+            if ($count >= $max) {
+                da_tx_commit($db);
+                return false;
+            }
+            $up = $db->prepare('UPDATE rate_limits SET count = count + 1 WHERE key_hash = ?');
+            $up->execute([$keyHash]);
+            da_tx_commit($db);
             return true;
-        }
-        $count = (int)$row['count'];
-        if ($count >= $max) {
-            $db->exec('COMMIT');
-            return false;
-        }
-        $up = $db->prepare('UPDATE rate_limits SET count = count + 1 WHERE key_hash = ?');
-        $up->execute([$keyHash]);
-        $db->exec('COMMIT');
-        return true;
+        });
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
+        da_tx_rollback($db);
         return true;
     }
 }
@@ -1001,28 +1258,28 @@ function da_login_rate_record(PDO $db, string $bucket, bool $success, int $max =
         $db->prepare('DELETE FROM rate_limits WHERE key_hash = ?')->execute([$keyHash]);
         return null;
     }
-    $db->exec('BEGIN IMMEDIATE');
     try {
-        $st = $db->prepare('SELECT count, reset_at FROM rate_limits WHERE key_hash = ?');
-        $st->execute([$keyHash]);
-        $row = $st->fetch();
-        if (!$row || (int)$row['reset_at'] <= $now) {
-            $db->prepare('REPLACE INTO rate_limits (key_hash, count, reset_at) VALUES (?, 1, ?)')->execute([$keyHash, $now + $windowSec]);
-            $db->exec('COMMIT');
-            return $max <= 1 ? $windowSec : null;
-        }
-        $count = (int)$row['count'] + 1;
-        $resetAt = (int)$row['reset_at'];
-        if ($count >= $max) {
-            $resetAt = max($resetAt, $now + $windowSec);
-        }
-        $db->prepare('UPDATE rate_limits SET count = ?, reset_at = ? WHERE key_hash = ?')->execute([$count, $resetAt, $keyHash]);
-        $db->exec('COMMIT');
-        return $count >= $max ? max(1, $resetAt - $now) : null;
+        return da_db_retry($db, static function (PDO $db) use ($keyHash, $now, $max, $windowSec): ?int {
+            da_tx_begin($db);
+            $st = $db->prepare('SELECT count, reset_at FROM rate_limits WHERE key_hash = ?' . da_sql_for_update($db));
+            $st->execute([$keyHash]);
+            $row = $st->fetch();
+            if (!$row || (int)$row['reset_at'] <= $now) {
+                $db->prepare('REPLACE INTO rate_limits (key_hash, count, reset_at) VALUES (?, 1, ?)')->execute([$keyHash, $now + $windowSec]);
+                da_tx_commit($db);
+                return $max <= 1 ? $windowSec : null;
+            }
+            $count = (int)$row['count'] + 1;
+            $resetAt = (int)$row['reset_at'];
+            if ($count >= $max) {
+                $resetAt = max($resetAt, $now + $windowSec);
+            }
+            $db->prepare('UPDATE rate_limits SET count = ?, reset_at = ? WHERE key_hash = ?')->execute([$count, $resetAt, $keyHash]);
+            da_tx_commit($db);
+            return $count >= $max ? max(1, $resetAt - $now) : null;
+        });
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
+        da_tx_rollback($db);
         return null;
     }
 }
@@ -1078,7 +1335,313 @@ function da_extract_js_json(string $js, string $varName): mixed {
     return null;
 }
 
+function da_ensure_schema_mysql(PDO $db): void {
+    $stmts = [
+        "CREATE TABLE IF NOT EXISTS users (
+            username VARCHAR(120) PRIMARY KEY,
+            name VARCHAR(255) NOT NULL,
+            pass_hash VARCHAR(255) NOT NULL,
+            tier VARCHAR(80) NOT NULL,
+            division VARCHAR(120) NOT NULL DEFAULT '',
+            projects_json TEXT NULL,
+            approved TINYINT NOT NULL DEFAULT 1,
+            active TINYINT NOT NULL DEFAULT 1,
+            must_change_pass TINYINT NOT NULL DEFAULT 0,
+            show_on_studio TINYINT NOT NULL DEFAULT 0,
+            studio_role VARCHAR(255) NOT NULL DEFAULT '',
+            studio_bio TEXT NULL,
+            studio_photo VARCHAR(512) NOT NULL DEFAULT '',
+            status VARCHAR(40) NOT NULL DEFAULT 'active',
+            created_by VARCHAR(120) NOT NULL DEFAULT 'sistem',
+            approved_by VARCHAR(120) NOT NULL DEFAULT '',
+            created_at VARCHAR(40) NOT NULL,
+            updated_at VARCHAR(40) NOT NULL,
+            nav_order_json TEXT NULL,
+            totp_secret TEXT NULL,
+            totp_enabled TINYINT NOT NULL DEFAULT 0,
+            totp_recovery_json TEXT NULL,
+            totp_last_step BIGINT NOT NULL DEFAULT 0,
+            session_ver INT NOT NULL DEFAULT 1,
+            divisions_json TEXT NULL,
+            phone VARCHAR(64) NOT NULL DEFAULT '',
+            email VARCHAR(191) NOT NULL DEFAULT '',
+            address TEXT NULL,
+            join_date VARCHAR(32) NOT NULL DEFAULT '',
+            emp_status VARCHAR(40) NOT NULL DEFAULT 'Tetap'
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS projects (
+            code VARCHAR(64) PRIMARY KEY,
+            data_json LONGTEXT NOT NULL,
+            updated_by VARCHAR(120) NULL,
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS project_data (
+            project_code VARCHAR(64) NOT NULL,
+            kind VARCHAR(64) NOT NULL,
+            data_json LONGTEXT NOT NULL,
+            updated_by VARCHAR(120) NULL,
+            updated_at VARCHAR(40) NOT NULL,
+            PRIMARY KEY (project_code, kind)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS library_data (
+            lib_key VARCHAR(120) PRIMARY KEY,
+            data_json LONGTEXT NOT NULL,
+            updated_by VARCHAR(120) NULL,
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS docs (
+            id VARCHAR(120) PRIMARY KEY,
+            code VARCHAR(120) NOT NULL,
+            project_code VARCHAR(64) NOT NULL,
+            doc_type VARCHAR(32) NOT NULL,
+            status VARCHAR(40) NOT NULL,
+            data_json LONGTEXT NOT NULL,
+            created_by VARCHAR(120) NULL,
+            updated_by VARCHAR(120) NULL,
+            created_at VARCHAR(40) NOT NULL,
+            updated_at VARCHAR(40) NOT NULL,
+            INDEX idx_docs_proj_type (project_code, doc_type, status),
+            INDEX idx_docs_type_updated (doc_type, updated_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS notifications (
+            id VARCHAR(120) PRIMARY KEY,
+            target_user VARCHAR(120) NOT NULL DEFAULT '*',
+            title VARCHAR(255) NOT NULL,
+            body TEXT NULL,
+            link VARCHAR(512) NOT NULL DEFAULT '',
+            read_by_json TEXT NULL,
+            meta_json TEXT NULL,
+            created_at VARCHAR(40) NOT NULL,
+            INDEX idx_notif_target (target_user, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS audit_log (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            actor VARCHAR(120) NOT NULL,
+            action VARCHAR(255) NOT NULL,
+            target VARCHAR(191) NOT NULL DEFAULT '',
+            detail_json MEDIUMTEXT NULL,
+            ip VARCHAR(64) NOT NULL DEFAULT '',
+            created_at VARCHAR(40) NOT NULL,
+            INDEX idx_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS files (
+            id VARCHAR(120) PRIMARY KEY,
+            scope VARCHAR(40) NOT NULL,
+            project_code VARCHAR(64) NOT NULL DEFAULT '',
+            orig_name VARCHAR(255) NOT NULL,
+            mime VARCHAR(120) NOT NULL,
+            size BIGINT NOT NULL,
+            width INT NOT NULL DEFAULT 0,
+            height INT NOT NULL DEFAULT 0,
+            rel_path VARCHAR(512) NOT NULL,
+            uploaded_by VARCHAR(120) NOT NULL,
+            created_at VARCHAR(40) NOT NULL,
+            doc_type VARCHAR(32) NOT NULL DEFAULT '',
+            doc_id VARCHAR(120) NOT NULL DEFAULT '',
+            INDEX idx_files_proj (project_code, scope)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS cms_items (
+            kind VARCHAR(40) NOT NULL,
+            id VARCHAR(120) NOT NULL,
+            slug VARCHAR(191) NOT NULL DEFAULT '',
+            sort_order INT NOT NULL DEFAULT 0,
+            status VARCHAR(40) NOT NULL DEFAULT 'tayang',
+            data_json LONGTEXT NOT NULL,
+            updated_by VARCHAR(120) NULL,
+            updated_at VARCHAR(40) NOT NULL,
+            PRIMARY KEY (kind, id),
+            INDEX idx_cms_kind_status (kind, status, sort_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS cms_settings (
+            kind VARCHAR(64) PRIMARY KEY,
+            data_json LONGTEXT NOT NULL,
+            version INT NOT NULL DEFAULT 1,
+            updated_by VARCHAR(120) NULL,
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS leads (
+            id VARCHAR(120) PRIMARY KEY,
+            created_at VARCHAR(40) NOT NULL,
+            lang VARCHAR(16) NOT NULL DEFAULT 'id',
+            nama VARCHAR(255) NOT NULL,
+            kontak VARCHAR(120) NOT NULL,
+            kota VARCHAR(150) NOT NULL DEFAULT '',
+            layanan VARCHAR(120) NOT NULL DEFAULT '',
+            luas VARCHAR(64) NOT NULL DEFAULT '',
+            anggaran VARCHAR(120) NOT NULL DEFAULT '',
+            jadwal VARCHAR(120) NOT NULL DEFAULT '',
+            deskripsi MEDIUMTEXT NULL,
+            utm_source VARCHAR(120) NOT NULL DEFAULT '',
+            utm_medium VARCHAR(120) NOT NULL DEFAULT '',
+            utm_campaign VARCHAR(120) NOT NULL DEFAULT '',
+            referrer VARCHAR(512) NOT NULL DEFAULT '',
+            status VARCHAR(64) NOT NULL DEFAULT 'Baru',
+            doc_id VARCHAR(120) NOT NULL DEFAULT '',
+            email VARCHAR(191) NOT NULL DEFAULT '',
+            deleted_at VARCHAR(40) NOT NULL DEFAULT '',
+            INDEX idx_leads_created (created_at),
+            INDEX idx_leads_doc (doc_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS rate_limits (
+            key_hash VARCHAR(64) PRIMARY KEY,
+            count INT NOT NULL DEFAULT 0,
+            reset_at BIGINT NOT NULL,
+            INDEX idx_rate_reset (reset_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS ai_memories (
+            id VARCHAR(120) PRIMARY KEY,
+            title VARCHAR(255) NOT NULL,
+            scope VARCHAR(40) NOT NULL DEFAULT 'all',
+            source_type VARCHAR(40) NOT NULL DEFAULT 'text',
+            filename VARCHAR(255) NOT NULL DEFAULT '',
+            content LONGTEXT NOT NULL,
+            active TINYINT NOT NULL DEFAULT 1,
+            updated_by VARCHAR(120) NOT NULL DEFAULT '',
+            created_at VARCHAR(40) NOT NULL,
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS settings (
+            `key` VARCHAR(120) PRIMARY KEY,
+            value LONGTEXT NOT NULL,
+            updated_by VARCHAR(120) NOT NULL DEFAULT 'sistem',
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS roles (
+            id VARCHAR(64) PRIMARY KEY,
+            name VARCHAR(120) NOT NULL UNIQUE,
+            base_level INT NOT NULL DEFAULT 2,
+            is_system TINYINT NOT NULL DEFAULT 0,
+            description TEXT NULL,
+            authorities_json TEXT NULL,
+            valid_from VARCHAR(32) NOT NULL DEFAULT '',
+            valid_until VARCHAR(32) NOT NULL DEFAULT '',
+            updated_by VARCHAR(120) NOT NULL DEFAULT 'sistem',
+            created_at VARCHAR(40) NOT NULL,
+            updated_at VARCHAR(40) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS master_proposals (
+            id VARCHAR(120) PRIMARY KEY,
+            status VARCHAR(40) NOT NULL,
+            kind VARCHAR(40) NOT NULL,
+            data_json LONGTEXT NOT NULL,
+            created_by VARCHAR(120) NOT NULL,
+            created_at VARCHAR(40) NOT NULL,
+            reviewed_by VARCHAR(120) NULL,
+            reviewed_at VARCHAR(40) NULL,
+            note TEXT NULL,
+            INDEX idx_mprop_status (status, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS login_locks (
+            ukey VARCHAR(64) PRIMARY KEY,
+            fails INT NOT NULL DEFAULT 0,
+            window_start BIGINT NOT NULL DEFAULT 0,
+            locked_until BIGINT NOT NULL DEFAULT 0,
+            lock_count INT NOT NULL DEFAULT 0,
+            last_lock BIGINT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS trusted_devices (
+            id VARCHAR(64) PRIMARY KEY,
+            username VARCHAR(120) NOT NULL,
+            token_hash VARCHAR(64) NOT NULL,
+            label VARCHAR(120) NOT NULL DEFAULT '',
+            created_at BIGINT NOT NULL,
+            last_used BIGINT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            INDEX idx_trusted_user (username)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS sec_state (
+            k VARCHAR(120) PRIMARY KEY,
+            v TEXT NULL,
+            updated_at VARCHAR(40) NOT NULL DEFAULT ''
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS clients (
+            id VARCHAR(120) PRIMARY KEY,
+            jenis VARCHAR(64) NOT NULL DEFAULT 'Orang pribadi',
+            nama VARCHAR(191) NOT NULL,
+            nik TEXT NULL,
+            npwp TEXT NULL,
+            perusahaan VARCHAR(191) NOT NULL DEFAULT '',
+            jabatan VARCHAR(120) NOT NULL DEFAULT '',
+            hp TEXT NULL,
+            hp2 TEXT NULL,
+            email VARCHAR(191) NOT NULL DEFAULT '',
+            alamat TEXT NULL,
+            alamat_proyek TEXT NULL,
+            catatan TEXT NULL,
+            projects_json TEXT NULL,
+            created_by VARCHAR(120) NOT NULL DEFAULT '',
+            created_at VARCHAR(40) NOT NULL DEFAULT '',
+            updated_by VARCHAR(120) NOT NULL DEFAULT '',
+            updated_at VARCHAR(40) NOT NULL DEFAULT '',
+            lead_id VARCHAR(120) NOT NULL DEFAULT '',
+            nik_idx VARCHAR(64) NOT NULL DEFAULT '',
+            npwp_idx VARCHAR(64) NOT NULL DEFAULT '',
+            hp_idx VARCHAR(64) NOT NULL DEFAULT '',
+            INDEX idx_clients_nama (nama),
+            INDEX idx_clients_nik_idx (nik_idx),
+            INDEX idx_clients_npwp_idx (npwp_idx),
+            INDEX idx_clients_hp_idx (hp_idx)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS client_links (
+            id VARCHAR(120) PRIMARY KEY,
+            token VARCHAR(120) NOT NULL,
+            token_hash VARCHAR(64) NOT NULL UNIQUE,
+            project_code VARCHAR(64) NOT NULL,
+            label VARCHAR(191) NOT NULL DEFAULT '',
+            created_by VARCHAR(120) NOT NULL,
+            created_at VARCHAR(40) NOT NULL,
+            expires_at VARCHAR(40) NOT NULL,
+            revoked TINYINT NOT NULL DEFAULT 0,
+            snapshot_json LONGTEXT NULL,
+            snapshot_at VARCHAR(40) NOT NULL DEFAULT '',
+            allow_json MEDIUMTEXT NULL,
+            views INT NOT NULL DEFAULT 0,
+            last_view_at VARCHAR(40) NOT NULL DEFAULT '',
+            INDEX idx_client_links_proj (project_code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS client_actions (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            link_id VARCHAR(120) NOT NULL,
+            doc_id VARCHAR(120) NOT NULL,
+            decision VARCHAR(32) NOT NULL,
+            name VARCHAR(191) NOT NULL,
+            note TEXT NULL,
+            ip VARCHAR(64) NOT NULL DEFAULT '',
+            created_at VARCHAR(40) NOT NULL,
+            INDEX idx_client_actions_link (link_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
+    foreach ($stmts as $sql) {
+        $db->exec($sql);
+    }
+}
+
 function da_ensure_schema(PDO $db): void {
+    if (da_db_is_mysql($db)) {
+        da_ensure_schema_mysql($db);
+        return;
+    }
     $db->exec("
         CREATE TABLE IF NOT EXISTS users (
             username TEXT PRIMARY KEY COLLATE NOCASE,
@@ -1400,14 +1963,15 @@ function da_seed_defaults(PDO $db): void {
         'jurnal'     => ['file' => $siteRoot . '/assets/data/jurnal.js',    'var' => 'DA_JURNAL'],
     ];
 
-    $insCms = $db->prepare('
-        INSERT OR IGNORE INTO cms_items (kind, id, slug, sort_order, status, data_json, updated_by, updated_at)
+    $insIgnore = da_sql_insert_ignore($db);
+    $insCms = $db->prepare("
+        {$insIgnore} cms_items (kind, id, slug, sort_order, status, data_json, updated_by, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ');
-    $insSet = $db->prepare('
-        INSERT OR IGNORE INTO cms_settings (kind, data_json, version, updated_by, updated_at)
+    ");
+    $insSet = $db->prepare("
+        {$insIgnore} cms_settings (kind, data_json, version, updated_by, updated_at)
         VALUES (?, ?, 1, ?, ?)
-    ');
+    ");
 
     foreach ($cmsConfigs as $kind => $cfg) {
         $stCnt = $db->prepare('SELECT COUNT(*) FROM cms_items WHERE kind = ?');
@@ -1457,6 +2021,19 @@ function da_seed_defaults(PDO $db): void {
     }
 }
 
+/** Jalankan inisialisasi skema, seed bawaan, migrasi keamanan, dan cek kunci (dipakai sekali per versi skema / CLI). */
+function da_db_init_schema(PDO $pdo, bool $runAfterDeploy = true): void {
+    da_ensure_schema($pdo);
+    da_seed_defaults($pdo);
+    da_migrate_security($pdo);
+    if (function_exists('da_key_check_db')) {
+        da_key_check_db($pdo);
+    }
+    if ($runAfterDeploy) {
+        da_after_deploy($pdo);
+    }
+}
+
 function da_db(): PDO {
     static $pdo = null;
     if ($pdo instanceof PDO) {
@@ -1465,28 +2042,52 @@ function da_db(): PDO {
 
     // Data permanen di luar public_html (tahan deploy ulang) — lihat paths.php.
     require_once __DIR__ . '/paths.php';
-    da_migrate_legacy_data();
     $dataDir = da_data_dir();
-    da_deny_htaccess($dataDir);
+    $cfg = da_db_config();
+    $driver = $cfg['driver'];
 
-    $dbPath = $dataDir . '/portal.sqlite';
-    $pdo = new PDO('sqlite:' . $dbPath, null, null, [
-        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES   => false,
-    ]);
-    $pdo->exec('PRAGMA journal_mode=WAL;');
-    $pdo->exec('PRAGMA synchronous=NORMAL;');
-    $pdo->exec('PRAGMA foreign_keys=ON;');
-    $pdo->exec('PRAGMA busy_timeout=5000;');
-
-    da_ensure_schema($pdo);
-    da_seed_defaults($pdo);
-    da_migrate_security($pdo);
-    if (function_exists('da_key_check_db')) {
-        da_key_check_db($pdo);
+    if ($driver === 'mysql') {
+        $pdo = da_db_connect_mysql($cfg);
+        $dbTag = substr(hash('sha256', ($cfg['host'] ?? '') . '|' . ($cfg['database'] ?? '') . '|' . ($cfg['dsn'] ?? '')), 0, 12);
+    } else {
+        da_migrate_legacy_data();
+        da_deny_htaccess($dataDir);
+        $dbPath = $dataDir . '/portal.sqlite';
+        $pdo = new PDO('sqlite:' . $dbPath, null, null, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+        $pdo->exec('PRAGMA journal_mode=WAL;');
+        $pdo->exec('PRAGMA synchronous=NORMAL;');
+        $pdo->exec('PRAGMA foreign_keys=ON;');
+        $pdo->exec('PRAGMA busy_timeout=15000;');
+        $pdo->exec('PRAGMA cache_size=-16000;');
+        $dbTag = substr(hash('sha256', $dbPath), 0, 12);
     }
-    da_after_deploy($pdo);
+
+    // Fast-path: hindari menjalankan DDL / PRAGMA / seed pada setiap HTTP request (krusial untuk ≥30 input bersamaan).
+    $deploySig = (string)@filemtime(__FILE__) . ':' . (string)@filemtime(da_site_root() . '/index.html') . ':' . (string)DA_SCHEMA_VER;
+    $marker = $dataDir . '/.ready_' . $driver . '_' . $dbTag . '.sig';
+    $needInit = !is_file($marker) || trim((string)@file_get_contents($marker)) !== $deploySig;
+
+    if ($needInit) {
+        $lock = @fopen($dataDir . '/schema_init.lock', 'c');
+        if ($lock && flock($lock, LOCK_EX)) {
+            try {
+                if (!is_file($marker) || trim((string)@file_get_contents($marker)) !== $deploySig) {
+                    da_deny_htaccess($dataDir);
+                    da_db_init_schema($pdo, true);
+                    @file_put_contents($marker, $deploySig, LOCK_EX);
+                }
+            } finally {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        } else {
+            da_db_init_schema($pdo, true);
+        }
+    }
 
     return $pdo;
 }
@@ -1979,10 +2580,11 @@ function da_roles_ensure_seeded(PDO $db): void {
             return;
         }
         $now = da_now();
-        $st = $db->prepare('
-            INSERT OR IGNORE INTO roles (id, name, base_level, is_system, description, authorities_json, valid_from, valid_until, updated_by, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, "", "", "sistem", ?, ?)
-        ');
+        $insIgnore = da_sql_insert_ignore($db);
+        $st = $db->prepare("
+            {$insIgnore} roles (id, name, base_level, is_system, description, authorities_json, valid_from, valid_until, updated_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, '', '', 'sistem', ?, ?)
+        ");
         foreach (da_default_roles() as $r) {
             $st->execute([
                 $r['id'],

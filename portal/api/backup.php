@@ -189,9 +189,88 @@ function da_backup_collect_files(): array {
     return $files;
 }
 
-/** Salinan konsisten basis data ke $dest (VACUUM INTO; cadangan: checkpoint WAL + salin). */
+/** Salinan konsisten basis data ke $dest (SQLite: VACUUM INTO; MySQL: ekspor portabel ke berkas SQLite via PDO). */
 function da_backup_snapshot_db(string $dest): void {
     $db = da_db();
+    if (da_db_is_mysql($db)) {
+        @unlink($dest);
+        $snap = new PDO('sqlite:' . $dest, null, null, [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ]);
+        $snap->exec('PRAGMA synchronous=OFF;');
+        $snap->exec('PRAGMA journal_mode=MEMORY;');
+        da_ensure_schema($snap);
+        $snap->exec("
+            CREATE TABLE IF NOT EXISTS sec_state (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS clients (
+                id TEXT PRIMARY KEY, jenis TEXT NOT NULL DEFAULT 'Orang pribadi', nama TEXT NOT NULL,
+                nik TEXT NOT NULL DEFAULT '', npwp TEXT NOT NULL DEFAULT '', perusahaan TEXT NOT NULL DEFAULT '',
+                jabatan TEXT NOT NULL DEFAULT '', hp TEXT NOT NULL DEFAULT '', hp2 TEXT NOT NULL DEFAULT '',
+                email TEXT NOT NULL DEFAULT '', alamat TEXT NOT NULL DEFAULT '', alamat_proyek TEXT NOT NULL DEFAULT '',
+                catatan TEXT NOT NULL DEFAULT '', projects_json TEXT NOT NULL DEFAULT '[]',
+                created_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT '',
+                updated_by TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '',
+                lead_id TEXT NOT NULL DEFAULT '', nik_idx TEXT NOT NULL DEFAULT '',
+                npwp_idx TEXT NOT NULL DEFAULT '', hp_idx TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS client_links (
+                id TEXT PRIMARY KEY, token TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+                project_code TEXT NOT NULL, label TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL,
+                created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked INTEGER NOT NULL DEFAULT 0,
+                snapshot_json TEXT NOT NULL DEFAULT '', snapshot_at TEXT NOT NULL DEFAULT '',
+                allow_json TEXT NOT NULL DEFAULT '{}', views INTEGER NOT NULL DEFAULT 0, last_view_at TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS client_actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, link_id TEXT NOT NULL, doc_id TEXT NOT NULL,
+                decision TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                ip TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+            );
+        ");
+        $tables = [
+            'users', 'projects', 'project_data', 'library_data', 'docs', 'notifications',
+            'audit_log', 'files', 'cms_items', 'cms_settings', 'leads', 'rate_limits',
+            'ai_memories', 'settings', 'roles', 'master_proposals', 'login_locks',
+            'trusted_devices', 'sec_state', 'clients', 'client_links', 'client_actions',
+        ];
+        $snap->beginTransaction();
+        try {
+            foreach ($tables as $t) {
+                if (!da_table_exists($db, $t)) {
+                    continue;
+                }
+                $rows = $db->query('SELECT * FROM `' . $t . '`')->fetchAll(PDO::FETCH_ASSOC);
+                if (!$rows) {
+                    continue;
+                }
+                $cols = array_keys($rows[0]);
+                $quotedCols = implode(', ', array_map(static fn(string $c): string => '`' . $c . '`', $cols));
+                $ph = implode(', ', array_fill(0, count($cols), '?'));
+                $ins = $snap->prepare("REPLACE INTO `{$t}` ({$quotedCols}) VALUES ({$ph})");
+                foreach ($rows as $row) {
+                    $vals = [];
+                    foreach ($cols as $c) {
+                        $vals[] = $row[$c] ?? '';
+                    }
+                    $ins->execute($vals);
+                }
+            }
+            $snap->commit();
+        } catch (Throwable $e) {
+            if ($snap->inTransaction()) {
+                $snap->rollBack();
+            }
+            @unlink($dest);
+            throw $e;
+        }
+        $snap = null;
+        if (!is_file($dest) || filesize($dest) === 0) {
+            throw new RuntimeException('Salinan basis data MySQL gagal dibuat.');
+        }
+        return;
+    }
+
     try {
         $db->exec('VACUUM INTO ' . $db->quote($dest));
         if (is_file($dest) && filesize($dest) > 0) {

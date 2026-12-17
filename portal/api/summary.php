@@ -201,9 +201,9 @@ function sm_action_company(PDO $db, array $user, array $projects): array {
     $regName = [];
     if (da_tier_level((string)($user['tier'] ?? '')) >= 3) {
         try {
-            $has = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clients'")->fetchColumn();
-            if ($has) {
-                foreach ($db->query('SELECT nama, projects_json FROM clients ORDER BY nama COLLATE NOCASE')->fetchAll() as $c) {
+            if (da_table_exists($db, 'clients')) {
+                $nocase = da_sql_nocase($db);
+                foreach ($db->query("SELECT nama, projects_json FROM clients ORDER BY nama {$nocase}")->fetchAll() as $c) {
                     $cp = json_decode((string)$c['projects_json'], true);
                     foreach (is_array($cp) ? $cp : [] as $pc) {
                         $pc = (string)$pc;
@@ -534,6 +534,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
     da_json(['ok' => false, 'message' => 'Metode tidak didukung.'], 405);
 }
 $user = da_require_auth();
+da_session_close();
 $action = (string)($_GET['action'] ?? 'company');
 $decks = ['company' => 'D0', 'finance' => 'D6', 'hr' => 'D7', 'pengadaan' => 'D5', 'administrasi' => 'D8', 'lapkeu' => 'D6'];
 if (!isset($decks[$action])) {

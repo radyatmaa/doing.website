@@ -34,37 +34,35 @@ if ($level < 3 && !da_user_custom_authority($user, 'client_portal') && !da_user_
 }
 $actor = (string)$user['username'];
 
-$db->exec("
-    CREATE TABLE IF NOT EXISTS clients (
-        id TEXT PRIMARY KEY,
-        jenis TEXT NOT NULL DEFAULT 'Orang pribadi',
-        nama TEXT NOT NULL,
-        nik TEXT NOT NULL DEFAULT '',
-        npwp TEXT NOT NULL DEFAULT '',
-        perusahaan TEXT NOT NULL DEFAULT '',
-        jabatan TEXT NOT NULL DEFAULT '',
-        hp TEXT NOT NULL DEFAULT '',
-        hp2 TEXT NOT NULL DEFAULT '',
-        email TEXT NOT NULL DEFAULT '',
-        alamat TEXT NOT NULL DEFAULT '',
-        alamat_proyek TEXT NOT NULL DEFAULT '',
-        catatan TEXT NOT NULL DEFAULT '',
-        projects_json TEXT NOT NULL DEFAULT '[]',
-        created_by TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL DEFAULT '',
-        updated_by TEXT NOT NULL DEFAULT '',
-        updated_at TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_clients_nama ON clients(nama);
-");
-// kolom lead_id (asal dari CRM) ditambahkan bila tabel lama belum punya
-$hasLead = false;
-foreach ($db->query('PRAGMA table_info(clients)')->fetchAll() as $col) {
-    if (($col['name'] ?? '') === 'lead_id') { $hasLead = true; break; }
-}
-if (!$hasLead) {
-    try { $db->exec("ALTER TABLE clients ADD COLUMN lead_id TEXT NOT NULL DEFAULT ''"); }
-    catch (Throwable $e) { if (stripos($e->getMessage(), 'duplicate column') === false) throw $e; }   // balapan antar-permintaan
+if (!da_db_is_mysql($db)) {
+    $db->exec("
+        CREATE TABLE IF NOT EXISTS clients (
+            id TEXT PRIMARY KEY,
+            jenis TEXT NOT NULL DEFAULT 'Orang pribadi',
+            nama TEXT NOT NULL,
+            nik TEXT NOT NULL DEFAULT '',
+            npwp TEXT NOT NULL DEFAULT '',
+            perusahaan TEXT NOT NULL DEFAULT '',
+            jabatan TEXT NOT NULL DEFAULT '',
+            hp TEXT NOT NULL DEFAULT '',
+            hp2 TEXT NOT NULL DEFAULT '',
+            email TEXT NOT NULL DEFAULT '',
+            alamat TEXT NOT NULL DEFAULT '',
+            alamat_proyek TEXT NOT NULL DEFAULT '',
+            catatan TEXT NOT NULL DEFAULT '',
+            projects_json TEXT NOT NULL DEFAULT '[]',
+            created_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT '',
+            updated_by TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_clients_nama ON clients(nama);
+    ");
+    // kolom lead_id (asal dari CRM) ditambahkan bila tabel lama belum punya
+    if (!in_array('lead_id', da_table_columns($db, 'clients'), true)) {
+        try { $db->exec("ALTER TABLE clients ADD COLUMN lead_id TEXT NOT NULL DEFAULT ''"); }
+        catch (Throwable $e) { if (stripos($e->getMessage(), 'duplicate column') === false) throw $e; }
+    }
 }
 
 // kolom indeks buta + migrasi enkripsi sekali jalan untuk data klien lama (idempoten)
@@ -155,8 +153,7 @@ function cr_portal_map(PDO $db, array $codes): array {
     $codes = array_values(array_unique(array_filter($codes, fn($c) => $c !== '')));
     if (!$codes) return [];
     try {
-        $has = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='client_links'")->fetchColumn();
-        if (!$has) return [];
+        if (!da_table_exists($db, 'client_links')) return [];
         $in = implode(',', array_fill(0, count($codes), '?'));
         $st = $db->prepare("SELECT project_code, revoked, expires_at, last_view_at FROM client_links WHERE project_code IN ($in)");
         $st->execute($codes);
@@ -187,13 +184,15 @@ function cr_fetch(PDO $db, string $id): ?array {
 }
 
 function cr_visible(PDO $db, array $user): array {
-    $rows = $db->query('SELECT * FROM clients ORDER BY nama COLLATE NOCASE')->fetchAll();
+    $nocase = da_sql_nocase($db);
+    $rows = $db->query("SELECT * FROM clients ORDER BY nama {$nocase}")->fetchAll();
     return array_values(array_filter($rows, fn($r) => cr_can_access($user, $r)));
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
+    da_session_close();
     $action = (string)($_GET['action'] ?? 'list');
 
     if ($action === 'list') {

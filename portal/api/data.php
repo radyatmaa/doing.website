@@ -112,6 +112,7 @@ if ($method === 'GET') {
 
     da_api_headers('application/json; charset=utf-8');
     $user = da_require_auth();
+    da_session_close();
     da_backup_tick();                // cadangan harian 23:59 WIB bila cron belum berjalan (kerja berat setelah respons terkirim)
 
     if ($action === 'lib') {
@@ -337,6 +338,7 @@ $user = da_require_auth();
 da_backup_tick();
 $in = da_read_json();
 da_verify_csrf(isset($in['csrf']) ? (string)$in['csrf'] : null);
+da_session_close();
 
 /* ---------------- Helper aturan dokumen & alur persetujuan ---------------- */
 
@@ -606,10 +608,19 @@ function da_data_exec_op(PDO $db, array $user, array $op): array {
             if ($kind === 'baseline' && $userLv < 4) {
                 throw new RuntimeException('Baseline proyek hanya dapat dikunci atau diubah oleh Head atau CEO.', 403);
             }
+            $expectedAt = trim((string)($op['expectedUpdatedAt'] ?? ''));
+            if ($expectedAt !== '') {
+                $stCur = $db->prepare('SELECT updated_at, updated_by FROM project_data WHERE project_code = ? AND kind = ? LIMIT 1' . da_sql_for_update($db));
+                $stCur->execute([$projectCode, $kind]);
+                $curRow = $stCur->fetch();
+                if ($curRow && (string)$curRow['updated_at'] !== '' && (string)$curRow['updated_at'] !== $expectedAt) {
+                    throw new RuntimeException('Data ' . $kind . ' proyek ' . $projectCode . ' baru saja diubah oleh ' . ($curRow['updated_by'] ?: 'pengguna lain') . '. Muat ulang agar perubahan tidak saling menimpa.', 409);
+                }
+            }
             $db->prepare('REPLACE INTO project_data (project_code, kind, data_json, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)')
                ->execute([$projectCode, $kind, json_encode($op['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $user['username'], $now]);
             da_audit($db, $user['username'], 'Ubah data ' . $kind, $projectCode);
-            return ['ok' => true, 'project' => $projectCode, 'kind' => $kind];
+            return ['ok' => true, 'project' => $projectCode, 'kind' => $kind, 'updatedAt' => $now];
         }
 
         case 'reset_project_data': {
@@ -1136,42 +1147,52 @@ if ($action === 'batch_sync') {
     if (!is_array($ops) || count($ops) > 200) {
         da_json(['ok' => false, 'message' => 'Daftar ops batch tidak valid atau melebihi 200 item.'], 400);
     }
-    $results = [];
-    $db->beginTransaction();
     try {
-        foreach ($ops as $idx => $opItem) {
-            if (!is_array($opItem)) {
-                $results[] = ['id' => $idx, 'ok' => false, 'error' => 'Entri op tidak valid.'];
-                continue;
-            }
-            $opId = $opItem['id'] ?? $opItem['opId'] ?? $idx;
-            $sp = 'da_op_' . (int)$idx;
-            $db->exec('SAVEPOINT ' . $sp);
+        $results = da_db_retry($db, static function (PDO $db) use ($user, $ops): array {
+            $resList = [];
+            $db->beginTransaction();
             try {
-                $execOp = is_array($opItem['payload'] ?? null)
-                    ? array_merge($opItem['payload'], ['action' => (string)($opItem['action'] ?? '')])
-                    : $opItem;
-                $res = da_data_exec_op($db, $user, $execOp);
-                $db->exec('RELEASE SAVEPOINT ' . $sp);
-                $results[] = array_merge($res, ['id' => $opId, 'ok' => true]);
+                foreach ($ops as $idx => $opItem) {
+                    if (!is_array($opItem)) {
+                        $resList[] = ['id' => $idx, 'ok' => false, 'error' => 'Entri op tidak valid.'];
+                        continue;
+                    }
+                    $opId = $opItem['id'] ?? $opItem['opId'] ?? $idx;
+                    $sp = 'da_op_' . (int)$idx;
+                    $db->exec('SAVEPOINT ' . $sp);
+                    try {
+                        $execOp = is_array($opItem['payload'] ?? null)
+                            ? array_merge($opItem['payload'], ['action' => (string)($opItem['action'] ?? '')])
+                            : $opItem;
+                        $res = da_data_exec_op($db, $user, $execOp);
+                        $db->exec('RELEASE SAVEPOINT ' . $sp);
+                        $resList[] = array_merge($res, ['id' => $opId, 'ok' => true]);
+                    } catch (Throwable $e) {
+                        if (da_is_transient_db_lock($e)) {
+                            throw $e; // biarkan da_db_retry mengulang seluruh batch secara atomik
+                        }
+                        $db->exec('ROLLBACK TO SAVEPOINT ' . $sp);
+                        $db->exec('RELEASE SAVEPOINT ' . $sp);
+                        $resList[] = ['id' => $opId, 'ok' => false, 'error' => $e->getMessage()];
+                    }
+                }
+                $db->commit();
+                return $resList;
             } catch (Throwable $e) {
-                $db->exec('ROLLBACK TO SAVEPOINT ' . $sp);
-                $db->exec('RELEASE SAVEPOINT ' . $sp);
-                $results[] = ['id' => $opId, 'ok' => false, 'error' => $e->getMessage()];
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                throw $e;
             }
-        }
-        $db->commit();
+        });
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->rollBack();
-        }
         da_json(['ok' => false, 'message' => 'Gagal memproses batch sinkronisasi: ' . $e->getMessage()], 500);
     }
     da_json(['ok' => true, 'results' => $results]);
 }
 
 try {
-    $res = da_data_exec_op($db, $user, $in);
+    $res = da_db_retry($db, static fn(PDO $pdo): array => da_data_exec_op($pdo, $user, $in));
     da_json($res);
 } catch (RuntimeException $e) {
     $code = $e->getCode();
