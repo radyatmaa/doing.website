@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var ENGINE_VER = "20261217a";
+  var ENGINE_VER = "20261217b";
 
   var MOD_LABELS = {
     kolom: "Kolom Beton",
