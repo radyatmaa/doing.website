@@ -188,7 +188,7 @@ try {
 
     $nowIso = da_now();
     $year = gmdate('Y');
-    $db->exec('BEGIN IMMEDIATE');
+    da_tx_begin($db);
     try {
         $stSeq = $db->query("SELECT data_json FROM docs WHERE doc_type = 'LEAD'");
         $maxSeq = 0;
@@ -328,13 +328,11 @@ try {
             ]);
         }
 
-        $db->exec('COMMIT');
+        da_tx_commit($db);
         $savedDb = true;
         da_audit($db, 'web-form', 'Brief baru', $docNo, ['leadId' => $leadId, 'nama' => $data['nama']]);
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
+        da_tx_rollback($db);
         throw $e;
     }
 } catch (Throwable $e) {

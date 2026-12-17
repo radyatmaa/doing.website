@@ -18,9 +18,12 @@ assets/files/*
 !assets/files/.gitkeep
 assets/data/site-files.json
 
-# Kunci enkripsi & cadangan portal — jangan pernah di-commit
+# Kunci enkripsi, konfigurasi DB & cadangan portal — jangan pernah di-commit
 portal/api/data/.da.key*
+portal/api/data/db-config.php
 portal/api/data/backups/
 .doing-secrets/
 doing-backups/
+doing-data/
 portal/api/data/*.lock
+portal/api/data/*.sig

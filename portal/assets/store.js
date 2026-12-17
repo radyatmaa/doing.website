@@ -409,6 +409,8 @@
             });
           });
         }, Promise.resolve()).then(function () {
+          outboxRetryAttempt = 0;
+          clearTimeout(outboxRetryTimer);
           return refreshPendingCount().then(function (n) {
             setSyncState({ state: "synced", pending: n, lastSync: nowIso(), error: null });
             return { ok: true, flushed: flushed, res: lastRes };
@@ -423,11 +425,28 @@
             pending: n,
             error: offline ? null : (err && err.message) || "Gagal sinkronisasi"
           });
+          if (n > 0 && (offline || (err && (err.status === 503 || err.status === 500 || err.status === 429)))) {
+            scheduleOutboxRetry();
+          }
           return { ok: false, offline: offline, error: err && err.message };
         });
       })
       .then(function (r) { flushPromise = null; return r; }, function (e) { flushPromise = null; throw e; });
     return flushPromise;
+  }
+
+  var outboxRetryTimer = null;
+  var outboxRetryAttempt = 0;
+  function scheduleOutboxRetry() {
+    if (outboxRetryAttempt >= 4) return;
+    clearTimeout(outboxRetryTimer);
+    outboxRetryAttempt++;
+    var baseMs = Math.min(16000, 1200 * Math.pow(2, outboxRetryAttempt - 1));
+    var jitterMs = Math.floor(Math.random() * 1200);
+    outboxRetryTimer = setTimeout(function () {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      flushOutbox();
+    }, baseMs + jitterMs);
   }
 
   function queueMutation(action, payload) {

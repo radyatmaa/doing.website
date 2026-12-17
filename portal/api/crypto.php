@@ -169,7 +169,9 @@ function da_key_fingerprint(): string {
  */
 function da_key_check_db(PDO $db): bool {
     try {
-        $db->exec("CREATE TABLE IF NOT EXISTS sec_state (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')");
+        if (!function_exists('da_db_is_mysql') || !da_db_is_mysql($db)) {
+            $db->exec("CREATE TABLE IF NOT EXISTS sec_state (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '')");
+        }
         $fp = da_key_fingerprint();
         $st = $db->prepare("SELECT v FROM sec_state WHERE k = 'key_fp'");
         $st->execute();

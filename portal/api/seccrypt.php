@@ -24,6 +24,9 @@ const SEC_CLIENT_FIELDS = ['nik', 'npwp', 'hp', 'hp2', 'alamat', 'alamat_proyek'
 
 /** Tabel status kecil (penanda migrasi, status cadangan). Idempoten. */
 function sec_ensure_state(PDO $db): void {
+    if (function_exists('da_db_is_mysql') && da_db_is_mysql($db)) {
+        return;
+    }
     $db->exec('CREATE TABLE IF NOT EXISTS sec_state (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT \'\', updated_at TEXT NOT NULL DEFAULT \'\')');
 }
 
@@ -150,10 +153,10 @@ function sec_migrate_docs(PDO $db, bool $force = false): int {
         return 0;
     }
     $n = 0;
-    $db->exec('BEGIN IMMEDIATE');
+    da_tx_begin($db);
     try {
         if (!$force && sec_state_get($db, 'enc_docs_v1') !== null) {
-            $db->exec('COMMIT');
+            da_tx_commit($db);
             return 0;
         }
         $rows = $db->query("SELECT id, data_json FROM docs WHERE doc_type IN ('KAR','PKJ','GAJI')")->fetchAll();
@@ -166,9 +169,9 @@ function sec_migrate_docs(PDO $db, bool $force = false): int {
             }
         }
         sec_state_set($db, 'enc_docs_v1', gmdate('Y-m-d\TH:i:s\Z') . ' rows=' . $n);
-        $db->exec('COMMIT');
+        da_tx_commit($db);
     } catch (Throwable $e) {
-        $db->exec('ROLLBACK');
+        da_tx_rollback($db);
         throw $e;
     }
     return $n;
@@ -192,10 +195,10 @@ function sec_blind(string $v): string {
 
 /** Tambah kolom indeks buta ke tabel clients bila belum ada (dipanggil setelah tabel dibuat). */
 function sec_ensure_client_columns(PDO $db): void {
-    $have = [];
-    foreach ($db->query('PRAGMA table_info(clients)')->fetchAll() as $col) {
-        $have[(string)($col['name'] ?? '')] = true;
+    if (function_exists('da_db_is_mysql') && da_db_is_mysql($db)) {
+        return; // sudah dibuat oleh da_ensure_schema_mysql
     }
+    $have = array_flip(da_table_columns($db, 'clients'));
     foreach (['nik_idx', 'npwp_idx', 'hp_idx'] as $c) {
         if (!isset($have[$c])) {
             try {
@@ -233,16 +236,15 @@ function sec_migrate_clients(PDO $db, bool $force = false): int {
     if (!$force && sec_state_get($db, 'enc_clients_v1') !== null) {
         return 0;
     }
-    $has = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='clients'")->fetchColumn();
-    if (!$has) {
+    if (!da_table_exists($db, 'clients')) {
         return 0;   // tabel belum ada: tidak ada data lama; klien baru langsung terenkripsi
     }
     sec_ensure_client_columns($db);
     $n = 0;
-    $db->exec('BEGIN IMMEDIATE');
+    da_tx_begin($db);
     try {
         if (!$force && sec_state_get($db, 'enc_clients_v1') !== null) {
-            $db->exec('COMMIT');
+            da_tx_commit($db);
             return 0;
         }
         $up = $db->prepare('UPDATE clients SET nik=?, npwp=?, hp=?, hp2=?, alamat=?, alamat_proyek=?, nik_idx=?, npwp_idx=?, hp_idx=? WHERE id=?');
@@ -259,9 +261,9 @@ function sec_migrate_clients(PDO $db, bool $force = false): int {
             $n++;
         }
         sec_state_set($db, 'enc_clients_v1', gmdate('Y-m-d\TH:i:s\Z') . ' rows=' . $n);
-        $db->exec('COMMIT');
+        da_tx_commit($db);
     } catch (Throwable $e) {
-        $db->exec('ROLLBACK');
+        da_tx_rollback($db);
         throw $e;
     }
     return $n;

@@ -87,7 +87,7 @@ function da_chat_push_lead(PDO $db, array $data, string $lang, string $page): ar
     $leadId = 'lead-' . gmdate('YmdHis') . '-' . bin2hex(random_bytes(3));
     $docId = 'lead-' . base_convert((string)(int)(microtime(true) * 1000), 10, 36) . '-' . bin2hex(random_bytes(3));
 
-    $db->exec('BEGIN IMMEDIATE');
+    da_tx_begin($db);
     try {
         $maxSeq = 0;
         foreach ($db->query("SELECT data_json FROM docs WHERE doc_type = 'LEAD'")->fetchAll() as $r) {
@@ -160,13 +160,11 @@ function da_chat_push_lead(PDO $db, array $data, string $lang, string $page): ar
             $insNotif->execute(['n-' . bin2hex(random_bytes(8)), (string)$uRow['username'], $notifTitle, $tipe ?: 'Konsultasi AI', 'crm/#LEAD:' . $docId, '[]', $notifMeta ?: '{}', $nowIso]);
         }
 
-        $db->exec('COMMIT');
+        da_tx_commit($db);
         da_audit($db, 'ai-chatbox', 'Lead otomatis dari Tanya Kami AI', $docNo, ['leadId' => $leadId, 'nama' => $nama]);
         return ['ok' => true, 'leadNo' => $docNo, 'summary' => $pesan];
     } catch (Throwable $e) {
-        if ($db->inTransaction()) {
-            $db->exec('ROLLBACK');
-        }
+        da_tx_rollback($db);
         throw $e;
     }
 }

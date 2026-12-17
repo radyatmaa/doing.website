@@ -20,35 +20,37 @@ declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 
 $db = da_db();
-$db->exec("
-    CREATE TABLE IF NOT EXISTS client_links (
-        id TEXT PRIMARY KEY,
-        token TEXT NOT NULL,
-        token_hash TEXT NOT NULL UNIQUE,
-        project_code TEXT NOT NULL,
-        label TEXT NOT NULL DEFAULT '',
-        created_by TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        revoked INTEGER NOT NULL DEFAULT 0,
-        snapshot_json TEXT NOT NULL DEFAULT '',
-        snapshot_at TEXT NOT NULL DEFAULT '',
-        allow_json TEXT NOT NULL DEFAULT '{}',
-        views INTEGER NOT NULL DEFAULT 0,
-        last_view_at TEXT NOT NULL DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_client_links_proj ON client_links(project_code);
-    CREATE TABLE IF NOT EXISTS client_actions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        link_id TEXT NOT NULL,
-        doc_id TEXT NOT NULL,
-        decision TEXT NOT NULL,
-        name TEXT NOT NULL,
-        note TEXT NOT NULL DEFAULT '',
-        ip TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL
-    );
-");
+if (!da_db_is_mysql($db)) {
+    $db->exec("
+        CREATE TABLE IF NOT EXISTS client_links (
+            id TEXT PRIMARY KEY,
+            token TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            project_code TEXT NOT NULL,
+            label TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            revoked INTEGER NOT NULL DEFAULT 0,
+            snapshot_json TEXT NOT NULL DEFAULT '',
+            snapshot_at TEXT NOT NULL DEFAULT '',
+            allow_json TEXT NOT NULL DEFAULT '{}',
+            views INTEGER NOT NULL DEFAULT 0,
+            last_view_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_client_links_proj ON client_links(project_code);
+        CREATE TABLE IF NOT EXISTS client_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            link_id TEXT NOT NULL,
+            doc_id TEXT NOT NULL,
+            decision TEXT NOT NULL,
+            name TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            ip TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+    ");
+}
 
 function cl_link_by_token(PDO $db, string $t): array {
     if (!preg_match('/^[a-f0-9]{48}$/', $t)) {
@@ -242,9 +244,9 @@ if ($action === 'decide') {
     if ($decision === 'tolak' && $note === '') {
         da_json(['ok' => false, 'message' => 'Mohon tuliskan alasan penolakan.'], 400);
     }
-    $db->exec('BEGIN IMMEDIATE');
+    da_tx_begin($db);
     try {
-        $st = $db->prepare('SELECT * FROM docs WHERE id = ? AND project_code = ? LIMIT 1');
+        $st = $db->prepare('SELECT * FROM docs WHERE id = ? AND project_code = ? LIMIT 1' . da_sql_for_update($db));
         $st->execute([$docId, (string)$link['project_code']]);
         $row = $st->fetch();
         if (!$row) {
@@ -276,9 +278,9 @@ if ($action === 'decide') {
                     $page . '#' . ($doc['type'] ?? '') . ':' . $docId, '[]',
                     json_encode(['from' => 'klien', 'fromName' => $name, 'type' => 'klien', 'docId' => $docId, 'docType' => $doc['type'] ?? '', 'project' => $link['project_code']], JSON_UNESCAPED_UNICODE) ?: '{}', $now]);
         }
-        $db->exec('COMMIT');
+        da_tx_commit($db);
     } catch (Throwable $e) {
-        if ($db->inTransaction()) $db->exec('ROLLBACK');
+        da_tx_rollback($db);
         $code = (int)$e->getCode();
         da_json(['ok' => false, 'message' => $e instanceof RuntimeException ? $e->getMessage() : 'Gagal menyimpan keputusan.'], $code >= 400 && $code < 600 ? $code : 500);
     }
