@@ -18,7 +18,7 @@ body = f'''      <div class="am" data-ahsp-master>
 {NOJS}'''
 bp.shell("D1", "data/ahsp", "AHSP master",
          "Pustaka analisa harga satuan acuan perusahaan: AHSP PUPR Cipta Karya dan AHSP Jakarta untuk RAB, AHSP RAP do/ing untuk RAP. Koefisien tetap per analisa, harga mengikuti kota proyek. Proyek memanggil analisa dari sini lalu menyuntingnya sendiri; master tidak otomatis masuk proyek.",
-         body, scripts=["assets/xlsx.js", "assets/d3-biaya.js", "assets/master-import.js", "assets/ahsp-master.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css"],
+         body, scripts=["assets/xlsx.js", "assets/detail-guide.js", "assets/d3-biaya.js", "assets/master-import.js", "assets/ahsp-master.js"], styles=["assets/css/d3-biaya.css", "assets/css/ahsp-master.css", "assets/css/master-import.css", "assets/css/detail-guide.css"],
          subnav=bp.SUBNAV["D1"], doc_title="AHSP master", libs=["ahsp:PUPR", "ahsp:DKI", "ahsp:DOING"])
 
 body = f'''      <div class="am" data-master="dhsp">

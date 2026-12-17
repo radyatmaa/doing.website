@@ -1042,6 +1042,7 @@
         (isEmptyA(a) ? badge("warn", "Belum berisi koefisien") : "") +
         (MM ? "" : '<span class="muted small">Dipakai: ' + esc(usageTxt(uu) || "belum ada") + "</span>") +
         (a.src ? srcBadge(a, set) + diffBadge(masterDiff(a, set, code)) : "") +
+        '<button type="button" class="btn btn--sm" data-act="guide" title="Buka panduan gambar parametrik &amp; pecah koefisien (kusen, beton, dinding, dll.)">📐 Panduan Visual &amp; Koefisien</button>' +
         (!ro && masterDiff(a, set, code) === "diff" ? '<button type="button" class="btn btn--sm" data-act="upd" data-c="' + esc(code) + '">Perbarui dari master</button>' : "") + "</div>";
 
       if (!MM) {
@@ -1441,6 +1442,61 @@
       var g = function (k) { var x = $('[data-a="' + k + '"]', ed); return x ? x.value.trim() : ""; };
       if (act === "save") sv.save(true);
       else if (act === "reset") sv.reset(function () { load(); route(); });
+      else if (act === "guide" && cur) {
+        if (!window.DADetailGuide) { tell("Modul panduan visual belum termuat. Muat ulang halaman."); return; }
+        var aCur = A()[cur];
+        if (!aCur) return;
+        DAUI.modal({
+          title: "Panduan Visual & Pecah Koefisien — " + cur,
+          wide: true,
+          body: '<div id="ahsp-dg-host"></div>',
+          onOpen: function (w, closeModal) {
+            var host = $("#ahsp-dg-host", w);
+            if (!host) return;
+            window.DADetailGuide.mount(host, {
+              mode: "ahsp",
+              layout: "modal",
+              itemName: aCur.name || "",
+              itemUnit: aCur.unit || "",
+              onApplyAhsp: canEdit() ? function (rows, tpl) {
+                var added = 0;
+                ensure(aCur);
+                (rows || []).forEach(function (r) {
+                  if (!r || !(r.koef > 0)) return;
+                  var gi = r.ahspGroup === "upah" ? 0 : r.ahspGroup === "sewa" ? 2 : 1;
+                  var grp = aCur.groups[gi];
+                  if (!grp) return;
+                  var gk = GK[gi];
+                  var pool = (H && H[gk]) || [];
+                  var low = String(r.label || "").toLowerCase();
+                  var matched = pool.filter(function (x) {
+                    var xn = String(x.name || "").toLowerCase();
+                    return xn && (xn.indexOf(low.split(" ")[0]) >= 0 && low.split(" ").slice(0, 2).every(function (tk) { return tk.length < 3 || xn.indexOf(tk) >= 0; }));
+                  })[0];
+                  var code = matched ? matched.code : ("G-" + tpl.id.toUpperCase().slice(0, 3) + "-" + (grp.rows.length + 1));
+                  var name = matched ? matched.name : r.label;
+                  var unit = matched ? (matched.unit || r.unit) : r.unit;
+                  var price = matched ? (+matched.price || 0) : 0;
+                  var existing = grp.rows.filter(function (x) { return String(x.name || "").toLowerCase() === String(name).toLowerCase(); })[0];
+                  if (existing) {
+                    existing.koef = r.koef;
+                  } else {
+                    grp.rows.push({ code: code, name: name, unit: unit, koef: r.koef, price: price });
+                  }
+                  added++;
+                });
+                if (added) {
+                  sv.mark();
+                  detail(cur);
+                  toast(added + " komponen koefisien dari panduan " + tpl.name + " dimasukkan ke AHSP " + cur + ". Klik Simpan untuk menyimpan.", "ok");
+                  if (typeof closeModal === "function") closeModal(true);
+                }
+              } : null
+            });
+          },
+          buttons: [{ label: "Tutup", primary: true, value: true }]
+        });
+      }
       else if (act === "af") { af = b.getAttribute("data-v") || ""; list(); }
       else if (act === "switchmode") {
         sv.flush();

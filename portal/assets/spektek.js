@@ -714,7 +714,7 @@
         Sinkron Uraian Pekerjaan RAB + Material dari AHSP + Kelas A–D
      ========================================================= */
   function startProject(root) {
-    var proj = S.current() || "", rab = [], AS = {}, master = [], state = { defaultKelas: "B", items: {} }, q = "", dirty = false, saveTimer = null;
+    var proj = S.current() || "", rab = [], AS = {}, master = [], state = { defaultKelas: "B", items: {} }, q = "", secFlt = "all", statusFlt = "all", collapsedSecs = {}, dirty = false, saveTimer = null;
     function canEdit() { return S.atLeast("Team Leader"); }
 
     function ahspSetsForProj() {
@@ -942,23 +942,51 @@
           '<span class="st-cls st-cls--D">D:' + clsCount.D + "</span>" +
         "</strong></div></div>";
 
+      var allSecKeys = rab.map(function (sec) { return String(sec.no || ""); });
+      var allCollapsed = allSecKeys.length > 0 && allSecKeys.every(function (k) { return !!collapsedSecs[k]; });
+      var secFilterOpts = '<option value="all">Semua Kategori (' + rab.length + ')</option>' + rab.map(function (sec) {
+        return '<option value="' + esc(sec.no) + '"' + (secFlt === String(sec.no) ? " selected" : "") + ">" + esc(sec.no + ". " + sec.name) + "</option>";
+      }).join("");
+
       h += '<div class="st-bar">' +
         '<div class="st-bar__group">' +
-          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, kelompok, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:260px">' +
+          '<input type="search" class="dc-in dc-q" data-st="q" placeholder="Cari WBS, kelompok, uraian pekerjaan, atau material…" value="' + esc(q) + '" style="min-width:230px">' +
+          '<select class="dc-in" data-st="sec" aria-label="Filter kategori">' + secFilterOpts + "</select>" +
+          '<select class="dc-in" data-st="status" aria-label="Filter status pengisian">' +
+            '<option value="all"' + (statusFlt === "all" ? " selected" : "") + ">Semua Status</option>" +
+            '<option value="todo"' + (statusFlt === "todo" ? " selected" : "") + ">Belum Diisi</option>" +
+            '<option value="done"' + (statusFlt === "done" ? " selected" : "") + ">Sudah Diisi</option>" +
+            '<option value="A"' + (statusFlt === "A" ? " selected" : "") + ">Kelas A</option>" +
+            '<option value="B"' + (statusFlt === "B" ? " selected" : "") + ">Kelas B</option>" +
+            '<option value="C"' + (statusFlt === "C" ? " selected" : "") + ">Kelas C</option>" +
+            '<option value="D"' + (statusFlt === "D" ? " selected" : "") + ">Kelas D (Red Flag)</option>" +
+          "</select>" +
+          (rab.length ? '<button type="button" class="btn btn--sm" data-act="toggle-all-secs">' + (allCollapsed ? "▾ Buka Semua Kategori" : "▴ Tutup Semua Kategori") + "</button>" : "") +
         "</div>" +
-        (!ro && totalMats ? '<div class="st-bar__group"><span class="muted small">Terapkan kelas massal ke semua material:</span><div class="st-cls-pick">' +
+        (!ro && totalMats ? '<div class="st-bar__group"><span class="muted small">Kelas massal:</span><div class="st-cls-pick">' +
           ["A", "B", "C", "D"].map(function (c) {
             return '<button type="button" class="st-cls-btn" data-act="bulk" data-cls="' + c + '" title="Terapkan Kelas ' + c + ' ke seluruh material">Kelas ' + c + "</button>";
           }).join("") +
         "</div></div>" : "") +
         "</div>";
 
+      if (rab.length > 1) {
+        h += '<nav class="st-catnav" aria-label="Lompat ke kategori Spesifikasi Teknik">' +
+          '<span class="st-catnav__lbl">Navigasi Kategori:</span>' +
+          rab.map(function (sec) {
+            return '<button type="button" class="st-catnav__btn" data-act="jump-sec" data-sec="' + esc(sec.no) + '">' + esc(sec.no + ". " + sec.name) + "</button>";
+          }).join("") +
+        "</nav>";
+      }
+
       if (!rab.length) {
         h += '<p class="fx-emptylist">Belum ada uraian pekerjaan di RAB proyek ini. Tambahkan pekerjaan di <a href="../rab/">halaman RAB</a> terlebih dahulu — daftar pekerjaan di sini otomatis tersinkron.</p>';
       } else {
         var shownSecs = 0;
         rab.forEach(function (sec) {
-          var secInner = "";
+          var secKey = String(sec.no || "");
+          if (secFlt !== "all" && secKey !== secFlt) return;
+          var secInner = "", secWorkCnt = 0, secMatCnt = 0, secFilledCnt = 0;
           (sec.subs || []).forEach(function (sub) {
             var subInner = "", lastG = "";
             (sub.items || []).forEach(function (it) {
@@ -968,6 +996,20 @@
                 var hay = (it.wbs + " " + gName + " " + nm(it) + " " + mats.map(function (m) { return m.name; }).join(" ")).toLowerCase();
                 if (hay.indexOf(s) < 0) return;
               }
+              if (statusFlt !== "all") {
+                var matSpecs = mats.map(function (m) { return getMatSpec(it, m); });
+                var anyFilled = matSpecs.some(function (ms) { return !!(ms.kelas || ms.spec); });
+                var allFilled = mats.length > 0 && matSpecs.every(function (ms) { return !!(ms.kelas || ms.spec); });
+                if (statusFlt === "todo" && allFilled) return;
+                if (statusFlt === "done" && !anyFilled) return;
+                if (["A", "B", "C", "D"].indexOf(statusFlt) >= 0 && !matSpecs.some(function (ms) { return ms.kelas === statusFlt; })) return;
+              }
+              secWorkCnt++;
+              mats.forEach(function (m) {
+                secMatCnt++;
+                var ms0 = getMatSpec(it, m);
+                if (ms0.kelas || ms0.spec) secFilledCnt++;
+              });
               if (gName !== lastG) {
                 lastG = gName;
                 if (gName) subInner += '<div class="st-grphead"><span>▸ ' + esc(gName) + "</span></div>";
@@ -1048,10 +1090,20 @@
           });
           if (secInner) {
             shownSecs++;
-            h += '<section class="st-sec"><header class="st-sechead"><strong>' + esc(sec.no) + ". " + esc(sec.name) + "</strong></header>" + secInner + "</section>";
+            var isCol = !!collapsedSecs[secKey];
+            h += '<section class="st-sec' + (isCol ? " is-collapsed" : "") + '" id="st-sec-' + esc(secKey) + '">' +
+              '<button type="button" class="st-sechead" data-act="toggle-sec" data-sec="' + esc(secKey) + '">' +
+                '<strong>' + (isCol ? "▸ " : "▾ ") + esc(sec.no) + ". " + esc(sec.name) + '</strong>' +
+                '<span class="st-sechead__meta">' +
+                  '<span>' + secWorkCnt + ' pekerjaan</span>' +
+                  '<span class="badge ' + (secMatCnt > 0 && secFilledCnt === secMatCnt ? "badge--ok" : "badge--neutral") + '">' + secFilledCnt + '/' + secMatCnt + ' material terisi</span>' +
+                '</span>' +
+              '</button>' +
+              '<div class="st-secbody">' + secInner + '</div>' +
+            '</section>';
           }
         });
-        if (!shownSecs) h += '<p class="fx-emptylist">Tidak ada pekerjaan atau material yang cocok dengan pencarian.</p>';
+        if (!shownSecs) h += '<p class="fx-emptylist">Tidak ada pekerjaan atau material yang cocok dengan filter / pencarian.</p>';
       }
 
       var keepFocus = document.activeElement && document.activeElement.getAttribute("data-st") === "q";
@@ -1082,6 +1134,9 @@
 
     root.addEventListener("change", function (e) {
       var t = e.target;
+      var stF = t.getAttribute("data-st");
+      if (stF === "sec") { secFlt = t.value; render(); return; }
+      if (stF === "status") { statusFlt = t.value; render(); return; }
       if (t.getAttribute("data-mf") === "refId") {
         var box = t.closest(".st-mat"); if (!box) return;
         var wbs = box.getAttribute("data-wbs"), mk = box.getAttribute("data-mkey");
@@ -1106,6 +1161,28 @@
     root.addEventListener("click", function (e) {
       var b = e.target.closest("[data-act]"); if (!b) return;
       var act = b.getAttribute("data-act");
+      if (act === "toggle-sec") {
+        var sk = b.getAttribute("data-sec");
+        collapsedSecs[sk] = !collapsedSecs[sk];
+        render();
+        return;
+      }
+      if (act === "toggle-all-secs") {
+        var keys = rab.map(function (sec) { return String(sec.no || ""); });
+        var anyOpen = keys.some(function (k) { return !collapsedSecs[k]; });
+        keys.forEach(function (k) { collapsedSecs[k] = anyOpen; });
+        render();
+        return;
+      }
+      if (act === "jump-sec") {
+        var jsk = b.getAttribute("data-sec");
+        if (secFlt !== "all" && secFlt !== jsk) secFlt = "all";
+        collapsedSecs[jsk] = false;
+        render();
+        var el = document.getElementById("st-sec-" + jsk);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       if (act === "save") { saveNow(true); return; }
       if (act === "newdoc") { saveNow(false); return; }
       if (act === "xlsx") { saveNow(false); exportXlsx(false); return; }

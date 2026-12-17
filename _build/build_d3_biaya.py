@@ -11,7 +11,7 @@ bp.OUT = os.path.join(sys.argv[1] if len(sys.argv) > 1 else "..", "portal")
 D3_SUBNAV = bp.SUBNAV["D3"]
 
 SCRIPTS = ["assets/xlsx.js", "assets/master-import.js", "assets/d3-biaya.js"]
-STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css"]
+STYLES = ["assets/css/d3-biaya.css", "assets/css/master-import.css", "assets/css/detail-guide.css"]
 PLUS = ["assets/plus-biaya.js"]   # BTL (RAP) dan RAPL
 
 
@@ -46,7 +46,7 @@ page("harga", "perencanaan/harga", "Bahan, Jasa & Sewa (harga satuan dasar)",
      "Daftar harga bahan, jasa (tenaga), dan sewa alat milik proyek ini, dipakai semua analisa AHSP di proyek. Panggil harga dasar kota dari master (dengan tambahan harga lokasi bila perlu), lalu sesuaikan untuk proyek. Material atau harga baru untuk master diusulkan di bawah.", None,
      extra=["assets/master-usulan.js"], after='\n      <div data-usulan id="usulan"></div>')
 page("ahsp", "perencanaan/ahsp", "Analisa Harga Satuan Pekerjaan (AHSP)",
-     "AHSP proyek: salinan dari master (PUPR Cipta Karya, Jakarta, RAB sendiri, RAP do/ing) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP", libs=MASTER_LIBS)
+     "AHSP proyek: salinan dari master (PUPR Cipta Karya, Jakarta, RAB sendiri, RAP do/ing) dan analisis sendiri. Panggil dari master, lalu sunting di proyek tanpa mengubah master. Harga mengikuti daftar Bahan, Jasa & Sewa proyek.", "AHSP", extra=["assets/detail-guide.js"], libs=MASTER_LIBS)
 
 # Spesifikasi Teknik (sinkron uraian pekerjaan RAB + material AHSP + pemilihan kelas material A–D dari Master Data)
 _spek_body = '''      <div class="dc st-wrap" data-spek="proyek">
@@ -67,7 +67,7 @@ _bv_body = '''      <div class="dc bv-wrap" data-bv="proyek">
       </div>
       <noscript><p class="mock-note">Halaman ini memerlukan JavaScript.</p></noscript>'''
 bp.shell("D3", "perencanaan/volume", "Backup Volume &amp; Pemecahan Pekerjaan (QTO)",
-         "Tentukan jenis pekerjaan di RAB, lalu pecah perhitungan volumenya per lokasi/area, dimensi (P×L×T, segitiga, trapesium, lingkaran), dan pengurang bukaan (−) di sini. Total volume tersinkron otomatis ke kolom Volume RAB.",
-         _bv_body, scripts=["assets/xlsx.js", "assets/backup-volume.js"],
-         styles=["assets/css/d3-biaya.css", "assets/css/backup-volume.css"], subnav=D3_SUBNAV, doc_title="Backup Volume")
+         "Tentukan jenis pekerjaan di RAB, lalu pecah perhitungan volumenya per lokasi/area, dimensi, panduan visual parametrik, dan pengurang bukaan (−) di sini. Total volume tersinkron otomatis ke kolom Volume RAB.",
+         _bv_body, scripts=["assets/xlsx.js", "assets/detail-guide.js", "assets/backup-volume.js"],
+         styles=["assets/css/d3-biaya.css", "assets/css/detail-guide.css", "assets/css/backup-volume.css"], subnav=D3_SUBNAV, doc_title="Backup Volume")
 print("D3 biaya selesai")
