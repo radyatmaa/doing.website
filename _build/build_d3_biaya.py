@@ -30,12 +30,16 @@ def page(key, folder, title, intro, doc_type, extra=(), libs=(), after="", subna
     bp.shell("D3", folder, title, intro, body, scripts=list(extra) + SCRIPTS, styles=STYLES, subnav=subnav or D3_SUBNAV, doc_title=title, libs=libs)
 
 
+page("rekap", "perencanaan/rekapitulasi", "Rekapitulasi RAB",
+     "Rekapitulasi nilai dan bobot per Kategori & Sub Kategori RAB, pembulatan Rp 10.000, terbilang, serta perbandingan terhadap RAP langsung. Tersinkron otomatis dengan RAB proyek.", None)
 page("rab", "perencanaan/rab", "Rencana Anggaran Biaya (RAB)",
      "Harga kontrak/tender untuk klien, dengan AHSP resmi (PUPR Cipta Karya, Jakarta) atau AHSP RAB sendiri. Seksi, sub, item; total, bobot, dan pembulatan terhitung otomatis. Impor/ekspor Excel, persetujuan, dan PDF.", "RAB",
      extra=["assets/detail-guide.js", "assets/backup-volume.js"])
 page("rap", "perencanaan/rap", "Rencana Anggaran Pelaksanaan (RAP)",
      "Anggaran pelaksanaan internal dengan AHSP perusahaan sendiri: biaya langsung per item, biaya tidak langsung (overhead, BPJS Jakon, SMKK, kontinjensi), dan margin. Bukan untuk klien.", "RAP",
      extra=["assets/detail-guide.js"] + PLUS)
+page("tenagakerja", "perencanaan/tenaga-kerja", "Perkiraan Tenaga Kerja",
+     "Estimasi kebutuhan tenaga kerja (Orang-Hari / OH, rata-rata harian, puncak tenaga kerja, dan estimasi biaya upah) yang dihitung otomatis dari koefisien AHSP RAB dan jadwal pelaksanaan.", None)
 # RAPL ada di menu Konstruksi (realisasi lapangan); hak akses tetap deck D3 karena memuat angka RAP.
 page("rapl", "konstruksi/rapl", "Realisasi lapangan (RAPL)",
      "Biaya nyata di lapangan per item dan seksi WBS dari dokumen yang disetujui (pembelian, upah, mandor, lembur, kas kecil, pembayaran) dan realisasi manual, dibandingkan dengan RAB dan RAP.", "RPL", PLUS, subnav=bp.SUBNAV["D4"])

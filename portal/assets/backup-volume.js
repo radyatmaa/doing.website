@@ -556,32 +556,49 @@
 
       var rabListHtml = grouped.length ? grouped.map(function (g) {
         var isCol = !!state.collapsedSecs[g.key];
-        var cards = g.items.map(function (it) {
-          var en = localBv.byWbs[it.wbs];
-          var cnt = (en && en.rows) ? en.rows.length : 0;
-          var tot = calcEntryTotals(en);
-          var isDiff = cnt > 0 && Math.abs(tot.net - it.vol) > 0.001;
-          var isSel = it.wbs === activeItem.wbs;
-          return '<button type="button" class="bv-item' + (isSel ? " is-active" : "") + '" data-bv-pick="' + esc(it.wbs) + '">' +
-            '<div class="bv-item__top">' +
-              '<span class="bv-item__wbs">' + esc(it.wbs) + '</span>' +
-              (cnt
-                ? '<span class="badge ' + (isDiff ? "badge--warn" : "badge--ok") + '" style="font-size:10px">' + cnt + ' baris</span>'
-                : '<span class="bv-item__man">Manual</span>') +
-            '</div>' +
-            '<div class="bv-item__nm">' + esc(it.name) + '</div>' +
-            '<div class="bv-item__meta">' +
-              '<span>' + esc(it.group || (it.subNo !== "-" ? it.subNo + " " + it.subName : it.secNo)) + '</span>' +
-              '<strong><span data-bv-item-vol>' + nf(it.vol, 2) + '</span> ' + esc(it.unit || "") + '</strong>' +
-            '</div>' +
-          '</button>';
+        // Kelompokkan 4 tingkat: Kategori -> Sub Kategori -> Kelompok -> Pekerjaan
+        var subOrder = [], subMap = {};
+        g.items.forEach(function (it) {
+          var sk = (it.subNo || "-") + "|" + (it.subName || "");
+          if (!subMap[sk]) { subMap[sk] = { no: it.subNo, name: it.subName, grps: [], gMap: {} }; subOrder.push(subMap[sk]); }
+          var gk = String(it.group || "").trim();
+          if (!subMap[sk].gMap[gk]) { subMap[sk].gMap[gk] = { name: gk, items: [] }; subMap[sk].grps.push(subMap[sk].gMap[gk]); }
+          subMap[sk].gMap[gk].items.push(it);
+        });
+        var bodyInner = subOrder.map(function (sb) {
+          var sh = (sb.no && sb.no !== "-") ? '<div class="bv-sub-hdr">' + esc(sb.no + ". " + (sb.name || "")) + '</div>' : '';
+          var gh = sb.grps.map(function (gr) {
+            var gTitle = gr.name ? '<div class="bv-grp-hdr">▸ ' + esc(gr.name) + '</div>' : '';
+            var cards = gr.items.map(function (it) {
+              var en = localBv.byWbs[it.wbs];
+              var cnt = (en && en.rows) ? en.rows.length : 0;
+              var tot = calcEntryTotals(en);
+              var isDiff = cnt > 0 && Math.abs(tot.net - it.vol) > 0.001;
+              var isSel = it.wbs === activeItem.wbs;
+              return '<button type="button" class="bv-item' + (isSel ? " is-active" : "") + '" data-bv-pick="' + esc(it.wbs) + '">' +
+                '<div class="bv-item__top">' +
+                  '<span class="bv-item__wbs">' + esc(it.wbs) + '</span>' +
+                  (cnt
+                    ? '<span class="badge ' + (isDiff ? "badge--warn" : "badge--ok") + '" style="font-size:10px">' + cnt + ' baris</span>'
+                    : '<span class="bv-item__man">Manual</span>') +
+                '</div>' +
+                '<div class="bv-item__nm">' + esc(it.name) + '</div>' +
+                '<div class="bv-item__meta">' +
+                  '<span>' + esc(it.group || (it.subNo !== "-" ? it.subNo + " " + it.subName : it.secNo)) + '</span>' +
+                  '<strong><span data-bv-item-vol>' + nf(it.vol, 2) + '</span> ' + esc(it.unit || "") + '</strong>' +
+                '</div>' +
+              '</button>';
+            }).join("");
+            return gTitle + '<div class="bv-rab-grid">' + cards + '</div>';
+          }).join("");
+          return sh + gh;
         }).join("");
         return '<div class="bv-cat-blk">' +
           '<button type="button" class="bv-cat-hdr" data-bv-cat="' + esc(g.key) + '">' +
             '<span>' + (isCol ? "▸ " : "▾ ") + esc(g.no + ". " + g.name) + '</span>' +
             '<span class="bv-cat-hdr__cnt">' + g.items.length + ' pekerjaan</span>' +
           '</button>' +
-          '<div class="bv-cat-body' + (isCol ? " is-collapsed" : "") + '"><div class="bv-rab-grid">' + cards + '</div></div>' +
+          '<div class="bv-cat-body' + (isCol ? " is-collapsed" : "") + '">' + bodyInner + '</div>' +
         '</div>';
       }).join("") : '<p class="muted small" style="padding:18px;text-align:center">Tidak ada pekerjaan RAB yang cocok dengan filter.</p>';
 
@@ -954,14 +971,17 @@
 
     DAUI.modal({
       title: "Pecah Volume (Backup) — " + wbs,
-      wide: true,
+      xl: true,
       dismiss: null,
       body:
         '<div class="bv-pop-head">' +
           '<div><strong>' + esc(item.name || "") + '</strong> <span class="muted small">(' + esc(item.unit || "—") + ' · Vol RAB saat ini: ' + nf(item.vol, 3) + ')</span></div>' +
-          '<a class="btn btn--sm btn--ghost" href="' + fullHref + '">Buka Panel Pecah Volume Penuh ↗</a>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn--sm btn--ghost" data-bvp-act="toggle-viz">Sembunyikan Visual</button>' +
+            '<a class="btn btn--sm btn--ghost" href="' + fullHref + '">Buka Panel Pecah Volume Penuh ↗</a>' +
+          '</div>' +
         '</div>' +
-        '<div class="bv-pop-grid">' +
+        '<div class="bv-pop-grid" data-bvp-grid>' +
           '<div class="bv-pop-viz" data-bvp-viz></div>' +
           '<div class="bv-pop-main">' +
             '<div class="btn-row" style="margin-bottom:8px">' +
@@ -1037,7 +1057,13 @@
         w.addEventListener("click", function (ev) {
           var b = ev.target.closest("[data-bvp-act]"); if (!b) return;
           var a = b.getAttribute("data-bvp-act");
-          if (a === "add" || a === "neg") {
+          if (a === "toggle-viz") {
+            var gr = w.querySelector("[data-bvp-grid]");
+            if (gr) {
+              var hidden = gr.classList.toggle("is-no-viz");
+              b.textContent = hidden ? "📐 Tampilkan Visual" : "Sembunyikan Visual";
+            }
+          } else if (a === "add" || a === "neg") {
             entry.rows.push({ id: uid(), lokasi: a === "neg" ? "Pengurang bukaan" : "", bentuk: "persegi", sign: a === "neg" ? -1 : 1, jml: 1, p: "", l: "", t: "", catatan: "" });
             drawRows();
           } else if (a === "sign") {

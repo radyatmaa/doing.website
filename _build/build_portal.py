@@ -23,10 +23,23 @@ def _esc_nav(lst): return [(l.replace("&", "&amp;"), f) for l, f in lst]
 # sub-halaman per deck (dipakai build_d3_*, build_ops, build_plus, build_portal)
 SUBNAV = {
  "D1": _esc_nav([("Vendor & data pool", "data"), ("AHSP master", "data/ahsp"), ("DHSP master", "data/dhsp"), ("Harga dasar per kota", "data/harga"), ("Spesifikasi material", "data/spesifikasi")]),
- "D3": _esc_nav([("Ringkasan", "perencanaan"), ("Kontrak", "perencanaan/kontrak"), ("RAB (kontrak/tender)", "perencanaan/rab"), ("Backup Volume", "perencanaan/volume"), ("RAP (acuan pelaksanaan)", "perencanaan/rap"),
+ "D3": _esc_nav([
+       ("Ringkasan", "perencanaan"),
+       ("Kontrak", "perencanaan/kontrak"),
+       ("Bahan, Jasa & Sewa", "perencanaan/harga"),
+       ("Rekapitulasi", "perencanaan/rekapitulasi"),
+       ("RAB", "perencanaan/rab"),
+       ("RAP", "perencanaan/rap"),
        ("Spesifikasi Teknik", "perencanaan/spesifikasi"),
-       ("AHSP", "perencanaan/ahsp"), ("DHSP", "perencanaan/dhsp"), ("Bahan, Jasa & Sewa", "perencanaan/harga"),
-       ("Jadwal & Kurva S", "perencanaan/jadwal"), ("Kalender & material", "perencanaan/kalender"), ("Teknik: gambar, MAR, RFI, EOT", "perencanaan/teknik"), ("Pengawasan", "perencanaan/pengawasan"), ("Dokumen unggah", "perencanaan/dokumen")]),
+       ("Backup Volume", "perencanaan/volume"),
+       ("Perkiraan Tenaga Kerja", "perencanaan/tenaga-kerja"),
+       ("DHSP", "perencanaan/dhsp"),
+       ("AHSP", "perencanaan/ahsp"),
+       ("Jadwal & Kurva S", "perencanaan/jadwal"),
+       ("Kalender & Material", "perencanaan/kalender"),
+       ("Teknik", "perencanaan/teknik"),
+       ("Pengawasan", "perencanaan/pengawasan"),
+       ("Dokumen", "perencanaan/dokumen")]),
  # Konstruksi. Entri ke-3 = deck hak akses bila berbeda (RAPL memuat angka RAP → akses Perencanaan/D3).
  "D4": [("Ringkasan", "konstruksi"), ("Input lapangan", "konstruksi/lapangan"), ("Harian", "konstruksi/harian"),
         ("Absensi", "konstruksi/absensi"), ("Mingguan", "konstruksi/mingguan"), ("Bulanan", "konstruksi/bulanan"),
