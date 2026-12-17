@@ -1561,7 +1561,7 @@
         if (!aCur) return;
         DAUI.modal({
           title: "Panduan Visual & Pecah Koefisien — " + cur,
-          wide: true,
+          xl: true,
           body: '<div id="ahsp-dg-host"></div>',
           onOpen: function (w, closeModal) {
             var host = $("#ahsp-dg-host", w);
